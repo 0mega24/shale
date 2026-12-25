@@ -91,7 +91,7 @@ static bool sets_keymap(const struct lua_pending_config *c) {
 }
 
 /* Keymap settings apply after the old Lua state is gone, so check the new set first, with the
- * same checks as shale_input_reconfigure. A set that does not compile keeps the live one. */
+ * same checks as shale_input_apply_keyboard. A set that does not compile keeps the live one. */
 static void check_keymap(struct shale_lua_pending *pending) {
 	bool sets = false;
 	struct lua_pending_config *c, *tmp;
@@ -345,7 +345,7 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 		/* Also one that is away: config_for and workspace() see the new name. */
 		const char *name = changed_name(
 		    pending, (struct monitor_name){monitor->identity, shale_monitor_name(monitor),
-						   monitor->port});
+						   monitor->connector});
 		if (name != NULL) {
 			shale_monitor_rename(server, monitor->id, name);
 		}
@@ -375,7 +375,7 @@ static void take_function(struct shale_binding *live, const struct lua_pending_b
 static void apply_binds(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	struct shale_binding *live, *tmp;
-	wl_list_for_each_safe(live, tmp, &server->hkd.bindings, link) {
+	wl_list_for_each_safe(live, tmp, &server->binds.bindings, link) {
 		if (live->from_lua && shale_lua_find_bind(pending, live->combo) == NULL) {
 			shale_bindings_remove(server, live->combo);
 		}
@@ -388,7 +388,7 @@ static void apply_binds(struct shale_lua_pending *pending) {
 			if (live != NULL && live->from_lua) { /* the order of the file */
 				take_function(live, b);
 				wl_list_remove(&live->link);
-				wl_list_insert(server->hkd.bindings.prev, &live->link);
+				wl_list_insert(server->binds.bindings.prev, &live->link);
 			}
 			continue;
 		}
@@ -539,9 +539,9 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 	}
 
 	if (changed) {
-		shale_input_reconfigure(server);
+		shale_input_apply_keyboard(server);
 		shale_config_applied(server, NULL);
-		shale_rule_effects_reapply_all(server);
+		shale_rule_effects_apply_all(server);
 	}
 	if (!pending->startup) {
 		start_new_programs(pending);

@@ -18,7 +18,7 @@ bool shale_text_copy(char *target, size_t size, const char *text) {
 void shale_model_init(struct shale_model *model) {
 	*model = (struct shale_model){
 	    .monitors.row_size = sizeof(struct shale_monitor),
-	    .views.row_size = sizeof(struct shale_view),
+	    .views.row_size = sizeof(struct shale_shown_workspace),
 	    .workspaces.row_size = sizeof(struct shale_workspace),
 	    .subspaces.row_size = sizeof(struct shale_subspace),
 	    .windows.row_size = sizeof(struct shale_window),
@@ -76,7 +76,7 @@ bool shale_subspace_find_next_box(const struct shale_model *model, shale_id id,
 	shale_id window =
 	    shale_window_open(&copy, (struct shale_opening){.subspace = id, .leaves_focus = true});
 	const struct shale_window *opened = shale_window_find(&copy, window);
-	bool tiled = opened != NULL && opened->mode == SHALE_WINDOW_TILED;
+	bool tiled = opened != NULL && opened->state == SHALE_WINDOW_TILED;
 	if (tiled) {
 		*box = copy.now.windows[shale_id_row(window)].box;
 	}
@@ -96,7 +96,7 @@ void shale_model_update(struct shale_model *model) {
 	if (shale_canvas_join(model)) {
 		shale_model_resolve(model);
 	}
-	shale_rows_store(model);
+	shale_columns_store(model);
 	shale_canvas_store(model);
 }
 
@@ -116,8 +116,8 @@ void shale_model_store_focus(struct shale_model *model) {
 	shale_id focus = window != NULL ? window->id : 0;
 	model->focus_covered = model->focus_covered && model->focus == focus;
 	model->focus = focus;
-	/* A scratch window shows over it and goes again. */
-	bool leaves_empty = window == NULL || window->mode == SHALE_WINDOW_SCRATCH;
+	/* A scratchpad window shows over it and goes again. */
+	bool leaves_empty = window == NULL || window->state == SHALE_WINDOW_SCRATCHPAD;
 	model->focus_empty = model->focus_empty && leaves_empty &&
 			     model->focus_subspace == model->now.focus_subspace;
 	model->focus_subspace = model->now.focus_subspace;

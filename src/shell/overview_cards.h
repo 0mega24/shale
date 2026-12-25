@@ -10,17 +10,17 @@ struct shale_overview_card {
 	uint32_t window_id; /* its content and its private mark are of this one; 0: none yet */
 	struct wlr_scene_tree *tree, *preview;
 	struct wlr_scene_rect *highlight, *border, *dim;
-	struct wlr_scene_shadow *shadow;
-	struct wlr_scene_blur *blur;
+	struct fx_shadow *shadow;
+	struct fx_blur *blur;
 	struct wlr_scene_buffer *icon;
 	struct wl_list buffers;
 	struct wlr_box source, target, current, transition_from;
 	struct wlr_box rest; /* of the window at rest; source has what it has drawn */
 	struct wlr_box away; /* where it comes from, and goes to at the close */
-	struct wlr_box placed, placed_visible;	  /* what its buffers have */
-	const struct shale_overview_panel *panel; /* NULL: the cards are in rows */
-	bool minimized;				  /* its workspace does not show it */
-	bool found;				  /* by the search */
+	struct wlr_box placed, placed_visible;		  /* what its buffers have */
+	const struct shale_overview_thumbnail *thumbnail; /* NULL: the cards are in rows */
+	bool minimized;					  /* its workspace does not show it */
+	bool found;					  /* by the search */
 	bool source_visible, dirty, seen, have_bounds, capture_failed;
 	int min_x, min_y, max_x, max_y;
 	int corner_radius;
@@ -31,7 +31,7 @@ struct shale_overview_card {
 };
 
 /* A small copy of a monitor that shows one workspace; the cards are on it. */
-struct shale_overview_panel {
+struct shale_overview_thumbnail {
 	struct wl_list link;
 	uint32_t subspace_id, monitor_id; /* subspace 0: the backdrop of the monitor */
 	struct wlr_scene_tree *tree;
@@ -62,15 +62,15 @@ void shale_overview_card_free(struct shale_server *server, struct shale_overview
 void shale_overview_run(struct shale_server *server, const char *subject, shale_id id,
 			const char *flag, shale_id to);
 void shale_overview_destroy(struct shale_server *server);
-/* New places for all cards and panels. */
+/* New places for all cards and thumbnails. */
 bool shale_overview_arrange(struct shale_server *server, bool animate);
 /* Ends the Overview: the "node" or "subspace" with the id gets the focus, and then all flies to
  * where it is after that. NULL: the focus stays. */
 void shale_overview_leave(struct shale_server *server, const char *subject, shale_id id,
 			  bool by_pointer);
 bool shale_overview_uses_monitor(const struct shale_server *server, shale_id monitor);
-bool shale_overview_card_refresh(struct shale_server *server, struct shale_overview_card *card,
-				 struct shale_toplevel *toplevel);
+bool shale_overview_card_update(struct shale_server *server, struct shale_overview_card *card,
+				struct shale_toplevel *toplevel);
 bool shale_overview_card_capture(struct shale_overview_card *card, struct shale_toplevel *toplevel);
 void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_toplevel *toplevel);
 void shale_overview_card_apply_box(struct shale_server *server, struct shale_overview_card *card,
@@ -79,20 +79,20 @@ void shale_overview_select_card(struct shale_server *server, struct shale_overvi
 /* Also brings its workspace to the middle. */
 void shale_overview_show_card(struct shale_server *server, struct shale_overview_card *card);
 void shale_overview_select_next(struct shale_server *server, int direction);
-bool shale_overview_reconcile_cards(struct shale_server *server);
+bool shale_overview_update_cards(struct shale_server *server);
 
-/* overview_panels.c */
-bool shale_overview_wants_panels(const struct shale_server *server);
+/* overview_thumbnails.c */
+bool shale_overview_wants_thumbnails(const struct shale_server *server);
 struct wlr_box shale_overview_window_box(struct shale_server *server,
 					 const struct shale_overview_card *card);
-/* A panel for each workspace that has one, after the cards are known. */
-bool shale_overview_panels_sync(struct shale_server *server);
-void shale_overview_panels_arrange(struct shale_server *server);
-void shale_overview_panels_place(struct shale_server *server, double progress);
-void shale_overview_panels_free(struct shale_server *server);
-struct shale_overview_panel *shale_overview_panel_at(struct shale_server *server, double x,
-						     double y);
-/* Brings the workspace to the middle. False: it is there, or there are no panels. */
+/* A thumbnail for each workspace that has one, after the cards are known. */
+bool shale_overview_thumbnails_update(struct shale_server *server);
+void shale_overview_thumbnails_arrange(struct shale_server *server);
+void shale_overview_thumbnails_place(struct shale_server *server, double progress);
+void shale_overview_thumbnails_free(struct shale_server *server);
+struct shale_overview_thumbnail *shale_overview_thumbnail_at(struct shale_server *server, double x,
+							     double y);
+/* Brings the workspace to the middle. False: it is there, or there are no thumbnails. */
 bool shale_overview_center(struct shale_server *server, uint32_t subspace_id);
 /* The next one on this monitor, or the one before. */
 bool shale_overview_step(struct shale_server *server, shale_id monitor, int direction);

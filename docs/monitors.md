@@ -3,21 +3,21 @@
 ## The settings of a monitor
 
 ```lua
-monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, pos = {0, 0}})
+monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
 ```
 
-The first word is the identity of the monitor, `MAKE:MODEL:SERIAL`, which is the same on each port. `shalec watch --once` has that
-of each connected one. The `name` is yours, and all other lines and commands can use it. The options:
+The first word is the identity of the monitor, `MAKE:MODEL:SERIAL`, which is the same on each connector. `shalec watch --once` has that
+of each monitor in use. The `name` is yours, and all other lines and commands can use it. The options:
 
 | Field | Type | Values |
 | --- | --- | --- |
-| `pos` | `{x, y}` | Integer layout coordinates, from -1000000 to 1000000 |
+| `position` | `{x, y}` | Where its top left corner is in the layout, in whole pixels from -1000000 to 1000000 |
 | `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `scale` | number | From 0.5 to 8, also a fraction such as 1.5 |
 | `vrr` | string | Variable refresh rate: `off` (default), `on`, or `fullscreen`, only while a fullscreen window is on the monitor. A monitor without support gets a line in the log and no error. See `--vrr` in [the IPC page](ipc.md) |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
-| `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
-| `name` | string | Stable logical output name |
+| `enabled` | boolean | Whether the monitor is on. The last one that is on cannot be turned off |
+| `name` | string | Your name for it |
 
 ## Workspaces and monitors
 
@@ -35,7 +35,7 @@ workspace("code", {"laptop"}, {"desk", "laptop"})
 workspace("music", {"laptop"}, each("external", "laptop"))
 ```
 
-A monitor is the `name` that `monitor()` gave it, its port, its identity, or `any`. Without a `workspace()` line there are the
+A monitor is the `name` that `monitor()` gave it, its connector, its identity, or `any`. Without a `workspace()` line there are the
 workspaces `1` to `9` and `0`, each `{"any"}`.
 
 - **`any`** is each monitor. When it stands first, the workspace has no place until somebody opens it. It then opens on the
@@ -46,15 +46,15 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 - **A monitor that no line names** is blank until somebody opens a workspace there. The first window takes a hidden
   workspace without windows. When only such monitors are connected, each list acts as if it ends with `any`, so a laptop at a
   foreign projector with a closed lid shows its windows.
-- **`each("external", ...)`** is for the monitors on each port but eDP, LVDS and DSI. One that a line names gets no subspace
+- **`each("external", ...)`** is for the monitors on each connector but eDP, LVDS and DSI. One that a line names gets no subspace
   from it: the `desk` above has none of `music`.
 - **`layout.span`** makes the monitors of a workspace one, for each workspace by itself: `config_for("code", "layout.span", true)`.
   When the monitor with the focus has a tile, a new tiled window takes an empty monitor of the workspace, the nearest in the order
   of its line, and gets the focus. It opens beside the focus when no monitor is empty, or when you chose its place with a
-  preselection or an empty cell. A rule with a monitor or a workspace decides before all this. `node -f DIR` goes over to
+  preselection or a slot. A rule with a monitor or a workspace decides before all this. `node -f DIR` goes over to
   the next monitor of the workspace, and `node -B` and `subspace -l` act on all of them. Each monitor has a tree
   of its own, because monitors differ in size, scale and position, and each tile must stay whole when one of them goes. So no tile
-  lies over a bezel, but for a column of the layout `scroll`: there [one row](windows.md#one-row-over-several-monitors) goes over all of
+  lies over a bezel, but for a column of the layout `columns`: there [the columns](windows.md#columns-over-several-monitors) go over all of
   the monitors, and a new window opens beside the focus.
 - **The order** of the lines is the order of the workspaces.
 - **The same name twice** adds subspaces. Two subspaces of a workspace that start with the same monitor are an error.
@@ -63,19 +63,19 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 
 ### A change of the workspace
 
-`animation.workspace` says how the picture follows a key, a bar or a command that changes the workspace:
+`animation.workspace_change` says how the picture follows a key, a bar or a command that changes the workspace:
 
 ```lua
-config{["animation.workspace"] = "slide"} -- none, slide or fade, for all workspaces
+config{["animation.workspace_change"] = "slide"} -- none, slide or fade, for all workspaces
 ```
 
 - With `slide` the next workspace comes from the right and an earlier one from the left. All monitors that change go the same way,
   in the same frame. It is the picture of [the swipe that follows the fingers](ipc.md).
-- It takes the time that the kind `show` of the profile in `animation.profile` has. With no time there, as in `none`, there is no
+- It takes the time that `show` of the animation in `animation.profile` has. With no time there, as in `none`, there is no
   motion. `fade` has the curve of `show` too. A slide starts slowly and ends slowly.
 - The focus, the bars and the event stream change at once, and only the picture takes its time. The next key goes on from what is on the
   screen, with the speed that it has. A click, a tap or a pen ends a slide, so it goes to a window at its place.
-- Of [one row over several monitors](windows.md#one-row-over-several-monitors) only the part on the monitor that changes slides or fades.
+- Of [columns over several monitors](windows.md#columns-over-several-monitors) only the part on the monitor that changes slides or fades.
 - Sticky windows and scratchpads stay. Hidden windows get no frames once the motion has ended.
 - A lock, the overview, an unplug and the start of a swipe end a slide at once.
 
@@ -86,10 +86,10 @@ config("mirror.HDMI-A-1", "primary")   -- a projector shows what the primary mon
 ```
 
 `mirror.<MONITOR>` takes a connector or an identity, and its value is `primary` or a monitor by name, connector or identity.
-It holds whenever both are connected. Without the line the monitor is a normal one again. The mirrors of
+It holds whenever both are plugged in. Without the line the monitor is a normal one again. The mirrors of
 [`monitor --mirror`](ipc.md) are apart from these.
 
-**A part of a monitor.** A monitor that you place over another one (`pos`, `monitor --pos` or a program such as kanshi) becomes a mirror
+**A part of a monitor.** A monitor that you place over another one (`position`, `monitor --position` or a program such as kanshi) becomes a mirror
 of the part that it covers, and is black where it is past the edge. The larger one is the source; of two equal ones
 it is the primary, then the one that was connected first. Move it away, and it is a normal monitor again.
 
@@ -125,7 +125,7 @@ bind("super+z", "shalec monitor --zoom off")
 
 ## CRT underscan
 
-`underscan.*` keeps the edges of an output free, for a monitor that does not show them. The values are logical pixels.
+`underscan.*` keeps the edges of a monitor free, for a monitor that does not show them. The values are logical pixels.
 They can be for a monitor, not for a workspace, and a pair that is too large leaves one pixel.
 
 ```lua

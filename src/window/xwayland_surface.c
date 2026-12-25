@@ -87,7 +87,7 @@ bool shale_xwayland_wants_focus(struct shale_toplevel *top) {
 	}
 	char value[32];
 	bool focus;
-	if (shale_rule_match_option(top->server, top, "focus", value, sizeof(value)) &&
+	if (shale_rule_match_option(top->server, top, "x11_popup_focus", value, sizeof(value)) &&
 	    shale_config_parse_bool(value, &focus)) {
 		return focus;
 	}
@@ -130,7 +130,7 @@ void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated) {
 	bool unmanaged = x->override_redirect;
 	char value[32];
 	bool explicit_focus = false;
-	if (shale_rule_match_option(top->server, top, "focus", value, sizeof(value))) {
+	if (shale_rule_match_option(top->server, top, "x11_popup_focus", value, sizeof(value))) {
 		shale_config_parse_bool(value, &explicit_focus);
 	}
 	if (unmanaged && explicit_focus) {
@@ -158,7 +158,7 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	}
 	shale_layer_forget_toplevel(server, toplevel);
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
-	shale_pointer_rebase(server);
+	shale_pointer_schedule_lookup(server);
 	if (server->focused_toplevel == toplevel) {
 		shale_xwayland_set_activated(toplevel, false);
 		server->focused_toplevel = NULL;
@@ -196,7 +196,7 @@ static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 		    toplevel->xwayland_surface->x - toplevel->server->xwayland_dx,
 		    toplevel->xwayland_surface->y - toplevel->server->xwayland_dy);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
-		shale_pointer_rebase(toplevel->server);
+		shale_pointer_schedule_lookup(toplevel->server);
 		if (shale_xwayland_wants_focus(toplevel)) {
 			shale_focus_toplevel(toplevel, toplevel->xwayland_surface->surface);
 		}
@@ -419,7 +419,7 @@ static void xwayland_surface_set_title(struct wl_listener *listener, void *data)
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
 	shale_private_update(toplevel->server);
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
@@ -428,7 +428,7 @@ static void xwayland_surface_set_class(struct wl_listener *listener, void *data)
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_class);
 	shale_private_update(toplevel->server);
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
@@ -454,7 +454,7 @@ static void xwayland_surface_size_hints(struct wl_listener *listener, void *data
 	shale_effects_apply_toplevel(top);
 }
 
-void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
+void shale_xwayland_apply_decorations(struct shale_toplevel *top) {
 	if (!top->xwayland_surface) {
 		return;
 	}
@@ -486,7 +486,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 static void xwayland_surface_decorations(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_decorations);
-	shale_xwayland_reconfigure_decorations(top);
+	shale_xwayland_apply_decorations(top);
 }
 
 static void xwayland_surface_hints(struct wl_listener *listener, void *data) {
@@ -504,7 +504,7 @@ static void xwayland_surface_attention(struct wl_listener *listener, void *data)
 		shale_toplevel_request_attention(top, "x11-demands-attention");
 	} else if (!shale_toplevel_is_focused(top->server, top)) {
 		/* With the focus a toolkit takes it back at once, before the user has seen it. */
-		shale_tree_set_flag(top, NODE_FLAG_URGENT, false);
+		shale_tree_set_flag(top, SHALE_WINDOW_FLAG_URGENT, false);
 	}
 }
 

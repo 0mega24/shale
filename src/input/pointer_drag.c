@@ -20,7 +20,7 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
 	server->tiled_resize = (struct shale_tiled_resize){0};
-	shale_tiled_move_preview_end(server);
+	shale_drop_preview_end(server);
 	if (reset_drag_cursor) {
 		shale_cursor_set_xcursor(server, "default");
 	}
@@ -98,7 +98,7 @@ static shale_id window_monitor(const struct shale_server *server, shale_id windo
 /* Where that side of a window on a canvas is, without its gap. */
 static int canvas_side(const struct shale_toplevel *toplevel, enum shale_direction side) {
 	const struct shale_box box =
-	    shale_part_box(&toplevel->server->model, shale_toplevel_part(toplevel));
+	    shale_node_ref_box(&toplevel->server->model, shale_toplevel_part(toplevel));
 	return side == SHALE_WEST    ? box.x
 	       : side == SHALE_NORTH ? box.y
 	       : side == SHALE_EAST  ? box.x + box.width
@@ -108,7 +108,7 @@ static int canvas_side(const struct shale_toplevel *toplevel, enum shale_directi
 static void process_tiled_resize(struct shale_server *server) {
 	const struct shale_tiled_resize *resize = &server->tiled_resize;
 	const struct shale_window *window = shale_window_find(&server->model, resize->window);
-	if (window == NULL || window->mode == SHALE_WINDOW_FLOATING || window->fullscreen != 0 ||
+	if (window == NULL || window->state == SHALE_WINDOW_FLOATING || window->fullscreen != 0 ||
 	    window->maximized != 0) {
 		return; /* it left the tree during the resize */
 	}
@@ -160,7 +160,7 @@ bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
 		process_tiled_resize(server);
 		break;
 	case SHALE_CURSOR_MOVE_TILED:
-		shale_tiled_move_handle_motion(server);
+		shale_tile_drag_handle_motion(server);
 		break;
 	}
 	/* The window goes along: its point under the pointer stays. */

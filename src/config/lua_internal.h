@@ -347,9 +347,9 @@ void shale_lua_keep_workspace(struct shale_lua_pending *pending,
 			      const struct lua_pending_keep *keep);
 int shale_lua_call_workspace(lua_State *L);
 int shale_lua_call_each(lua_State *L);
-/* Not an error: it can be a port, or a monitor that comes later. */
+/* Not an error: it can be a connector, or a monitor that comes later. */
 void shale_lua_warn_unknown_monitors(const struct shale_lua_pending *pending);
-/* A layout.mode that is no layout is an error, and its line does not count. */
+/* A layout.default that is no layout is an error, and its line does not count. */
 void shale_lua_check_layouts(struct shale_lua_pending *pending);
 int shale_lua_call_monitors(lua_State *L);
 

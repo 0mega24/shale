@@ -149,19 +149,19 @@ static struct shale_box part_view(const struct shale_span *span,
 
 /* The least width or height of a window. */
 static double least_share(const struct shale_model *model, const struct shale_subspace *subspace,
-			  bool stacked) {
+			  bool top_bottom) {
 	const struct shale_box unit = unit_of(model, subspace);
-	double least = (double)shale_subspace_min_size(subspace, unit, stacked) /
-		       shale_box_extent(unit, stacked);
+	double least = (double)shale_subspace_min_size(subspace, unit, top_bottom) /
+		       shale_box_extent(unit, top_bottom);
 	return fmin(fmax(least, LEAST_SIZE), 1);
 }
 
 static double new_size(const struct shale_model *model, const struct shale_subspace *subspace,
-		       bool stacked) {
+		       bool top_bottom) {
 	const struct shale_subspace_settings *settings = &subspace->settings;
-	double size = stacked ? settings->canvas_height : settings->canvas_width;
-	size = size != 0 ? size : stacked ? 1 : 0.5;
-	return fmin(fmax(size, least_share(model, subspace, stacked)), 1);
+	double size = top_bottom ? settings->canvas_height : settings->canvas_width;
+	size = size != 0 ? size : top_bottom ? 1 : 0.5;
+	return fmin(fmax(size, least_share(model, subspace, top_bottom)), 1);
 }
 
 /* The size that it has there already, or that of a new window. */
@@ -250,7 +250,7 @@ const struct shale_window *shale_canvas_newest_on(const struct shale_model *mode
 	const shale_id lead = lead_of(model, except->subspace);
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_node_place *at = &model->now.nodes[shale_id_row(window->node)];
-		if (window != except && lies_on(&model->now, window, lead) && !window->hidden &&
+		if (window != except && lies_on(&model->now, window, lead) && !window->minimized &&
 		    (!joined || (at->in_view && at->monitor == monitor)) &&
 		    (newest == NULL || window->focused > newest->focused)) {
 			newest = window;
@@ -329,7 +329,7 @@ static bool find_extent(const struct shale_model *model, const struct shale_arra
 			shale_id lead, struct shale_box unit, struct shale_box *extent) {
 	bool found = false;
 	shale_for_each(struct shale_window, window, &model->windows) {
-		if (!lies_on(result, window, lead) || window->hidden) {
+		if (!lies_on(result, window, lead) || window->minimized) {
 			continue;
 		}
 		const struct shale_box box = box_on_plane(window->spot, unit);
@@ -411,7 +411,7 @@ static void follow_window(const struct shale_span *span, struct shale_box box,
 	const struct shale_box from = *plane;
 	for (int i = 0; i < span->part_count; i++) {
 		struct shale_box moved = from;
-		shale_scroll_follow(&moved, box, part_view(span, &span->parts[i]), false);
+		shale_pan_follow(&moved, box, part_view(span, &span->parts[i]), false);
 		if (i == 0 || abs(moved.x - from.x) < abs(plane->x - from.x)) {
 			*plane = moved;
 		}
@@ -431,7 +431,7 @@ static struct shale_box find_plane(const struct shale_model *model, const struct
 	}
 	bool rests = kept.stays;
 	for (int i = 0; i < span->member_count; i++) {
-		rests |= shale_scroll_rests(shale_subspace_find(model, span->members[i]), newest);
+		rests |= shale_pan_rests(shale_subspace_find(model, span->members[i]), newest);
 	}
 	if (rests && span->member_count > 1) {
 		const struct shale_box all = {plane.x + extent.x, plane.y + extent.y, extent.width,
@@ -528,8 +528,8 @@ static void store_plane(struct shale_model *model, const struct shale_span *span
 		const bool same =
 		    span->member_count == 1 || (lround(plane->x * span->unit) == from_x &&
 						lround(plane->y * span->height) == from_y);
-		if (!same || !shale_scroll_is_rounded(plane->x, x, span->unit, plane->width) ||
-		    !shale_scroll_is_rounded(plane->y, y, span->height, plane->height)) {
+		if (!same || !shale_pan_is_rounded(plane->x, x, span->unit, plane->width) ||
+		    !shale_pan_is_rounded(plane->y, y, span->height, plane->height)) {
 			plane->x = x;
 			plane->y = y;
 			plane->width = span->unit;
@@ -757,7 +757,7 @@ bool shale_canvas_find_part(const struct shale_model *model, const struct shale_
 	shale_span_finish(&span);
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_node_place *at = &model->now.nodes[shale_id_row(window->node)];
-		if (shown && lies_on(&model->now, window, lead) && !window->hidden &&
+		if (shown && lies_on(&model->now, window, lead) && !window->minimized &&
 		    at->monitor == monitor) {
 			*all = all->width != 0 ? box_around(*all, at->content) : at->content;
 		}
@@ -778,16 +778,17 @@ struct reach {
 };
 
 static struct reach reach_of(struct shale_spot spot, enum shale_direction direction) {
-	bool stacked = shale_direction_is_stacked(direction);
-	double start = stacked ? spot.y : spot.x;
-	double end = start + (stacked ? spot.height : spot.width);
+	bool top_bottom = shale_direction_is_top_bottom(direction);
+	double start = top_bottom ? spot.y : spot.x;
+	double end = start + (top_bottom ? spot.height : spot.width);
 	return shale_direction_is_first(direction) ? (struct reach){-end, -start}
 						   : (struct reach){start, end};
 }
 
 static bool is_on_line(struct shale_spot a, struct shale_spot b, enum shale_direction direction) {
-	return shale_direction_is_stacked(direction) ? sides_overlap(a.x, a.width, b.x, b.width)
-						     : sides_overlap(a.y, a.height, b.y, b.height);
+	return shale_direction_is_top_bottom(direction)
+		   ? sides_overlap(a.x, a.width, b.x, b.width)
+		   : sides_overlap(a.y, a.height, b.y, b.height);
 }
 
 /* The nearest window at that side on the same line. */
@@ -881,15 +882,15 @@ static void push_others(struct shale_model *model, const struct shale_window *wi
 static bool set_size(struct shale_model *model, struct shale_window *window,
 		     enum shale_direction side, double wanted) {
 	const struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
-	bool stacked = shale_direction_is_stacked(side);
+	bool top_bottom = shale_direction_is_top_bottom(side);
 	const struct shale_spot was = window->spot;
-	double before = stacked ? was.height : was.width;
-	double least = fmin(least_share(model, subspace, stacked), before);
+	double before = top_bottom ? was.height : was.width;
+	double least = fmin(least_share(model, subspace, top_bottom), before);
 	double size = fmin(fmax(wanted, least), 1);
 	if (fabs(size - before) < TINY) {
 		return false;
 	}
-	*(stacked ? &window->spot.height : &window->spot.width) = size;
+	*(top_bottom ? &window->spot.height : &window->spot.width) = size;
 	if (side == SHALE_WEST) {
 		window->spot.x += before - size;
 	} else if (side == SHALE_NORTH) {
@@ -908,10 +909,11 @@ bool shale_window_move_side(struct shale_model *model, shale_id id, enum shale_d
 	    !shale_window_is_tiled(window)) {
 		return false;
 	}
-	bool stacked = shale_direction_is_stacked(side);
-	double size = stacked ? window->spot.height : window->spot.width;
+	bool top_bottom = shale_direction_is_top_bottom(side);
+	double size = top_bottom ? window->spot.height : window->spot.width;
 	if (!set_size(model, window, side,
-		      size + (double)delta / shale_box_extent(unit_of(model, subspace), stacked))) {
+		      size +
+			  (double)delta / shale_box_extent(unit_of(model, subspace), top_bottom))) {
 		return false;
 	}
 	/* The view stays, unless this pushed the window with the focus out of it. */
@@ -965,7 +967,7 @@ static struct shale_spot find_drop(const struct shale_model *model,
 		for (int i = 0; i < 8; i++) { /* at each side, with one edge of both on a line */
 			enum shale_direction side = (enum shale_direction)(i / 2);
 			struct shale_spot at = put_past(spot, other->spot, side);
-			if (shale_direction_is_stacked(side)) {
+			if (shale_direction_is_top_bottom(side)) {
 				at.x = other->spot.x;
 				at.x += i % 2 != 0 ? other->spot.width - at.width : 0;
 			} else {

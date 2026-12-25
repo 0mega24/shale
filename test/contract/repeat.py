@@ -15,7 +15,7 @@ from wire import Wire  # noqa: E402
 
 ESC, F7, F8, F9, F10 = 1, 65, 66, 67, 68
 NEVER = 600000
-COUNT = 'function() n = (n or 0) + 1; shale.run("config", "window_gap", n) end'
+COUNT = 'function() n = (n or 0) + 1; shale.run("config", "outer_gap", n) end'
 # bindings.repeat_delay_ms and repeat_interval_ms, the options of the binding, and whether it repeats
 ROWS = [
     ('the default', 0, 40, '', False),
@@ -52,11 +52,11 @@ with Stage() as stage:
         """A new init.lua, and the count starts again. Returns the errors."""
         init.write_text(base + '\n'.join(binds) + '\n')
         stage.signal(signal.SIGUSR1)
-        stage.ipc('config', 'window_gap', '0')  # a reload keeps what the function set
+        stage.ipc('config', 'outer_gap', '0')  # a reload keeps what the function set
         return len(stage.config_errors())
 
     def count():
-        return int(stage.ipc('config', 'window_gap'))
+        return int(stage.ipc('config', 'outer_gap'))
 
     def ended(what, most=None):
         """No more come. most: how many there are."""

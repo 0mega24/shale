@@ -9,8 +9,8 @@ itself. The list of all calls is in [Configuration](configuration.md#the-calls).
 
 ```lua
 bind("super+Return", function()
-    local gap = tonumber(shale.run("config", "window_gap"))
-    shale.run("config", "window_gap", gap == 0 and 8 or 0)
+    local gap = tonumber(shale.run("config", "outer_gap"))
+    shale.run("config", "outer_gap", gap == 0 and 8 or 0)
 end)
 ```
 
@@ -43,7 +43,7 @@ last value.
 ```lua
 -- shalec lua gap 12
 command("gap", function(args)
-    shale.run("config", "window_gap", args[1])
+    shale.run("config", "outer_gap", args[1])
     return "the gap is " .. args[1]
 end)
 ```
@@ -67,20 +67,20 @@ function returns is the answer, and nothing is an empty one.
 layout("rows", function(area, windows)
     local total, y, boxes = 0, 0, {}
     for _, window in ipairs(windows) do
-        total = total + window.share_y
+        total = total + window.weight_y
     end
     for i, window in ipairs(windows) do
-        local height = area.height * window.share_y / total
+        local height = area.height * window.weight_y / total
         boxes[i] = {x = 0, y = y, width = area.width, height = height}
         y = y + height
     end
     return boxes
 end)
-config("layout.mode", "rows")
+config("layout.default", "rows")
 ```
 
 A layout gives the tiled windows of a subspace their boxes. `area` is `{x = 0, y = 0, width, height}`: the subspace, counted from
-its own corner. `windows` is a list of `{id, share_x, share_y}` in the order of the split tree, which stays below the layout. The
+its own corner. `windows` is a list of `{id, weight_x, weight_y}` in the order of the split tree, which stays below the layout. The
 function returns one `{x, y, width, height}` for each window, in the same order. shale rounds the edges, and takes the gaps and the
 borders off each box itself.
 
@@ -96,12 +96,12 @@ borders off each box itself.
 - **Small boxes:** a window that opens floats when a box would be smaller than `layout.min_window_*`. When the monitor gets too
   small, the windows are tiled as without a layout. Neither is an error.
 - **Keys and the mouse:** the focus and a move by direction go by the boxes. A window that moves changes places with the one that is
-  there, and a drag onto a window does the same. `node -B` and `-E` set all shares back to 1. A flip, a ratio, a void and a
+  there, and a drag onto a window does the same. `node -B` and `-E` set all shares back to 1. A flip, a ratio, a spacer and a
   preselection belong to the tree and do not show.
 - **Inside:** `shale.run`, `shale.get` and `shale.spawn` are errors, because the windows are in the middle of a change.
 - **Names:** as for [commands](#commands), and no word that `shalec subspace -l` has already.
 
-Three are in `contrib/plugins`: [`columns`, `master_stack` and `centred_master`](#plugins).
+Three are in `contrib/plugins`: [`even_columns`, `master_stack` and `centered_master`](#plugins).
 
 ## Hooks
 
@@ -155,25 +155,23 @@ does nothing when it is too late.
   are too slow, none runs until the next load.
 - What it changes calls hooks, as after a key.
 
-## Animation profiles
+## Animations
 
-`profile(name, definition)` recognizes the kinds `open`, `show`, `hide`,
-`close`, and `geometry`. Each kind table may contain `duration_ms`,
-`opacity_from`, `opacity_to`, `scale_from`, `offset_dx`, `offset_dy`, `curve`,
-and `tracks = {"opacity", "scale", "offset"}`. A `curve` is `linear`, `ease-out` or
+```lua
+animation("fast", {open = {duration_ms = 90, scale_from = 0.96}})
+config("animation.profile", "fast")
+```
+
+`animation(name, definition)` says how windows move under one name. `definition` has a table for each kind: `open`, `show`,
+`hide`, `close` and `geometry`, a change of the place or size. Each can have `duration_ms`, `opacity_from`, `opacity_to`,
+`scale_from`, `offset_dx`, `offset_dy`, `curve` and `tracks = {"opacity", "scale", "offset"}`, which is what moves. A `curve` is `linear`, `ease-out` or
 `cubic-bezier(x1,y1,x2,y2)` with x1 and x2 from 0 to 1. An offset is from -10000 to 10000 px.
 
-The first argument is a profile name, not a kind: one call sets any
-of the five kinds. The built-in profiles are `default` (fade and scale),
-`appear` (only a fast fade, for bars), `slide-right` (notifications), `slide-up` (menus),
-`skippy` (a small, fast scale, for the Overview) and `none`. A call on a built-in name changes only the
-kinds and fields it sets; a new name starts from `default`. Each load builds the
-profile again from the built-in, so a field that `init.lua` no longer sets
-returns to its built-in value. A reload without the call restores the built-in
-profile and removes a Lua-only name.
+Built in are `default` (fade and scale), `appear` (only a fast fade, for bars), `slide-right` (notifications), `slide-up`
+(menus), `quick` (a small, fast scale, for the Overview) and `none`. A call with one of these names changes only what it
+sets, and a new name starts from `default`. What `init.lua` no longer sets goes back to the built-in value at the next load.
 
-`profile()` holds animation profiles only. Effects come from the `blur.*`, `shadow.*` and other effect keys,
-`config_for()` and `rule()`.
+Blur, shadows and the other effects are [settings](settings.md#effects-and-animations) and [rules](windows.md#rules).
 
 ## Plugins
 
@@ -204,31 +202,31 @@ Seven come with shale, in `contrib/plugins` and installed in `/usr/local/share/s
 `src`, `options` and `enable`.
 
 - `smart_gaps`: no gap around a window that is alone on its subspace. It uses `on`.
-- `columns`, `master_stack` and `centred_master`: a [layout](#layouts) each, with the name of the plugin. `columns` has the windows side by
-  side. `master_stack` has the first one at the left and all others one above the other beside it. `centred_master` has
+- `even_columns`, `master_stack` and `centered_master`: a [layout](#layouts) each, with the name of the plugin. `even_columns` has the
+  windows side by side, all of the same width. `master_stack` has the first one at the left and all others one above the other beside it. `centered_master` has
   the first one in the middle and the others in turn at its right and its left. The last two take `ratio` (0.5), the
   width of the first window as a part of the monitor.
-- `focus`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua focus 25` dims the windows without the focus for
-  25 minutes. A new window waits on the workspace `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
+- `quiet`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua quiet 25` dims the windows without the focus for
+  25 minutes. A new window waits on the workspace `later`, and a dialog stays. At the end, with a second `shalec lua quiet` or after
   a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `workspace` (`"later"`, the name of that workspace) and
   `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
   brings the windows back.
 - `swallow`: a program that you start from a terminal takes the place of the terminal, and the terminal comes back there when the
-  program closes. This works in the tree, the row, on the canvas and in a layout of the config, and a floating, fullscreen or
-  maximized terminal gives its box or its state on. The row and the canvas can show another part of themselves for it.
+  program closes. This works in the tree, in columns, on the canvas and in a layout of the config, and a floating, fullscreen or
+  maximized terminal gives its box or its state on. The columns and the canvas can show another part of themselves for it.
   - Only a program that the terminal waits for. With `&`, `setsid`, or when it hands over to a copy that runs already (as a
     browser does), you have your prompt back, and the terminal stays. In `tmux` and over `ssh` it stays too.
   - A window that floats when it opens, such as a dialog, a splash screen, or one without room for its tile, takes no place.
   - With two programs the terminal comes back after the last one. When you show the terminal yourself, it gets a tile again. When the program
     is on another workspace by then, the terminal comes back there. One that closes first leaves the program in its place.
-  - A tile that hid has the size of its tile when you let it float later, not the size that it floated with before.
+  - A tile that was minimized has the size of its tile when you let it float later, not the size that it floated with before.
   - A reload keeps all this, but not that the terminal was fullscreen or maximized. When you take the `plugin` line away, close the programs first:
     nothing else brings the terminal back, except `node ID -f` or a click in a taskbar.
   - Options: `terminals = {"app-id"}` in place of the built-in list of 13, and `skip = {"app-id"}` for programs that need the terminal
     beside them, such as `wev`.
   - It goes by the [`pid`](stream.md#objects) of the windows. A program behind the proxy of a sandbox can have that of the proxy, and then nothing
     happens.
-- `restore`: after a login the programs of the last session start again, and each window goes back to its workspace, with its mode
+- `restore`: after a login the programs of the last session start again, and each window goes back to its workspace, with its state
   and, when it floats, its box. What a program had open is its own job. The splits and the ratios of the tiles do not come
   back: the programs start in the order that the windows had in the tree, and the faster one is there first.
   - Options: `programs = {["app-id"] = "command"}` for a program without a file `APP-ID.desktop`, or one that runs in a
@@ -237,7 +235,7 @@ Seven come with shale, in `contrib/plugins` and installed in `/usr/local/share/s
     for a program that does not come.
   - A program starts once, and again only when 5 s after its window a place is still free. A browser opens all of its windows itself.
     When its first window closes and another one comes, that one gets the place. So does a window that you open yourself in the first minute.
-  - It writes 2 s after a change to `$XDG_STATE_HOME/shale/restore`, for each window the app id, the workspace, the monitor, the mode
+  - It writes 2 s after a change to `$XDG_STATE_HOME/shale/restore`, for each window the app id, the workspace, the monitor, the state
     and the box, no title. Only you can read it. Dialogs and the scratchpad are left out.
   - When the last session crashed during its restore or less than a minute after it, no program starts, so that one that brings
     shale down does not do it at each login. The log says so. A logout is no crash. It saves nothing, so a change of the last 2 s is

@@ -31,7 +31,7 @@ void shale_hdr_configure(struct shale_output *output) {
 		    NULL);
 	}
 	if (wanted && !is_able(output->wlr_output)) {
-		shale_log_warn("output %s has no HDR", output->wlr_output->name);
+		shale_log_warn("monitor %s has no HDR", output->wlr_output->name);
 		wanted = false;
 	}
 	if (wanted != output->hdr || (wanted && white != output->sdr_brightness)) {
@@ -117,7 +117,7 @@ bool shale_hdr_make_buffers(struct shale_output *output, struct wlr_output_state
 }
 
 void shale_hdr_refuse(struct shale_output *output) {
-	shale_log_error("output %s refuses HDR, and stays as it was", output->wlr_output->name);
+	shale_log_error("monitor %s refuses HDR, and stays as it was", output->wlr_output->name);
 	output->hdr = false;
 	shale_output_redraw(output);
 	shale_last_pass_update(output);

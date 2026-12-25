@@ -14,8 +14,8 @@ from stage import FAKES, Stage  # noqa: E402
 BLACK, GREY, WHITE, LOCK = '000000', '808080', 'ffffff', '404040'
 MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
 SHAPES = ((1, 'normal'), (1.5, 'normal'), (1, '90'), (1.25, '180'), (1.5, '270'), (1, 'flipped-90'))
-CONFIG = '''config{["animation.profile"] = "none", ["zoom.max"] = 8, ["input.tablet_output"] = "HEADLESS-1"}
-rule("a", {state = "floating", size = "160x96"}) rule("secret", {state = "floating", size = "160x96", capture = false})
+CONFIG = '''config{["animation.profile"] = "none", ["zoom.max"] = 8, ["input.tablet_monitor"] = "HEADLESS-1"}
+rule("a", {state = "floating", size = "160x96"}) rule("secret", {state = "floating", size = "160x96", private = "hide"})
 config_for("unknown:unknown:HEADLESS-3", "tilt", 5)
 '''
 
@@ -173,7 +173,7 @@ def edges(stage):
     locker.kill()
     stage.see('after the lock', 640, 360, GREY)
     stage.ipc('monitor', MONITOR, '--enabled', 'false')
-    stage.ipc('monitor', MONITOR, '--enabled', 'true', '--pos', '-1280,0')
+    stage.ipc('monitor', MONITOR, '--enabled', 'true', '--position', '-1280,0')
     stage.do('rest')
     stage.see('a black corner after the monitor was off', -1277, 716, BLACK)
     stage.ipc('monitor', MONITOR, '--mirror', OTHER)

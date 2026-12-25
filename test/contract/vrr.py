@@ -14,8 +14,8 @@ from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 STAYS = ('a tiled window', 'it is tiled again', 'one of the other monitor hangs over')
-CONFIG = '''monitor("unknown:unknown:HEADLESS-1", {{pos = {{0, 0}}{fields}}})
-monitor("unknown:unknown:HEADLESS-2", {{pos = {{1280, 0}}{right}}})
+CONFIG = '''monitor("unknown:unknown:HEADLESS-1", {{position = {{0, 0}}{fields}}})
+monitor("unknown:unknown:HEADLESS-2", {{position = {{1280, 0}}{right}}})
 workspace("one", {{"HEADLESS-1"}}) workspace("other", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-2"}})
 '''
 
@@ -76,14 +76,14 @@ def fullscreen(monitors, client):
             ('another subspace', lambda: session.ipc('subspace', '-f', 'other'), False),
             ('back', lambda: session.ipc('subspace', '-f', 'one'), True),
             ('no zoom any more', lambda: session.ipc('monitor', LEFT, '--zoom', 'off'), True),
-            ('it hides', lambda: node('a', '-g', 'hidden=on'), False),
-            ('it shows', lambda: node('a', '-g', 'hidden=off'), True),
+            ('it hides', lambda: node('a', '-g', 'minimized=on'), False),
+            ('it shows', lambda: node('a', '-g', 'minimized=off'), True),
             ('it goes to the other monitor', lambda: node('a', '-w', 'two'), False),
             ('it comes back', lambda: node('a', '-w', 'one'), True),
             ('it is tiled again', lambda: node('a', '-t', 'tiled'), False),
             ('one of the other monitor hangs over', lambda: (
                 node('b', '-t', 'floating'), node('b', '-t', 'fullscreen'),
-                session.ipc('monitor', RIGHT, '--pos', '1000,0')), False)):
+                session.ipc('monitor', RIGHT, '--position', '1000,0')), False)):
         step()
         try:
             session.wait(lambda: monitors.now()['active'] == want, name)
@@ -92,7 +92,7 @@ def fullscreen(monitors, client):
                 assert not monitors.now()['active']
         except AssertionError:
             wrong.append(name)
-    session.ipc('monitor', RIGHT, '--pos', '1280,0')
+    session.ipc('monitor', RIGHT, '--position', '1280,0')
     node('b', '-t', 'tiled')
     assert not wrong, '\n' + '\n'.join(wrong)
 
@@ -310,7 +310,7 @@ def main():
         session.ipc('monitor', LEFT, '--vrr', 'on')
         while 'commit on ok' not in log.read_text():
             pass
-        assert [m['connector'] for m in session.state().monitors.values() if m['connected']] == [RIGHT]  # still a mirror
+        assert [m['connector'] for m in session.state().monitors.values() if m['in_use']] == [RIGHT]  # still a mirror
 
 
 main()

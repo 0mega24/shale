@@ -13,7 +13,7 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
 	if (top->xwayland_surface) {
 		wlr_xwayland_surface_set_minimized(top->xwayland_surface, minimized);
 	}
-	shale_tree_set_flag(top, NODE_FLAG_HIDDEN, minimized);
+	shale_tree_set_flag(top, SHALE_WINDOW_FLAG_MINIMIZED, minimized);
 	if (top->foreign_handle) {
 		wlr_foreign_toplevel_handle_v1_set_minimized(top->foreign_handle, minimized);
 	}
@@ -28,7 +28,7 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
  * end. */
 void shale_toplevel_demand(struct shale_toplevel *top, int change) {
 	top->demand += change;
-	shale_events_mark_window(top);
+	shale_events_changed_window(top);
 	shale_output_schedule_all_frames(top->server);
 }
 /* The largest size that a window of its own choice should take. */
@@ -82,7 +82,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	if (!shale_toplevel_subspace(top)) {
 		return;
 	}
-	shale_events_mark_window(top);
+	shale_events_changed_window(top);
 	if (shale_window_set_maximized(&top->server->model, top->id, maximized)) {
 		shale_placement_relayout(top->server);
 	}
@@ -107,7 +107,7 @@ void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized
 	struct shale_server *server = top->server;
 	bool pressed = shale_input_user_acted(server) && shale_toplevel_is_focused(server, top) &&
 		       server->user_actions != top->opened.actions;
-	if (maximized && !pressed && shale_toplevel_window(top)->mode != SHALE_WINDOW_FLOATING) {
+	if (maximized && !pressed && shale_toplevel_window(top)->state != SHALE_WINDOW_FLOATING) {
 		answer_maximized(top);
 	} else {
 		shale_toplevel_set_maximized(top, maximized);

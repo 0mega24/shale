@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""The layout scroll with layout.span: one row of columns goes over the monitors of its workspace.
+"""The layout columns with layout.span: one row of columns goes over the monitors of its workspace.
 
 scroll_span.py commands|pointer|swipe|change|overview|stream|edge|scale|private"""
 import sys
@@ -15,7 +15,7 @@ from wire import Wire  # noqa: E402
 
 CONFIG = scroll_layout.CONFIG + '''config{["layout.span"] = true}
 workspace("ends", {"HEADLESS-1"}, {"HEADLESS-2"})
-profile("crawl", {show = {duration_ms = 100000000, curve = "linear"}, hide = {duration_ms = 0}})
+animation("crawl", {show = {duration_ms = 100000000, curve = "linear"}, hide = {duration_ms = 0}})
 '''
 # Both monitors are 1280 wide, and the second one begins at 1280. A window in brackets is out of view.
 FOUR = 'open a; open b; open c; open d; row a 0 640, b 640 640, c 1280 640, d 1920 640'
@@ -38,14 +38,14 @@ COMMANDS = [
      'monitors SIGUSR2 2; ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
     ('another height breaks it, and the same height joins it again', f'{FIVE}; ipc monitor {RIGHT} --scale 1.25; focus e; row (a -1920 640), (b -1280 640), (c -640 640), d 0 640, e 640 640; '
      f'ipc monitor {RIGHT} --scale 1; focus e; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
-    ('another layout, and back', f'{FIVE}; ipc subspace -l tiled; ipc subspace -l scroll; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
+    ('another layout, and back', f'{FIVE}; ipc subspace -l tree; ipc subspace -l columns; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
     ('so does a column over the bezel, which ends at its monitor then', f'open a; open b; node b -r 0.7; node a -f; row a 0 640, b 640 896; is_ b visible True; '
      f'ipc monitor {RIGHT} --scale 1.25; row a 0 640, b 640 896; is_ b visible True; empty {RIGHT}; node b -f; row a -256 640, b 384 896; node a -f; '
      f'ipc monitor {RIGHT} --scale 1; row a 0 640, b 640 896'),
-    ('a fullscreen window goes along when the row breaks', f'{FOUR}; node d -t fullscreen; box d 1280 0 1280 720; ipc subspace -l tiled; focus d; box d 0 0 1280 720; '
-     f'ipc subspace -l scroll; node d -t tiled; row a 0 640, b 640 640, c 1280 640, d 1920 640'),
+    ('a fullscreen window goes along when the row breaks', f'{FOUR}; node d -t fullscreen; box d 1280 0 1280 720; ipc subspace -l tree; focus d; box d 0 0 1280 720; '
+     f'ipc subspace -l columns; node d -t tiled; row a 0 640, b 640 640, c 1280 640, d 1920 640'),
     ('a new gap and a dialog leave it where it is', 'open a; open b; open c; node a -r 0.7; node b -r 0.7; node c -r 0.7; node a -f; node b -f; row a 384 896, b 1280 896, c 2176 896; '
-     'ipc config window_gap 7; ipc config window_gap 0; row a 384 896, b 1280 896, c 2176 896; ipc rule -a d state=floating; open d; is_ d state floating; row a 384 896, b 1280 896, c 2176 896; '
+     'ipc config outer_gap 7; ipc config outer_gap 0; row a 384 896, b 1280 896, c 2176 896; ipc rule -a d state=floating; open d; is_ d kind floating; row a 384 896, b 1280 896, c 2176 896; '
      'close d; focus b; row a 384 896, b 1280 896, c 2176 896; ipc rule -r all'),
     ('a floating window whose monitor is away is seen in fullscreen', 'ipc subspace -f ends; ipc workspace -a ends; open a; open b; open c; node c -t floating; '
      'monitors SIGHUP 1; node c -t fullscreen; focus c; box c 0 0 1280 720; is_ c visible True; node c -t floating; monitors SIGUSR2 2; is_ c visible True'),
@@ -60,7 +60,7 @@ POINTER = [
      'row b 0 640, a 640 640, c 1280 640, d 1920 640'),
     ('the free end of the row is no place to drop on', 'open a; open b; open c; row a 0 640, b 640 640, c 1280 640; hand: modifiers 64; move 300 300; press; '
      'move 2300 300; release; hand: modifiers 0; row a 0 640, b 640 640, c 1280 640'),
-    ('move mode goes along the row', f'{FOUR}; node b --chord east; key 57; chord -; row a 0 640, c 640 640, b 1280 640, d 1920 640'),
+    ('a move with two keys goes along the row', f'{FOUR}; node b --pick-place east; key 57; chord -; row a 0 640, c 640 640, b 1280 640, d 1920 640'),
     ('the workspace of the pointer is that of its monitor', f'{OVER}; node b -f; open c; node a -f; row a 0 640, b 640 896, c 1536 640; move 2000 300; press; release; focus c; '
      'ipc subspace -f side; row_of pair a 0 640, b 640 896, (c 1536 640)'),
 ]
@@ -72,11 +72,11 @@ SWIPE = [
      'row_of pair (a 0 640), (b 640 640), c 1280 640, d 1920 640'),
     ('and back', f'{FOUR}; node a -f; ipc subspace -f two; begin; fingers 900 900; joint {LEFT} 1020; fake swipe end 1200; on pair; row a 0 640, b 640 640, c 1280 640, d 1920 640'),
 ]
-# animation.workspace: the picture takes 100000 s. `seen`: the columns on a monitor, from its left edge. s and t are on other workspaces.
+# animation.workspace_change: the picture takes 100000 s. `seen`: the columns on a monitor, from its left edge. s and t are on other workspaces.
 HALF, REST = 'fake clock 50000; still', 'fake clock 100001'
 ALL = f'seen {LEFT} 0-640 640-1280; seen {RIGHT} 0-640 640-1280'
 OTHERS = f'move 640 710; ipc subspace -f side; open s; ipc subspace -f two; open t; ipc subspace -f pair; {FIVE}'
-SLIDE, FADE = (f'ipc config animation.profile crawl; ipc config animation.workspace {effect}' for effect in ('slide', 'fade'))
+SLIDE, FADE = (f'ipc config animation.profile crawl; ipc config animation.workspace_change {effect}' for effect in ('slide', 'fade'))
 CHANGE = [
     ('the part on the right slides out and in', f'{OTHERS}; {SLIDE}; ipc subspace -f side; {HALF}; seen {LEFT} 0-640 640-1280; seen {RIGHT} 640-1280; '
      f'{REST}; seen {LEFT} 0-640 640-1280; seen {RIGHT} 0-640; is_ d visible False; ipc subspace -f pair; {HALF}; seen {LEFT} 0-640 640-1280; seen {RIGHT} 640-1280; {REST}; {ALL}'),
@@ -112,7 +112,7 @@ ROW_TOLD = [
     *TOLD,
     ('cnx', (f'ipc monitor -f {RIGHT}; open f; node f -t floating; node f -t fullscreen; node x -f; node n -f; node n -t fullscreen; close x; node n -f', 'n1:0F* c1:0 f2:1280F'),
      ('node n -t tiled', 'c1:0 n2:1280 f2:1280F*')),
-    ('qnc', ('ipc config scroll.width 1; node q -r 0.6; open x; node x -w side; node c -f; node n -f; node q -f; node x -f; node x -w pair; ipc workspace -a pair', 'q1:-3328- n1:-2560- c1:-1280- x1:0'),
+    ('qnc', ('ipc config columns.width 1; node q -r 0.6; open x; node x -w side; node c -f; node n -f; node q -f; node x -f; node x -w pair; ipc workspace -a pair', 'q1:-3328- n1:-2560- c1:-1280- x1:0'),
      ('node x -t floating', 'q1:-768- n1:0* x1:322 c2:1280')),
 ]
 
@@ -128,7 +128,7 @@ class Span(Row):
         name = workspace or state.subspaces[str(state.focus['subspace'])]['name']
         windows = sorted(self.windows().items(), key=lambda item: (item[1]['box']['x'], item[1]['box']['y']))
         return [(name_, *(w['box'][key] for key in keys), w['visible']) for name_, w in windows
-                if w['state'] == 'tiled' and state.subspaces[str(w['subspace']['id'])]['name'] == name]
+                if w['kind'] == 'tiled' and state.subspaces[str(w['subspace']['id'])]['name'] == name]
 
     def row_of(self, workspace, *want):
         self.row(*want, workspace=workspace)
@@ -164,7 +164,7 @@ class Span(Row):
             state = self.state()
             here = next(m for m in state.monitors.values() if m['connector'] == monitor)
             shown = next(s for s in state.subspaces.values() if s['monitor'] == here['id'] and s['shown'])
-            box = state.panels[str(shown['id'])]['box']
+            box = state.thumbnails[str(shown['id'])]['box']
             found = {}
             for id, card in state.cards.items():
                 if box['x'] <= card['box']['x'] < box['x'] + box['width']:
@@ -175,9 +175,9 @@ class Span(Row):
                    lambda: f'{places} on {monitor}, not {now()}')
 
     def reset(self):
-        self.do('ipc config animation.workspace none; ipc config animation.profile none')
+        self.do('ipc config animation.workspace_change none; ipc config animation.profile none')
         super().reset()
-        self.do('ipc subspace -f pair; ipc subspace -l scroll; ipc monitor -f HEADLESS-1; ipc subspace -f pair; forget')
+        self.do('ipc subspace -f pair; ipc subspace -l columns; ipc monitor -f HEADLESS-1; ipc subspace -f pair; forget')
 
 
 def stream(stage, focus='e'):
@@ -256,7 +256,7 @@ def edge(stage):
     """A column over the edge looks on both monitors as a floating window at the same place: each draws its own part of the
     border, the corners, the shadow and the blur."""
     wrong = []
-    stage.do('ipc config corner.radius 24; ipc config window_gap_inner 80; ipc config shadow.enabled true; ipc config shadow.blur_sigma 6; '
+    stage.do('ipc config corner.radius 24; ipc config inner_gap 80; ipc config shadow.enabled true; ipc config shadow.blur_sigma 6; '
              'ipc config blur.enabled true; ipc config blur.tiled_backdrop exact; ipc rule -a * opacity=0.8')
     for left, right in (('1280x720', '1'), ('1280x720', '1')), (('1280x720', '1'), ('1920x1080', '1.5')), (('1600x900', '1.25'), ('1280x720', '1')):
         for monitor, (mode, scale) in (LEFT, left), (RIGHT, right):
@@ -296,8 +296,8 @@ def private(stage):
     stage.do(f'ipc monitor -f {LEFT}')
     stage.start('left')('layer', 'left', 'background', '0')
     stage.do('ipc subspace -f pair; open a; open p; node p -r 0.7; node a -f; row a 0 640, p 640 896')
-    for rule, hidden in ('off', grey), ('block', black):
-        stage.do(f'ipc rule -r all; ipc rule -a p capture={rule}')
+    for rule, hidden in ('hide', grey), ('black', black):
+        stage.do(f'ipc rule -r all; ipc rule -a p private={rule}')
         for monitor, x in (LEFT, 900), (RIGHT, 40):
             area = x, 300, 60, 40
             stage.until(lambda: stage.look(monitor, *area) == hidden, lambda: f'{rule}: a picture of {monitor} shows {stage.look(monitor, *area)}, not {hidden}')

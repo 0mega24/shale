@@ -32,11 +32,11 @@ let
     {
       inherit (types) bool;
       bool_auto = types.either types.bool (types.enum [ "auto" ]);
-      bool_block = types.either types.bool (types.enum [ "block" ]);
       int = if s ? range then types.ints.between (builtins.floor low) (builtins.floor high) else count;
       double = if s ? range then types.numbers.between low high else types.number;
       cursor_size = types.ints.between 8 256;
-      choice = types.enum s.choices;
+      # "false" is the bool, as in Lua.
+      choice = types.enum (map (c: if c == "false" then false else c) s.choices);
       size = types.strMatching "[1-9][0-9]*%?x[1-9][0-9]*%?";
       position = types.strMatching "(-?[0-9]+|[0-9]+%),(-?[0-9]+|[0-9]+%)";
       inherit color;
@@ -81,8 +81,8 @@ let
         }
     ) options;
   settings = types.submodule { options = nested settingOptions; };
-  # What input() takes: shale refuses the tablet's screen for one device.
-  input = types.submodule { options = removeAttrs settingOptions.input [ "tablet_output" ]; };
+  # What input() takes: shale refuses the monitor of the tablets for one device.
+  input = types.submodule { options = removeAttrs settingOptions.input [ "tablet_monitor" ]; };
 
   fields = options: types.submodule { inherit options; };
 
@@ -105,7 +105,7 @@ let
     on = mkOption {
       type = types.str;
       example = "window";
-      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `card`, `panel`, `focus`, `stack`, `overview`, `move` or `session`, or `exit` for the end of shale.";
+      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `card`, `thumbnail`, `focus`, `stack`, `overview`, `pick_place` or `session`, or `exit` for the end of shale.";
     };
     lua = mkOption {
       type = types.lines;
@@ -145,9 +145,9 @@ let
   );
 
   monitor = fields {
-    name = optional types.str "Name of the output for the rest of the config.";
+    name = optional types.str "Name of the monitor for the rest of the config.";
     mode = optional types.str "`WIDTHxHEIGHT` or `WIDTHxHEIGHT@RATE`.";
-    pos = optional (types.addCheck (types.listOf place) (
+    position = optional (types.addCheck (types.listOf place) (
       l: lib.length l == 2
     )) "`[ x y ]` in the layout.";
     scale = optional (types.numbers.between 0.5 8) "Scale, also a fraction such as 1.5.";
@@ -166,8 +166,8 @@ let
       "off"
       "on"
       "fullscreen"
-    ]) "Variable refresh rate. `fullscreen` has it only while a fullscreen window is on the output.";
-    enabled = optional types.bool "Whether the output is on.";
+    ]) "Variable refresh rate. `fullscreen` has it only while a fullscreen window is on the monitor.";
+    enabled = optional types.bool "Whether the monitor is on.";
   };
 
   # At most four names, as in shale.
@@ -228,7 +228,7 @@ let
       ]
     )) "What moves.";
   };
-  profile = fields (
+  animations = fields (
     lib.genAttrs [ "open" "show" "hide" "close" "geometry" ] (
       kind: optional animation "The ${kind} animation."
     )
@@ -255,32 +255,32 @@ in
       type = settings;
       default = { };
       example = {
-        window_gap = 8;
+        outer_gap = 8;
         blur.enabled = true;
       };
       description = "`config()`: the settings of docs/settings.md. One that is left out keeps shale's default.";
     };
     scopes = set settings {
-      desk.window_gap = 12;
+      desk.outer_gap = 12;
     } "`config_for()`: settings for one monitor or workspace.";
     inputs = set input {
       "type:touchpad".disable_while_typing = true;
     } "`input()`: `settings.input` for one input device, by its name or `type:` and its type.";
-    mirrors = set types.str { HDMI-A-1 = "primary"; } "Output that shows the picture of another one.";
+    mirrors = set types.str { HDMI-A-1 = "primary"; } "Monitor that shows the picture of another one.";
     scratchpads = set types.str {
       notes = "ghostty -e nvim ~/notes.md";
     } "Command of each named scratchpad.";
     layerAnimations = set types.str {
       "lattice-*" = "none";
-    } "Animation profile for each layer namespace (glob).";
-    profiles = set profile { fast.open.duration_ms = 140; } "`profile()`: animation profiles.";
+    } "Animation for each layer namespace (glob).";
+    animations = set animations { fast.open.duration_ms = 140; } "`animation()`: animations by name.";
     monitors = set monitor {
       "DEL:U2720Q:ABC123" = {
         name = "desk";
         mode = "2560x1440@144";
         scale = 1.5;
       };
-    } "`monitor()`: outputs by identity (`MAKE:MODEL:SERIAL`).";
+    } "`monitor()`: monitors by identity (`MAKE:MODEL:SERIAL`).";
     workspaces =
       list workspace
         [
@@ -315,7 +315,7 @@ in
       }
     ] "`on()`: Lua functions that shale calls after a change.";
     commands = set types.lines {
-      gap = ''shale.run("config", "window_gap", args[1])'';
+      gap = ''shale.run("config", "outer_gap", args[1])'';
     } "`command()`: Lua functions for `shalec lua NAME`, with the words after the name in `args`.";
     layouts =
       set types.lines
@@ -328,7 +328,7 @@ in
             return boxes
           '';
         }
-        "`layout()`: Lua functions that give the tiled windows their boxes, for `layout.mode` and `shalec subspace -l`.";
+        "`layout()`: Lua functions that give the tiled windows their boxes, for `layout.default` and `shalec subspace -l`.";
     autostart = list types.str [
       "latticectl start"
     ] "`autostart()`: commands that run once, at the start or when a reload brings them.";

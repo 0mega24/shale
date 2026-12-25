@@ -20,7 +20,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   file with every setting too.
 - The configuration in Nix: `programs.shale` for NixOS and home-manager writes a checked `init.lua` from typed options.
 - BSP window tree from a tinywl base: split, rotate, flip, equalize, balance, circulate,
-  preselection with visual feedback, receptacles, void spaces, count split and monocle.
+  preselection with visual feedback, slots, spacers, count split and monocle.
 - Floating windows with pointer-modifier move and resize, live swap during tiled drag,
   and keyboard move chords with drag-and-drop semantics.
 - Per-monitor desktop rings: create, remove, focus, reorder, move and swap desktops across monitors.
@@ -28,7 +28,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   eight transforms, mirroring and region mirroring, underscan insets and a primary monitor.
 - Monitor identity profiles keyed by EDID, and hybrid workspace groups with monitor roles.
 - Named scratchpad windows outside the tree, with rule capture, promotion and demotion.
-- Locked windows: a command or a taskbar does not close them, a kill does.
+- Protected windows: a command or a taskbar does not close them, a kill does.
 - Window rules for floating, fullscreen, layer, flags, desktop, monitor, center, size, position, borders, effects,
   idle inhibition and activation.
 - `shalec` IPC client with bspwm-style commands, selectors, JSON queries, a state dump,
@@ -36,7 +36,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - LuaJIT configuration (`init.lua`) with native bindings, chords, chains and modal bindings,
   rules, profiles, autostart and idle policy. Reload with SIGUSR1; a reload starts the programs that are new in `autostart()`.
 - Effects of its own renderer: blur with a background cache, rounded corners, shadows, opacity and
-  inactive dim. Automatic blur behind layer surfaces.
+  dimming without the focus. Automatic blur behind layer surfaces.
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: each workspace as a small copy of its monitor, all windows in rows, or a window switcher, with live previews.
   Drag a window to another workspace, search, and use the bar above it.
@@ -45,30 +45,30 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   and a night light works.
 - `layout.span`, for one workspace or for all: a new window takes an empty monitor of the workspace, the focus goes over to its
   next monitor, and a balance or a layout is for all of them.
-- The layout `scroll` (`layout.mode`, `subspace -l scroll`): the windows of a subspace are columns in a row that is wider than the
-  monitor, a new window makes no other one smaller, and the row follows the focus. `node -r next` and `prev` step the width of a column.
-- With `layout.span` the layout `scroll` is one row over all monitors of a workspace, if they have the same top and height: the focus, a
-  move and three fingers go along the whole row, and each monitor shows its part. When a monitor goes or shows another workspace, the
+- The layout `columns` (`layout.default`, `subspace -l columns`): the windows of a subspace are columns side by side, wider than the
+  monitor, a new window makes no other one smaller, and the view follows the focus. `node -r next` and `prev` step the width of a column.
+- With `layout.span` the layout `columns` goes over all monitors of a workspace, if they have the same top and height: the focus, a
+  move and three fingers go along all columns, and each monitor shows its part. When a monitor goes or shows another workspace, the
   others keep what they show. In the event stream the `monitor` of a window can then be another one than that of its `subspace`.
-- The layout `canvas` (`layout.mode`, `subspace -l canvas`): the windows of a subspace lie on a plane without an end, and it shows a part
-  of it. A new window touches the focused one and moves no other. The view follows the focus, and three fingers (`gestures.follow`), a
+- The layout `canvas` (`layout.default`, `subspace -l canvas`): the windows of a subspace lie on a plane without an end, and it shows a part
+  of it. A new window touches the focused one and moves no other. The view follows the focus, and three fingers (`gestures.follow_fingers`), a
   drag to the edge or `subspace -v DX DY` move it in each direction. `canvas.width` and `canvas.height` are the size of a new window.
 - With `layout.span` the layout `canvas` is one plane over all monitors of a workspace, if they have the same top and height. It goes on
   at the next monitor, the view moves on all of them at once, and a window that you put on a monitor stays on it in the other layouts.
-- `subspace -s` for two monitors that show one row or one canvas is refused when it would move no window.
-- `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`
-  and `subspace -l NAME`. `columns`, `master_stack` and `centred_master` are in `contrib/plugins`.
+- `subspace -s` for two monitors that share their columns or one canvas is refused when it would move no window.
+- `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.default`
+  and `subspace -l NAME`. `even_columns`, `master_stack` and `centered_master` are in `contrib/plugins`.
 - `shalec node -t maximized` lets a window fill its monitor inside the gaps and below the bars, in each layout, and again brings it
   back to its place. `super+m` in the config that shale has by itself, and `state = "maximized"` in a rule. The maximize button of a
   program also works on its tile when the user pressed something in that window.
-- `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
-- `animation.workspace`: a key or a command slides or fades the old and the new workspace as one picture, on all monitors at once. A
+- `gestures.follow_fingers`: three fingers on a touchpad pull the next workspace in. Columns that go on at that side move first.
+- `animation.workspace_change`: a key or a command slides or fades the old and the new workspace as one picture, on all monitors at once. A
   second key goes on from what is seen. Off by default.
 - Zoom: a screen shows a part of itself up to 8 times larger, and the part follows the pointer, at once or smoothly.
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
-  their next colors (`border.fade_ms`), show that a window is marked, locked, sticky or floating (`sticky_border_color` and so
+  their next colors (`border.fade_ms`), show that a window is marked, protected, sticky or floating (`sticky_border_color` and so
   on), and turn slowly around the focused window (`border.turn_ms`). All of it is off until it is set.
-- `dim_inactive.fade_ms`: the dimming of a window without the focus comes and goes slowly. Off until it is set.
+- `dim_unfocused.fade_ms`: the dimming of a window without the focus comes and goes slowly. Off until it is set.
 - `tilt`: turns the picture of a monitor by up to 5 degrees, for a tube that stands crooked.
 - The plugin `restore` in `contrib/plugins`: after a login the programs of the last session start again, and their windows go to
   their old places.
@@ -90,6 +90,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Changed
 
+- **Breaking:** many settings, rule options, flags and fields of the JSON have a new name, one word for each thing. An old one gives an
+  error with the new one. [removed.md](docs/removed.md) has the table.
+- `shalec workspace -f NAME` goes to a workspace, and the number keys of the first config use it.
 - Rendering moved to wlroots 0.20 (pinned to 0.20.3, with one patch) and a renderer of its own for the effects. A border is
   equally wide on all sides at each scale, and a small change under a blur draws only what is around it.
 - A release build has its own wlroots in the binary.
@@ -114,7 +117,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `shale-hkd` and sxhkdrc support. The built-in Lua binding core replaces them.
 - The external rules command.
 - SceneFX and the legacy blur pipeline.
-- The letters of `node --chord`. A shell draws them, from `move` in the event stream: the window that moves, the step, and
+- The letters of `node --pick-place`. A shell draws them, from `pick_place` in the event stream: the window that moves, the step, and
   the box of each key that works. The preview of the place stays.
 
 ### Fixed
@@ -122,22 +125,22 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.
 - A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
   was not drawn.
-- A pseudo-tiled window of a row or a canvas is out of view when nothing of the window itself is in view, not only when its cell is not.
+- A pseudo-tiled window in columns or on a canvas is out of view when nothing of the window itself is in view, not only when its cell is not.
 - With `layout.span` a new window goes to the monitor of a canvas that shows no window, also when windows of its subspace are out of view
   or on the next monitor.
 - Two canvases that become one, as when a monitor comes back, move no window by a pixel.
 - A window that you put beside another one on a canvas touches it also when two canvases become one at that moment.
 - `subspace -v` is refused for a part of a canvas that no monitor shows.
 - With very many tiles in a small space each tile keeps a pixel. The last one could get none.
-- A recording shows what moves behind a private window (`capture = false`). A video or a browser that was all behind it stood still.
-- A picture of the monitor shows no window that is gone from below a private one (`capture = false`): hidden, closed or on another workspace.
+- A recording shows what moves behind a private window (`private = "hide"`). A video or a browser that was all behind it stood still.
+- A picture of the monitor shows no window that is gone from below a private one (`private = "hide"`): hidden, closed or on another workspace.
 - An urgent window that gets the focus only because its workspace shows keeps its mark until the first key, click or pointer move in it.
 - What a program calls opaque but has not drawn is black. Before, pixels of the frame before stayed there.
 - When shale itself gives the focus to a window of a row or a canvas over several monitors, as after `node -t floating`, all its windows
   and the focused monitor go along. Before, the windows stayed where they were and the event stream had other monitors for them.
 - A window of such a row or canvas that leaves fullscreen comes back on its monitor, with the focus. Before, it could come back on the
   next monitor, below a fullscreen window there.
-- A row over several monitors stands where it was after `window_gap` changed and changed back. It went 1 px to the left when the focused
+- A row over several monitors stands where it was after `outer_gap` changed and changed back. It went 1 px to the left when the focused
   column ended where two monitors meet.
 - `node -r` with the width that a window of a canvas has already is no error.
 - A window that is hidden while it changes its size does not keep its program waiting.
@@ -196,7 +199,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - IPC: event emission from the real tree sites, bspwm flag letters and `!` negation,
   a 1 MiB frame cap and UTF-8 validation.
 - Child processes are reaped on every quit path.
-- Lua: a reload builds each `profile()` from the built-in, so a field that `init.lua` no longer
+- Lua: a reload builds each `animation()` from the built-in, so a field that `init.lua` no longer
   sets returns to its built-in value.
 - At a scale that does not divide the monitor, its last row and column keep nothing of a window that was there.
 - A zoomed monitor draws only when something changes, also while a program records it.
@@ -209,7 +212,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   or hangs over its edge below a fullscreen window.
 - A monitor that cannot light up, for example after a reset of the GPU while it was dark, does so with the new renderer or with a later input.
 - A picture shows no line of a private window under a half-transparent border at a scale that is not whole.
-- A recording shows a new `blur.*` setting also behind a window with `capture = false`. It kept the old blur until something moved there.
+- A recording shows a new `blur.*` setting also behind a window with `private = "hide"`. It kept the old blur until something moved there.
 - Under a lock no frame draws a window: at a scale that is not whole, the last row and column could show one for a moment.
 - The idle dim and the dark of the Overview reach over the last row and column of a scaled monitor.
 - At a scale that does not divide the monitor, its windows keep their blur when the monitor beside it has one too.
@@ -232,7 +235,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   With `blur_xray` it is black also after an animation: the blurred wallpaper could lie over the black.
 - A mirror is a monitor again when its source is disabled, or is unplugged while both are dark. It stayed black, and no monitor
   was left. A new mode, scale or place of a mirror, also from a display tool, no longer makes it half a monitor.
-- `--pos`, `pos` of `monitor()` and a display tool take a place of at most 1000000 px, and `offset_dx`, `offset_dy`, `move_step` and
+- `--position`, `position` of `monitor()` and a display tool take a place of at most 1000000 px, and `offset_dx`, `offset_dy`, `move_step` and
   `layout.min_window_*` have limits too. A monitor at a place that is too far away was gone.
 - A second shale starts also when the first one hangs, and the start and a restart of Xwayland wait at most 5 s for the
   session bus.
@@ -255,4 +258,4 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Privileged globals are hidden from sandboxed clients through security-context.
 - Activation tokens need recent input; capture is revoked while locked.
 - At a scale that is not whole, no pixel of what was there before stays at the edge of a window. After a switch it could
-  show the color of the last window, in a recording also that of a window with `capture = false`.
+  show the color of the last window, in a recording also that of a window with `private = "hide"`.

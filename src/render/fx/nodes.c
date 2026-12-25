@@ -138,7 +138,7 @@ void fx_rect_set_paint(struct wlr_scene_rect *rect, const struct fx_paint *paint
 	}
 }
 
-void wlr_scene_rect_set_corner_radii(struct wlr_scene_rect *rect, struct fx_corner_radii corners) {
+void fx_rect_set_corner_radii(struct wlr_scene_rect *rect, struct fx_corner_radii corners) {
 	struct fx_rect *fx = rect_take(rect);
 	if (!fx_corner_radii_eq(fx->corners, corners)) {
 		fx->corners = corners;
@@ -146,11 +146,11 @@ void wlr_scene_rect_set_corner_radii(struct wlr_scene_rect *rect, struct fx_corn
 	}
 }
 
-void wlr_scene_rect_set_corner_radius(struct wlr_scene_rect *rect, int radius) {
-	wlr_scene_rect_set_corner_radii(rect, corner_radii_all(radius));
+void fx_rect_set_corner_radius(struct wlr_scene_rect *rect, int radius) {
+	fx_rect_set_corner_radii(rect, corner_radii_all(radius));
 }
 
-void wlr_scene_rect_set_clipped_region(struct wlr_scene_rect *rect, struct clipped_region hole) {
+void fx_rect_set_clipped_region(struct wlr_scene_rect *rect, struct clipped_region hole) {
 	struct fx_rect *fx = rect_take(rect);
 	if (!wlr_box_equal(&fx->hole.area, &hole.area) ||
 	    !fx_corner_radii_eq(fx->hole.corners, hole.corners)) {
@@ -162,24 +162,23 @@ void wlr_scene_rect_set_clipped_region(struct wlr_scene_rect *rect, struct clipp
 void fx_rect_ignore_input(struct wlr_scene_rect *rect) { rect_take(rect)->ignores_input = true; }
 
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): each caller names them. */
-struct wlr_scene_shadow *wlr_scene_shadow_create(struct wlr_scene_tree *parent, int width,
-						 int height, int radius, float sigma,
-						 const float color[static 4]) {
+struct fx_shadow *fx_shadow_create(struct wlr_scene_tree *parent, int width, int height, int radius,
+				   float sigma, const float color[static 4]) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	struct wlr_scene_shadow *shadow =
+	struct fx_shadow *shadow =
 	    create(parent, (struct wlr_box){.width = width, .height = height}, FX_SHADOW, color);
 	if (shadow != NULL) {
-		wlr_scene_shadow_set_corner_radius(shadow, radius);
-		wlr_scene_shadow_set_blur_sigma(shadow, sigma);
+		fx_shadow_set_corner_radius(shadow, radius);
+		fx_shadow_set_blur_sigma(shadow, sigma);
 	}
 	return shadow;
 }
 
-void wlr_scene_shadow_set_corner_radius(struct wlr_scene_shadow *shadow, int radius) {
-	wlr_scene_rect_set_corner_radius(shadow, radius);
+void fx_shadow_set_corner_radius(struct fx_shadow *shadow, int radius) {
+	fx_rect_set_corner_radius(shadow, radius);
 }
 
-void wlr_scene_shadow_set_blur_sigma(struct wlr_scene_shadow *shadow, float sigma) {
+void fx_shadow_set_blur_sigma(struct fx_shadow *shadow, float sigma) {
 	struct fx_rect *fx = rect_take(shadow);
 	if (fx->sigma != sigma) {
 		fx->sigma = sigma;
@@ -187,33 +186,32 @@ void wlr_scene_shadow_set_blur_sigma(struct wlr_scene_shadow *shadow, float sigm
 	}
 }
 
-void wlr_scene_shadow_set_color(struct wlr_scene_shadow *shadow, const float color[static 4]) {
+void fx_shadow_set_color(struct fx_shadow *shadow, const float color[static 4]) {
 	fx_rect_set_color(shadow, color);
 }
 
-void wlr_scene_shadow_set_clipped_region(struct wlr_scene_shadow *shadow,
-					 struct clipped_region hole) {
-	wlr_scene_rect_set_clipped_region(shadow, hole);
+void fx_shadow_set_clipped_region(struct fx_shadow *shadow, struct clipped_region hole) {
+	fx_rect_set_clipped_region(shadow, hole);
 }
 
-struct wlr_scene_blur *wlr_scene_blur_create(struct wlr_scene_tree *parent, int width, int height) {
+struct fx_blur *fx_blur_create(struct wlr_scene_tree *parent, int width, int height) {
 	return create(parent, (struct wlr_box){.width = width, .height = height}, FX_BLUR,
 		      (float[4]){0, 0, 0, 1});
 }
 
-void wlr_scene_blur_set_size(struct wlr_scene_blur *blur, int width, int height) {
+void fx_blur_set_size(struct fx_blur *blur, int width, int height) {
 	wlr_scene_rect_set_size(blur, width, height);
 }
 
-void wlr_scene_blur_set_corner_radius(struct wlr_scene_blur *blur, int radius) {
-	wlr_scene_rect_set_corner_radius(blur, radius);
+void fx_blur_set_corner_radius(struct fx_blur *blur, int radius) {
+	fx_rect_set_corner_radius(blur, radius);
 }
 
-void wlr_scene_blur_set_corner_radii(struct wlr_scene_blur *blur, struct fx_corner_radii corners) {
-	wlr_scene_rect_set_corner_radii(blur, corners);
+void fx_blur_set_corner_radii(struct fx_blur *blur, struct fx_corner_radii corners) {
+	fx_rect_set_corner_radii(blur, corners);
 }
 
-void wlr_scene_blur_set_strength(struct wlr_scene_blur *blur, float strength) {
+void fx_blur_set_strength(struct fx_blur *blur, float strength) {
 	struct fx_rect *fx = rect_take(blur);
 	if (fx->strength != strength) {
 		fx->strength = strength;
@@ -221,7 +219,7 @@ void wlr_scene_blur_set_strength(struct wlr_scene_blur *blur, float strength) {
 	}
 }
 
-void wlr_scene_blur_set_alpha(struct wlr_scene_blur *blur, float alpha) {
+void fx_blur_set_alpha(struct fx_blur *blur, float alpha) {
 	struct fx_rect *fx = rect_take(blur);
 	if (fx->alpha != alpha) {
 		fx->alpha = alpha;
@@ -229,7 +227,7 @@ void wlr_scene_blur_set_alpha(struct wlr_scene_blur *blur, float alpha) {
 	}
 }
 
-void wlr_scene_blur_set_should_only_blur_bottom_layer(struct wlr_scene_blur *blur, bool only) {
+void fx_blur_set_should_only_blur_bottom_layer(struct fx_blur *blur, bool only) {
 	struct fx_rect *fx = rect_take(blur);
 	if (fx->background_only != only) {
 		fx->background_only = only;
@@ -248,8 +246,7 @@ static const struct wlr_addon_interface mask_impl = {
     .destroy = mask_destroyed,
 };
 
-void wlr_scene_blur_set_transparency_mask_source(struct wlr_scene_blur *blur,
-						 struct wlr_scene_buffer *mask) {
+void fx_blur_set_transparency_mask_source(struct fx_blur *blur, struct wlr_scene_buffer *mask) {
 	struct fx_rect *fx = rect_take(blur);
 	if (fx->mask == mask) {
 		return;
@@ -262,22 +259,21 @@ void wlr_scene_blur_set_transparency_mask_source(struct wlr_scene_blur *blur,
 	fx_rect_hand_over(fx);
 }
 
-struct wlr_scene_optimized_blur *wlr_scene_optimized_blur_create(struct wlr_scene_tree *parent,
-								 int width, int height) {
+struct fx_optimized_blur *fx_optimized_blur_create(struct wlr_scene_tree *parent, int width,
+						   int height) {
 	return create(parent, (struct wlr_box){.width = width, .height = height}, FX_BACKGROUND,
 		      (float[4]){0, 0, 0, 1});
 }
 
-void wlr_scene_optimized_blur_set_size(struct wlr_scene_optimized_blur *blur, int width,
-				       int height) {
+void fx_optimized_blur_set_size(struct fx_optimized_blur *blur, int width, int height) {
 	if (blur->width != width || blur->height != height) {
 		wlr_scene_rect_set_size(blur, width, height);
-		wlr_scene_optimized_blur_mark_dirty(blur);
+		fx_optimized_blur_mark_dirty(blur);
 	}
 }
 
 /* Only a mark for the counters: frame.c finds by itself what changed. */
-void wlr_scene_optimized_blur_mark_dirty(struct wlr_scene_optimized_blur *blur) {
+void fx_optimized_blur_mark_dirty(struct fx_optimized_blur *blur) {
 	if (blur != NULL && blur->node.enabled) {
 		rect_take(blur)->dirty = true;
 	}
@@ -416,8 +412,7 @@ static struct fx_buffer *buffer_get(struct wlr_scene_buffer *buffer) {
 	return addon != NULL ? wl_container_of(addon, fx, addon) : NULL;
 }
 
-void wlr_scene_buffer_set_corner_radii(struct wlr_scene_buffer *buffer,
-				       struct fx_corner_radii corners) {
+void fx_buffer_set_corner_radii(struct wlr_scene_buffer *buffer, struct fx_corner_radii corners) {
 	struct fx_buffer *fx = buffer_get(buffer);
 	if (fx == NULL) {
 		fx = shale_xcalloc(1, sizeof(*fx));

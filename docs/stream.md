@@ -4,7 +4,7 @@ One socket gives the full state of shale, then each change. The words are those 
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
 It has the monitors, workspaces, subspaces and windows, the focus, the stack, the session, the open Overview
-and a [move with the keys](ipc.md#node--windows-and-the-cells-of-the-tree).
+and a [move with two keys](ipc.md#node--windows-and-the-cells-of-the-tree).
 
 ## Socket
 
@@ -22,41 +22,41 @@ at 2048 bytes. This is a whole exchange on one monitor, and `test/contract/strea
 Long lines are wrapped here.
 
 ```
-shale:  {"type":"hello","protocol":2,"version":"0.1.0"}
+shale:  {"type":"hello","protocol":3,"version":"0.1.0"}
 client: {"type":"watch"}
 shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"mirror_of":null,"on":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","stack":[],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "workspaces":{"65536":{"id":65536,"name":"1","order":0},"65537":{"id":65537,"name":"2","order":1}},
-         "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":65536,"order":0,"layout":"tiled","shown":true},
-         "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"cards":{},"panels":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
-         "stack":{"windows":[]},"overview":null,"move":null,
-         "session":{"locked":false,"xwayland_hangs":0,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
+         "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":65536,"order":0,"layout":"tree","shown":true},
+         "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tree","shown":false}},
+         "windows":{},"cards":{},"thumbnails":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
+         "stack":{"windows":[]},"overview":null,"pick_place":null,
+         "session":{"locked":false,"xwayland_hangs":0,"idle":null,"chain":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","stack":[65536],"connected":true,"mirror_of":null,"on":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","stack":[65536],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false,"pid":4242}},
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"pid":4242}},
          "focus":{"window":65536,"monitor":65536,"subspace":65546},"stack":{"windows":[65536]}}
 client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"mode":"tiled",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false,"pid":4242}}}
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"pid":4242}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
 # the editor closes
 shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
-         "connector":"HEADLESS-1","name":"main","stack":[],"connected":true,"mirror_of":null,"on":true,"primary":true,
+         "connector":"HEADLESS-1","name":"main","stack":[],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
@@ -64,8 +64,8 @@ shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
-  that is gone. So a client only sets and deletes keys. The focus, the stack, the session, the Overview and the
-  move are one object each, and a patch replaces it.
+  that is gone. So a client only sets and deletes keys. The focus, the stack, the session, the Overview and
+  `pick_place` are one object each, and a patch replaces it.
 - A field that names another object has its id, or `null` for none.
 - A window has its id from the moment that it opens until it closes, also in the scratchpad, and the commands of
   `shalec` take the same one. A window that hides itself and comes back is a new one. Ids are in no order, and shale
@@ -97,13 +97,13 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 
 | Monitor | |
 |---|---|
-| `identity` | make, model and serial, which shale remembers the monitor by |
-| `connector`, `name` | the port, and the name for commands |
-| `connected` | `false` for a monitor that is unplugged, disabled or a mirror while a subspace waits for it. It keeps the values of the last time. Without such a subspace the monitor leaves the stream |
-| `mirror_of` | the monitor whose picture this one shows, or `null`. A mirror is in the stream only while a subspace waits for it, and is not `connected` |
-| `on` | `false` while it is dark, by `idle()` or an output-power client. It is then still `connected`, with its subspaces and windows. Also `false` for one that is not `connected`. It changes at the end of the fade to black, and at the start of the one back |
-| `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, panels and the menus of X11 are not in it |
-| `primary` | the first connected one of the list in `monitor.primary`, or else the top-left one. A monitor that sleeps stays the primary |
+| `identity` | make, model and serial. Shale knows the monitor again by it |
+| `connector`, `name` | where the cable is, such as `DP-1`, and the name for commands |
+| `in_use` | `false` for a monitor that is unplugged, disabled or a mirror while a subspace waits for it. It keeps the values of the last time. Without such a subspace the monitor leaves the stream |
+| `mirror_of` | the monitor whose picture this one shows, or `null`. A mirror is in the stream only while a subspace waits for it, and is not `in_use` |
+| `awake` | `false` while it is asleep, by `idle()` or a program such as wlopm. It is then still `in_use`, with its subspaces and windows. Also `false` for one that is not `in_use`. It changes at the end of the fade to black, and at the start of the one back |
+| `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, bars and the menus of X11 are not in it |
+| `primary` | the first one in use of the list in `monitor.primary`, or else the top-left one. A monitor that sleeps stays the primary |
 | `box`, `area` | the whole monitor, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 | `vrr` | the variable refresh rate: `supported`, the `setting` (`off`, `on`, `fullscreen`) and whether it is `active` now |
@@ -120,27 +120,27 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `workspace` | the one that it is a part of. Each workspace has at least one, also when no monitor of its lists is there. One with only `each("external")` comes with the first external monitor |
 | `monitor` | `null` while it is parked |
 | `order` | its place on its monitor, from 0 |
-| `layout` | `tiled`, `monocle`, `scroll`, `canvas`, or the name of a [`layout()`](lua.md#layouts). While that one has no answer, the windows are tiled and the name stays |
-| `shown` | its monitor shows it now. A connected monitor shows one, or more of one workspace side by side, or none when it is blank |
+| `layout` | `tree`, `monocle`, `columns`, `canvas`, or the name of a [`layout()`](lua.md#layouts). While that one has no answer, the windows lie as in `tree` and the name stays |
+| `shown` | its monitor shows it now. A monitor in use shows one, or more of one workspace side by side, or none when it is blank |
 
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
-| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while no monitor is there for it. In [one row over several monitors](#one-row-over-several-monitors) the monitor can be another one than that of the subspace |
+| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while no monitor is there for it. With [columns over several monitors](#columns-over-several-monitors) the monitor can be another one than that of the subspace |
 | `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |
-| `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen or maximized window has the mode that it returns to |
+| `state` | `tiled`, `pseudo_tiled`, `floating` or `scratchpad`. A fullscreen or maximized window has the state that it returns to |
 | `fullscreen`, `maximized` | Both can be `true`: then the window is maximized again after fullscreen |
-| `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. A tile on a monitor that a maximized one fills is not visible. In the layouts `scroll` and `canvas` a window that is out of view is not visible, and its box is then beside the subspace |
+| `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. A tile on a monitor that a maximized one fills is not visible. In the layouts `columns` and `canvas` a window that is out of view is not visible, and its box is then beside the subspace |
 | `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |
-| `layer` | `below`, `normal` or `above` |
-| `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
-| `private` | `true` while no picture of the monitor shows the window, by the rule option `capture`: `false` and `"block"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
+| `level` | `below`, `normal` or `above` |
+| `flags` | a list with any of `minimized`, `sticky`, `protected`, `marked`, `urgent`, `borderless` |
+| `private` | `true` while no picture of the monitor shows the window, by the rule option `private`: `"hide"` and `"black"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
 | `pid` | the process that opened the window: the one at the other end of the Wayland connection, or for an X11 window the one that the X server names. `0` when it is not known. For a program behind a proxy, as some sandboxes have one, it is that of the proxy |
 
 | Focus | |
 |---|---|
-| `window` | the one with the keyboard. `null` when there is none, or when a panel, a menu of X11 or the lock has it |
+| `window` | the one with the keyboard. `null` when there is none, or when a bar, a menu of X11 or the lock has it |
 | `monitor`, `subspace` | the focused monitor, also without a window, and the subspace that it shows |
 
 | Stack | |
@@ -152,28 +152,28 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `locked` | `true` from the moment that the lock covers each monitor, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a monitor changed, it is `false` until each monitor is covered again. Wait for it before a sleep |
 | `xwayland_hangs` | how many times shale ended an Xwayland that hung, with all X11 programs. Say so when it goes up |
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
-| `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
+| `chain` | a [chain or a table](ipc.md#wm--shale-itself) that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
 
 | Card | A window in the open [Overview](ipc.md#overview--all-windows-at-a-glance). Its `id` is that of the window |
 |---|---|
-| `box` | the place of the picture of the window, without its border and the mark of the selection. An animation does not change it: this is where the card rests |
-| `found` | `false` when a search runs and does not find it: it is dark then. In the rows and the switch row such a window has no card |
+| `box` | the place of the picture of the window, without its border and the line of the selection. An animation does not change it: this is where the card rests |
+| `found` | `false` when a search runs and does not find it: it is dimmed then. In the styles `windows` and `switcher` such a window has no card |
 
-| Panel | A workspace in the open Overview, with `overview.arrangement` `workspaces`. Its `id` is that of the subspace |
+| Thumbnail | A workspace in the open Overview, with `overview.style` `workspaces`. Its `id` is that of the subspace |
 |---|---|
 | `box` | the small copy of the monitor. A part of it can be past the edge of the monitor, or over the place of the next one, where shale does not draw it |
-| `label` | the room for its name: above the panel, or on its left when the line goes from top to bottom |
+| `label` | the room for its name: above the thumbnail, or on its left when the line goes from top to bottom |
 
 | Overview | `null` from the moment that it starts to close, and the cards are gone then |
 |---|---|
-| `mode` | `workspaces`, `rows` or `switch` |
+| `style` | `workspaces`, `windows` or `switcher` |
 | `filter` | which windows it takes: `all-workspaces`, `current-workspace` or `current-app` |
 | `search` | the text that was typed or came with `overview search`, `""` for none |
 | `selected` | the window that Enter takes. `null` when there is no window, or the search finds none |
-| `move` | the ms that a card takes from its old `box` to a new one, from the patch on; 0: it is there at once. Its curve is `3t² - 2t³`, and after the open the one of the [`overview.animation`](settings.md#effects-and-animations) profile, which is the same unless you change it |
+| `card_move_ms` | the time in ms that a card takes from its old `box` to a new one, from the patch on; 0: it is there at once. Its curve is `3t² - 2t³`, and after the open the one of [`overview.animation`](settings.md#effects-and-animations), which is the same unless you change it |
 
-| Move | A window that [`node --chord`](ipc.md#node--windows-and-the-cells-of-the-tree) moves with the keys. `null` while there is none |
+| Pick place | A window that [`node --pick-place`](ipc.md#node--windows-and-the-cells-of-the-tree) moves with the keys. `null` while there is none |
 |---|---|
 | `window` | the window that moves |
 | `step` | `target`: the next key takes the window or the empty monitor to drop it on. `edge`: the next key takes a part of that, and the move is done |
@@ -183,10 +183,10 @@ Shale draws no letters: a shell puts them in the boxes. Shale draws the preview,
 `space`. These keys work too and are not in `next`: the arrows as `h` to `l`, `Enter` as `space`, `BackSpace` for the step
 `target` again, `Escape` for the end.
 
-### One row over several monitors
+### Columns over several monitors
 
-With `layout.span` and the layout `scroll` one row of columns goes over the monitors of a workspace
-([windows.md](windows.md#one-row-over-several-monitors)), and with `canvas` one plane
+With `layout.span` and the layout `columns` the columns go over all monitors of a workspace
+([windows.md](windows.md#columns-over-several-monitors)), and with `canvas` one plane
 ([windows.md](windows.md#one-canvas-over-several-monitors)). For a client three things are different then:
 
 - Each monitor that shows the workspace has a subspace of its own with `shown: true`, as ever. A window keeps the subspace of its tree,
@@ -194,10 +194,10 @@ With `layout.span` and the layout `scroll` one row of columns goes over the moni
   `monitor` and `visible`, never from the monitor of its subspace. The `subspace` of the focus is that of the focused monitor, and need
   not be the one of the focused window.
 - The `monitor` of a window is the one with most of its column, or on a canvas of the window, and the left one at exactly half and half.
-  What is out of view has the nearest monitor that shows the row or the plane. A floating window has the monitor of its subspace, and a fullscreen one the monitor that it
+  What is out of view has the nearest monitor that shows the columns or the canvas. A floating window has the monitor of its subspace, and a fullscreen one the monitor that it
   covers. All this is the place at rest: a swipe changes no `box` and no `monitor` until the fingers let go, and then one patch has all
   windows that moved.
-- In the Overview each monitor shows its own part of it. A window has one card, on the panel of its `monitor`.
+- In the Overview each monitor shows its own part of it. A window has one card, on the thumbnail of its `monitor`.
 
 ## Rules for a client
 

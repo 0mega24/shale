@@ -246,7 +246,7 @@ bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchai
 	return *chain != NULL;
 }
 
-static uint64_t refresh_ns(const struct shale_output *output) {
+static uint64_t frame_ns(const struct shale_output *output) {
 	int32_t mhz = output->wlr_output->refresh;
 	return 1000000000000ull / (uint64_t)(mhz > 0 ? mhz : 60000);
 }
@@ -259,7 +259,7 @@ static void count_refused(struct shale_output *output) {
 	}
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
-	uint64_t flip = timespec_to_ns(&output->last_flip), step = refresh_ns(output);
+	uint64_t flip = timespec_to_ns(&output->last_flip), step = frame_ns(output);
 	output->refused_due_ns = flip + ((timespec_to_ns(&now) - flip) / step + 1) * step;
 }
 
@@ -281,7 +281,7 @@ void shale_output_retry_frame(struct shale_output *output) {
 	uint32_t n = ++output->commit_failures;
 	count_refused(output);
 	if (n > 1 && (n & (n - 1)) == 0) {
-		shale_log_error("output %s: commit failed %u times, retrying (render_locks=%d)",
+		shale_log_error("monitor %s: commit failed %u times, retrying (render_locks=%d)",
 				output->wlr_output->name, n,
 				output->wlr_output->attach_render_locks);
 	}
@@ -305,7 +305,7 @@ void shale_output_commit_succeeded(struct shale_output *output) {
 	if (output->commit_failures == 0) {
 		return;
 	}
-	shale_log_info("output %s: commits recovered after %u failure%s", output->wlr_output->name,
+	shale_log_info("monitor %s: commits recovered after %u failure%s", output->wlr_output->name,
 		       output->commit_failures, output->commit_failures == 1 ? "" : "s");
 	output->commit_failures = 0;
 	output->retry_waits = false;
@@ -335,7 +335,7 @@ static void handle_present(struct wl_listener *listener, void *data) {
 		output->last_flip = event->when;
 		if (output->refused_due_ns != 0 &&
 		    timespec_to_ns(&output->last_flip) >
-			output->refused_due_ns + refresh_ns(output) / 2) {
+			output->refused_due_ns + frame_ns(output) / 2) {
 			output->refreshes_missed++;
 		}
 		output->refused_due_ns = 0;
@@ -355,7 +355,7 @@ void shale_output_log_busy(void) {
 	uint64_t now_us = (uint64_t)now.tv_sec * 1000000 + (uint64_t)now.tv_nsec / 1000;
 	uint32_t fields = tried.fields;
 	shale_log_info(
-	    "output %s: the kernel is busy and refuses a commit:%s%s%s%s%s%s, state 0x%x, "
+	    "monitor %s: the kernel is busy and refuses a commit:%s%s%s%s%s%s, state 0x%x, "
 	    "pointer plane %s, last flip %.3f ms ago",
 	    output->wlr_output->name, fields & WLR_OUTPUT_STATE_BUFFER ? " buffer" : "",
 	    fields & WLR_OUTPUT_STATE_MODE ? " mode" : "",

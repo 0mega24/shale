@@ -86,7 +86,7 @@ static void focus_changed(struct wl_listener *listener, void *data) {
 	if (next) {
 		shale_toplevel_set_activated(next, true);
 	}
-	shale_text_input_refresh(s);
+	shale_text_input_update(s);
 }
 static void activity(struct transient_seat *seat) {
 	struct shale_server *s = seat->owner->server;
@@ -330,7 +330,7 @@ bool shale_transient_seats_add_device(struct shale_server *s, struct wlr_seat *t
 	}
 	return false;
 }
-void shale_transient_seats_reconfigure(struct shale_server *s) {
+void shale_transient_seats_apply_repeat(struct shale_server *s) {
 	if (!s->transient_seats) {
 		return;
 	}
@@ -424,7 +424,7 @@ static void seat_destroyed(struct wl_listener *listener, void *data) {
 	wl_list_remove(&seat->link);
 	wlr_cursor_destroy(seat->cursor);
 	free(seat);
-	shale_text_input_refresh(s);
+	shale_text_input_update(s);
 }
 static void create(struct wl_listener *listener, void *data) {
 	struct shale_transient_seats *owner = wl_container_of(listener, owner, create);

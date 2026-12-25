@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import FAKES, Stage  # noqa: E402
 
 CONFIG = 'for n in ("abc"):gmatch(".") do workspace(n, {"HEADLESS-1"}) end workspace("d", {"HEADLESS-2", "any"})'
-PANELS, SWITCH = 'ipc overview open --mode workspaces', 'ipc overview open --mode switch'
+PANELS, SWITCH = 'ipc overview open --style workspaces', 'ipc overview open --style switcher'
 TAB, ENTER, ESCAPE = 'key 15', 'key 28', 'key 1'
 # The steps (Stage.do), the focused window, and what each monitor shows: the focused one has the star.
 ROWS = [

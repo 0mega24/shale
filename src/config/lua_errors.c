@@ -48,7 +48,7 @@ void shale_lua_report_error(struct shale_lua_pending *pending, const char *messa
 	errors->count++;
 	if (pending->loaded) {
 		pending->server->config_call_errors++;
-		shale_events_mark(pending->server, SHALE_EVENTS_SESSION);
+		shale_events_changed(pending->server, SHALE_EVENTS_SESSION);
 	}
 }
 

@@ -20,19 +20,19 @@ enum shale_tiled_drop_zone {
 };
 #define SHALE_DROP_ZONES 5
 
-enum shale_layer {
-	LAYER_BELOW,
-	LAYER_NORMAL,
-	LAYER_ABOVE,
+enum shale_level {
+	SHALE_LEVEL_BELOW,
+	SHALE_LEVEL_NORMAL,
+	SHALE_LEVEL_ABOVE,
 };
 
-enum shale_node_flag {
-	NODE_FLAG_HIDDEN = 1 << 0,
-	NODE_FLAG_STICKY = 1 << 1,
-	NODE_FLAG_LOCKED = 1 << 2,
-	NODE_FLAG_MARKED = 1 << 3,
-	NODE_FLAG_URGENT = 1 << 4,
-	NODE_FLAG_BORDERLESS = 1 << 5,
+enum shale_window_flag {
+	SHALE_WINDOW_FLAG_MINIMIZED = 1 << 0,
+	SHALE_WINDOW_FLAG_STICKY = 1 << 1,
+	SHALE_WINDOW_FLAG_PROTECTED = 1 << 2,
+	SHALE_WINDOW_FLAG_MARKED = 1 << 3,
+	SHALE_WINDOW_FLAG_URGENT = 1 << 4,
+	SHALE_WINDOW_FLAG_BORDERLESS = 1 << 5,
 };
 
 /* The coloured frame on a place that takes the next window: an empty cell that waits for it, or a
@@ -49,7 +49,7 @@ struct shale_feedback {
 struct shale_subspace_line {
 	char workspace[SHALE_NAME_SIZE];
 
-	/* Names, ports or identities, best first, or "any". The rest is empty. */
+	/* Names, connectors or identities, best first, or "any". The rest is empty. */
 	char monitors[SHALE_PREFERENCES_MAX][SHALE_MONITOR_IDENTITY_SIZE];
 
 	bool each_external; /* one for each external monitor that no line names */
@@ -89,9 +89,9 @@ struct shale_x11_hold {
 /* What the rules set for a window. A value counts only with its _set. */
 struct shale_rule_effects {
 	double opacity;
-	double dim_inactive;
+	double dim_unfocused;
 	int corner_radius;
-	bool opacity_set, dim_inactive_set, corner_radius_set;
+	bool opacity_set, dim_unfocused_set, corner_radius_set;
 	bool blur;
 	bool blur_xray, blur_xray_set;
 	bool blur_ignore_transparent, blur_ignore_transparent_set;
@@ -101,9 +101,9 @@ struct shale_rule_effects {
 
 /* What a picture of the monitor shows in place of a window: the rule option capture. */
 enum shale_privacy {
-	SHALE_PUBLIC,
-	SHALE_LEFT_OUT, /* what is behind it */
-	SHALE_BLOCKED,	/* black; the strictest */
+	SHALE_PRIVATE_NO,
+	SHALE_PRIVATE_HIDE,  /* what is behind it */
+	SHALE_PRIVATE_BLACK, /* black; the strictest */
 };
 
 /* For a copy of a window outside its own tree. */
@@ -129,8 +129,8 @@ struct shale_toplevel {
 		uint32_t lost;
 	} parent;
 
-	enum shale_layer layer; /* these two last from the map to the unmap */
-	unsigned int flags;	/* enum shale_node_flag, but core has hidden and sticky */
+	enum shale_level level; /* these two last from the map to the unmap */
+	unsigned int flags;	/* enum shale_window_flag, but core has hidden and sticky */
 
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_xwayland_surface *xwayland_surface;
@@ -148,8 +148,8 @@ struct shale_toplevel {
 	enum shale_privacy privacy;
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
-	struct wlr_scene_blur *blur;
-	struct wlr_scene_shadow *shadow;
+	struct fx_blur *blur;
+	struct fx_shadow *shadow;
 	struct wlr_scene_rect *backdrop;	 /* black, around a small fullscreen client */
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
@@ -320,11 +320,11 @@ bool shale_toplevel_is_cut_at(const struct shale_toplevel *toplevel, double x, d
 /* The box of the window without what is cut off; empty: all of it. */
 struct wlr_box shale_toplevel_shown_box(const struct shale_toplevel *toplevel);
 void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content);
-void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
-				 bool keep_pad);
+void shale_toplevel_apply_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
+				  bool keep_pad);
 /* Before the window moves to this position: it is cut for there. */
-void shale_toplevel_sync_content_for(struct shale_toplevel *toplevel, struct shale_ipoint position,
-				     int dest_w, int dest_h);
+void shale_toplevel_apply_content_for(struct shale_toplevel *toplevel, struct shale_ipoint position,
+				      int dest_w, int dest_h);
 
 /* map.c */
 void shale_toplevel_map(struct shale_toplevel *toplevel);
@@ -394,19 +394,19 @@ const struct shale_window *shale_toplevel_window(const struct shale_toplevel *to
 bool shale_toplevel_is_tiled(const struct shale_toplevel *toplevel);
 bool shale_toplevel_is_floating(const struct shale_toplevel *toplevel);
 bool shale_toplevel_is_fullscreen(const struct shale_toplevel *toplevel);
-bool shale_toplevel_is_hidden(const struct shale_toplevel *toplevel);
+bool shale_toplevel_is_minimized(const struct shale_toplevel *toplevel);
 /* It fills the area of its monitor, or will after fullscreen. A tile keeps its place in the tree.
  */
 bool shale_toplevel_is_maximized(const struct shale_toplevel *toplevel);
 /* A tile that does not show, because a maximized one fills the monitor. */
 bool shale_toplevel_is_behind(const struct shale_toplevel *toplevel);
-/* All enum shale_node_flag of it, also those of core. */
+/* All enum shale_window_flag of it, also those of core. */
 unsigned int shale_toplevel_flags(const struct shale_toplevel *toplevel);
 /* In front of the other windows of its layer. */
 void shale_toplevel_raise(struct shale_toplevel *toplevel);
 /* Core gets a new window. False: it floats, also because no cell has room for two. */
 bool shale_placement_open_window(struct shale_toplevel *toplevel, shale_id d,
-				 enum shale_window_mode mode);
+				 enum shale_window_state state);
 void shale_placement_close_window(struct shale_toplevel *toplevel);
 /* Where the user sees the window. 0: in the scratchpad, or not managed. */
 shale_id shale_toplevel_subspace(const struct shale_toplevel *toplevel);
@@ -439,7 +439,7 @@ void shale_placement_open(struct shale_server *server, shale_id d);
 uint32_t shale_subspace_workspace(const struct shale_server *server, shale_id d);
 /* The subspace for a new window on m. A blank one opens a workspace that no monitor shows. */
 shale_id shale_placement_open_blank(struct shale_server *server, shale_id m);
-/* What panels leave free of m. */
+/* What bars leave free of m. */
 void shale_placement_set_area(struct shale_server *server, shale_id m, struct wlr_box area);
 /* Before a layout: core gets the settings of the subspaces of m. */
 void shale_placement_measure(struct shale_server *server, shale_id m);
@@ -455,12 +455,12 @@ void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place
 void shale_placement_tell_parent(struct shale_toplevel *toplevel);
 /* A new window, or one that leaves its subspace, is in the scratchpad now. */
 void shale_placement_make_scratch(struct shale_toplevel *toplevel);
-bool shale_placement_is_scratch(const struct shale_toplevel *toplevel);
+bool shale_placement_is_scratchpad(const struct shale_toplevel *toplevel);
 /* Core shows it on a monitor. Another window can cover it. */
 bool shale_placement_is_visible(const struct shale_toplevel *toplevel);
 
 /* popup.c */
-bool shale_popups_sync(struct shale_server *server);
+bool shale_popups_update(struct shale_server *server);
 void shale_popup_unconstrain(struct shale_server *server, struct wlr_xdg_popup *popup);
 void shale_popup_handle_new(struct wl_listener *listener, void *data);
 
@@ -568,27 +568,27 @@ bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel);
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
 /* Tell the client, the bars and the popups what changed. The events module calls them at the end of
  * a turn for what was marked. True: something was behind. */
-bool shale_toplevel_sync(struct shale_toplevel *toplevel);
+bool shale_toplevel_update(struct shale_toplevel *toplevel);
 
 /* tree.c: what the user does with tiled windows. Core decides, and the rest follows. */
 /* The leaves of the tree of d that show: tiled windows, empty cells and preselected spaces. */
 #define shale_for_each_part(part, server, d)                                                       \
-	for (struct shale_part part = shale_subspace_next_part(&(server)->model, d, 0);            \
+	for (struct shale_node_ref part = shale_subspace_next_part(&(server)->model, d, 0);        \
 	     (part).id != 0; (part) = shale_subspace_next_part(&(server)->model, d, (part).id))
-struct shale_part shale_toplevel_part(const struct shale_toplevel *toplevel);
-shale_id shale_part_subspace(struct shale_server *server, struct shale_part part);
+struct shale_node_ref shale_toplevel_part(const struct shale_toplevel *toplevel);
+shale_id shale_node_ref_subspace(struct shale_server *server, struct shale_node_ref part);
 /* The box that it has on the screen, with its gaps. That of a split has none. */
-struct wlr_box shale_part_rect(struct shale_server *server, struct shale_part part);
+struct wlr_box shale_node_ref_rect(struct shale_server *server, struct shale_node_ref part);
 /* Where it is: in a row over several monitors that is the one of its column. */
-shale_id shale_part_monitor(struct shale_server *server, struct shale_part part);
+shale_id shale_node_ref_monitor(struct shale_server *server, struct shale_node_ref part);
 /* It has a tile, or its row has one. */
 bool shale_subspace_shows_tiles(const struct shale_server *server, shale_id d);
 bool shale_subspace_is_monocle(const struct shale_server *server, shale_id d);
 /* It shows a part of its windows: of a row of columns, or of a canvas. */
-bool shale_subspace_scrolls(const struct shale_server *server, shale_id d);
+bool shale_subspace_pans(const struct shale_server *server, shale_id d);
 /* What of the layout the row shows from this monitor on. It goes on over the monitors that touch,
  * and a canvas has only its own. */
-struct wlr_box shale_row_view(const struct shale_server *server, shale_id d, shale_id m);
+struct wlr_box shale_columns_view(const struct shale_server *server, shale_id d, shale_id m);
 bool shale_subspace_is_canvas(const struct shale_server *server, shale_id d);
 /* The word of shale for its layout, or the name in the layout() of the config. */
 const char *shale_subspace_layout_name(const struct shale_server *server, shale_id d);
@@ -602,11 +602,11 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 				bool to_scratchpad);
 /* The window goes into the tree of its subspace: tiled or pseudo-tiled. */
 void shale_tree_tile_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
-			      enum shale_window_mode mode);
+			      enum shale_window_state state);
 /* A monitor shows its subspace, it has no hidden flag, and no maximized tile fills the monitor. */
 bool shale_toplevel_drawn(const struct shale_toplevel *toplevel);
 /* Its subspace is shown, but the row of columns there stands so that it is not in view. */
-bool shale_toplevel_is_scrolled_out(const struct shale_toplevel *toplevel);
+bool shale_toplevel_out_of_view(const struct shale_toplevel *toplevel);
 /* After core gave a column its place: it can have another monitor now. */
 void shale_toplevel_tell_monitor(struct shale_toplevel *toplevel);
 bool shale_tree_move_toplevel_to_subspace(struct shale_server *server,
@@ -616,30 +616,31 @@ void shale_tree_add_floating_toplevel_on_subspace(struct shale_server *server,
 						  struct shale_toplevel *toplevel, shale_id d,
 						  struct wlr_box box, bool log_overflow);
 /* An empty cell for the next window, beside the focused one. False: there is no room for two. */
-bool shale_tree_insert_receptacle(struct shale_server *server);
+bool shale_tree_insert_slot(struct shale_server *server);
 /* An empty cell that stays, beside target. No target: on d beside its focused cell. */
-bool shale_tree_insert_void(struct shale_server *server, shale_id d, struct shale_part target);
-bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_direction dir,
-				struct shale_part target, int count);
+bool shale_tree_insert_spacer(struct shale_server *server, shale_id d,
+			      struct shale_node_ref target);
+bool shale_tree_split_cell_even(struct shale_server *server, enum shale_direction dir,
+				struct shale_node_ref target, int count);
 /* Keeps space beside the cell. NULL keeps the side or the ratio that it has. */
-void shale_tree_preselect(struct shale_server *server, struct shale_part target,
+void shale_tree_preselect(struct shale_server *server, struct shale_node_ref target,
 			  const enum shale_direction *dir, const double *ratio);
 void shale_tree_set_fullscreen(struct shale_server *server, struct shale_toplevel *toplevel,
 			       bool enable);
-void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer layer);
+void shale_tree_set_level(struct shale_toplevel *toplevel, enum shale_level level);
 void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool value);
 /* False: no split borders it on that side. */
-/* The width of its column takes the next step of scroll.widths. False: it is in no column. */
-bool shale_tree_step_width(struct shale_server *server, struct shale_part target, bool forward);
+/* The width of its column takes the next step of columns.widths. False: it is in no column. */
+bool shale_tree_step_width(struct shale_server *server, struct shale_node_ref target, bool forward);
 /* Numbers and fractions above 0 and up to 1, with spaces between them. 0: it is no such list. */
 #define SHALE_WIDTHS_MAX 16
 int shale_widths_parse(const char *text, double widths[SHALE_WIDTHS_MAX]);
 bool shale_tree_resize_tiled(struct shale_server *server, enum shale_direction dir,
-			     struct shale_part target, int delta);
-void shale_tree_swap(struct shale_server *server, struct shale_part a, struct shale_part b);
+			     struct shale_node_ref target, int delta);
+void shale_tree_swap(struct shale_server *server, struct shale_node_ref a, struct shale_node_ref b);
 /* Into the preselected space of target, else on its longer side. False: no room for two. */
 bool shale_tree_move_toplevel_next_to(struct shale_server *server, struct shale_toplevel *toplevel,
-				      struct shale_part target);
+				      struct shale_node_ref target);
 bool shale_tree_can_move_toplevel_to_edge(struct shale_server *server,
 					  struct shale_toplevel *toplevel,
 					  struct shale_toplevel *target,
@@ -736,7 +737,7 @@ bool shale_tree_follow_fill(struct shale_server *server);
 /* After a floating window went from one subspace to another one: it takes its cell along, and a row
  * can have other columns then. */
 void shale_tree_relayout_rows(struct shale_server *server, shale_id from, shale_id to);
-void shale_tree_relayout_part(struct shale_server *server, struct shale_part part);
+void shale_tree_relayout_part(struct shale_server *server, struct shale_node_ref part);
 void shale_scene_restack(struct shale_server *server);
 /* The fullscreen window in front of toplevel in the subspace d, or NULL. */
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_toplevel *toplevel, shale_id d);
@@ -813,7 +814,7 @@ bool shale_xwayland_behind(struct shale_server *server);
 /* xwayland_surface.c */
 bool shale_xwayland_wants_focus(struct shale_toplevel *top);
 void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated);
-void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top);
+void shale_xwayland_apply_decorations(struct shale_toplevel *top);
 void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *box);
 void shale_xwayland_constrain_box(struct shale_toplevel *top, struct wlr_box *box);
 void shale_xwayland_frame_extents(struct shale_toplevel *top, int border);

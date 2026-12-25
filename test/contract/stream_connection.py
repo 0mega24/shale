@@ -65,7 +65,7 @@ def check_state(session):
     assert again == node == window['id'], 'the scratchpad gives a window another id'
     stream.catch_up()
     now = stream.windows[str(window['id'])]
-    assert (now['title'], now['mode']) == ('one', 'tiled'), now
+    assert (now['title'], now['state']) == ('one', 'tiled'), now
     first.kill()
     stream.until(lambda windows: 'one' not in titles(windows))
     assert str(window['id']) not in stream.windows

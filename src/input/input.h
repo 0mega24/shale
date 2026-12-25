@@ -45,7 +45,7 @@ struct shale_chord {
 struct shale_binding {
 	char combo[256];
 	struct shale_chord chords[SHALE_MAX_CHAIN_LEN];
-	bool locked_after[SHALE_MAX_CHAIN_LEN]; /* ':' follows this chord */
+	bool table_after[SHALE_MAX_CHAIN_LEN]; /* ':' follows this chord */
 	int chord_count;
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
@@ -56,15 +56,15 @@ struct shale_binding {
 	struct wl_list link;
 };
 
-struct shale_hkd_state {
+struct shale_binds {
 	struct wl_list bindings; /* shale_binding.link */
 	int depth;		 /* 0 = idle, no chain in progress */
-	int lock_depth;		 /* -1 = not locked; else the frozen chain depth */
+	int table_depth;	 /* -1 = not locked; else the frozen chain depth */
 	uint32_t chain_changes;	 /* goes up when a chain starts, goes on or ends */
 	struct shale_binding **candidates;
 	int candidate_count;
-	struct shale_binding **lock_candidates;
-	int lock_candidate_count;
+	struct shale_binding **table_candidates;
+	int table_candidate_count;
 	struct wl_event_source *chain_timeout;
 	struct wl_event_source *repeat_timer;
 	struct shale_binding *repeat_binding;
@@ -82,7 +82,7 @@ struct shale_triggers {
 	struct shale_trigger_scroll scroll[2];
 };
 
-struct shale_move_chord {
+struct shale_pick_place {
 	bool active;
 	shale_id window; /* window being moved */
 
@@ -190,7 +190,7 @@ void shale_refocus(struct shale_server *server);
 /* After a window moved: the focused monitor stays, also when the focused window left it. */
 void shale_refocus_monitor(struct shale_server *server);
 /* Only the monitor and the subspace. */
-void shale_focus_sync(struct shale_server *server);
+void shale_focus_update_monitor(struct shale_server *server);
 /* Only the keyboard. A layer surface that shares it loses it. */
 void shale_focus_give(struct shale_server *server);
 struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
@@ -198,7 +198,7 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 /* False: its monitor is disconnected, and shale_focus_toplevel leaves the focus where it is. */
 bool shale_toplevel_has_monitor(struct shale_toplevel *toplevel);
 /* Before an explicit request for the focus. False: a layer surface holds the keyboard, and the
- * request is done when it lets go. A choice of shale itself never shows a hidden window, and
+ * request is done when it lets go. A choice of shale itself never shows a minimized window, and
  * shale_focus_toplevel leaves the focus where it is. */
 bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 /* The request for one window. False: it does not get the keyboard now. */
@@ -236,13 +236,13 @@ bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *su
 /* Call after a press of a pen or a finger: the last one ends a window move or resize. */
 void shale_input_press_ended(struct shale_server *server);
 /* True when the input and keyboard settings read through get are valid and their keymap
- * compiles: the same checks shale_input_reconfigure makes. */
+ * compiles: the same checks shale_input_apply_keyboard makes. */
 bool shale_input_settings_valid(shale_setting_get get, void *ctx);
-bool shale_input_reconfigure(struct shale_server *server);
+bool shale_input_apply_keyboard(struct shale_server *server);
 void shale_input_configure_devices(struct shale_server *server);
 void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
-void shale_input_note_user_action(struct shale_server *server);
+void shale_input_count_action(struct shale_server *server);
 /* A press or key in the last 5 seconds that a client can have got: it may ask for something. */
 bool shale_input_user_acted(const struct shale_server *server);
 /* Report seat input to idle-notify clients and shale's idle stages. */
@@ -293,16 +293,16 @@ bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_ke
 bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym);
 void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym);
 
-/* move_chord.c */
-bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
+/* pick_place.c */
+bool shale_pick_place_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
-bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
-void shale_move_chord_cancel(struct shale_server *server);
-bool shale_move_chord_has_target(const struct shale_server *server);
+bool shale_pick_place_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
+void shale_pick_place_cancel(struct shale_server *server);
+bool shale_pick_place_has_target(const struct shale_server *server);
 /* What the key of this zone takes now: a target, then a part of it. Empty: the key does nothing. */
-struct wlr_box shale_move_chord_box(struct shale_server *server, enum shale_tiled_drop_zone zone);
+struct wlr_box shale_pick_place_box(struct shale_server *server, enum shale_tiled_drop_zone zone);
 /* After a change of the windows or the monitors. True: the mode was behind them. */
-bool shale_move_chord_update(struct shale_server *server);
+bool shale_pick_place_update(struct shale_server *server);
 
 /* pointer.c */
 /* The session was locked while a window had a pointer lock: it gets the pointer back where it had
@@ -317,13 +317,13 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 /* Gives pointer focus to the surface under the cursor after the scene changed
  * without pointer motion, so a hidden surface keeps no focus or constraint.
  * Runs once when the current event is done, however many windows changed. */
-void shale_pointer_rebase(struct shale_server *server);
+void shale_pointer_schedule_lookup(struct shale_server *server);
 /* Call at each commit of a surface that lies over windows. now has its place, last is what the
  * call before left there. */
 void shale_pointer_cover_changed(struct shale_server *server, const struct wlr_surface *surface,
 				 struct wlr_box now, struct wlr_box *last);
 /* Call when a held button goes up or a client has drawn: runs a lookup that waited for it. */
-void shale_pointer_rebase_if_due(struct shale_server *server);
+void shale_pointer_schedule_lookup_if_due(struct shale_server *server);
 /* Moves the window in the scene. */
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
 /* Call after a change of the focused window or monitor. When the current event is done, the
@@ -399,28 +399,28 @@ bool shale_text_input_init(struct shale_server *server);
 void shale_text_input_finish(struct shale_server *server);
 struct wlr_text_input_v3 *shale_text_input_active(struct shale_server *server);
 struct wl_signal *shale_text_input_signal(struct shale_server *server);
-void shale_text_input_refresh(struct shale_server *server);
+void shale_text_input_update(struct shale_server *server);
 
-/* tiled_move.c */
+/* tile_drag.c */
 /* The strip along an edge of the target, or its middle. */
 struct wlr_box shale_tiled_zone_box(struct wlr_box target, enum shale_tiled_drop_zone zone);
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target, double lx, double ly,
 						struct wlr_box *preview);
-bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
+bool shale_drop_preview_tick(struct shale_server *server, uint32_t now);
 /* A tile that the pointer holds at the edge of a canvas moves its view. True while it does. */
-bool shale_tiled_move_scroll_tick(struct shale_server *server, uint32_t now);
+bool shale_tile_drag_scroll_tick(struct shale_server *server, uint32_t now);
 /* The drop-preview rectangle shared by pointer drags and keyboard chords. */
-void shale_tiled_move_preview_begin(struct shale_server *server);
-void shale_tiled_move_preview_show(struct shale_server *server, shale_id d, struct wlr_box box,
-				   bool empty_target);
-void shale_tiled_move_preview_hide(struct shale_server *server);
-void shale_tiled_move_preview_end(struct shale_server *server);
+void shale_drop_preview_begin(struct shale_server *server);
+void shale_drop_preview_show(struct shale_server *server, shale_id d, struct wlr_box box,
+			     bool empty_target);
+void shale_drop_preview_hide(struct shale_server *server);
+void shale_drop_preview_end(struct shale_server *server);
 /* Ends a move like a pointer drop: the moved window keeps focus and its
  * monitor becomes the focused one. */
 void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplevel *moved);
 struct wlr_box shale_tiled_empty_drop_box(struct shale_server *server, shale_id m);
-void shale_tiled_move_handle_motion(struct shale_server *server);
-void shale_tiled_move_finish(struct shale_server *server);
+void shale_tile_drag_handle_motion(struct shale_server *server);
+void shale_tile_drag_finish(struct shale_server *server);
 
 /* toplevel_drag.c */
 bool shale_toplevel_drag_init(struct shale_server *server);
@@ -445,7 +445,7 @@ void shale_touch_finish(struct shale_server *server);
 /* transient_seat.c */
 bool shale_transient_seats_init(struct shale_server *server);
 void shale_transient_seats_finish(struct shale_server *server);
-void shale_transient_seats_reconfigure(struct shale_server *server);
+void shale_transient_seats_apply_repeat(struct shale_server *server);
 /* Moves the cursors to the new server->cursor_mgr; call it before the old one is freed. */
 void shale_transient_seats_cursor_configure(struct shale_server *server);
 /* Gives the outputs the pictures of their cursors again. */

@@ -22,7 +22,6 @@ enum config_type {
 	CONFIG_CURSOR_SIZE, /* integer 8 to 256 */
 	CONFIG_CURVE,	    /* an animation curve, or empty */
 	CONFIG_BOOL_AUTO,   /* a boolean or "auto" */
-	CONFIG_BOOL_BLOCK,  /* a boolean or "block" */
 	CONFIG_CHOICE,	    /* one word of its row in choices[] */
 	CONFIG_SIZE,	    /* WIDTHxHEIGHT, each in px or % */
 	CONFIG_POSITION,    /* X,Y, each in px or % */
@@ -46,10 +45,10 @@ static const struct default_kv defaults[] = {
     {"keyboard.repeat_rate", "25", CONFIG_INT},
     {"keyboard.repeat_delay_ms", "600", CONFIG_INT},
     {"keyboard.numlock", "false", CONFIG_BOOL},
-    {"input.tablet_output", "", CONFIG_STRING},
+    {"input.tablet_monitor", "", CONFIG_STRING},
     {"input.tap_to_click", "true", CONFIG_BOOL},
     {"input.drag_lock", "", CONFIG_BOOL},
-    {"gestures.follow", "false", CONFIG_BOOL},
+    {"gestures.follow_fingers", "false", CONFIG_BOOL},
     {"input.natural_scroll", "", CONFIG_BOOL},
     {"input.left_handed", "", CONFIG_BOOL},
     {"input.accel_speed", "", CONFIG_DOUBLE},
@@ -74,22 +73,22 @@ static const struct default_kv defaults[] = {
     {"tilt", "0", CONFIG_DOUBLE},
     {"hdr", "false", CONFIG_BOOL},
     {"sdr_brightness", "203", CONFIG_DOUBLE},
-    {"window_gap", "0", CONFIG_INT},
-    {"window_gap_inner", "0", CONFIG_INT},
+    {"outer_gap", "0", CONFIG_INT},
+    {"inner_gap", "0", CONFIG_INT},
     {"split_ratio", "0.5", CONFIG_DOUBLE},
     {"borderless_monocle", "true", CONFIG_BOOL},
     {"gapless_monocle", "true", CONFIG_BOOL},
     {"focused_border_color", "#5CC4C4", CONFIG_COLORS},
-    {"normal_border_color", "#2F4256", CONFIG_COLORS},
+    {"unfocused_border_color", "#2F4256", CONFIG_COLORS},
     {"urgent_border_color", "#E5533D", CONFIG_COLORS},
     {"marked_border_color", "", CONFIG_COLOR_OR_NONE},
-    {"locked_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"protected_border_color", "", CONFIG_COLOR_OR_NONE},
     {"sticky_border_color", "", CONFIG_COLOR_OR_NONE},
     {"floating_border_color", "", CONFIG_COLOR_OR_NONE},
     {"border.fade_ms", "0", CONFIG_INT},
     {"border.turn_ms", "0", CONFIG_INT},
-    {"presel_feedback_color", "#5CC4C4", CONFIG_COLOR},
-    {"presel_feedback_fill_alpha", "0.12", CONFIG_DOUBLE},
+    {"preselect.color", "#5CC4C4", CONFIG_COLOR},
+    {"preselect.fill_alpha", "0.12", CONFIG_DOUBLE},
     {"opacity.enabled", "true", CONFIG_BOOL},
     {"opacity.default", "1.0", CONFIG_DOUBLE},
     {"blur.enabled", "false", CONFIG_BOOL},
@@ -112,43 +111,43 @@ static const struct default_kv defaults[] = {
     {"shadow.offset_x", "0", CONFIG_INT},
     {"shadow.offset_y", "0", CONFIG_INT},
     {"shadow.color", "#0000007F", CONFIG_COLOR},
-    {"dim_inactive.default", "0.0", CONFIG_DOUBLE},
-    {"dim_inactive.fade_ms", "0", CONFIG_INT},
-    {"dim_inactive.unfocused_color", "#000000FF", CONFIG_COLOR},
-    {"dim_inactive.urgent_color", "#900000FF", CONFIG_COLOR},
+    {"dim_unfocused.strength", "0.0", CONFIG_DOUBLE},
+    {"dim_unfocused.fade_ms", "0", CONFIG_INT},
+    {"dim_unfocused.color", "#000000FF", CONFIG_COLOR},
+    {"dim_unfocused.urgent_color", "#900000FF", CONFIG_COLOR},
     {"corner.radius", "0", CONFIG_INT},
     {"floating.width_ratio", "0.5", CONFIG_DOUBLE},
     {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
     {"animation.profile", "default", CONFIG_STRING},
-    {"animation.workspace", "none", CONFIG_CHOICE},
+    {"animation.workspace_change", "none", CONFIG_CHOICE},
     {"scratchpad.default", "", CONFIG_STRING},
-    {"scratch.width_ratio", "0.5", CONFIG_DOUBLE},
-    {"scratch.height_ratio", "0.5", CONFIG_DOUBLE},
+    {"scratchpad.width_ratio", "0.5", CONFIG_DOUBLE},
+    {"scratchpad.height_ratio", "0.5", CONFIG_DOUBLE},
     {"bindings.chain_timeout_ms", "1000", CONFIG_INT},
     {"bindings.repeat_delay_ms", "0", CONFIG_INT},
     {"bindings.repeat_interval_ms", "40", CONFIG_INT},
     {"navigation.cross_monitor", "false", CONFIG_BOOL},
-    {"overview.arrangement", "workspaces", CONFIG_CHOICE},
+    {"overview.style", "workspaces", CONFIG_CHOICE},
     {"overview.min_scale", "0.5", CONFIG_DOUBLE},
     {"overview.direction", "horizontal", CONFIG_CHOICE},
     {"overview.empty_workspaces", "false", CONFIG_BOOL},
     {"overview.filter", "all-workspaces", CONFIG_CHOICE},
-    {"overview.animation", "skippy", CONFIG_STRING},
+    {"overview.animation", "quick", CONFIG_STRING},
     {"overview.blur", "false", CONFIG_BOOL},
-    {"overview.focus_follows_mouse", "true", CONFIG_BOOL},
-    {"overview.switch_release_key", "Super_L", CONFIG_STRING},
+    {"overview.select_on_hover", "true", CONFIG_BOOL},
+    {"overview.switcher_release_key", "Super_L", CONFIG_STRING},
     {"overview.outer_gap", "32", CONFIG_INT},
     {"overview.inner_gap", "20", CONFIG_INT},
-    {"overview.subspace_gap", "32", CONFIG_INT},
-    {"overview.subspace_label_height", "40", CONFIG_INT},
-    {"overview.max_preview_scale", "1.0", CONFIG_DOUBLE},
+    {"overview.workspace_gap", "32", CONFIG_INT},
+    {"overview.workspace_label_height", "40", CONFIG_INT},
+    {"overview.max_card_scale", "1.0", CONFIG_DOUBLE},
     {"overview.dim_color", "#000000A0", CONFIG_COLOR},
     {"overview.selection_color", "#5CC4C4FF", CONFIG_COLOR},
     {"overview.selection_width", "4", CONFIG_INT},
-    {"preview.max_fps", "30", CONFIG_INT},
-    {"layout.mode", "tiled", CONFIG_STRING}, /* also the name in a layout() */
-    {"scroll.width", "0.5", CONFIG_DOUBLE},
-    {"scroll.widths", "1/3 1/2 2/3 1", CONFIG_WIDTHS},
+    {"overview.card_fps", "30", CONFIG_INT},
+    {"layout.default", "tree", CONFIG_STRING}, /* also the name in a layout() */
+    {"columns.width", "0.5", CONFIG_DOUBLE},
+    {"columns.widths", "1/3 1/2 2/3 1", CONFIG_WIDTHS},
     {"canvas.width", "0.5", CONFIG_DOUBLE},
     {"canvas.height", "1", CONFIG_DOUBLE},
     {"layout.min_window_width", "80", CONFIG_INT},
@@ -160,22 +159,22 @@ static const struct default_kv defaults[] = {
     {"focus_follows_pointer", "false", CONFIG_BOOL},
     {"pointer_follows_focus", "false", CONFIG_BOOL},
     {"pointer_follows_monitor", "false", CONFIG_BOOL},
-    {"pointer_modifier", "super", CONFIG_CHOICE},
-    {"pointer_action1", "move", CONFIG_CHOICE},
-    {"pointer_action2", "resize_side", CONFIG_CHOICE},
-    {"pointer_action3", "resize_corner", CONFIG_CHOICE},
-    {"pointer_move_preview_color", "#5CC4C4", CONFIG_COLOR},
-    {"pointer_move_preview_fill_alpha", "0.35", CONFIG_DOUBLE},
-    {"pointer_move_preview_empty_fill_alpha", "0.14", CONFIG_DOUBLE},
-    {"pointer_move_preview_empty_scale", "0.72", CONFIG_DOUBLE},
-    {"pointer_move_preview_fade_duration_ms", "100", CONFIG_INT},
-    {"pointer_move_preview_duration_ms", "120", CONFIG_INT},
+    {"pointer.modifier", "super", CONFIG_CHOICE},
+    {"pointer.left_drag", "move", CONFIG_CHOICE},
+    {"pointer.middle_drag", "resize_side", CONFIG_CHOICE},
+    {"pointer.right_drag", "resize_corner", CONFIG_CHOICE},
+    {"drop_preview.color", "#5CC4C4", CONFIG_COLOR},
+    {"drop_preview.fill_alpha", "0.35", CONFIG_DOUBLE},
+    {"drop_preview.empty_fill_alpha", "0.14", CONFIG_DOUBLE},
+    {"drop_preview.empty_scale", "0.72", CONFIG_DOUBLE},
+    {"drop_preview.fade_duration_ms", "100", CONFIG_INT},
+    {"drop_preview.duration_ms", "120", CONFIG_INT},
     {"move_step", "20", CONFIG_INT},
     {"xwayland.enabled", "true", CONFIG_BOOL},
     {"monitor.primary", "", CONFIG_LIST},
     {"idle.dim_color", "#00000090", CONFIG_COLOR},
-    {"idle.fade_duration_ms", "500", CONFIG_INT},
-    {"idle.power_fade_duration_ms", "500", CONFIG_INT},
+    {"idle.fade_ms", "500", CONFIG_INT},
+    {"idle.power_fade_ms", "500", CONFIG_INT},
 };
 
 /* The number keys with a range of their own. Every other integer key takes 0 and up. */
@@ -189,15 +188,15 @@ static const struct number_range {
     {"input.scroll_speed", 0, 100},
     {"border_width", 0, 10000},
     {"border.fade_ms", 0, 10000},
-    {"dim_inactive.fade_ms", 0, 10000},
+    {"dim_unfocused.fade_ms", 0, 10000},
     {"border.turn_ms", 0, 600000},
-    {"window_gap", 0, 10000},
-    {"window_gap_inner", 0, 10000},
+    {"outer_gap", 0, 10000},
+    {"inner_gap", 0, 10000},
     {"shadow.offset_x", -10000, 10000},
     {"shadow.offset_y", -10000, 10000},
-    {"preview.max_fps", 1, 1000},
+    {"overview.card_fps", 1, 1000},
     {"zoom.max", 1, 8},
-    {"scroll.width", 0.05, 1},
+    {"columns.width", 0.05, 1},
     {"canvas.width", 0.05, 1},
     {"canvas.height", 0.05, 1},
     {"tilt", -5, 5},
@@ -219,17 +218,18 @@ static const struct choice {
     {"input.scroll_method", "none two_finger edge on_button_down"},
     {"input.click_method", "none button_areas clickfinger"},
     {"type", "keyboard pointer touchpad touch tablet tablet_pad switch"}, /* of input() */
-    {"animation.workspace", "none fade slide"},
+    {"animation.workspace_change", "none fade slide"},
     {"blur.tiled_backdrop", "wallpaper exact"},
-    {"overview.arrangement", "workspaces rows switch"},
+    {"overview.style", "workspaces windows switcher"},
     {"overview.direction", "horizontal vertical"},
     {"overview.filter", "all-workspaces current-workspace current-app"},
-    {"pointer_modifier", "super hyper mod4 alt mod1 ctrl control shift mod3 mod5"},
-    {"pointer_action1", "move resize_side resize_corner focus none"},
-    {"pointer_action2", "move resize_side resize_corner focus none"},
-    {"pointer_action3", "move resize_side resize_corner focus none"},
-    {"state", "tiled floating fullscreen maximized scratch"},
-    {"layer", "below normal above"},
+    {"pointer.modifier", "super hyper mod4 alt mod1 ctrl control shift mod3 mod5"},
+    {"pointer.left_drag", "move resize_side resize_corner focus none"},
+    {"pointer.middle_drag", "move resize_side resize_corner focus none"},
+    {"pointer.right_drag", "move resize_side resize_corner focus none"},
+    {"state", "tiled floating fullscreen maximized scratchpad"},
+    {"level", "below normal above"},
+    {"private", "false hide black"},
     {"idle_inhibit", "off visible focus fullscreen"},
     {"activation", "focus urgent off"},
 };
@@ -242,16 +242,16 @@ static const struct rule_option {
     {"workspace", CONFIG_STRING},
     {"monitor", CONFIG_STRING},
     {"state", CONFIG_CHOICE},
-    {"layer", CONFIG_CHOICE},
-    {"follow", CONFIG_BOOL},
-    {"focus", CONFIG_BOOL},
+    {"level", CONFIG_CHOICE},
+    {"go_to_window", CONFIG_BOOL},
+    {"x11_popup_focus", CONFIG_BOOL},
     {"sticky", CONFIG_BOOL},
-    {"locked", CONFIG_BOOL},
+    {"protected", CONFIG_BOOL},
     {"marked", CONFIG_BOOL},
     {"urgent", CONFIG_BOOL},
-    {"hidden", CONFIG_BOOL},
+    {"minimized", CONFIG_BOOL},
     {"border", CONFIG_BOOL},
-    {"capture", CONFIG_BOOL_BLOCK},
+    {"private", CONFIG_CHOICE},
     {"size", CONFIG_SIZE},
     {"position", CONFIG_POSITION},
     {"idle_inhibit", CONFIG_CHOICE},
@@ -262,19 +262,19 @@ static const struct rule_option {
     {"blur_xray", CONFIG_BOOL_AUTO},
     {"blur_strength", CONFIG_DOUBLE},
     {"blur_ignore_transparent", CONFIG_BOOL},
-    {"dim_inactive", CONFIG_DOUBLE},
+    {"dim_unfocused", CONFIG_DOUBLE},
     {"animation", CONFIG_STRING},
     {"focused_border_color", CONFIG_COLORS},
-    {"normal_border_color", CONFIG_COLORS},
+    {"unfocused_border_color", CONFIG_COLORS},
     {"urgent_border_color", CONFIG_COLORS},
     {"marked_border_color", CONFIG_COLOR_OR_NONE},
-    {"locked_border_color", CONFIG_COLOR_OR_NONE},
+    {"protected_border_color", CONFIG_COLOR_OR_NONE},
     {"sticky_border_color", CONFIG_COLOR_OR_NONE},
     {"floating_border_color", CONFIG_COLOR_OR_NONE},
 };
 
 /* Keys with a name part chosen at runtime; their values are free text. */
-static const char *const dynamic_prefixes[] = {"mirror.", "scratchpad.profile_",
+static const char *const dynamic_prefixes[] = {"mirror.", "scratchpad.command.",
 					       "animation.layer."};
 
 const char *shale_config_default(const char *key) {
@@ -441,8 +441,6 @@ static bool value_fits(enum config_type type, const char *value) {
 		return shale_widths_parse(value, (double[SHALE_WIDTHS_MAX]){0}) > 0;
 	case CONFIG_BOOL_AUTO:
 		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);
-	case CONFIG_BOOL_BLOCK:
-		return strcmp(value, "block") == 0 || value_fits(CONFIG_BOOL, value);
 	case CONFIG_CURSOR_SIZE: {
 		long v = strtol(value, &end, 10);
 		return end != value && *end == '\0' && v >= 8 && v <= 256;
@@ -470,7 +468,8 @@ static bool check_choice(struct shale_config_kv kv, char *err, size_t errlen) {
 		}
 		word += word_len;
 	}
-	snprintf(err, errlen, "invalid value '%s' for %s, not one of: %s", kv.value, kv.key, words);
+	snprintf(err, errlen, "invalid value '%s' for %s, not one of: %s%s", kv.value, kv.key,
+		 words, ipc_renamed(kv.key, kv.value));
 	return false;
 }
 
@@ -504,7 +503,7 @@ bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen
 			return check_value(kv, rule_options[i].type, err, errlen);
 		}
 	}
-	snprintf(err, errlen, "no option '%s'", kv.key);
+	snprintf(err, errlen, "no option '%s'%s", kv.key, ipc_renamed("rule", kv.key));
 	return false;
 }
 
@@ -515,7 +514,7 @@ bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen
 /* The key inside a device key, or NULL with the reason in err. A name can hold ':'. */
 static const char *device_base(const char *key, char *err, size_t errlen) {
 	const char *base = strrchr(key, ':') + 1;
-	if (strncmp(base, "input.", 6) != 0 || strcmp(base, "input.tablet_output") == 0) {
+	if (strncmp(base, "input.", 6) != 0 || strcmp(base, "input.tablet_monitor") == 0) {
 		snprintf(err, errlen, "'%s' is not a setting of one device", base);
 		return NULL;
 	}
@@ -562,7 +561,8 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	}
 	enum config_type type;
 	if (!lookup_type(base, &type)) {
-		snprintf(err, errlen, "unknown config key '%s'", base);
+		snprintf(err, errlen, "unknown config key '%s'%s", base,
+			 ipc_renamed("setting", base));
 		return false;
 	}
 	return check_value((struct shale_config_kv){base, value}, type, err, errlen);
@@ -647,7 +647,7 @@ void shale_config_init(struct shale_server *server) {
 		shale_config_set(server, defaults[i].key, defaults[i].value);
 	}
 	server->config.defer_input = false;
-	shale_input_reconfigure(server);
+	shale_input_apply_keyboard(server);
 }
 
 void shale_config_finish(struct shale_server *server) {
@@ -687,16 +687,16 @@ static bool config_set(struct shale_server *server, const char *key, bool from_l
 		shale_input_configure_devices(server);
 	}
 	if (strncmp(key, "keyboard.", 9) == 0 && !server->config.defer_input &&
-	    !shale_input_reconfigure(server)) {
+	    !shale_input_apply_keyboard(server)) {
 		snprintf(e->value, sizeof(e->value), "%s", previous);
 		e->from_lua = previous_lua;
 		return false;
 	}
 	if (strcmp(key, "monitor.primary") == 0) {
-		shale_events_mark(server, SHALE_EVENTS_MONITORS);
+		shale_events_changed(server, SHALE_EVENTS_MONITORS);
 	}
 	if (strncmp(key, "mirror.", 7) == 0) {
-		shale_mirror_reconcile(server);
+		shale_mirror_update_all(server);
 	}
 	return true;
 }
@@ -712,7 +712,7 @@ bool shale_config_set_lua(struct shale_server *server, const char *key, const ch
 void shale_config_applied(struct shale_server *server, const char *key) {
 	/* A set key reconciles by itself; only a reload can drop one. */
 	if (key == NULL) {
-		shale_mirror_reconcile(server);
+		shale_mirror_update_all(server);
 	}
 	if (key == NULL || strncmp(key, "blur.", 5) == 0) {
 		shale_fx_blur_configure(server);
@@ -736,8 +736,8 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 		}
 	}
 	if (key != NULL && strcmp(key, "monitor.primary") == 0) {
-		shale_placement_update(server); /* a reload does it itself */
-		shale_mirror_reconcile(server); /* one can show the primary monitor */
+		shale_placement_update(server);	 /* a reload does it itself */
+		shale_mirror_update_all(server); /* one can show the primary monitor */
 	}
 	if (key == NULL || strncmp(key, "zoom.", 5) == 0) {
 		shale_zoom_configure(server);

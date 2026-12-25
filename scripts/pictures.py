@@ -25,7 +25,7 @@ SCALES = 1, 1.25, 1.5, 1.75, 2
 PRIVATE, MIRROR = 'private window, ', 'mirror'  # the first is what a client gets, the other is what the monitor shows
 PICTURES = EFFECTS | {PRIVATE + name: EFFECTS[name] for name in ('opacity, cached blur', 'opacity, live blur', 'usual profile')} | {
     MIRROR: EFFECTS['usual profile']}
-LOOK = {'focused_border_color': '#FF4040', 'normal_border_color': '#40A0FF',
+LOOK = {'focused_border_color': '#FF4040', 'unfocused_border_color': '#40A0FF',
         'blur.noise': 0}  # each renderer has its own grain, and test_fx checks it
 
 
@@ -49,12 +49,12 @@ def shown_on(folder, monitor):
 def draw(name, scale, folder):
     """Eight tiles with gaps, a floating window over some of them, and one more over that. Their places are odd numbers, so
     their edges lie between two pixels at a scale such as 1.25."""
-    options = {**PICTURES[name], **LOOK, 'window_gap': 21, 'xwayland.enabled': False}
+    options = {**PICTURES[name], **LOOK, 'outer_gap': 21, 'xwayland.enabled': False}
     if 'opacity.default' in options:
         options['opacity.default'] = .5  # more of the blur comes through
     config = ''.join(f'config("{key}", {json.dumps(value)})\n' for key, value in options.items())
     config += 'rule("edges", {blur = false}) rule("*", {blur = true})\n'
-    config += 'rule("over", {capture = false})\n' if name.startswith(PRIVATE) else ''
+    config += 'rule("over", {private = "hide"})\n' if name.startswith(PRIVATE) else ''
     edges = 2 * options['border_width']  # the client draws a width in steps of 8
     for window, part, x, y in ('top', .55, 31, 35), ('over', .3, 211, 133):
         width, height = (int(side / scale * part) // 8 * 8 + edges for side in (WIDTH, HEIGHT))
@@ -104,11 +104,11 @@ TURNED = {name: (EFFECTS[name], None) for name in (
 def draw_turned(name, folder):
     """Four tiles and two floating windows. One session goes through all places of the monitor."""
     effects, extra = TURNED[name]
-    options = {**effects, **LOOK, 'window_gap': 21, 'xwayland.enabled': False, 'zoom.max': 8}
+    options = {**effects, **LOOK, 'outer_gap': 21, 'xwayland.enabled': False, 'zoom.max': 8}
     if 'opacity.default' in options:
         options['opacity.default'] = .5
     config = ''.join(f'config("{key}", {json.dumps(value)})\n' for key, value in options.items())
-    config += 'rule("edges", {blur = false}) rule("*", {blur = true})\n' + ('rule("over", {capture = false})\n' if extra == 'private' else '')
+    config += 'rule("edges", {blur = false}) rule("*", {blur = true})\n' + ('rule("over", {private = "hide"})\n' if extra == 'private' else '')
     for window, size, place in ('top', '400x300', '31,65'), ('over', '240x200', '151,133'):
         config += f'rule("{window}", {{state = "floating", size = "{size}", position = "{place}"}})\n'
     mirror = extra in ('source', 'target')

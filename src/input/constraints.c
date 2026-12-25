@@ -65,7 +65,7 @@ static bool holds_pointer(const struct shale_constraints *c) {
 	       pixman_region32_contains_point(&constraint->region, (int)pointer->sx,
 					      (int)pointer->sy, NULL);
 }
-static void refresh(struct shale_constraints *c) {
+static void update_constraint(struct shale_constraints *c) {
 	struct shale_server *s = c->server;
 	struct wlr_surface *surface = s->seat->pointer_state.focused_surface;
 	/* Without the keyboard a window may not hold the pointer: the user went to another one. */
@@ -123,7 +123,7 @@ static void destroyed(struct wl_listener *listener, void *data) {
 static void region_check(void *data) {
 	struct shale_constraints *c = data;
 	c->region_idle = NULL;
-	refresh(c);
+	update_constraint(c);
 }
 static void region_changed(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -146,7 +146,7 @@ static void new_constraint(struct wl_listener *listener, void *data) {
 	wl_signal_add(&constraint->events.destroy, &entry->destroy);
 	wl_signal_add(&constraint->events.set_region, &entry->region);
 	wl_list_insert(&c->entries, &entry->link);
-	refresh(c);
+	update_constraint(c);
 }
 static void focus_changed(struct wl_listener *listener, void *data) {
 	struct shale_constraints *c = wl_container_of(listener, c, focus);
@@ -154,12 +154,12 @@ static void focus_changed(struct wl_listener *listener, void *data) {
 	if (event->old_surface != event->new_surface) {
 		c->suspended = NULL;
 	}
-	refresh(c);
+	update_constraint(c);
 }
 static void keyboard_focus_changed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_constraints *c = wl_container_of(listener, c, keyboard_focus);
-	refresh(c);
+	update_constraint(c);
 }
 void shale_constraints_release(struct shale_server *s) {
 	if (!s->constraints) {
@@ -185,7 +185,7 @@ bool shale_constraints_active(struct shale_server *s) {
 	if (!s->constraints) {
 		return false;
 	}
-	refresh(s->constraints);
+	update_constraint(s->constraints);
 	return s->constraints->active != NULL;
 }
 bool shale_constraints_motion(struct shale_server *s, double *dx, double *dy) {
@@ -193,7 +193,7 @@ bool shale_constraints_motion(struct shale_server *s, double *dx, double *dy) {
 	if (!c) {
 		return true;
 	}
-	refresh(c);
+	update_constraint(c);
 	if (!c->active) {
 		return true;
 	}

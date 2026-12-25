@@ -212,16 +212,16 @@ double shale_swipe_heading(const struct shale_swipe *swipe, uint32_t time);
 double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now);
 bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now);
 
-/* animation.workspace: how the picture follows a change of the workspace. */
+/* animation.workspace_change: how the picture follows a change of the workspace. */
 enum shale_workspace_effect {
 	SHALE_WORKSPACE_PLAIN, /* each window by its own profile */
 	SHALE_WORKSPACE_FADE,
 	SHALE_WORKSPACE_SLIDE,
 };
 
-/* workspace_swipe.c: a workspace that the fingers pull in (gestures.follow), or that slides in
- * after a command */
-struct shale_workspace_swipe {
+/* workspace_change.c: a workspace that the fingers pull in (gestures.follow_fingers), or that
+ * slides in after a command */
+struct shale_workspace_change {
 	bool active;
 	bool by_command; /* the workspace changed before, and there is no target */
 	bool lands;	 /* the change is the end of a swipe */
@@ -236,22 +236,23 @@ struct shale_workspace_swipe {
 	struct shale_swipe fingers;
 };
 /* The monitor with the focus shows a canvas with windows, so a swipe goes up and down too. */
-bool shale_workspace_swipe_pans(const struct shale_server *server);
-void shale_workspace_swipe_start(struct shale_server *server, bool forward);
+bool shale_workspace_change_pans(const struct shale_server *server);
+void shale_workspace_change_start(struct shale_server *server, bool forward);
 /* The fingers went so far to the right and down. */
-void shale_workspace_swipe_move(struct shale_server *server, struct shale_dpoint by, uint32_t time);
-void shale_workspace_swipe_release(struct shale_server *server, uint32_t time);
+void shale_workspace_change_move(struct shale_server *server, struct shale_dpoint by,
+				 uint32_t time);
+void shale_workspace_change_release(struct shale_server *server, uint32_t time);
 /* All goes back to its place at once: something else decides what the monitors show. */
-void shale_workspace_swipe_stop(struct shale_server *server);
+void shale_workspace_change_stop(struct shale_server *server);
 /* The fingers let go before: it is at its end at once, for what the user does next. */
-void shale_workspace_swipe_finish(struct shale_server *server);
+void shale_workspace_change_finish(struct shale_server *server);
 /* A press is for what stands still: a workspace that slides in after a command is there at once. */
-void shale_workspace_swipe_land(struct shale_server *server);
+void shale_workspace_change_land(struct shale_server *server);
 /* Around each change of what the monitors show. animates: the user asked for it. */
-void shale_workspace_change_begin(struct shale_server *server, bool animates);
-void shale_workspace_change_end(struct shale_server *server);
+void shale_workspace_change_before(struct shale_server *server, bool animates);
+void shale_workspace_change_after(struct shale_server *server);
 /* True while it moves by the clock. */
-bool shale_workspace_swipe_tick(struct shale_server *server, uint32_t now);
+bool shale_workspace_change_tick(struct shale_server *server, uint32_t now);
 
 /* animation_profile.c */
 void shale_anim_profile_store_init(struct shale_server *server);
@@ -283,7 +284,7 @@ void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct wlr_box outer);
 /* The blur of the window for a picture of it at this scale; content: its copy, or NULL. The caller
  * gives the box and the corners. */
-void shale_fx_blur_picture_update(struct wlr_scene_blur *blur, struct shale_toplevel *toplevel,
+void shale_fx_blur_picture_update(struct fx_blur *blur, struct shale_toplevel *toplevel,
 				  struct wlr_scene_buffer *content, double scale, double opacity);
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface);
 /* Gives a new monitor a cursor plane where wlroots cannot use the one of the card, before the
@@ -379,14 +380,14 @@ void shale_toplevel_dim_color(struct shale_toplevel *toplevel, bool focused, boo
 			      float color[4]);
 /* The shadow of the window for a picture of it at this scale. outer: with the border, in the tree
  * of the shadow. */
-void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct wlr_scene_shadow *shadow,
+void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct fx_shadow *shadow,
 				 struct wlr_box outer, int radius, double scale, double opacity);
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
 /* The border, the shadow and the dimming of a window that stays where it is, also in the
  * scratchpad. */
-void shale_border_refresh(struct shale_toplevel *toplevel);
+void shale_border_apply(struct shale_toplevel *toplevel);
 /* The black around a small fullscreen client fades with its window. */
 void shale_toplevel_fade_backdrop(struct shale_toplevel *toplevel);
 void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
@@ -403,7 +404,7 @@ enum shale_border_color {
 	SHALE_BORDER_NORMAL,
 	SHALE_BORDER_URGENT,
 	SHALE_BORDER_MARKED,
-	SHALE_BORDER_LOCKED,
+	SHALE_BORDER_PROTECTED,
 	SHALE_BORDER_STICKY,
 	SHALE_BORDER_FLOATING,
 	SHALE_BORDER_COLORS,
@@ -464,7 +465,7 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 					 void *user_data);
 void shale_toplevel_finish_animation(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
-void shale_animation_kick(struct shale_server *server);
+void shale_animation_schedule(struct shale_server *server);
 /* Applies the current layer animation frame now, so input matches it from map on. */
 void shale_layer_animation_apply(struct shale_layer_surface *surface);
 double shale_toplevel_render_opacity(struct shale_toplevel *toplevel);
@@ -495,7 +496,7 @@ void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
-void shale_rule_effects_reapply_all(struct shale_server *server);
+void shale_rule_effects_apply_all(struct shale_server *server);
 void shale_opacity_set_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data);
 struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel);
 

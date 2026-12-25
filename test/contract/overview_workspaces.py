@@ -13,7 +13,7 @@ from overview_stage import GREY, OverviewStage  # noqa: E402
 from stage import FAKES, MIDDLE  # noqa: E402
 
 BAR = 60
-SLOW = '''profile("slow", {open = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"},
+SLOW = '''animation("slow", {open = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"},
     close = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"}, geometry = {tracks = {"scale"}, duration_ms = 1200}})
 '''
 
@@ -29,7 +29,7 @@ def bar():
         client('layer', 'late', 'overlay', str(BAR))
         stage.until(lambda: stage.look('HEADLESS-1', 0, 0, 1280, 2 * BAR) == GREY, 'a second bar that maps now')
         # The panels leave its place free, and the line of names too.
-        assert all(label['y'] >= BAR for label in stage.panels('label').values()), stage.panels('label')
+        assert all(label['y'] >= BAR for label in stage.thumbnails('label').values()), stage.thumbnails('label')
         stage.forget()
         stage.move(600, 10)
         stage.press()
@@ -69,10 +69,10 @@ def clicks():
     with OverviewStage(empty_workspaces=True) as stage:
         stage.overview()
         # a3 is empty and beside a2: half of it is in the picture.
-        stage.click(stage.panels()['a3'], dx=-200)
+        stage.click(stage.thumbnails()['a3'], dx=-200)
         stage.wait(lambda: stage.shown() == ['a3'] and not stage.stream.overview, lambda: f'a3, not {stage.shown()}')
         stage.overview()
-        stage.wait(lambda: 'a4' in stage.panels(), 'the panels')
+        stage.wait(lambda: 'a4' in stage.thumbnails(), 'the panels')
         stage.move(640, 4)
         stage.press()
         stage.release()
@@ -105,7 +105,7 @@ def clicks():
         for end, home in (('cancel', 'a4'), ('up', 'a3')) if FAKES else ():
             stage.fake('panel HEADLESS-1')
             for step in 'down', 'motion':
-                box = stage.cards()['w4'] if step == 'down' else stage.panels()['a3']
+                box = stage.cards()['w4'] if step == 'down' else stage.thumbnails()['a3']
                 stage.fake('touch', step, 7, (box['x'] + box['width'] / 2) / 1280, (box['y'] + box['height'] / 2) / 720)
             stage.fake('touch', end, 7)
             stage.until(lambda home=home: stage.home('w4') == home and stage.stream.overview, lambda: f'{end}: w4 is on {stage.home("w4")}')
@@ -148,7 +148,7 @@ def dark():
         wall('layer', 'wall', 'background', '720')
         wall('blink', 'wall')  # white at 40,40, 8x16
         stage.overview()
-        box, free = stage.cards()['w3'], stage.panels()['a3']
+        box, free = stage.cards()['w3'], stage.thumbnails()['a3']
 
         def mark(at):
             return stage.look('HEADLESS-1', at['x'] + 22, at['y'] + 22, 1, 4)
@@ -164,8 +164,8 @@ def dark():
 
 def rows():
     """In the rows only the wallpaper is behind the cards, and a window that is shown flies to its place without a fade."""
-    slow = 'profile("slow", {open = {duration_ms = 0}, close = {duration_ms = 700, curve = "linear"}, geometry = {duration_ms = 0}})\n'
-    with OverviewStage(config=slow, arrangement='rows', animation='slow', dim_color='#00000080', focus_follows_mouse=False) as stage:
+    slow = 'animation("slow", {open = {duration_ms = 0}, close = {duration_ms = 700, curve = "linear"}, geometry = {duration_ms = 0}})\n'
+    with OverviewStage(config=slow, style='windows', animation='slow', dim_color='#00000080', select_on_hover=False) as stage:
         stage.move(640, 719)
         stage.overview()
         stage.wait(lambda: len(stage.cards()) == 4, 'the cards')
@@ -189,7 +189,7 @@ def cursor():
         def place():
             return stage.look('HEADLESS-1', 780, 340, 40, 40)
         stage.fake('mouse', 'plug')
-        stage.node('w3', '-g', 'hidden')
+        stage.node('w3', '-g', 'minimized')
         stage.move(800, 360)
         stage.start('top', 'pointer')('no-cursor')
         stage.named['top']('open', 'top')
@@ -200,9 +200,9 @@ def cursor():
 
 def swap():
     """A private window stays black in a picture when it changes its place in the open Overview."""
-    with OverviewStage(config='rule("private", {capture = "block"})\n') as stage:
+    with OverviewStage(config='rule("private", {private = "black"})\n') as stage:
         stage.x11_display()
-        stage.node('w3', '-g', 'hidden')
+        stage.node('w3', '-g', 'minimized')
         stage.open('private', program='X11_TEST_CLIENT_BIN')  # white, and the other one is grey
         stage.open('other')
         stage.overview()
@@ -223,12 +223,12 @@ def swap():
 
 def bigger():
     """The dark behind the cards covers a monitor that grows while the Overview is open."""
-    for arrangement in ('workspaces', 'rows'):
-        with OverviewStage(arrangement=arrangement) as stage:
+    for style in ('workspaces', 'windows'):
+        with OverviewStage(style=style) as stage:
             stage.start('wall')('layer', 'wall', 'background', '0')
             stage.overview()
             stage.ipc('monitor', 'HEADLESS-1', '--mode', '1920x1080')
-            stage.until(lambda: stage.look('HEADLESS-1', 1900, 1060, 8, 8) == '000000', f'the dark in the new corner, {arrangement}')
+            stage.until(lambda: stage.look('HEADLESS-1', 1900, 1060, 8, 8) == '000000', f'the dark in the new corner, {style}')
             assert stage.stream.overview
 
 
@@ -238,7 +238,7 @@ def glass():
     with OverviewStage(config=config) as stage:
         stage.start('wall')('layer', 'wall', 'background', '0')
         stage.start('glass')('layer', 'glass', 'top', '141', 'bar')
-        stage.node('w3', '-g', 'hidden')  # below the glass is the wallpaper alone
+        stage.node('w3', '-g', 'minimized')  # below the glass is the wallpaper alone
 
         def color():
             return int(stage.look('HEADLESS-1', 640, 46, 8, 1)[:2], 16)
@@ -250,7 +250,7 @@ def glass():
 
 def look():
     """A card has the border of the window at its scale, and windows that cover each other lie side by side."""
-    config = 'config{border_width = 8, normal_border_color = "#00FF00", focused_border_color = "#00FF00", ["overview.selection_width"] = 4}\n'
+    config = 'config{border_width = 8, unfocused_border_color = "#00FF00", focused_border_color = "#00FF00", ["overview.selection_width"] = 4}\n'
     with OverviewStage(config=config, selection_color='#FF0000FF') as stage:
         stage.overview()
         stage.wait(lambda: 'w3' in stage.cards(), 'the cards')
@@ -266,15 +266,15 @@ def look():
         stage.ipc('subspace', 'a1', '-l', 'monocle')
         stage.overview()
         stage.wait(lambda: 'w1' in stage.cards(), 'the cards')
-        a, b, panel = stage.cards()['w1'], stage.cards()['w2'], stage.panels()['a1']
+        a, b, panel = stage.cards()['w1'], stage.cards()['w2'], stage.thumbnails()['a1']
         assert a['x'] + a['width'] <= b['x'] or b['x'] + b['width'] <= a['x'] or a['y'] + a['height'] <= b['y'], (a, b)
         for card in (a, b):
             assert card['x'] >= panel['x'] and card['x'] + card['width'] <= panel['x'] + panel['width'], (card, panel)
 
 
 CHANGES = ('node w3 -w a1', 'node w4 -t floating', 'node w4 -w a2', 'node w4 -v 90 60', 'node w4 -t fullscreen', 'node w4 -w a5', 'node w4 -t tiled',
-           'node w2 -m HEADLESS-2', 'node w2 -s w5', 'subspace a1 -s a5', 'subspace a1 -l monocle', 'subspace a1 -l tiled', 'subspace -f a4', 'node w3 -g hidden',
-           'monitor HEADLESS-1 --scale 0.75 --transform 90', 'monitor HEADLESS-1 --scale 1 --transform normal', 'monitor HEADLESS-1 --pos 0,300',
+           'node w2 -m HEADLESS-2', 'node w2 -s w5', 'subspace a1 -s a5', 'subspace a1 -l monocle', 'subspace a1 -l tree', 'subspace -f a4', 'node w3 -g minimized',
+           'monitor HEADLESS-1 --scale 0.75 --transform 90', 'monitor HEADLESS-1 --scale 1 --transform normal', 'monitor HEADLESS-1 --position 0,300',
            'monitor HEADLESS-2 --scale 1.5', 'monitor HEADLESS-2 --enabled false', 'monitor HEADLESS-2 --enabled true')
 
 
@@ -284,7 +284,7 @@ def changes():
         def places():
             stage.look('HEADLESS-1', 0, 0, 1, 1)  # with the next frame
             stage.settle()
-            return stage.panels(), stage.cards()
+            return stage.thumbnails(), stage.cards()
         stage.overview()
         wrong = []
         for change in CHANGES:
@@ -303,7 +303,7 @@ def corners():
         for scale in ('0.3008', '0.35', '0.5'):
             stage.ipc('config', 'overview.min_scale', scale)
             stage.overview()
-            box = stage.panels()['a3']
+            box = stage.thumbnails()['a3']
             right, bottom = box['x'] + box['width'] - 2, box['y'] + box['height'] - 2
             stage.until(lambda: stage.look('HEADLESS-1', box['x'] + 30, bottom, 2, 2) == GREY, f'the wallpaper at {scale}')
             for x in (box['x'], right):
@@ -316,26 +316,26 @@ def settings():
     """An open Overview takes each setting at once."""
     with OverviewStage() as stage:
         stage.overview()
-        stage.wait(lambda: list(stage.panels()) == ['a1', 'a2', 'a4', 'a5'], lambda: stage.panels())
+        stage.wait(lambda: list(stage.thumbnails()) == ['a1', 'a2', 'a4', 'a5'], lambda: stage.thumbnails())
         for name, value, want in (('empty_workspaces', 'true', lambda p, c: len(p) == 5),
                                   ('direction', 'vertical', lambda p, c: p['a1']['x'] == p['a2']['x'] and p['a1']['y'] < p['a2']['y']),
                                   ('min_scale', '0.3', lambda p, c: p['a1']['width'] == 384),
-                                  ('arrangement', 'rows', lambda p, c: not p and len(c) == 4),
-                                  ('arrangement', 'workspaces', lambda p, c: len(p) == 5),
+                                  ('style', 'windows', lambda p, c: not p and len(c) == 4),
+                                  ('style', 'workspaces', lambda p, c: len(p) == 5),
                                   ('direction', 'horizontal', lambda p, c: p['a1']['y'] == p['a2']['y'])):
             stage.ipc('config', f'overview.{name}', value)
-            stage.wait(lambda: want(stage.panels(), stage.cards()), lambda: f'{name} {value}: {stage.panels()}')
+            stage.wait(lambda: want(stage.thumbnails(), stage.cards()), lambda: f'{name} {value}: {stage.thumbnails()}')
         stage.overview('close')
-        for mode, panels in (('rows', 0), ('workspaces', 5), ('switch', 0)):
-            stage.overview('open', '--mode', mode)
-            stage.wait(lambda: len(stage.panels()) == panels and stage.cards(), lambda: f'--mode {mode}: {stage.panels()}')
-            assert stage.stream.overview['mode'] == mode
+        for mode, panels in (('windows', 0), ('workspaces', 5), ('switcher', 0)):
+            stage.overview('open', '--style', mode)
+            stage.wait(lambda: len(stage.thumbnails()) == panels and stage.cards(), lambda: f'--style {mode}: {stage.thumbnails()}')
+            assert stage.stream.overview['style'] == mode
             stage.overview('close')
 
 
 def moves():
     """The first picture of the Overview and the last one are the desktop, and a window flies to its place in one move."""
-    with OverviewStage(config=SLOW, animation='slow', arrangement='rows') as stage:
+    with OverviewStage(config=SLOW, animation='slow', style='windows') as stage:
         def boxes():
             """The columns and the brightness of the brightest pixels in the middle row of the monitor."""
             width, _, data = stage.capture('HEADLESS-1')
@@ -365,8 +365,8 @@ def moves():
 
 def glide():
     """A new place for the cards starts a move also when a step of shale takes longer than a ms."""
-    slow = 'profile("slow", {open = {duration_ms = 0}, geometry = {duration_ms = 600000}})\n'
-    with OverviewStage(config=slow, animation='slow', arrangement='rows') as stage:
+    slow = 'animation("slow", {open = {duration_ms = 0}, geometry = {duration_ms = 600000}})\n'
+    with OverviewStage(config=slow, animation='slow', style='windows') as stage:
         stage.overview()
         before, places = stage.capture('HEADLESS-1'), stage.cards()
         stage.fake('clock', 0, 1)
@@ -395,8 +395,8 @@ def zoom():
 
 def again():
     """An open that comes while the Overview closes is a new one: no search, no old choice, no old places, and the switch row stays."""
-    slow = 'profile("slow", {open = {duration_ms = 0}, close = {duration_ms = 3000, curve = "linear"}, geometry = {duration_ms = 600000}})\n'
-    with OverviewStage(config=slow, arrangement='rows', animation='slow') as stage:
+    slow = 'animation("slow", {open = {duration_ms = 0}, close = {duration_ms = 3000, curve = "linear"}, geometry = {duration_ms = 600000}})\n'
+    with OverviewStage(config=slow, style='windows', animation='slow') as stage:
         stage.overview()
         new = stage.selected(), stage.cards()
         stage.overview('search', 'w4')
@@ -404,7 +404,7 @@ def again():
         assert stage.stream.overview is None and stage.shown() == ['a4'], 'Enter takes the window'
         stage.overview()
         assert stage.stream.overview['search'] == '' and len(stage.cards()) == 4, stage.stream.overview
-        stage.node('w4', '-g', 'hidden')
+        stage.node('w4', '-g', 'minimized')
         stage.settle()
         box = stage.cards()['w4']
         stage.press_key('esc')
@@ -416,7 +416,7 @@ def again():
         stage.overview()
         found = stage.selected(), stage.cards()
         assert found == new, f'the focus changed in the fade: {new}, not {found}'
-    with OverviewStage(config=slow, animation='slow', arrangement='switch') as stage:
+    with OverviewStage(config=slow, animation='slow', style='switcher') as stage:
         stage.overview()
         stage.press_key('enter')
         assert stage.stream.overview is None
@@ -426,14 +426,14 @@ def again():
 
 def other():
     """An open with other options that comes while the Overview closes gives what they say, and not the old one again."""
-    slow = 'profile("slow", {open = {duration_ms = 0}, close = {duration_ms = 600000}, geometry = {duration_ms = 0}})\n'
+    slow = 'animation("slow", {open = {duration_ms = 0}, close = {duration_ms = 600000}, geometry = {duration_ms = 0}})\n'
     with OverviewStage(config=slow, animation='slow') as stage:
         def says():
             stage.settle()
-            return stage.stream.overview['mode'], stage.stream.overview['filter'], len(stage.cards()), bool(stage.panels())
-        want = {('--mode', 'workspaces'): ('workspaces', 'all-workspaces', 4, True), ('--mode', 'rows'): ('rows', 'all-workspaces', 4, False),
-                ('--mode', 'switch'): ('switch', 'all-workspaces', 4, False),
-                ('--mode', 'rows', '--filter', 'current-workspace'): ('rows', 'current-workspace', 1, False)}
+            return stage.stream.overview['style'], stage.stream.overview['filter'], len(stage.cards()), bool(stage.thumbnails())
+        want = {('--style', 'workspaces'): ('workspaces', 'all-workspaces', 4, True), ('--style', 'windows'): ('windows', 'all-workspaces', 4, False),
+                ('--style', 'switcher'): ('switcher', 'all-workspaces', 4, False),
+                ('--style', 'windows', '--filter', 'current-workspace'): ('windows', 'current-workspace', 1, False)}
         for first in want:
             for second in want:
                 stage.overview('open', *first)
@@ -449,9 +449,9 @@ def other():
 
 def band():
     """In a picture there is no black edge of a private window in the glass beside it: of a card, or of the Overview."""
-    config = 'config{["blur.enabled"] = true, ["blur.passes"] = 2, ["blur.radius"] = 4, ["blur.noise"] = 0}\nrule("w1", {capture = false})\n'
-    for arrangement, extra in (('workspaces', 'rule("w2", {blur = true, opacity = 0.5})\n'), ('switch', '')):
-        with OverviewStage(shown='a1', config=config + extra, arrangement=arrangement, blur=not extra, dim_color='#00000040') as stage:
+    config = 'config{["blur.enabled"] = true, ["blur.passes"] = 2, ["blur.radius"] = 4, ["blur.noise"] = 0}\nrule("w1", {private = "hide"})\n'
+    for style, extra in (('workspaces', 'rule("w2", {blur = true, opacity = 0.5})\n'), ('switcher', '')):
+        with OverviewStage(shown='a1', config=config + extra, style=style, blur=not extra, dim_color='#00000040') as stage:
             stage.start('wall')('layer', 'wall', 'background', '0')
             stage.overview()
             stage.wait(lambda: 'w2' in stage.cards(), 'the cards')
@@ -463,7 +463,7 @@ def band():
 
             def side():
                 return [int(stage.look('HEADLESS-1', edge + step * i, y, 1, 1)[:2], 16) for i in (4, 8, 16, 100)]
-            stage.until(lambda: min(side()) >= side()[-1] - 8 > 0, lambda: f'an even glass beside the private window, {arrangement}: {side()}')
+            stage.until(lambda: min(side()) >= side()[-1] - 8 > 0, lambda: f'an even glass beside the private window, {style}: {side()}')
 
 
 def result(row):

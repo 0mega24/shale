@@ -13,18 +13,18 @@ BOTH = 'monitors SIGUSR2 1; monitors SIGUSR2 2; modes'
 ROWS = [  # what hides it, the steps, and the steps back
     ('a row that moves on', 'node cover -f', 'node a -f'),
     ('another subspace', 'ipc subspace -f other', 'ipc subspace -f home'),
-    ('the hidden flag', 'node a -g hidden=on', 'node a -g hidden=off'),
+    ('the hidden flag', 'node a -g minimized=on', 'node a -g minimized=off'),
     ('a move to a hidden subspace', 'node a -w HEADLESS-1/other', 'node a -w HEADLESS-1/home'),
     ('a fullscreen window', 'node cover -t fullscreen', 'node cover -t tiled'),
     ('the scratchpad', 'ipc scratchpad hide', 'ipc scratchpad toggle last'),
     ('an unplug of all monitors', 'monitors SIGHUP 1; monitors SIGHUP 0', BOTH),
     ('power off', 'power 0', 'power 1'),
-    ('power off with a fade', 'ipc config idle.power_fade_duration_ms 50; power 0',
-     'power 1; ipc config idle.power_fade_duration_ms 0'),
+    ('power off with a fade', 'ipc config idle.power_fade_ms 50; power 0',
+     'power 1; ipc config idle.power_fade_ms 0'),
     ('an unplug that parks it', 'monitors SIGHUP 1', 'monitors SIGUSR2 2; modes'),
     ('its monitor disabled', 'ipc monitor HEADLESS-2 --enabled false', 'ipc monitor HEADLESS-2 --enabled true')]
-BEFORE = {'a row that moves on': 'ipc subspace -l scroll; node a -r 1; node cover -r 1; node a -f',
-          'another subspace': 'ipc subspace -l tiled', 'the scratchpad': 'node a -f; ipc scratchpad move; ipc scratchpad toggle last',
+BEFORE = {'a row that moves on': 'ipc subspace -l columns; node a -r 1; node cover -r 1; node a -f',
+          'another subspace': 'ipc subspace -l tree', 'the scratchpad': 'node a -f; ipc scratchpad move; ipc scratchpad toggle last',
           'an unplug of all monitors': 'ipc scratchpad move; node a -t tiled',
           'an unplug that parks it': 'node a -m HEADLESS-2 -f'}
 
@@ -49,7 +49,7 @@ class Captured(Stage):
 
 
 WORKSPACES = 'workspace("home", {"HEADLESS-1"}) workspace("other", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})\n'
-with Captured(WORKSPACES + 'config("idle.power_fade_duration_ms", 0)\n') as stage:
+with Captured(WORKSPACES + 'config("idle.power_fade_ms", 0)\n') as stage:
     stage.do('modes')
     stage.open('cover')
     window = stage.open('a')
@@ -79,7 +79,7 @@ with Captured(WORKSPACES + 'config("idle.power_fade_duration_ms", 0)\n') as stag
         wire('b.frame', 'done')
         wire('b.damage', '0', '0', '9', '9')
         wire('b.commit')
-        stage.do('node v -g hidden=on')
+        stage.do('node v -g minimized=on')
         wire('expect', 'done.done', '*')
-        stage.do('node v -g hidden=off')
+        stage.do('node v -g minimized=off')
     assert not any('capture-stopped' in event for event in stage.hand.events), stage.hand.events

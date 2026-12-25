@@ -11,9 +11,9 @@ from stage import Stage  # noqa: E402
 CONFIG = '''
 workspace("shown", {"HEADLESS-1"}) workspace("hidden", {"HEADLESS-1"})
 config("blur.enabled", true)
-rule("a", {opacity = 0.4, corner = 9, border = "off", layer = "above"})
+rule("a", {opacity = 0.4, corner = 9, border = "off", level = "above"})
 rule("b", {blur = "on", opacity = 0.7})
-rule("starts-hidden", {state = "scratch", border = "off", layer = "above", marked = true})
+rule("starts-hidden", {state = "scratchpad", border = "off", level = "above", marked = true})
 '''
 # a and b are side by side on the shown subspace, c is on a hidden one.
 MOVES = [
@@ -31,12 +31,12 @@ MOVES = [
 
 with Stage(CONFIG) as stage:
     def traits():
-        return {name: {key: stage.root(w['id'])[key] for key in ('effects', 'layer', 'flags')} for name, w in stage.windows().items()}
+        return {name: {key: stage.root(w['id'])[key] for key in ('effects', 'level', 'flags')} for name, w in stage.windows().items()}
 
     stage.ipc('subspace', '-f', 'shown')
     for name in 'abc':
         stage.open(name)
-    stage.do('node c -w hidden; node a -g marked=on; node b -g locked=on')
+    stage.do('node c -w hidden; node a -g marked=on; node b -g protected=on')
     want = traits()
     assert want['a'] != want['b'] != want['c'] != want['a'], want
     wrong = []
@@ -54,7 +54,7 @@ with Stage(CONFIG) as stage:
     client('open', 'starts-hidden')
     stage.do('ipc scratchpad toggle starts-hidden; ipc scratchpad move')
     got = traits()['starts-hidden']
-    if (got['layer'], got['flags']) != ('above', ['marked', 'borderless']):
+    if (got['level'], got['flags']) != ('above', ['marked', 'borderless']):
         wrong.append(f'opens in the scratchpad: {got}')
     client('list')  # what a taskbar reads
     listed = sorted(event.split()[1] for event in client.events if event.startswith('listed '))

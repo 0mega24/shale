@@ -103,11 +103,12 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 	struct shale_ipoint to = {box.x + bw, box.y + bw};
 	struct shale_ipoint first = resize_position(&toplevel->anim, from, to);
 	shale_toplevel_set_position(toplevel, first.x, first.y);
-	shale_toplevel_sync_content_for(toplevel, to, width, height);
+	shale_toplevel_apply_content_for(toplevel, to, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
-	shale_border_update_box(
-	    toplevel, box, focused,
-	    shale_toplevel_subspace(toplevel) && (toplevel->flags & NODE_FLAG_URGENT), bw == 0);
+	shale_border_update_box(toplevel, box, focused,
+				shale_toplevel_subspace(toplevel) &&
+				    (toplevel->flags & SHALE_WINDOW_FLAG_URGENT),
+				bw == 0);
 	shale_fx_blur_toplevel_update_box(toplevel, box);
 	shale_toplevel_set_position(toplevel, to.x, to.y);
 }
@@ -174,7 +175,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 			/* The box below brings the border too. */
 		} else {
-			shale_border_refresh(toplevel);
+			shale_border_apply(toplevel);
 		}
 	}
 	if (anim->tracks & (SHALE_ANIM_TRACK_SCALE)) {
@@ -197,7 +198,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		*any_active = true;
 	} else if (done) {
 		shale_toplevel_finish_animation(toplevel);
-		shale_pointer_rebase_if_due(toplevel->server);
+		shale_pointer_schedule_lookup_if_due(toplevel->server);
 	} else {
 		*any_active = true;
 	}
@@ -271,12 +272,12 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 		    .y = anim->box_to.height > 0 ? (double)box.height / anim->box_to.height : 1.0,
 		};
 		wlr_scene_node_for_each_buffer(scale.root, scale_layer_buffer, &scale);
-		surface->server->pointer_rebase_due = true;
+		surface->server->pointer_lookup_due = true;
 	}
 	if (done) {
 		anim->active = false;
 		anim->tracks = 0;
-		shale_pointer_rebase_if_due(surface->server);
+		shale_pointer_schedule_lookup_if_due(surface->server);
 	} else {
 		*any_active = true;
 	}
@@ -288,7 +289,7 @@ void shale_layer_animation_apply(struct shale_layer_surface *surface) {
 	}
 	bool any_active = false;
 	layer_animation_apply_one(surface, now_msec(), &any_active);
-	shale_popups_sync(surface->server);
+	shale_popups_update(surface->server);
 	shale_input_method_update_popups(surface->server);
 }
 
@@ -352,7 +353,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 	wlr_scene_node_set_position(&copy->node, relative_x, relative_y);
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
 	shale_scene_buffer_copy_buffer(copy, buffer, NULL);
-	wlr_scene_buffer_set_corner_radii(copy, fx_buffer_corners(buffer));
+	fx_buffer_set_corner_radii(copy, fx_buffer_corners(buffer));
 	fx_buffer_set_outside(copy, fx_buffer_outside(buffer));
 
 	struct shale_close_snapshot_buffer *rec = &snap->buffers[snap->buffer_count++];
@@ -405,7 +406,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 	}
 	struct shale_toplevel *toplevel = source_root->data;
 	shale_private_mark(&snap->private_mark, &snap->tree->node,
-			   toplevel != NULL ? toplevel->privacy : SHALE_PUBLIC);
+			   toplevel != NULL ? toplevel->privacy : SHALE_PRIVATE_NO);
 	snap->orig_box = box_from;
 	wlr_scene_node_set_position(&snap->tree->node, box_from.x, box_from.y);
 	snap->anim = shale_animation_begin(tracks, duration_ms, curve);
@@ -417,7 +418,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 	shale_log_debug("close snapshot: captured %d buffer%s at %d,%d %dx%d", snap->buffer_count,
 			snap->buffer_count == 1 ? "" : "s", box_from.x, box_from.y, box_from.width,
 			box_from.height);
-	shale_animation_kick(server);
+	shale_animation_schedule(server);
 	return true;
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
@@ -585,7 +586,7 @@ bool shale_animation_tick(struct shale_server *server) {
 	};
 	/* Before the windows: it moves their places, and one that still animates is drawn from its
 	 * new place then. */
-	if (shale_tiled_move_scroll_tick(server, ctx.now)) {
+	if (shale_tile_drag_scroll_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
 	struct shale_toplevel *top, *top_tmp;
@@ -603,10 +604,10 @@ bool shale_animation_tick(struct shale_server *server) {
 	wl_list_for_each_safe(snap, snap_tmp, &server->close_snapshots, link) {
 		close_snapshot_tick(snap, ctx.now, &ctx.any_active);
 	}
-	if (shale_tiled_move_preview_tick(server, ctx.now)) {
+	if (shale_drop_preview_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
-	if (shale_workspace_swipe_tick(server, ctx.now)) {
+	if (shale_workspace_change_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
 	if (shale_zoom_tick(server, ctx.now)) {
@@ -615,7 +616,7 @@ bool shale_animation_tick(struct shale_server *server) {
 	if (shale_overview_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
-	shale_popups_sync(server);
+	shale_popups_update(server);
 	shale_input_method_update_popups(server);
 	server->animation_tick_any_active = ctx.any_active;
 	return ctx.any_active;
@@ -655,7 +656,7 @@ void shale_animation_init(struct shale_server *server) {
 
 /* Each start of an animation calls it: a frame looks for animations only after this, or while one
  * runs. */
-void shale_animation_kick(struct shale_server *server) {
+void shale_animation_schedule(struct shale_server *server) {
 	server->animation_tick_valid = false;
 	if (server->animation_timer != NULL) {
 		wl_event_source_timer_update(server->animation_timer, 1);
@@ -737,7 +738,7 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		anim->box_from = box;
 		anim->box_to = target;
 	}
-	shale_animation_kick(toplevel->server);
+	shale_animation_schedule(toplevel->server);
 }
 
 void shale_toplevel_start_open_animation(struct shale_toplevel *toplevel) {
@@ -766,7 +767,7 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 	anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
 	anim->box_from = from;
 	anim->box_to = to;
-	shale_animation_kick(toplevel->server);
+	shale_animation_schedule(toplevel->server);
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
@@ -829,5 +830,5 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 		anim->box_from = box;
 		anim->box_to = shale_anim_scaled_offset_box(target, &spec);
 	}
-	shale_animation_kick(toplevel->server);
+	shale_animation_schedule(toplevel->server);
 }

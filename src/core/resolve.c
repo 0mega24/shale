@@ -113,7 +113,7 @@ static void place_subspaces(const struct shale_model *model, struct shale_arrang
 /* When the monitor showed the workspace last, 0 for never. */
 static uint64_t last_view(const struct shale_model *model, shale_id monitor, shale_id workspace) {
 	uint64_t last = 0;
-	shale_for_each(struct shale_view, view, &model->views) {
+	shale_for_each(struct shale_shown_workspace, view, &model->views) {
 		if (view->monitor == monitor && view->workspace == workspace &&
 		    view->shown > last) {
 			last = view->shown;
@@ -213,11 +213,11 @@ static void share_monitor(const struct shale_model *model, struct shale_arrangem
 	if (count == 0 || !place->takes_space) {
 		return;
 	}
-	bool stacked = place->area.height > place->area.width;
-	long extent = shale_box_extent(place->area, stacked);
+	bool top_bottom = place->area.height > place->area.width;
+	long extent = shale_box_extent(place->area, top_bottom);
 	int from = (int)(extent * index / count);
 	int to = (int)(extent * (index + 1) / count);
-	if (stacked) {
+	if (top_bottom) {
 		place->area.y += from;
 		place->area.height = to - from;
 	} else {
@@ -232,25 +232,25 @@ struct shale_box shale_subspace_measure(const struct shale_subspace_place *place
 }
 
 int shale_subspace_min_size(const struct shale_subspace *subspace, struct shale_box area,
-			    bool stacked) {
+			    bool top_bottom) {
 	const struct shale_subspace_settings *settings = &subspace->settings;
-	int pixels = stacked ? settings->min_height : settings->min_width;
-	double ratio = stacked ? settings->min_height_ratio : settings->min_width_ratio;
-	int share = (int)ceil(shale_box_extent(area, stacked) * ratio);
+	int pixels = top_bottom ? settings->min_height : settings->min_width;
+	double ratio = top_bottom ? settings->min_height_ratio : settings->min_width_ratio;
+	int share = (int)ceil(shale_box_extent(area, top_bottom) * ratio);
 	return pixels > share ? pixels : share;
 }
 
 /* Cuts a box into parts, one after the other. */
 struct cutter {
 	struct shale_box box;
-	bool stacked;
+	bool top_bottom;
 	double shares, shares_done;
 	int least; /* pixels that the parts still need */
 	int done;
 };
 
 static struct shale_box cut_part(struct cutter *cutter, double share, int least) {
-	int extent = shale_box_extent(cutter->box, cutter->stacked);
+	int extent = shale_box_extent(cutter->box, cutter->top_bottom);
 	cutter->shares_done += share;
 	cutter->least -= least;
 	/* A tiny bit more: how a sum was rounded must not move an edge at half a pixel. */
@@ -265,7 +265,7 @@ static struct shale_box cut_part(struct cutter *cutter, double share, int least)
 		end = cutter->done;
 	}
 	struct shale_box part = cutter->box;
-	if (cutter->stacked) {
+	if (cutter->top_bottom) {
 		part.y += cutter->done;
 		part.height = end - cutter->done;
 	} else {
@@ -283,8 +283,8 @@ struct tiling {
 	int min_width, min_height;
 };
 
-static int tiling_minimum(const struct tiling *tiling, bool stacked) {
-	return stacked ? tiling->min_height : tiling->min_width;
+static int tiling_minimum(const struct tiling *tiling, bool top_bottom) {
+	return top_bottom ? tiling->min_height : tiling->min_width;
 }
 
 static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box box) {
@@ -296,15 +296,15 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 	place->box = box;
 	if (node->first == 0) {
 		if (node->preselected) {
-			bool stacked = shale_direction_is_stacked(node->preselect_direction);
+			bool top_bottom = shale_direction_is_top_bottom(node->preselect_direction);
 			bool first = shale_direction_is_first(node->preselect_direction);
-			int extent = shale_box_extent(box, stacked);
-			int minimum = tiling_minimum(tiling, stacked);
+			int extent = shale_box_extent(box, top_bottom);
+			int minimum = tiling_minimum(tiling, top_bottom);
 			minimum = extent >= minimum * 2 ? minimum : 0;
 			/* Each part keeps a pixel; when there is only one, the window has it. */
 			int before = shale_least_size(minimum, extent > 1 || !first);
 			int after = shale_least_size(minimum, extent > 1 || first);
-			struct cutter cutter = {box, stacked, 1, 0, before + after, 0};
+			struct cutter cutter = {box, top_bottom, 1, 0, before + after, 0};
 			double ratio = node->preselect_ratio;
 			struct shale_box one = cut_part(&cutter, ratio, before);
 			struct shale_box other = cut_part(&cutter, 1 - ratio, after);
@@ -318,13 +318,13 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 		return;
 	}
 	const struct shale_node_place *places = tiling->result->nodes;
-	struct cutter cutter = {.box = box, .stacked = node->stacked};
-	int minimum = tiling_minimum(tiling, node->stacked), least = 0;
+	struct cutter cutter = {.box = box, .top_bottom = node->top_bottom};
+	int minimum = tiling_minimum(tiling, node->top_bottom), least = 0;
 	shale_for_each_child(child, tiling->model, node) {
 		const int cells = places[shale_id_row(child->id)].cells;
 		least += cells > 0 ? shale_least_size(minimum, cells) : 0;
 	}
-	if (least > shale_box_extent(box, node->stacked)) {
+	if (least > shale_box_extent(box, node->top_bottom)) {
 		minimum = 0;
 	}
 	shale_for_each_child(child, tiling->model, node) {
@@ -344,7 +344,7 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 	}
 }
 
-/* In scroll the columns have their boxes first, and then each one is a tree. */
+/* In columns the columns have their boxes first, and then each one is a tree. */
 static void tile_columns(const struct tiling *tiling, const struct shale_subspace *subspace) {
 	const struct shale_node_place *places = tiling->result->nodes;
 	const struct shale_node *root = shale_node_find(tiling->model, subspace->root);
@@ -428,7 +428,7 @@ static shale_id monocle_window(const struct shale_model *model, shale_id subspac
 	const struct shale_window *front = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == subspace && shale_window_is_tiled(window) &&
-		    !window->hidden && (front == NULL || is_newer(model, window, front))) {
+		    !window->minimized && (front == NULL || is_newer(model, window, front))) {
 			front = window;
 		}
 	}
@@ -479,7 +479,7 @@ static shale_id find_monitor(const struct shale_model *model, const struct shale
 	return monitor != NULL && monitor->connected ? monitor->id : 0;
 }
 
-/* 5. Each window gets the box of its mode. The tree gave the tiled ones their cells before. */
+/* 5. Each window gets the box of its state. The tree gave the tiled ones their cells before. */
 static void place_window(const struct shale_model *model, const struct shale_window *window,
 			 struct shale_arrangement *result) {
 	const struct shale_subspace_place *subspace =
@@ -488,15 +488,15 @@ static void place_window(const struct shale_model *model, const struct shale_win
 	place->monitor = find_monitor(model, window, result);
 	const struct shale_monitor *monitor = shale_monitor_find(model, place->monitor);
 	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
-	place->visible = !window->hidden && monitor != NULL &&
+	place->visible = !window->minimized && monitor != NULL &&
 			 result->monitors[shale_id_row(monitor->id)].workspace == own->workspace;
 	if (window->fullscreen != 0) {
 		place->box = monitor != NULL ? monitor->box : PARKED_AREA;
 		return;
 	}
-	if (window->mode == SHALE_WINDOW_FLOATING) {
-		place->visible =
-		    !window->hidden && (subspace->visible || (window->sticky && monitor != NULL));
+	if (window->state == SHALE_WINDOW_FLOATING) {
+		place->visible = !window->minimized &&
+				 (subspace->visible || (window->sticky && monitor != NULL));
 		place->box = float_window(window, monitor != NULL ? monitor->area : PARKED_AREA,
 					  monitor != NULL ? monitor->box : PARKED_AREA);
 		return;
@@ -514,7 +514,7 @@ static void place_window(const struct shale_model *model, const struct shale_win
 	if (canvas) {
 		place->box = result->nodes[shale_id_row(window->node)].content;
 	}
-	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
+	if (window->state == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
 		place->box = center_box(window->box, place->box);
 		/* A part of its cell can be in view without it. The view is that of its cell, which
 		 * can be larger than the monitor: with a gap below 0, or over several of them. */
@@ -543,7 +543,7 @@ bool shale_window_is_in_family(const struct shale_model *model, const struct sha
 static bool is_tiled_with(const struct shale_model *model, const struct shale_window *window,
 			  const struct shale_window *other,
 			  const struct shale_arrangement *result) {
-	return other != window && shale_window_is_tiled(other) && !other->hidden &&
+	return other != window && shale_window_is_tiled(other) && !other->minimized &&
 	       result->windows[shale_id_row(other->id)].monitor ==
 		   result->windows[shale_id_row(window->id)].monitor &&
 	       shale_subspace_find(model, other->subspace)->workspace ==
@@ -588,10 +588,10 @@ static void place_maximized(const struct shale_model *model, const struct shale_
 		return;
 	}
 	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
-	place->visible = !window->hidden && monitor != NULL &&
+	place->visible = !window->minimized && monitor != NULL &&
 			 result->monitors[shale_id_row(monitor->id)].workspace == own->workspace;
 	place->behind = false; /* one on the monitor of its cell can have come before */
-	if (window->hidden) {
+	if (window->minimized) {
 		return;
 	}
 	if (place->visible) {
@@ -684,7 +684,7 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	result->focus_monitor = monitor->id;
 	if (focus != NULL) {
 		const struct shale_window_place *place = &result->windows[shale_id_row(focus->id)];
-		if (focus->mode == SHALE_WINDOW_SCRATCH) {
+		if (focus->state == SHALE_WINDOW_SCRATCHPAD) {
 			result->focus = focus->id;
 		} else if (place->visible && (!place->covered || model->focus_covered)) {
 			result->focus = focus->id;
@@ -791,13 +791,13 @@ static void place_targets(const struct shale_model *model, struct shale_arrangem
 
 /* 7. Scratch windows wait on the focused monitor. One is visible while it or a dialog of it has the
  * focus. */
-static void place_scratch(const struct shale_model *model, struct shale_arrangement *result) {
+static void place_scratchpad(const struct shale_model *model, struct shale_arrangement *result) {
 	const struct shale_monitor *monitor = shale_monitor_find(model, result->focus_monitor);
 	struct shale_box area = monitor != NULL ? monitor->area : PARKED_AREA;
 	struct shale_box box = {0, 0, area.width / 2, area.height / 2};
 	const struct shale_window *focus = shale_window_find(model, result->focus);
 	shale_for_each(struct shale_window, window, &model->windows) {
-		if (window->mode == SHALE_WINDOW_SCRATCH) {
+		if (window->state == SHALE_WINDOW_SCRATCHPAD) {
 			result->windows[shale_id_row(window->id)] = (struct shale_window_place){
 			    .monitor = result->focus_monitor,
 			    .visible = shale_window_is_in_family(model, focus, window->id),
@@ -813,7 +813,7 @@ static void place_spans(const struct shale_model *model, struct shale_arrangemen
 		    result->subspaces[shale_id_row(lead->id)].span.lead == lead->id) {
 			struct shale_span span = shale_span_find(model, result, lead->id);
 			(layout == SHALE_LAYOUT_CANVAS ? shale_canvas_place
-						       : shale_row_place)(model, &span, result);
+						       : shale_columns_place)(model, &span, result);
 			shale_span_finish(&span);
 		}
 	}
@@ -863,7 +863,7 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		    result->monitors[shale_id_row(place->monitor)].workspace == subspace->workspace;
 		share_monitor(model, result, subspace, used);
 	}
-	place_spans(model, result, SHALE_LAYOUT_SCROLL);
+	place_spans(model, result, SHALE_LAYOUT_COLUMNS);
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		struct shale_subspace_place *place = &result->subspaces[shale_id_row(subspace->id)];
 		if (subspace->layout == SHALE_LAYOUT_MONOCLE) {
@@ -874,13 +874,14 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			struct tiling tiling = {model, result,
 						shale_subspace_min_size(subspace, measure, false),
 						shale_subspace_min_size(subspace, measure, true)};
-			if (subspace->layout == SHALE_LAYOUT_SCROLL) {
+			if (subspace->layout == SHALE_LAYOUT_COLUMNS) {
 				tile_columns(&tiling, subspace);
 			} else {
 				tile_node(&tiling, subspace->root, place->area);
 			}
-			if (subspace->layout == SHALE_LAYOUT_FUNCTION) {
-				place->arranged = shale_function_place(model, subspace, result);
+			if (subspace->layout == SHALE_LAYOUT_CUSTOM) {
+				place->arranged =
+				    shale_custom_layout_place(model, subspace, result);
 			}
 		}
 	}
@@ -899,5 +900,5 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 	place_covers(model, result);
 	place_focus(model, result);
 	place_targets(model, result);
-	place_scratch(model, result);
+	place_scratchpad(model, result);
 }

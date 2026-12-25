@@ -65,7 +65,7 @@ def main():
         def becomes(key, want):
             session.wait(lambda: stream.session[key] == want, lambda: f'{key} to be {want}, not {stream.session[key]}')
 
-        assert stream.session == {'locked': False, 'xwayland_hangs': 0, 'idle': None, 'chord': None,
+        assert stream.session == {'locked': False, 'xwayland_hangs': 0, 'idle': None, 'chain': None,
                                   'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
         for number, (step, want) in enumerate(CHORDS):
             if step.split('+')[-1] in KEYS:
@@ -75,21 +75,21 @@ def main():
             session.ipc('query', '-T')
             stream.catch_up()
             if want is None:
-                becomes('chord', None)
-            assert want is ... or stream.session['chord'] == want, f'{number}, {step}: {stream.session["chord"]}, not {want}'
+                becomes('chain', None)
+            assert want is ... or stream.session['chain'] == want, f'{number}, {step}: {stream.session["chord"]}, not {want}'
 
         # A lock ends a chord at once. Locked is true later, when each monitor shows the lock.
         session.ipc('config', 'bindings.chain_timeout_ms', '600000')
         press(session, 'super+m')
         history = Stream(session)
         history.apply()
-        seen = [(history.session['chord'] is not None, history.session['locked'])]
+        seen = [(history.session['chain'] is not None, history.session['locked'])]
         locker = session.client()
         locker('lock')
         session.wait(lambda: locker.take('locked'), 'the lock')
         session.ipc('query', '-T')
         stream.catch_up()
-        assert stream.session['locked'] and stream.session['chord'] is None, stream.session
+        assert stream.session['locked'] and stream.session['chain'] is None, stream.session
         locker.kill()  # the monitors stay covered
         locker = session.client()
         locker('lock')
@@ -99,7 +99,7 @@ def main():
         stream.catch_up()
         while history.revision < stream.revision:
             history.apply()
-            now = (history.session['chord'] is not None, history.session['locked'])
+            now = (history.session['chain'] is not None, history.session['locked'])
             if now != seen[-1]:
                 seen.append(now)
         # Also when the first locker died.
@@ -120,9 +120,9 @@ def main():
         becomes('idle', None)
 
         # The monitor sleeps, and stays the primary: a bar does not move to another one.
-        init.write_text(good + 'config("idle.power_fade_duration_ms", 0)\nidle{{timeout_ms = 300, action = "off"}}\n')
+        init.write_text(good + 'config("idle.power_fade_ms", 0)\nidle{{timeout_ms = 300, action = "off"}}\n')
         session.signal(signal.SIGUSR1)
-        session.wait(lambda: not any(m['on'] for m in session.state().monitors.values()), 'the monitor to be off')
+        session.wait(lambda: not any(m['awake'] for m in session.state().monitors.values()), 'the monitor to be off')
         stream.catch_up()
         assert [s['primary'] for s in stream.monitors.values()] == [True], stream.monitors
 

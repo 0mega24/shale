@@ -32,12 +32,12 @@ enum ipc_sel_ref {
 enum ipc_sel_filter {
 	FILT_FLOATING,
 	FILT_TILED,
-	FILT_HIDDEN,
+	FILT_MINIMIZED,
 	FILT_URGENT,
-	FILT_LEAF,
+	FILT_CELL,
 	FILT_WINDOW,
 	FILT_STICKY,
-	FILT_LOCKED,
+	FILT_PROTECTED,
 	FILT_MARKED,
 };
 
@@ -61,12 +61,12 @@ struct ipc_selector {
 
 enum ipc_node_action_kind {
 	NACT_FOCUS,
-	NACT_TO_SUBSPACE,
+	NACT_TO_WORKSPACE,
 	NACT_TO_MONITOR,
 	NACT_TO_NODE,
 	NACT_SWAP,
 	NACT_FLAG,
-	NACT_LAYER,
+	NACT_LEVEL,
 	NACT_STATE,
 	NACT_PRESEL_DIR,
 	NACT_PRESEL_RATIO,
@@ -75,7 +75,7 @@ enum ipc_node_action_kind {
 	NACT_MOVE,
 	NACT_MOVE_DIR,
 	NACT_DROP,
-	NACT_CHORD,
+	NACT_PICK_PLACE,
 	NACT_RESIZE,
 	NACT_FLIP,
 	NACT_EQUALIZE,
@@ -83,13 +83,13 @@ enum ipc_node_action_kind {
 	NACT_CIRCULATE,
 	NACT_CLOSE,
 	NACT_KILL,
-	NACT_INSERT_RECEPTACLE,
+	NACT_INSERT_SLOT,
 	NACT_SPLIT,
 };
 
 /* What one flag asks for. */
 struct ipc_action {
-	int kind; /* an ipc_node_action_kind, ipc_subspace_action_kind or ipc_monitor_action_kind */
+	int kind; /* an ipc_*_action_kind */
 	struct ipc_selector sel;
 	char str[64];
 	int ivalue;    /* the value of a word, or yes and no */
@@ -110,8 +110,13 @@ enum ipc_subspace_action_kind {
 	SACT_FOCUS,
 	SACT_SWAP,
 	SACT_LAYOUT,
-	SACT_ADD_VOID,
+	SACT_ADD_SPACER,
 	SACT_MOVE_VIEW,
+};
+
+enum ipc_workspace_action_kind {
+	WACT_SHOW,  /* on its monitors; the focus stays */
+	WACT_FOCUS, /* as subspace -f */
 };
 
 enum ipc_monitor_action_kind {
@@ -128,8 +133,8 @@ enum ipc_monitor_action_kind {
 	MACT_ZOOM, /* to d1, or without one by ivalue steps */
 };
 
-/* What node -t takes: a mode of core, or one of these. */
-enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCH + 1, IPC_MAXIMIZED };
+/* What node -t takes: a state of core, or one of these. */
+enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCHPAD + 1, IPC_MAXIMIZED };
 
 struct ipc_query_command {
 	bool tree, effects, perf, blur, devices;
@@ -187,7 +192,7 @@ enum ipc_overview_verb {
 
 struct ipc_overview_command {
 	enum ipc_overview_verb verb;
-	char mode[16];
+	char style[16];
 	char filter[32];
 	bool reverse;
 	struct ipc_selector target; /* of SELECT */
@@ -234,23 +239,21 @@ bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, si
 /* Reads a whole text as an id; false for anything else and for more than 32 bits. */
 bool ipc_parse_id(const char *text, int base, uint32_t *id);
 /* A window, an empty cell, a preselected space or a split, which is in a subspace. */
-struct shale_part ipc_find_part(struct shale_server *server, shale_id id);
+struct shale_node_ref ipc_find_part(struct shale_server *server, shale_id id);
 /* Also a split, when the selector has a .parent. The id is 0 when nothing matches. */
-struct shale_part ipc_selector_resolve_part(struct shale_server *server,
-					    const struct ipc_selector *sel);
+struct shale_node_ref ipc_selector_resolve_part(struct shale_server *server,
+						const struct ipc_selector *sel);
 /* The same, and never a split. */
-struct shale_part ipc_selector_resolve_node(struct shale_server *server,
-					    const struct ipc_selector *sel);
-shale_id ipc_selector_resolve_subspace_ptr(struct shale_server *server,
-					   const struct ipc_selector *sel);
-shale_id ipc_selector_resolve_monitor_ptr(struct shale_server *server,
-					  const struct ipc_selector *sel);
+struct shale_node_ref ipc_selector_resolve_node(struct shale_server *server,
+						const struct ipc_selector *sel);
+shale_id ipc_selector_resolve_subspace(struct shale_server *server, const struct ipc_selector *sel);
+shale_id ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel);
 struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 						 const struct ipc_selector *sel);
 
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd);
 
-char *ipc_json_tree(struct shale_server *server, struct shale_part root);
+char *ipc_json_tree(struct shale_server *server, struct shale_node_ref root);
 char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
 char *ipc_json_effects(struct shale_server *server, shale_id d);

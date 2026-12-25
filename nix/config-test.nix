@@ -48,18 +48,18 @@ let
 
   example = {
     settings = {
-      window_gap = 8;
+      outer_gap = 8;
       blur.enabled = true;
       focused_border_color = "#112233,#445566cc,45deg";
       sticky_border_color = "";
       keyboard.layout = "us";
-      layout.mode = "first";
+      layout.default = "first";
       monitor.primary = [
         "desk"
         "laptop"
       ];
     };
-    scopes.desk.window_gap = 12;
+    scopes.desk.outer_gap = 12;
     inputs."type:touchpad" = {
       tap_to_click = false;
       scroll_method = "edge";
@@ -67,7 +67,7 @@ let
     mirrors.HDMI-A-1 = "primary";
     scratchpads.notes = ''sh -c "echo 'a\\b' ]]"'';
     layerAnimations."lattice-*" = "none";
-    profiles.fast.open = {
+    animations.fast.open = {
       duration_ms = 140;
       tracks = [ "opacity" ];
       curve = "ease-out";
@@ -76,7 +76,7 @@ let
       name = "desk";
       scale = 1.5;
       vrr = "fullscreen";
-      pos = [
+      position = [
         0
         (-1440)
       ];
@@ -106,7 +106,7 @@ let
       {
         pattern = "firefox:*:*";
         workspace = "2";
-        follow = false;
+        go_to_window = false;
       }
       {
         pattern = "mpv";
@@ -114,7 +114,7 @@ let
         size = "640x50%";
         position = "-20,100%";
         blur_xray = "auto";
-        capture = "block";
+        private = "black";
       }
     ];
     binds = {
@@ -140,7 +140,7 @@ let
         lua = "if not old then shale.spawn('true') end";
       }
     ];
-    commands.gap = "shale.run('config', 'window_gap', args[1])";
+    commands.gap = "shale.run('config', 'outer_gap', args[1])";
     layouts.first = "return #windows == 1 and { area } or nil";
     autostart = [ "latticectl start" ];
     idle = [
@@ -150,7 +150,7 @@ let
       }
     ];
     plugins = {
-      focus.src = ../contrib/plugins/focus;
+      quiet.src = ../contrib/plugins/quiet;
       restore = {
         src = ../contrib/plugins/restore;
         options = {
@@ -176,10 +176,10 @@ let
   refusals = {
     "an unknown setting" = refused { settings.no_such = 1; };
     "an unknown setting in a group" = refused { settings.blur.no_such = true; };
-    "a wrong type" = refused { settings.window_gap = "wide"; };
+    "a wrong type" = refused { settings.outer_gap = "wide"; };
     "a number out of range" = refused { settings.input.accel_speed = 2; };
-    "a setting that is not for one input device" = refused { inputs.pen.tablet_output = "DP-1"; };
-    "a word that is no choice of a setting" = refused { settings.overview.arrangement = "grid"; };
+    "a setting that is not for one input device" = refused { inputs.pen.tablet_monitor = "DP-1"; };
+    "a word that is no choice of a setting" = refused { settings.overview.style = "grid"; };
     "a color without #" = refused { settings.focused_border_color = "112233"; };
     "an angle without a color" = refused { settings.focused_border_color = "45deg"; };
     "two colors for a flag" = refused { settings.sticky_border_color = "#112233,#445566"; };
@@ -224,9 +224,9 @@ let
       };
     };
     "a rule without a pattern" = refused { rules = [ { workspace = "1"; } ]; };
-    "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
+    "a monitor position of one number" = refused { monitors.a.position = [ 1 ]; };
     "a monitor position too far away" = refused {
-      monitors.a.pos = [
+      monitors.a.position = [
         0
         1000001
       ];
@@ -249,7 +249,7 @@ let
       ];
     };
     "a refresh rate that shale does not know" = refused { monitors.a.vrr = "yes"; };
-    "a fraction of a pixel in an animation" = refused { profiles.a.open.offset_dx = 0.5; };
+    "a fraction of a pixel in an animation" = refused { animations.a.open.offset_dx = 0.5; };
     "an unknown setting of a scope" = refused { scopes.desk.no_such = 1; };
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) refusals);

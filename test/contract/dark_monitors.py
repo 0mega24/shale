@@ -12,12 +12,12 @@ from stream import Stream  # noqa: E402
 from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
-CONFIG = '''config("idle.power_fade_duration_ms", 0)
+CONFIG = '''config("idle.power_fade_ms", 0)
 config("monitor.primary", {{"HEADLESS-2", "HEADLESS-1"}})
 workspace("one", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-2"}})
 workspace("both", {{"HEADLESS-1"}}, {{"HEADLESS-2"}}) config("layout.span", true)
-monitor("unknown:unknown:HEADLESS-1", {{pos = {{0, 0}}, scale = {scale}{more}}})
-monitor("unknown:unknown:HEADLESS-2", {{pos = {{4000, 0}}}})
+monitor("unknown:unknown:HEADLESS-1", {{position = {{0, 0}}, scale = {scale}{more}}})
+monitor("unknown:unknown:HEADLESS-2", {{position = {{4000, 0}}}})
 idle({{{{timeout_ms = {idle}, action = "off"}}}})
 '''
 
@@ -34,7 +34,7 @@ def main():
         stream.apply()
 
         def lit():
-            return sorted(name for name, m in monitors().items() if m['on'])
+            return sorted(name for name, m in monitors().items() if m['awake'])
 
         def save(**changed):
             file.update(changed)
@@ -93,7 +93,7 @@ def main():
             session.ipc('monitor', RIGHT, '--enabled', 'false')
             raise AssertionError('no monitor is left')
         except Failed as error:
-            assert 'last enabled output' in str(error), error
+            assert 'last monitor that is on' in str(error), error
         session.ipc('monitor', LEFT, '--enabled', 'true')
         assert lit() == [LEFT] and size(LEFT) == (500, 400), monitors()
         client('look', LEFT, '0', '0', '1000', '800')
@@ -145,7 +145,7 @@ def main():
 
         # The tool gives all monitors back when it changes one. A mirror stays one, and no place is too far away.
         def live():
-            return [name for name, m in monitors().items() if m['connected']]
+            return [name for name, m in monitors().items() if m['in_use']]
         session.ipc('monitor', LEFT, '--mirror', RIGHT)
         session.ipc('monitor', LEFT, '--scale', '1.5')
         wire.sync()

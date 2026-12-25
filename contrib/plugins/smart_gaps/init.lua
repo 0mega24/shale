@@ -7,7 +7,7 @@ return function(options)
     local function update()
         local tiles = {}
         for _, window in pairs(shale.get("window")) do
-            if window.subspace and window.mode == "tiled" then
+            if window.subspace and window.state == "tiled" then
                 tiles[window.subspace] = (tiles[window.subspace] or 0) + 1
             end
         end
@@ -15,7 +15,7 @@ return function(options)
             local want = (tiles[id] or 0) > 1 and gap or 0
             if now[id] ~= want then
                 now[id] = want
-                shale.run("config", "-w", subspace.name, "window_gap", want)
+                shale.run("config", "-w", subspace.name, "outer_gap", want)
             end
         end
     end

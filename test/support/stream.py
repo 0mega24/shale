@@ -4,8 +4,8 @@ import json
 import select
 import socket
 
-KINDS = ('monitors', 'workspaces', 'subspaces', 'windows', 'cards', 'panels')
-SINGLES = ('focus', 'stack', 'session', 'overview', 'move')
+KINDS = ('monitors', 'workspaces', 'subspaces', 'windows', 'cards', 'thumbnails')
+SINGLES = ('focus', 'stack', 'session', 'overview', 'pick_place')
 
 
 class Stream:
@@ -15,7 +15,7 @@ class Stream:
         self.socket.connect(str(session.path/'shale-stream'))
         self.buffer = b''
         hello = self.read()
-        assert hello['type'] == 'hello' and hello['protocol'] == 2 and hello['version'], hello
+        assert hello['type'] == 'hello' and hello['protocol'] == 3 and hello['version'], hello
         self.windows = None
         self.revision = 0
         self.asked = 0
@@ -84,11 +84,11 @@ class Stream:
 
     # --- the state in the words of a test
     def listed(self):
-        """The windows outside the scratchpad, with their monitor and subspace as objects."""
+        """The windows outside the scratchpad, with their monitor and subspace as objects. Their kind is the state, or fullscreen."""
         nowhere = {'id': None, 'name': None}
         return [w | {'monitor': self.monitors.get(str(w['monitor']), nowhere), 'subspace': self.subspaces[str(w['subspace'])],
-                     'state': 'fullscreen' if w['fullscreen'] else w['mode'], 'focused': w['id'] == self.focus['window']}
-                for w in self.windows.values() if w['mode'] != 'scratch']
+                     'kind': 'fullscreen' if w['fullscreen'] else w['state'], 'focused': w['id'] == self.focus['window']}
+                for w in self.windows.values() if w['state'] != 'scratchpad']
 
     def names(self, monitor=None):
         """The subspaces in their order, of the monitor with this name or of all: the ones that wait come last."""

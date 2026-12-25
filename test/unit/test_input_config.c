@@ -80,7 +80,7 @@ int main(void) {
 	assert(num != XKB_MOD_INVALID && (third.modifiers.locked & (1u << num)));
 	assert(!(first.modifiers.locked & (1u << num)));
 	// A reload sets the keymap again: each keyboard keeps its own locks.
-	assert(shale_input_reconfigure(&server));
+	assert(shale_input_apply_keyboard(&server));
 	assert(third.modifiers.locked & (1u << num));
 	assert(!(first.modifiers.locked & (1u << num)));
 	// At startup the keyboards are there before the config: they get it after the load.

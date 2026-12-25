@@ -74,7 +74,7 @@ static void write_stack(struct shale_server *server, shale_id m, char *text) {
 	}
 }
 
-/* The monitor whose picture the output of this port shows, 0 for none. */
+/* The monitor whose picture the output of this connector shows, 0 for none. */
 static uint32_t mirrored_monitor(const struct shale_server *server, const char *connector) {
 	const struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
@@ -100,8 +100,8 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 		r->identity = shale_monitor_identity(server, m);
 		r->connector = shale_monitor_connector(server, m);
 		r->name = shale_monitor_label(server, m);
-		r->connected = shale_monitor_live(server, m);
-		r->on = output != NULL && output->wlr_output->enabled;
+		r->in_use = shale_monitor_live(server, m);
+		r->awake = output != NULL && output->wlr_output->enabled;
 		r->primary = m == primary;
 		write_stack(server, m, stack);
 		r->stack = stack;
@@ -196,11 +196,11 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->identifier = text_or_empty(r->identifier);
 	r->maximized = shale_toplevel_is_maximized(toplevel);
 	r->visible = shale_toplevel_is_visible(toplevel);
-	r->layer = toplevel->layer;
+	r->level = toplevel->level;
 	r->flags = shale_toplevel_flags(toplevel);
-	r->private = toplevel->privacy != SHALE_PUBLIC;
+	r->private = toplevel->privacy != SHALE_PRIVATE_NO;
 	r->pid = (uint32_t)shale_toplevel_pid(toplevel);
-	r->mode = window->mode;
+	r->state = window->state;
 	r->parent = window->parent;
 	r->fullscreen = window->fullscreen != 0;
 	r->box = toplevel->box;
@@ -234,7 +234,7 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	if (toplevel != NULL) {
 		r->window = toplevel->id;
 	}
-	r->monitor = shale_live_monitor(server, server->mon);
+	r->monitor = shale_live_monitor(server, server->focused_monitor);
 	shale_id d = shale_focused_subspace(server);
 	if (r->monitor != 0 && d != 0) {
 		r->subspace = d;
@@ -257,7 +257,7 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	r->locked = server->session_locked && server->session_lock_acknowledged;
 	r->x11_hangs = server->x11_hangs;
 	r->idle_stage = server->idle.current_stage;
-	r->chain_changes = server->hkd.chain_changes;
+	r->chain_changes = server->binds.chain_changes;
 	r->config_changes = server->config_loads + server->config_call_errors;
 }
 
@@ -268,17 +268,17 @@ static void add_card(uint32_t window, const struct wlr_box *box, bool found, voi
 }
 
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
-static void add_panel(uint32_t subspace, const struct wlr_box *box, const struct wlr_box *label,
-		      void *data) {
-	struct shale_panel_record *r = shale_records_add(data, subspace);
+static void add_thumbnail(uint32_t subspace, const struct wlr_box *box, const struct wlr_box *label,
+			  void *data) {
+	struct shale_thumbnail_record *r = shale_records_add(data, subspace);
 	r->box = *box;
 	r->label = *label;
 }
 
-static void collect_panels(struct shale_server *server, const struct shale_records *was,
-			   struct shale_records *now) {
+static void collect_thumbnails(struct shale_server *server, const struct shale_records *was,
+			       struct shale_records *now) {
 	(void)was;
-	shale_overview_for_each_panel(server, add_panel, now);
+	shale_overview_for_each_thumbnail(server, add_thumbnail, now);
 }
 
 static void collect_cards(struct shale_server *server, const struct shale_records *was,
@@ -294,39 +294,31 @@ static void collect_overview(struct shale_server *server, const struct shale_rec
 		return;
 	}
 	struct shale_overview_record *r = shale_records_add(now, 1);
-	r->mode = server->overview.mode;
+	r->style = server->overview.style;
 	r->filter = server->overview.filter;
 	r->search = server->overview.search;
 	r->selected = shale_overview_get_selected(server);
-	r->move = server->overview.move_ms;
+	r->card_move_ms = server->overview.move_ms;
 }
 
-static void collect_move(struct shale_server *server, const struct shale_records *was,
-			 struct shale_records *now) {
+static void collect_pick_place(struct shale_server *server, const struct shale_records *was,
+			       struct shale_records *now) {
 	(void)was;
-	if (!server->move_chord.active) {
+	if (!server->pick_place.active) {
 		return;
 	}
-	struct shale_move_record *r = shale_records_add(now, 1);
-	r->window = server->move_chord.window;
-	r->step = shale_move_chord_has_target(server);
+	struct shale_pick_place_record *r = shale_records_add(now, 1);
+	r->window = server->pick_place.window;
+	r->step = shale_pick_place_has_target(server);
 	for (int zone = 0; zone < SHALE_DROP_ZONES; zone++) {
-		r->next[zone] = shale_move_chord_box(server, (enum shale_tiled_drop_zone)zone);
+		r->next[zone] = shale_pick_place_box(server, (enum shale_tiled_drop_zone)zone);
 	}
 }
 
-static const struct ipc_name move_steps[] = {{0, "target"}, {1, "edge"}, {0, NULL}};
-static const struct ipc_name move_keys[] = {
+static const struct ipc_name pick_place_steps[] = {{0, "target"}, {1, "edge"}, {0, NULL}};
+static const struct ipc_name pick_place_keys[] = {
     {SHALE_DROP_WEST, "h"}, {SHALE_DROP_SOUTH, "j"},	  {SHALE_DROP_NORTH, "k"},
     {SHALE_DROP_EAST, "l"}, {SHALE_DROP_CENTER, "space"}, {0, NULL},
-};
-
-static const struct ipc_name modes[] = {
-    {SHALE_WINDOW_TILED, "tiled"},
-    {SHALE_WINDOW_PSEUDO_TILED, "pseudo_tiled"},
-    {SHALE_WINDOW_FLOATING, "floating"},
-    {SHALE_WINDOW_SCRATCH, "scratch"},
-    {0, NULL},
 };
 
 #define FIELD(record, member, kind)                                                                \
@@ -341,13 +333,13 @@ static const struct ipc_name modes[] = {
 	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
 
 static const struct shale_record_field monitor_fields[] = {
-    FIELD(monitor, identity, TEXT),  FIELD(monitor, connector, TEXT),
-    FIELD(monitor, name, TEXT),	     FIELD(monitor, stack, IDS),
-    FIELD(monitor, connected, BOOL), FIELD(monitor, mirror_of, ID),
-    FIELD(monitor, on, BOOL),	     FIELD(monitor, primary, BOOL),
-    FIELD(monitor, box, BOX),	     FIELD(monitor, area, BOX),
-    FIELD(monitor, scale, SCALE),    FIELD(monitor, transform, TRANSFORM),
-    FIELD(monitor, vrr, VRR),	     FIELD(monitor, zoom, SCALE),
+    FIELD(monitor, identity, TEXT), FIELD(monitor, connector, TEXT),
+    FIELD(monitor, name, TEXT),	    FIELD(monitor, stack, IDS),
+    FIELD(monitor, in_use, BOOL),   FIELD(monitor, mirror_of, ID),
+    FIELD(monitor, awake, BOOL),    FIELD(monitor, primary, BOOL),
+    FIELD(monitor, box, BOX),	    FIELD(monitor, area, BOX),
+    FIELD(monitor, scale, SCALE),   FIELD(monitor, transform, TRANSFORM),
+    FIELD(monitor, vrr, VRR),	    FIELD(monitor, zoom, SCALE),
 };
 static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, name, TEXT),
@@ -364,12 +356,12 @@ static const struct shale_record_field window_fields[] = {
     FIELD(window, subspace, ID),
     FIELD(window, monitor, ID),
     FIELD(window, parent, ID),
-    WORDS(window, mode, WORD, modes),
+    WORDS(window, state, WORD, ipc_window_states),
     FIELD(window, fullscreen, BOOL),
     FIELD(window, maximized, BOOL),
     FIELD(window, visible, BOOL),
     FIELD(window, box, BOX),
-    WORDS(window, layer, WORD, ipc_layers),
+    WORDS(window, level, WORD, ipc_levels),
     WORDS(window, flags, FLAGS, ipc_node_flags),
     FIELD(window, private, BOOL),
     FIELD(window, pid, NUMBER),
@@ -388,7 +380,7 @@ static const struct shale_record_field session_fields[] = {
     FIELD(session, locked, BOOL),
     NAMED(session, x11_hangs, NUMBER, "xwayland_hangs"),
     NAMED(session, idle_stage, IDLE, "idle"),
-    NAMED(session, chain_changes, CHORD, "chord"),
+    NAMED(session, chain_changes, CHAIN, "chain"),
     NAMED(session, config_changes, CONFIG, "config"),
 };
 
@@ -396,19 +388,20 @@ static const struct shale_record_field card_fields[] = {
     FIELD(card, box, BOX),
     FIELD(card, found, BOOL),
 };
-static const struct shale_record_field panel_fields[] = {
-    FIELD(panel, box, BOX),
-    FIELD(panel, label, BOX),
+static const struct shale_record_field thumbnail_fields[] = {
+    FIELD(thumbnail, box, BOX),
+    FIELD(thumbnail, label, BOX),
 };
 static const struct shale_record_field overview_fields[] = {
-    FIELD(overview, mode, TEXT),   FIELD(overview, filter, TEXT), FIELD(overview, search, TEXT),
-    FIELD(overview, selected, ID), FIELD(overview, move, NUMBER),
+    FIELD(overview, style, TEXT),	   FIELD(overview, filter, TEXT),
+    FIELD(overview, search, TEXT),	   FIELD(overview, selected, ID),
+    FIELD(overview, card_move_ms, NUMBER),
 };
 
-static const struct shale_record_field move_fields[] = {
-    FIELD(move, window, ID),
-    WORDS(move, step, WORD, move_steps),
-    WORDS(move, next, NEXT, move_keys),
+static const struct shale_record_field pick_place_fields[] = {
+    FIELD(pick_place, window, ID),
+    WORDS(pick_place, step, WORD, pick_place_steps),
+    WORDS(pick_place, next, NEXT, pick_place_keys),
 };
 
 #define TYPE(word, single, collect)                                                                \
@@ -424,8 +417,8 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_FOCUS] = TYPE(focus, true, collect_focus),
     [SHALE_RECORD_SESSION] = TYPE(session, true, collect_session),
     [SHALE_RECORD_CARD] = TYPE(card, false, collect_cards),
-    [SHALE_RECORD_PANEL] = TYPE(panel, false, collect_panels),
+    [SHALE_RECORD_THUMBNAIL] = TYPE(thumbnail, false, collect_thumbnails),
     [SHALE_RECORD_OVERVIEW] = TYPE(overview, true, collect_overview),
     [SHALE_RECORD_STACK] = TYPE(stack, true, collect_stack),
-    [SHALE_RECORD_MOVE] = TYPE(move, true, collect_move),
+    [SHALE_RECORD_PICK_PLACE] = TYPE(pick_place, true, collect_pick_place),
 };

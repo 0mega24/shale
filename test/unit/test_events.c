@@ -70,15 +70,17 @@ static void rename_workspace(struct shale_server *server, shale_id subspace, con
 
 static void change_monitor(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_monitor_set_name(&server->model, server->mon, "renamed");
+	shale_monitor_set_name(&server->model, server->focused_monitor, "renamed");
 }
 static void change_workspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	rename_workspace(server, shale_monitor_subspace(server, server->mon), "renamed");
+	rename_workspace(server, shale_monitor_subspace(server, server->focused_monitor),
+			 "renamed");
 }
 static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	shale_subspace_set_layout(&server->model, shale_monitor_subspace(server, server->mon),
+	shale_subspace_set_layout(&server->model,
+				  shale_monitor_subspace(server, server->focused_monitor),
 				  SHALE_LAYOUT_MONOCLE, NULL);
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
@@ -116,9 +118,9 @@ static bool turn_aborts(struct shale_server *server, struct shale_toplevel *wind
 	if (child == 0) {
 		setrlimit(RLIMIT_CORE, &(struct rlimit){0});
 		if (mark && row->window) { /* first: an unmap takes the id */
-			shale_events_mark_window(window);
+			shale_events_changed_window(window);
 		} else if (mark) {
-			shale_events_mark(server, row->kinds);
+			shale_events_changed(server, row->kinds);
 		}
 		row->change(server, window);
 		if (mark && row->change == destroy_window) {
@@ -146,10 +148,11 @@ int main(void) {
 	shale_id second =
 	    bind_output(&s, &beside, wlr_beside.name, (struct wlr_box){400, 0, 400, 300});
 	struct shale_toplevel window;
-	add_window(&s, &window, s.mon);
+	add_window(&s, &window, s.focused_monitor);
 	window.xwayland_surface = &client;
 	/* The client is not real: it has its size already, so shale sends it nothing. */
-	struct wlr_box bounds = shale_subspace_layout_rect(&s, shale_monitor_subspace(&s, s.mon));
+	struct wlr_box bounds =
+	    shale_subspace_layout_rect(&s, shale_monitor_subspace(&s, s.focused_monitor));
 	window.last_bounds_width = bounds.width;
 	window.last_bounds_height = bounds.height;
 	wl_list_init(&s.popups);
@@ -158,7 +161,7 @@ int main(void) {
 	shale_events_init(&s);
 	wl_list_init(&s.capture_toplevels);
 	wl_list_insert(&s.capture_toplevels, &window.capture_link);
-	shale_events_mark_window(&window);
+	shale_events_changed_window(&window);
 	wl_event_loop_dispatch(wl_display_get_event_loop(s.wl_display), 0);
 	for (size_t i = 0; i < sizeof(unmarked) / sizeof(unmarked[0]); i++) {
 		const struct unmarked *row = &unmarked[i];
@@ -171,7 +174,7 @@ int main(void) {
 	}
 	/* In a row over two monitors a window is on another one than its subspace. */
 	s.model.now.windows[shale_id_row(window.id)].monitor = second;
-	shale_events_mark_window(&window);
+	shale_events_changed_window(&window);
 	wl_event_loop_dispatch(wl_display_get_event_loop(s.wl_display), 0);
 	CHECK(!turn_aborts(&s, &window, &unmarked[2], true));
 	shale_model_update(&s.model);

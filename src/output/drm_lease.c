@@ -47,7 +47,7 @@ bool shale_drm_lease_offer(struct shale_server *server, struct wlr_output *outpu
 	 */
 	if (!server->drm_lease_manager ||
 	    !wlr_drm_lease_v1_manager_offer_output(server->drm_lease_manager, output)) {
-		shale_log_error("cannot offer non-desktop output %s for DRM lease", output->name);
+		shale_log_error("cannot offer non-desktop monitor %s for DRM lease", output->name);
 	}
 	return true;
 }

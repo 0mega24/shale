@@ -54,8 +54,8 @@ static void apply_layout_head(struct shale_server *server,
 		shale_output_forget_power(output);
 	}
 	bool was_unbound = output->monitor == 0;
-	shale_output_sync_configuration(server, output, head->state.enabled, true, head->state.x,
-					head->state.y);
+	shale_output_apply_configuration(server, output, head->state.enabled, true, head->state.x,
+					 head->state.y);
 	if (was_unbound && output->monitor != 0) {
 		shale_lua_output_bound(output);
 	}
@@ -70,7 +70,7 @@ static void take_vrr(struct shale_server *server,
 		return;
 	}
 	if (on && !output->wlr_output->adaptive_sync_supported) {
-		shale_log_warn("output %s has no variable refresh rate", output->wlr_output->name);
+		shale_log_warn("monitor %s has no variable refresh rate", output->wlr_output->name);
 		return;
 	}
 	shale_vrr_set(output, on ? SHALE_VRR_ON : SHALE_VRR_OFF);
@@ -115,8 +115,8 @@ static bool commit_configuration(struct shale_server *server,
 		}
 	}
 	if (enabled_count == 0) {
-		shale_log_warn("output-management rejected configuration with "
-			       "no enabled outputs");
+		shale_log_warn("a client asked to turn all monitors off: "
+			       "refused");
 		return false;
 	}
 	size_t states_len = 0;
@@ -158,7 +158,7 @@ static bool commit_configuration(struct shale_server *server,
 	wl_list_for_each(head, &config->heads, link) {
 		take_vrr(server, head);
 	}
-	shale_mirror_overlap_reconcile(server);
+	shale_mirror_update_overlap(server);
 	return true;
 }
 

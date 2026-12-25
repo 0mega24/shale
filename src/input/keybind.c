@@ -9,7 +9,7 @@
 #include <unistd.h>
 #include <wlr/types/wlr_keyboard.h>
 
-#include "events/mark.h"
+#include "events/changed.h"
 #include "ipc/server.h"
 #include "ipc/strbuf.h"
 #include "shale.h"
@@ -150,7 +150,7 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 		if (sep == '\0') {
 			break;
 		}
-		out->locked_after[out->chord_count - 1] = (sep == ':');
+		out->table_after[out->chord_count - 1] = (sep == ':');
 		p++;
 	}
 
@@ -257,34 +257,34 @@ static void run_command(struct shale_server *server, struct shale_binding *b) {
 	}
 }
 
-static void stop_repeat(struct shale_hkd_state *hkd) {
-	hkd->repeat_binding = NULL;
-	if (hkd->repeat_timer != NULL) {
-		wl_event_source_timer_update(hkd->repeat_timer, 0);
+static void stop_repeat(struct shale_binds *binds) {
+	binds->repeat_binding = NULL;
+	if (binds->repeat_timer != NULL) {
+		wl_event_source_timer_update(binds->repeat_timer, 0);
 	}
 }
 
 void shale_bindings_stop_repeat(struct shale_server *server) {
 	if (server != NULL) {
-		stop_repeat(&server->hkd);
+		stop_repeat(&server->binds);
 	}
 }
 
 static int repeat_timer_cb(void *data) {
 	struct shale_server *server = data;
-	struct shale_hkd_state *hkd = &server->hkd;
-	if (server->session_locked || hkd->repeat_binding == NULL) {
-		stop_repeat(hkd);
+	struct shale_binds *binds = &server->binds;
+	if (server->session_locked || binds->repeat_binding == NULL) {
+		stop_repeat(binds);
 		return 0;
 	}
-	struct shale_binding *b = hkd->repeat_binding;
+	struct shale_binding *b = binds->repeat_binding;
 	int interval = b->repeat_interval_ms >= 0
 			   ? b->repeat_interval_ms
 			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (interval > 0) {
-		wl_event_source_timer_update(hkd->repeat_timer, interval);
+		wl_event_source_timer_update(binds->repeat_timer, interval);
 	} else {
-		stop_repeat(hkd);
+		stop_repeat(binds);
 	}
 	run_command(server, b);
 	return 0;
@@ -299,11 +299,11 @@ static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 			   ? b->repeat_interval_ms
 			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (delay <= 0 || interval <= 0) {
-		stop_repeat(&server->hkd);
+		stop_repeat(&server->binds);
 		return;
 	}
-	server->hkd.repeat_binding = b;
-	wl_event_source_timer_update(server->hkd.repeat_timer, delay);
+	server->binds.repeat_binding = b;
+	wl_event_source_timer_update(server->binds.repeat_timer, delay);
 }
 
 static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
@@ -320,32 +320,32 @@ static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 	(*arr)[(*count)++] = b;
 }
 
-static void chain_changed(struct shale_hkd_state *hkd) {
-	struct shale_server *server = wl_container_of(hkd, server, hkd);
-	hkd->chain_changes++;
-	shale_events_mark(server, SHALE_EVENTS_SESSION);
+static void chain_changed(struct shale_binds *binds) {
+	struct shale_server *server = wl_container_of(binds, server, binds);
+	binds->chain_changes++;
+	shale_events_changed(server, SHALE_EVENTS_SESSION);
 }
 
 static void start_chain_timeout(struct shale_server *server) {
 	wl_event_source_timer_update(
-	    server->hkd.chain_timeout,
+	    server->binds.chain_timeout,
 	    shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
 }
 
-static void reset_chain(struct shale_hkd_state *hkd) {
-	if (hkd->depth > 0 || hkd->lock_depth >= 0) {
-		chain_changed(hkd);
+static void reset_chain(struct shale_binds *binds) {
+	if (binds->depth > 0 || binds->table_depth >= 0) {
+		chain_changed(binds);
 	}
-	hkd->depth = 0;
-	hkd->lock_depth = -1;
-	free((void *)hkd->candidates);
-	hkd->candidates = NULL;
-	hkd->candidate_count = 0;
-	free((void *)hkd->lock_candidates);
-	hkd->lock_candidates = NULL;
-	hkd->lock_candidate_count = 0;
-	if (hkd->chain_timeout != NULL) {
-		wl_event_source_timer_update(hkd->chain_timeout, 0);
+	binds->depth = 0;
+	binds->table_depth = -1;
+	free((void *)binds->candidates);
+	binds->candidates = NULL;
+	binds->candidate_count = 0;
+	free((void *)binds->table_candidates);
+	binds->table_candidates = NULL;
+	binds->table_candidate_count = 0;
+	if (binds->chain_timeout != NULL) {
+		wl_event_source_timer_update(binds->chain_timeout, 0);
 	}
 }
 
@@ -359,36 +359,36 @@ static bool is_candidate(struct shale_binding *const *candidates, int count,
 }
 
 /* Ends the repeat or the chain that points to the bind. */
-static void free_binding(struct shale_hkd_state *hkd, struct shale_binding *b) {
-	if (hkd->repeat_binding == b) {
-		stop_repeat(hkd);
+static void free_binding(struct shale_binds *binds, struct shale_binding *b) {
+	if (binds->repeat_binding == b) {
+		stop_repeat(binds);
 	}
-	if (is_candidate(hkd->candidates, hkd->candidate_count, b) ||
-	    is_candidate(hkd->lock_candidates, hkd->lock_candidate_count, b)) {
-		reset_chain(hkd);
+	if (is_candidate(binds->candidates, binds->candidate_count, b) ||
+	    is_candidate(binds->table_candidates, binds->table_candidate_count, b)) {
+		reset_chain(binds);
 	}
 	wl_list_remove(&b->link);
 	free(b);
 }
 
 void shale_bindings_cancel(struct shale_server *server) {
-	stop_repeat(&server->hkd);
-	reset_chain(&server->hkd);
+	stop_repeat(&server->binds);
+	reset_chain(&server->binds);
 }
 
 static int chain_timeout_cb(void *data) {
 	struct shale_server *server = data;
-	reset_chain(&server->hkd);
+	reset_chain(&server->binds);
 	return 0;
 }
 
 void shale_bindings_init(struct shale_server *server) {
-	wl_list_init(&server->hkd.bindings);
-	server->hkd.depth = 0;
-	server->hkd.lock_depth = -1;
+	wl_list_init(&server->binds.bindings);
+	server->binds.depth = 0;
+	server->binds.table_depth = -1;
 	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
-	server->hkd.chain_timeout = wl_event_loop_add_timer(loop, chain_timeout_cb, server);
-	server->hkd.repeat_timer = wl_event_loop_add_timer(loop, repeat_timer_cb, server);
+	server->binds.chain_timeout = wl_event_loop_add_timer(loop, chain_timeout_cb, server);
+	server->binds.repeat_timer = wl_event_loop_add_timer(loop, repeat_timer_cb, server);
 }
 
 void shale_bindings_add_defaults(struct shale_server *server) {
@@ -401,16 +401,16 @@ void shale_bindings_add_defaults(struct shale_server *server) {
 
 void shale_bindings_finish(struct shale_server *server) {
 	shale_bindings_cancel(server);
-	if (server->hkd.repeat_timer != NULL) {
-		wl_event_source_remove(server->hkd.repeat_timer);
-		server->hkd.repeat_timer = NULL;
+	if (server->binds.repeat_timer != NULL) {
+		wl_event_source_remove(server->binds.repeat_timer);
+		server->binds.repeat_timer = NULL;
 	}
-	if (server->hkd.chain_timeout != NULL) {
-		wl_event_source_remove(server->hkd.chain_timeout);
-		server->hkd.chain_timeout = NULL;
+	if (server->binds.chain_timeout != NULL) {
+		wl_event_source_remove(server->binds.chain_timeout);
+		server->binds.chain_timeout = NULL;
 	}
 	struct shale_binding *b, *tmp;
-	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
+	wl_list_for_each_safe(b, tmp, &server->binds.bindings, link) {
 		wl_list_remove(&b->link);
 		free(b);
 	}
@@ -439,7 +439,7 @@ static bool bindings_add(struct shale_server *server, const char *combo, char **
 	b->repeat_delay_ms = -1;
 	b->repeat_interval_ms = -1;
 
-	wl_list_insert(server->hkd.bindings.prev, &b->link);
+	wl_list_insert(server->binds.bindings.prev, &b->link);
 	return true;
 }
 
@@ -462,7 +462,7 @@ bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char
 
 struct shale_binding *shale_bindings_find(struct shale_server *server, const char *combo) {
 	struct shale_binding *b;
-	wl_list_for_each(b, &server->hkd.bindings, link) {
+	wl_list_for_each(b, &server->binds.bindings, link) {
 		if (strcmp(b->combo, combo) == 0) {
 			return b;
 		}
@@ -477,7 +477,7 @@ bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo) {
 		return false;
 	}
 	struct shale_binding *b;
-	wl_list_for_each(b, &server->hkd.bindings, link) {
+	wl_list_for_each(b, &server->binds.bindings, link) {
 		int n = b->chord_count < key.chord_count ? b->chord_count : key.chord_count;
 		int i = 0;
 		while (i < n && b->chords[i].keysym == key.chords[i].keysym &&
@@ -494,9 +494,9 @@ bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo) {
 
 bool shale_bindings_remove(struct shale_server *server, const char *combo) {
 	struct shale_binding *b;
-	wl_list_for_each(b, &server->hkd.bindings, link) {
+	wl_list_for_each(b, &server->binds.bindings, link) {
 		if (strcmp(b->combo, combo) == 0) {
-			free_binding(&server->hkd, b);
+			free_binding(&server->binds, b);
 			return true;
 		}
 	}
@@ -529,10 +529,10 @@ char *shale_bindings_list(struct shale_server *server) {
 	sb_init(&sb);
 	sb_append(&sb, "[");
 	struct shale_binding *b;
-	wl_list_for_each(b, &server->hkd.bindings, link) {
+	wl_list_for_each(b, &server->binds.bindings, link) {
 		char command[SHALE_BINDING_COMMAND_SIZE];
 		shale_binding_command_text(b, command);
-		if (b->link.prev != &server->hkd.bindings) {
+		if (b->link.prev != &server->binds.bindings) {
 			sb_append(&sb, ",");
 		}
 		sb_append(&sb, "{\"keys\":");
@@ -554,15 +554,15 @@ char *shale_bindings_list(struct shale_server *server) {
 /* The next chord matches, for its press or its release. A key asks no one: it can also end a chain.
  */
 bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym) {
-	const struct shale_hkd_state *hkd = &server->hkd;
+	const struct shale_binds *binds = &server->binds;
 	const struct shale_binding *b;
-	wl_list_for_each(b, &hkd->bindings, link) {
+	wl_list_for_each(b, &binds->bindings, link) {
 		int next = 0;
-		if (is_candidate(hkd->lock_candidates, hkd->lock_candidate_count, b)) {
-			next = hkd->lock_depth;
-		} else if (is_candidate(hkd->candidates, hkd->candidate_count, b)) {
-			next = hkd->depth;
-		} else if (hkd->depth > 0) {
+		if (is_candidate(binds->table_candidates, binds->table_candidate_count, b)) {
+			next = binds->table_depth;
+		} else if (is_candidate(binds->candidates, binds->candidate_count, b)) {
+			next = binds->depth;
+		} else if (binds->depth > 0) {
 			continue;
 		}
 		const struct shale_chord *chord = &b->chords[next];
@@ -575,7 +575,7 @@ bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_ke
 
 static struct shale_binding *find_alone(struct shale_server *server, xkb_keysym_t keysym) {
 	struct shale_binding *b;
-	wl_list_for_each(b, &server->hkd.bindings, link) {
+	wl_list_for_each(b, &server->binds.bindings, link) {
 		if (b->chords[0].keysym == keysym) {
 			return b;
 		}
@@ -603,7 +603,7 @@ static bool is_modifier(xkb_keysym_t keysym) {
 
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay) {
-	struct shale_hkd_state *hkd = &server->hkd;
+	struct shale_binds *binds = &server->binds;
 	*out_replay = false;
 	if (server->session_locked) {
 		shale_bindings_cancel(server);
@@ -611,8 +611,8 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 	}
 
 	if (released) {
-		bool had_repeat = hkd->repeat_binding != NULL;
-		stop_repeat(hkd);
+		bool had_repeat = binds->repeat_binding != NULL;
+		stop_repeat(binds);
 		if (had_repeat) {
 			return true;
 		}
@@ -622,14 +622,14 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 	 * input necessarily delivers (for example) W and Super releases between
 	 * `super+w` and a plain `e`. Only process a release while a chain is
 	 * active when the next chord explicitly uses the @ release form. */
-	if (released && hkd->depth > 0) {
-		struct shale_binding **base = hkd->candidates;
-		int base_count = hkd->candidate_count;
-		int check_depth = hkd->depth;
-		if (hkd->lock_depth >= 0) {
-			base = hkd->lock_candidates;
-			base_count = hkd->lock_candidate_count;
-			check_depth = hkd->lock_depth;
+	if (released && binds->depth > 0) {
+		struct shale_binding **base = binds->candidates;
+		int base_count = binds->candidate_count;
+		int check_depth = binds->depth;
+		if (binds->table_depth >= 0) {
+			base = binds->table_candidates;
+			base_count = binds->table_candidate_count;
+			check_depth = binds->table_depth;
 		}
 		bool expects_release = false;
 		for (int i = 0; i < base_count; i++) {
@@ -644,18 +644,18 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		}
 	}
 
-	if (hkd->depth == 0) {
+	if (binds->depth == 0) {
 		struct shale_binding **cands = NULL;
 		int count = 0, cap = 0;
 		struct shale_binding *b;
-		wl_list_for_each(b, &hkd->bindings, link) {
+		wl_list_for_each(b, &binds->bindings, link) {
 			if (chord_matches(&b->chords[0], modifiers, released, keysym)) {
 				append_candidate(&cands, &count, &cap, b);
 			}
 		}
 		if (count == 0) {
 			free((void *)cands);
-			wl_list_for_each(b, &hkd->bindings, link) {
+			wl_list_for_each(b, &binds->bindings, link) {
 				if (press_of_release_chord(&b->chords[0], modifiers, released,
 							   keysym, out_replay)) {
 					return true;
@@ -681,27 +681,27 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			return true;
 		}
 
-		hkd->candidates = cands;
-		hkd->candidate_count = count;
-		hkd->depth = 1;
-		chain_changed(hkd);
+		binds->candidates = cands;
+		binds->candidate_count = count;
+		binds->depth = 1;
+		chain_changed(binds);
 		start_chain_timeout(server);
 		return true;
 	}
 
 	if (!released && keysym == XKB_KEY_Escape && without_locks(modifiers) == 0) {
-		reset_chain(hkd);
+		reset_chain(binds);
 		return true;
 	}
 
-	bool was_locked = hkd->lock_depth >= 0;
-	struct shale_binding **base = hkd->candidates;
-	int base_count = hkd->candidate_count;
-	int check_depth = hkd->depth;
+	bool was_locked = binds->table_depth >= 0;
+	struct shale_binding **base = binds->candidates;
+	int base_count = binds->candidate_count;
+	int check_depth = binds->depth;
 	if (was_locked) {
-		base = hkd->lock_candidates;
-		base_count = hkd->lock_candidate_count;
-		check_depth = hkd->lock_depth;
+		base = binds->table_candidates;
+		base_count = binds->table_candidate_count;
+		check_depth = binds->table_depth;
 	}
 
 	assert(check_depth >= 0);
@@ -733,7 +733,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		if (was_locked) {
 			return true;
 		}
-		reset_chain(hkd);
+		reset_chain(binds);
 		return shale_bindings_handle_key(server, modifiers, keysym, released, out_replay);
 	}
 
@@ -752,43 +752,43 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		}
 		free((void *)next);
 
-		/* locked_after[check_depth - 1]: the separator before
+		/* table_after[check_depth - 1]: the separator before
 		 * chords[check_depth] */
-		if (fire->locked_after[check_depth - 1]) {
+		if (fire->table_after[check_depth - 1]) {
 			if (!was_locked) {
 				/* Move ownership to the locked chain. */
-				hkd->lock_candidates = base;
-				hkd->lock_candidate_count = base_count;
-				hkd->lock_depth = check_depth;
-				hkd->candidates = NULL;
-				hkd->candidate_count = 0;
+				binds->table_candidates = base;
+				binds->table_candidate_count = base_count;
+				binds->table_depth = check_depth;
+				binds->candidates = NULL;
+				binds->candidate_count = 0;
 			}
-			hkd->depth = check_depth + 1;
-			chain_changed(hkd);
-			wl_event_source_timer_update(hkd->chain_timeout, 0);
+			binds->depth = check_depth + 1;
+			chain_changed(binds);
+			wl_event_source_timer_update(binds->chain_timeout, 0);
 		} else {
 			free((void *)base);
 			if (was_locked) {
-				hkd->lock_candidates = NULL;
+				binds->table_candidates = NULL;
 			} else {
-				hkd->candidates = NULL;
+				binds->candidates = NULL;
 			}
-			reset_chain(hkd);
+			reset_chain(binds);
 		}
 		run_command(server, fire);
 		return true;
 	}
 
 	free((void *)base);
-	chain_changed(hkd);
+	chain_changed(binds);
 	if (was_locked) {
-		hkd->lock_candidates = next;
-		hkd->lock_candidate_count = next_count;
-		hkd->lock_depth = check_depth + 1;
+		binds->table_candidates = next;
+		binds->table_candidate_count = next_count;
+		binds->table_depth = check_depth + 1;
 	} else {
-		hkd->candidates = next;
-		hkd->candidate_count = next_count;
-		hkd->depth = check_depth + 1;
+		binds->candidates = next;
+		binds->candidate_count = next_count;
+		binds->depth = check_depth + 1;
 		start_chain_timeout(server);
 	}
 	return true;

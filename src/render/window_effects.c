@@ -76,7 +76,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	shale_fx_blur_toplevel_update(toplevel);
 	struct wlr_box content =
 	    box_inset(shale_toplevel_effect_box(toplevel), shale_toplevel_border_width(toplevel));
-	shale_toplevel_sync_content(toplevel, content.width, content.height, false);
+	shale_toplevel_apply_content(toplevel, content.width, content.height, false);
 	restack_toplevel_effects(toplevel);
 }
 
@@ -85,12 +85,12 @@ void shale_effects_apply_all(struct shale_server *server) {
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_is_managed(top)) {
 			shale_toplevel_apply_border_width(top);
-			shale_border_refresh(top);
+			shale_border_apply(top);
 			shale_effects_apply_toplevel(top);
 		}
 	}
 	shale_border_turn_start(server);
-	shale_layer_effects_reapply_all(server);
+	shale_layer_effects_apply_all(server);
 	shale_overview_request_rebuild(server); /* after a change of a setting or a rule */
 }
 
@@ -99,7 +99,7 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 
 	bool border = true;
 	shale_toplevel_rule_bool(toplevel->server, toplevel, "border", &border);
-	shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !border);
+	shale_tree_set_flag(toplevel, SHALE_WINDOW_FLAG_BORDERLESS, !border);
 	char value[64];
 	if (shale_rule_match_option(toplevel->server, toplevel, "opacity", value, sizeof(value)) &&
 	    sscanf(value, "%lf", &effects->opacity) == 1) {
@@ -109,10 +109,10 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	    sscanf(value, "%d", &effects->corner_radius) == 1) {
 		effects->corner_radius_set = true;
 	}
-	if (shale_rule_match_option(toplevel->server, toplevel, "dim_inactive", value,
+	if (shale_rule_match_option(toplevel->server, toplevel, "dim_unfocused", value,
 				    sizeof(value)) &&
-	    sscanf(value, "%lf", &effects->dim_inactive) == 1) {
-		effects->dim_inactive_set = true;
+	    sscanf(value, "%lf", &effects->dim_unfocused) == 1) {
+		effects->dim_unfocused_set = true;
 	}
 	shale_toplevel_rule_bool(toplevel->server, toplevel, "blur", &effects->blur);
 	if (shale_toplevel_rule_bool(toplevel->server, toplevel, "blur_xray",
@@ -132,7 +132,7 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	shale_effects_apply_toplevel(toplevel);
 }
 
-static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
+static void apply_rule_effects(struct shale_toplevel *toplevel) {
 	toplevel->rule_effects = (struct shale_rule_effects){0};
 	toplevel->animation_profile_override[0] = '\0';
 	shale_toplevel_apply_rule_effects(toplevel);
@@ -140,15 +140,15 @@ static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
 
-void shale_rule_effects_reapply_all(struct shale_server *server) {
+void shale_rule_effects_apply_all(struct shale_server *server) {
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_is_managed(top)) {
-			reapply_rule_effects_toplevel(top);
+			apply_rule_effects(top);
 		}
-		shale_xwayland_reconfigure_decorations(top);
+		shale_xwayland_apply_decorations(top);
 	}
-	shale_layer_effects_reapply_all(server);
+	shale_layer_effects_apply_all(server);
 	shale_private_update(server);
 	shale_protocols_update_idle(server);
 }

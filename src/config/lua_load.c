@@ -262,7 +262,7 @@ void shale_lua_init(struct shale_server *server) {
 	}
 	apply(pending);
 	server->config_loads++;
-	shale_events_mark(server, SHALE_EVENTS_SESSION);
+	shale_events_changed(server, SHALE_EVENTS_SESSION);
 }
 
 void shale_lua_finish(struct shale_server *server) {
@@ -288,7 +288,7 @@ bool shale_lua_reload(struct shale_server *server) {
 		return true; /* nothing to reload; not an error */
 	}
 	server->config_loads++;
-	shale_events_mark(server, SHALE_EVENTS_SESSION);
+	shale_events_changed(server, SHALE_EVENTS_SESSION);
 	return server->config_errors.count == 0;
 }
 
@@ -296,7 +296,7 @@ int shale_lua_check(const char *path) {
 	/* Only the stores that the loader reads: no display, backend or socket. */
 	static struct shale_server server;
 	wl_list_init(&server.outputs);
-	wl_list_init(&server.hkd.bindings);
+	wl_list_init(&server.binds.bindings);
 	shale_config_init(&server);
 	shale_anim_profile_store_init(&server);
 	shale_rule_init(&server);

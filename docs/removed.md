@@ -12,6 +12,116 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-24 The old names
+
+Last commit with them: b2632db7.
+Lost: nothing but names. No old name works. A setting, a rule option, a flag, a filter and a layout give an error with the new name.
+The two numbers of the messages are higher: `version` 6 in [`shalec query`](ipc.md) and `protocol` 3 in the
+[event stream](stream.md).
+Use instead:
+
+| What | Before | Now |
+|---|---|---|
+| setting | `layout.mode` | `layout.default` |
+| setting | `scroll.width` | `columns.width` |
+| setting | `scroll.widths` | `columns.widths` |
+| setting | `window_gap` | `outer_gap` |
+| setting | `window_gap_inner` | `inner_gap` |
+| setting | `normal_border_color` | `unfocused_border_color` |
+| setting | `locked_border_color` | `protected_border_color` |
+| setting | `presel_feedback_color` | `preselect.color` |
+| setting | `presel_feedback_fill_alpha` | `preselect.fill_alpha` |
+| setting | `pointer_modifier` | `pointer.modifier` |
+| setting | `pointer_action1` | `pointer.left_drag` |
+| setting | `pointer_action2` | `pointer.middle_drag` |
+| setting | `pointer_action3` | `pointer.right_drag` |
+| setting | `pointer_move_preview_color` | `drop_preview.color` |
+| setting | `pointer_move_preview_fill_alpha` | `drop_preview.fill_alpha` |
+| setting | `pointer_move_preview_empty_fill_alpha` | `drop_preview.empty_fill_alpha` |
+| setting | `pointer_move_preview_empty_scale` | `drop_preview.empty_scale` |
+| setting | `pointer_move_preview_fade_duration_ms` | `drop_preview.fade_duration_ms` |
+| setting | `pointer_move_preview_duration_ms` | `drop_preview.duration_ms` |
+| setting | `scratch.width_ratio` | `scratchpad.width_ratio` |
+| setting | `scratch.height_ratio` | `scratchpad.height_ratio` |
+| setting | `scratchpad.profile_NAME` | `scratchpad.command.NAME` |
+| setting | `gestures.follow` | `gestures.follow_fingers` |
+| setting | `input.tablet_output` | `input.tablet_monitor` |
+| setting | `animation.workspace` | `animation.workspace_change` |
+| setting | `overview.arrangement` | `overview.style` |
+| setting | `overview.subspace_gap` | `overview.workspace_gap` |
+| setting | `overview.subspace_label_height` | `overview.workspace_label_height` |
+| setting | `overview.focus_follows_mouse` | `overview.select_on_hover` |
+| setting | `overview.switch_release_key` | `overview.switcher_release_key` |
+| setting | `overview.max_preview_scale` | `overview.max_card_scale` |
+| setting | `preview.max_fps` | `overview.card_fps` |
+| setting | `dim_inactive.default` | `dim_unfocused.strength` |
+| setting | `dim_inactive.unfocused_color` | `dim_unfocused.color` |
+| setting | `dim_inactive.urgent_color` | `dim_unfocused.urgent_color` |
+| setting | `dim_inactive.fade_ms` | `dim_unfocused.fade_ms` |
+| setting | `idle.fade_duration_ms` | `idle.fade_ms` |
+| setting | `idle.power_fade_duration_ms` | `idle.power_fade_ms` |
+| rule option | `layer` | `level` |
+| rule option | `locked` | `protected` |
+| rule option | `hidden` | `minimized` |
+| rule option | `follow` | `go_to_window` |
+| rule option | `focus` | `x11_popup_focus` |
+| rule option | `capture` | `private = "hide"` for `false`, `private = "black"` for `"block"`, `private = false` for `true` |
+| rule option | `dim_inactive` | `dim_unfocused` |
+| rule option | `normal_border_color` | `unfocused_border_color` |
+| rule option | `locked_border_color` | `protected_border_color` |
+| `state` of a rule | `scratch` | `scratchpad` |
+| layout | `tiled` | `tree` |
+| layout | `scroll` | `columns` |
+| `overview.style` | `rows` | `windows` |
+| `overview.style` | `switch` | `switcher` |
+| flag of `node -g` | `hidden` | `minimized` |
+| flag of `node -g` | `locked` | `protected` |
+| filter | `hidden` | `minimized` |
+| filter | `locked` | `protected` |
+| filter | `leaf` | `cell` |
+| flag | `node --chord` | `node --pick-place` |
+| flag | `node --insert-receptacle` | `node --insert-slot` |
+| flag | `node --presel-dir` | `node --preselect` |
+| flag | `node --presel-ratio` | `node --preselect-ratio` |
+| flag | `node --layer` | `node --level` |
+| flag | `subspace --add-void` | `subspace --add-spacer` |
+| flag | `subspace --view` | `subspace --pan` |
+| flag | `workspace --activate` | `workspace --show` |
+| flag | `monitor --pos` | `monitor --position` |
+| flag | `overview --mode` | `overview --style` |
+| `monitor()` | `pos` | `position` |
+| `on()`, `shale.get()` | `panel` | `thumbnail` |
+| `on()`, `shale.get()` | `move` | `pick_place` |
+| function | `profile()` | `animation()` |
+
+These change without an error, so look for them in your config, your shell and your scripts:
+
+| What | Before | Now |
+|---|---|---|
+| layout | `columns` of the plugin | `columns` is the layout that was `scroll`. Who changes only the names of the settings gets that one |
+| plugin | `columns`, with the layout `columns` | `even_columns`, with the layout `even_columns` |
+| plugin | `focus`, with `shalec lua focus` | `quiet`, with `shalec lua quiet` |
+| plugin | `centred_master`, also the layout | `centered_master` |
+| animation | `skippy` | `quick`. A name that no `animation()` has is the default animation |
+| window in `layout()` | `share_x`, `share_y` | `weight_x`, `weight_y` |
+| window in the stream and in Lua | `mode`, `scratch` | `state`, `scratchpad` |
+| window in the stream and in Lua | `layer` | `level` |
+| `flags` of a window | `hidden`, `locked` | `minimized`, `protected` |
+| `layout` of a subspace | `tiled`, `scroll` | `tree`, `columns` |
+| monitor in the stream and in Lua | `connected` | `in_use`: false too for a monitor that is off by `enabled`, or a mirror |
+| monitor in the stream and in Lua | `on` | `awake` |
+| kind in the stream | `panels`, `move` | `thumbnails`, `pick_place` |
+| Overview in the stream | `mode`, `move` | `style`, `card_move_ms` |
+| `session` in the stream | `chord` | `chain` |
+| tree of `query -T` | `"type":"leaf"`, `client`, `rectangle` | `"type":"cell"`, `window`, `box` |
+| tree of `query -T` | `"type":"container"`, `split_type` | `"type":"split"`, `split`: `horizontal` or `vertical` |
+| tree of `query -T` | `layer`, and `state` with `fullscreen` or `maximized` | `level`, and `state` as in the stream, with `fullscreen` and `maximized` as fields of their own |
+| Nix | `programs.shale.profiles`, `pos` of a monitor | `programs.shale.animations`, `position` |
+
+An old copy of the plugin `columns` in `~/.config/shale/plugins/` is refused, because shale has a layout with this name now.
+Copy `even_columns` from `contrib/plugins/`.
+Names here: `shale_hkd_state` `shale_subspace_rule` `shale_move_chord` `shale_tiled_move` `shale_workspace_swipe` `shale_events_mark` `SHALE_LAYOUT_SCROLL` `SHALE_LAYOUT_FUNCTION` `NACT_CHORD` `NACT_INSERT_RECEPTACLE` `SACT_ADD_VOID`
+
 ## 2026-12-24 The letters of a move with the keys
 
 Last commit with it: 80767d12.
@@ -425,7 +535,7 @@ click or a key in it that goes to a workspace, also to an empty one.
 Use instead: `overview.arrangement`, whose `workspaces` came later and is another view with the old name.
 Config change: a config or a command with one of the two modes gets an error that names `expose` and `switch`.
 Delete the four settings below: a config that still has one gets a reported error, and the rest applies.
-Names: `overview.workspace_gap` `overview.workspace_strip_height` `overview.workspace_background_color` `overview.activities_strip_height` `--mode activities` `workspace carousel` `Activities view` `shale_overview_workspace`
+Names: `overview.workspace_strip_height` `overview.workspace_background_color` `overview.activities_strip_height` `--mode activities` `workspace carousel` `Activities view` `shale_overview_workspace`
 
 ## 2026-12-23 EasyMotion, cairo and pango
 

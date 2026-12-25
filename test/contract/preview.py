@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """A window on a hidden workspace draws only while something asks for it. The Overview asks
-for each card, on all monitors, and gets at most preview.max_fps frames, also from a client that paces itself
+for each card, on all monitors, and gets at most overview.card_fps frames, also from a client that paces itself
 with FIFO. A recording asks too and has no such limit. While the session is locked nobody can ask."""
 import sys
 import time
@@ -12,7 +12,7 @@ from session import Failed, Session  # noqa: E402
 
 FPS = 20
 HIDDEN = {'b': 'HEADLESS-1', 'd': 'HEADLESS-2'}  # workspace, and its window of the same name
-CONFIG = f'config("preview.max_fps", {FPS})\n' + ''.join(f'rule("{d}", {{workspace = "{d}"}})\n' for d in 'abcd')
+CONFIG = f'config("overview.card_fps", {FPS})\n' + ''.join(f'rule("{d}", {{workspace = "{d}"}})\n' for d in 'abcd')
 CONFIG += ''.join(f'workspace("{name}", {{"HEADLESS-{i}"}})\n' for i, names in ((1, 'ab'), (2, 'cd')) for name in names)
 
 with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
@@ -100,7 +100,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
 
     client('capture', 'b')
     frame('b', 'it is recorded')
-    session.ipc('config', 'preview.max_fps', '1')
+    session.ipc('config', 'overview.card_fps', '1')
     overview('open')
     for act in draws, flips:
         took = seconds(FPS, act)

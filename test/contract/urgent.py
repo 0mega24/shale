@@ -13,8 +13,8 @@ from stage import FAKES, HANG, Stage  # noqa: E402
 from wire import Wire  # noqa: E402
 
 URGENT, FOCUSED = 'ff0000', '00ff00'
-CONFIG = '''config{["animation.profile"] = "none", urgent_border_color = "#FF0000", focused_border_color = "#00FF00", normal_border_color = "#0000FF",
-       ["gestures.follow"] = true}
+CONFIG = '''config{["animation.profile"] = "none", urgent_border_color = "#FF0000", focused_border_color = "#00FF00", unfocused_border_color = "#0000FF",
+       ["gestures.follow_fingers"] = true}
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})
 bind("super+t", "true")
 '''
@@ -32,7 +32,7 @@ WAYS = [
     ('its monitor is plugged in again', 'node b -w side; node b -f; monitors SIGHUP 1; node a -f; node b -g urgent=on; monitors SIGUSR2 2; ipc monitor -f HEADLESS-2'),
     ('the lock ends', 'node a -w two; node b -w one; node b -f; hand: lock; heard hand locked; node b -g urgent=on; hand: unlock'),
 ] + ([('the fingers go to its workspace', f'{AWAY}{SWIPE}'),
-      ('the fingers go along a row of columns', 'node a -w one; node b -w one; ipc subspace -f one; ipc subspace -l scroll; node a -r 1; node b -r 1; node a -f; '
+      ('the fingers go along a row of columns', 'node a -w one; node b -w one; ipc subspace -f one; ipc subspace -l columns; node a -r 1; node b -r 1; node a -f; '
        f'node b -g urgent=on; {SWIPE}')] if FAKES else [])
 # What ends the mark once it has the focus.
 ENDS = [
@@ -104,7 +104,7 @@ def start(stage):
     stage.move(640, 360)  # it rests over b then, and that is no move into it
     for name in 'b', 'a':
         stage.do(f'ipc node {stage.windows()[name]["id"]} -g urgent=off -t tiled')
-    stage.do('ipc subspace -f side; ipc subspace -f one; ipc subspace -l tiled; node a -w one')
+    stage.do('ipc subspace -f side; ipc subspace -f one; ipc subspace -l tree; node a -w one')
 
 
 def ways(stage):

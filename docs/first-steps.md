@@ -1,7 +1,7 @@
 # First steps
 
 Shale is [installed](building.md), and you chose **Shale** in the login manager or ran `shale-session` on a text console.
-The monitor is dark and empty: shale draws windows, and all else is a program that you choose.
+The monitor is black and empty: shale draws windows, and all else is a program that you choose.
 
 ## The keys
 
@@ -36,7 +36,7 @@ cp /usr/local/share/shale/init.lua ~/.config/shale/    # with another prefix: PR
 ```
 
 It has a comment for each part. Change a line, save, and press Super+Shift+R. Two settings to try are in it already:
-`window_gap` and `border_width`. `shale --check-config` names each mistake with its line.
+`outer_gap` and `border_width`. `shale --check-config` names each mistake with its line.
 
 A mistake costs only the line that it is in, and a file with no working key gets those above, so you can always open
 a terminal and repair it. When a file that worked breaks, a reload changes nothing.
@@ -78,11 +78,11 @@ shalec watch --once | python3 -m json.tool | grep '"identity"'    # what each mo
 ```
 
 ```lua
-monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, pos = {0, 0}})
+monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
 workspace("web", {"desk", "eDP-1"})   -- on the desk while it is there, else on the laptop
 ```
 
-The identity stays the same on another port. More is in [Monitors and workspaces](monitors.md): mirrors, a workspace on several
+The identity stays the same on another connector. More is in [Monitors and workspaces](monitors.md): mirrors, a workspace on several
 monitors, zoom and HDR.
 
 ## A look
@@ -99,7 +99,7 @@ rule("*", {blur = true})
 
 ## Make it your own
 
-- **Another layout:** `config("layout.mode", "scroll")` for [a row of columns](windows.md#the-scrolling-layout), or `"canvas"` for
+- **Another layout:** `config("layout.default", "columns")` for [columns side by side](windows.md#the-columns), or `"canvas"` for
   [a plane without an end](windows.md#the-canvas). `shalec subspace -l monocle` changes only the one in front of you.
 - **Rules:** `rule("mpv", {state = "floating"})`, see [Windows](windows.md). `shalec query -T` has the names of the open windows.
 - **A plugin:** copy a folder from `/usr/local/share/shale/plugins` to `~/.config/shale/plugins`, and write

@@ -16,10 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 
-LOOK = '''config{border_width = 0, window_gap = 0}
+LOOK = '''config{border_width = 0, outer_gap = 0}
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})
 '''
-FIELDS = ('app_id', 'mode', 'fullscreen', 'flags')
+FIELDS = ('app_id', 'state', 'fullscreen', 'flags')
 
 
 class Home:

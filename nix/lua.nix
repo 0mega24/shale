@@ -38,7 +38,7 @@ let
   config =
     flat "" cfg.settings
     // prefixed "mirror." cfg.mirrors
-    // prefixed "scratchpad.profile_" cfg.scratchpads
+    // prefixed "scratchpad.command." cfg.scratchpads
     // prefixed "animation.layer." cfg.layerAnimations;
 
   init = lib.concatStrings [
@@ -68,11 +68,11 @@ let
     ) cfg.inputs)
     (each (
       name: p:
-      call "profile" [
+      call "animation" [
         name
         (clean p)
       ]
-    ) cfg.profiles)
+    ) cfg.animations)
     (each (
       id: m:
       call "monitor" [

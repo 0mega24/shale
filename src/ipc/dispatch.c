@@ -31,10 +31,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 
 static struct ipc_response exec_subspace(struct shale_server *server,
 					 const struct ipc_action_command *cmd) {
-	if (server->mon == 0) {
+	if (server->focused_monitor == 0) {
 		return resp_err("no subspace: no monitor is connected");
 	}
-	shale_id target = ipc_selector_resolve_subspace_ptr(server, &cmd->target);
+	shale_id target = ipc_selector_resolve_subspace(server, &cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_action *act = &cmd->actions[i];
 		if (target == 0 && act->kind != SACT_FOCUS) {
@@ -42,18 +42,18 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 		}
 		switch ((enum ipc_subspace_action_kind)act->kind) {
 		case SACT_FOCUS: {
-			target = ipc_selector_resolve_subspace_ptr(server, &act->sel);
+			target = ipc_selector_resolve_subspace(server, &act->sel);
 			if (target == 0) {
 				return resp_err("no such subspace");
 			}
 			if (!shale_focus_subspace(server, target)) {
-				return resp_err("monitor has no output");
+				return resp_err("the monitor is not in use");
 			}
 			target = shale_focused_subspace(server);
 			break;
 		}
 		case SACT_SWAP: {
-			shale_id other = ipc_selector_resolve_subspace_ptr(server, &act->sel);
+			shale_id other = ipc_selector_resolve_subspace(server, &act->sel);
 			char err[256];
 			if (!shale_swap_subspaces(server, target, other, err, sizeof(err))) {
 				return resp_err("%s", err);
@@ -64,24 +64,26 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			/* next and prev: between monocle and the layout of the config. */
 			const struct shale_subspace_settings *config =
 			    &shale_subspace_find(&server->model, target)->settings;
-			const char *function = act->str;
+			const char *custom_layout = act->str;
 			int layout = SHALE_LAYOUT_MONOCLE;
 			bool steps = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
 			if (steps && shale_subspace_is_monocle(server, target)) {
-				function = config->function;
+				custom_layout = config->custom_layout;
 				layout = (int)config->layout;
 				layout =
 				    layout != SHALE_LAYOUT_MONOCLE ? layout : SHALE_LAYOUT_TREE;
 			} else if (!steps && !ipc_value_of(ipc_layouts, act->str, &layout)) {
-				layout = SHALE_LAYOUT_FUNCTION;
+				layout = SHALE_LAYOUT_CUSTOM;
 			}
-			if (layout == SHALE_LAYOUT_FUNCTION &&
-			    !shale_lua_has_layout(server, function)) {
-				return resp_err("no layout '%s'", function);
+			if (layout == SHALE_LAYOUT_CUSTOM &&
+			    !shale_lua_has_layout(server, custom_layout)) {
+				return resp_err("no layout '%s'%s", custom_layout,
+						ipc_renamed("layout", custom_layout));
 			}
 			shale_subspace_set_layout(&server->model, target,
-						  (enum shale_subspace_layout)layout, function);
-			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
+						  (enum shale_subspace_layout)layout,
+						  custom_layout);
+			shale_events_changed(server, SHALE_EVENTS_SUBSPACES);
 			shale_placement_relayout(server);
 			break;
 		}
@@ -99,20 +101,20 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			}
 			break;
 		}
-		case SACT_ADD_VOID: {
+		case SACT_ADD_SPACER: {
 			shale_placement_open(server, target);
-			/* The default is the focused leaf of the target. */
-			bool own_leaf =
+			/* The default is the focused cell of the target. */
+			bool own_cell =
 			    act->sel.ref == SEL_FOCUSED && target != shale_focused_subspace(server);
-			struct shale_part leaf = {0};
-			if (!own_leaf) {
-				leaf = ipc_selector_resolve_node(server, &act->sel);
+			struct shale_node_ref cell = {0};
+			if (!own_cell) {
+				cell = ipc_selector_resolve_node(server, &act->sel);
 			}
-			if (leaf.id == 0 && !own_leaf &&
+			if (cell.id == 0 && !own_cell &&
 			    shale_subspace_shows_tiles(server, target)) {
 				return resp_err("no matching node");
 			}
-			if (!shale_tree_insert_void(server, target, leaf)) {
+			if (!shale_tree_insert_spacer(server, target, cell)) {
 				return resp_err("no room for an empty cell beside that node");
 			}
 		} break;
@@ -170,7 +172,7 @@ static struct ipc_response collect_output_config(struct monitor_run *run) {
 			break;
 		case MACT_PRIMARY:
 		case MACT_MIRROR:
-			break; /* give_roles does these */
+			break; /* apply_mirror_and_primary does these */
 		default:
 			run->acts_on_monitor = true;
 			break;
@@ -184,7 +186,7 @@ static struct ipc_response collect_output_config(struct monitor_run *run) {
 	    (run->config.has_mode || run->config.has_scale || run->config.has_transform ||
 	     run->config.has_position || run->config.has_vrr)) {
 		return resp_err("--enabled false cannot be combined with other "
-				"output settings");
+				"monitor settings");
 	}
 	return resp_ok(NULL);
 }
@@ -194,7 +196,7 @@ static struct ipc_response configure_output(struct monitor_run *run) {
 		return resp_ok(NULL);
 	}
 	if (run->output == NULL) {
-		return resp_err("no such output");
+		return resp_err("no such monitor");
 	}
 	if (run->config.has_vrr && run->config.vrr != SHALE_VRR_OFF &&
 	    !run->output->wlr_output->adaptive_sync_supported) {
@@ -220,14 +222,14 @@ static struct ipc_response configure_output(struct monitor_run *run) {
 }
 
 /* --mirror and --primary */
-static struct ipc_response give_roles(struct monitor_run *run) {
+static struct ipc_response apply_mirror_and_primary(struct monitor_run *run) {
 	for (int i = 0; i < run->cmd->action_count; i++) {
 		const struct ipc_action *act = &run->cmd->actions[i];
 		if (act->kind == MACT_MIRROR) {
 			char err[256];
 			if (act->ivalue == 0) {
 				if (run->output == NULL) {
-					return resp_err("no such output");
+					return resp_err("no such monitor");
 				}
 				shale_output_unmirror(run->server, run->output);
 			} else if (!shale_output_mirror(
@@ -259,15 +261,15 @@ static struct ipc_response act_on_monitor(struct monitor_run *run) {
 		case MACT_FOCUS: {
 			shale_id target = run->m;
 			if (act->sel.present) {
-				target = ipc_selector_resolve_monitor_ptr(run->server, &act->sel);
+				target = ipc_selector_resolve_monitor(run->server, &act->sel);
 			}
 			if (target == 0) {
 				return resp_err("no such monitor");
 			}
 			/* The end of a swipe takes the focus back. */
-			shale_workspace_swipe_finish(run->server);
+			shale_workspace_change_finish(run->server);
 			if (!shale_focus_monitor(run->server, target)) {
-				return resp_err("monitor has no output");
+				return resp_err("the monitor is not in use");
 			}
 			run->m = shale_focused_monitor(run->server);
 			break;
@@ -279,7 +281,7 @@ static struct ipc_response act_on_monitor(struct monitor_run *run) {
 		case MACT_ZOOM: {
 			struct shale_output *zoomed = shale_monitor_output(run->server, run->m);
 			if (zoomed == NULL) {
-				return resp_err("monitor has no output");
+				return resp_err("the monitor is not in use");
 			}
 			const char *wrong = act->d1 > 0 ? shale_zoom_set(zoomed, act->d1)
 							: shale_zoom_step(zoomed, act->ivalue);
@@ -305,12 +307,12 @@ static struct ipc_response act_on_monitor(struct monitor_run *run) {
 static struct ipc_response exec_monitor(struct shale_server *server,
 					const struct ipc_action_command *cmd) {
 	static struct ipc_response (*const steps[])(struct monitor_run *) = {
-	    collect_output_config, configure_output, give_roles, act_on_monitor};
+	    collect_output_config, configure_output, apply_mirror_and_primary, act_on_monitor};
 	struct monitor_run run = {
 	    .server = server,
 	    .cmd = cmd,
 	    .output = ipc_selector_resolve_output(server, &cmd->target),
-	    .m = ipc_selector_resolve_monitor_ptr(server, &cmd->target),
+	    .m = ipc_selector_resolve_monitor(server, &cmd->target),
 	};
 	struct ipc_response answer = resp_ok(NULL);
 	for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]) && answer.ok; i++) {
@@ -323,7 +325,19 @@ static struct ipc_response exec_workspace(struct shale_server *server,
 					  const struct ipc_action_command *cmd) {
 	for (int i = 0; i < cmd->action_count; i++) {
 		const char *name = cmd->actions[i].str;
-		if (!shale_workspace_show_all(server, name)) {
+		bool done;
+		if (cmd->actions[i].kind == WACT_FOCUS) {
+			struct ipc_selector sel = {.present = true, .ref = SEL_NAME};
+			snprintf(sel.name, sizeof(sel.name), "%s", name);
+			shale_id d = ipc_selector_resolve_subspace(server, &sel);
+			if (d != 0 && !shale_focus_subspace(server, d)) {
+				return resp_err("the monitor is not in use");
+			}
+			done = d != 0;
+		} else {
+			done = shale_workspace_show_all(server, name);
+		}
+		if (!done) {
 			return resp_err("no such workspace '%s'", name);
 		}
 	}
@@ -335,13 +349,13 @@ static struct ipc_response exec_query(struct shale_server *server,
 	shale_id scope_m = 0;
 	shale_id scope_d = 0;
 	if (cmd->has_m_sel) {
-		scope_m = ipc_selector_resolve_monitor_ptr(server, &cmd->m_sel);
+		scope_m = ipc_selector_resolve_monitor(server, &cmd->m_sel);
 		if (scope_m == 0) {
 			return resp_err("no such monitor");
 		}
 	}
 	if (cmd->has_w_sel) {
-		scope_d = ipc_selector_resolve_subspace_ptr(server, &cmd->w_sel);
+		scope_d = ipc_selector_resolve_subspace(server, &cmd->w_sel);
 		if (scope_d == 0 ||
 		    (scope_m != 0 && shale_subspace_monitor(server, scope_d) != scope_m)) {
 			return resp_err("no such workspace");
@@ -354,10 +368,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (scope_d != 0) {
 		d = scope_d;
 	}
-	struct shale_part scope_node = shale_subspace_find_root(&server->model, d);
+	struct shale_node_ref scope_node = shale_subspace_find_root(&server->model, d);
 	if (cmd->has_n_sel) {
 		scope_node = ipc_selector_resolve_part(server, &cmd->n_sel);
-		shale_id node_d = shale_part_subspace(server, scope_node);
+		shale_id node_d = shale_node_ref_subspace(server, scope_node);
 		if (scope_node.id == 0 || (scope_d != 0 && node_d != scope_d) ||
 		    (scope_m != 0 && shale_subspace_monitor(server, node_d) != scope_m)) {
 			return resp_err("no such node");
@@ -379,7 +393,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (cmd->perf) {
 		return resp_ok(ipc_json_perf(server));
 	}
-	return resp_err("query requires at least one output flag");
+	return resp_err("query requires at least one flag");
 }
 
 static struct ipc_response exec_rule(struct shale_server *server,
@@ -387,12 +401,12 @@ static struct ipc_response exec_rule(struct shale_server *server,
 	switch (cmd->verb) {
 	case RULE_ADD:
 		shale_rule_add(server, cmd->pattern, cmd->options_raw);
-		shale_rule_effects_reapply_all(server);
+		shale_rule_effects_apply_all(server);
 		return resp_ok(NULL);
 	case RULE_REMOVE:
 		if (strcmp(cmd->remove_arg, "all") == 0) {
 			shale_rule_remove_all(server);
-			shale_rule_effects_reapply_all(server);
+			shale_rule_effects_apply_all(server);
 			return resp_ok(NULL);
 		} else {
 			uint32_t index;
@@ -400,7 +414,7 @@ static struct ipc_response exec_rule(struct shale_server *server,
 			    !shale_rule_remove(server, index)) {
 				return resp_err("no such rule '%s'", cmd->remove_arg);
 			}
-			shale_rule_effects_reapply_all(server);
+			shale_rule_effects_apply_all(server);
 			return resp_ok(NULL);
 		}
 	case RULE_LIST: {
@@ -480,10 +494,10 @@ static struct ipc_response set_config(struct shale_server *server,
 		return resp_err("%s", err);
 	}
 	int built_in;
-	if (strcmp(cmd->key, "layout.mode") == 0 &&
+	if (strcmp(cmd->key, "layout.default") == 0 &&
 	    !ipc_value_of(ipc_layouts, cmd->value, &built_in) &&
 	    !shale_lua_has_layout(server, cmd->value)) {
-		return resp_err("no layout '%s'", cmd->value);
+		return resp_err("no layout '%s'%s", cmd->value, ipc_renamed("layout", cmd->value));
 	}
 	if (cmd->has_scope) {
 		return set_scoped_config(server, cmd, scope);
@@ -505,12 +519,12 @@ static struct ipc_response exec_config(struct shale_server *server,
 	}
 	struct config_scope scope = {0};
 	if (cmd->has_scope && cmd->scope_is_monitor) {
-		scope.m = ipc_selector_resolve_monitor_ptr(server, &cmd->scope);
+		scope.m = ipc_selector_resolve_monitor(server, &cmd->scope);
 		if (scope.m == 0) {
 			return resp_err("no such monitor");
 		}
 	} else if (cmd->has_scope) {
-		scope.d = ipc_selector_resolve_subspace_ptr(server, &cmd->scope);
+		scope.d = ipc_selector_resolve_subspace(server, &cmd->scope);
 		if (scope.d == 0) {
 			return resp_err("no such workspace");
 		}
@@ -625,7 +639,7 @@ static struct ipc_response exec_overview(struct shale_server *server,
 		return resp_ok(NULL);
 	}
 	struct shale_overview_options options = {
-	    .mode = cmd->mode[0] != '\0' ? cmd->mode : NULL,
+	    .style = cmd->style[0] != '\0' ? cmd->style : NULL,
 	    .filter = cmd->filter[0] != '\0' ? cmd->filter : NULL,
 	    .reverse = cmd->reverse,
 	};

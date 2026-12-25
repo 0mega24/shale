@@ -27,8 +27,8 @@ nix develop -c env WLR_RENDERER_FORCE_SOFTWARE=0 WLR_RENDER_DRM_DEVICE=/dev/dri/
 | Wakeups, CPU, process starts, frames | Of one minute in which nothing changes. A thread counts as a process start |
 | Memory and open files | Before and after 500 windows, after 50 that fill the caches |
 
-**The scene.** Windows of 90 % opacity with blur, five to a subspace, on all outputs in turn. Each
-output shows its first subspace. One window of each output draws new content at each frame callback.
+**The scene.** Windows of 90 % opacity with blur, five to a subspace, on all monitors in turn. Each
+monitor shows its first subspace. One window of each monitor draws new content at each frame callback.
 Every scene draws in 12 turns, and its fastest turn counts.
 
 **Not measured:** the time from a key press to an updated bar, which is a program of its own.
@@ -45,7 +45,7 @@ profile (opacity 0.9, corners 12, border 2, blur). Shale shows blur only behind 
 compare the blur rows with the opacity row.
 
 Two more rows record a monitor of 3840x2160 with ext-image-copy-capture, one of them while another window has the
-rule `capture = false`. Shale then draws what is behind that window, and copies what changed in each frame: the difference
+rule `private = "hide"`. Shale then draws what is behind that window, and copies what changed in each frame: the difference
 of the two rows is the cost of both. The recorder reads the picture into memory in both, which is most of their main thread time.
 
 The [zoom](monitors.md#zoom) has rows at level 2 and 8, with the window that draws and with a pointer
@@ -110,7 +110,7 @@ The monitor has 2560x1440, the floating window 1280x864 and a tile 1280x1440.
 | zoom 8 | 0.047 | 4,792,320 | 1.455 | – | – |
 | zoom 8, only the pointer moves | 0.035 | 3,686,400 | 0.613 | – | – |
 | recorded at 3840x2160 | 0.022 | 2,488,320 | 33.243 | 0.002 | 128 |
-| the same, and another window has `capture = false` | 0.052 | 4,992,770 | 31.579 | 0.010 | 256 |
+| the same, and another window has `private = "hide"` | 0.052 | 4,992,770 | 31.579 | 0.010 | 256 |
 
 - The usual profile takes 0.06 ms of the GPU for a frame, and a frame at 144 Hz has 6.9 ms.
 - A blur keeps its picture, so new content of the window above it draws none of it again. A tile lies under the floating
@@ -125,7 +125,7 @@ The monitor has 2560x1440, the floating window 1280x864 and a tile 1280x1440.
 Shale draws a second picture for a recorder while a [private window](windows.md#private-windows) is on the monitor. On the software renderer of a
 machine with 16 cores, recorded at 3840x2160, in ms of rendering per frame:
 
-| Profile | Private is | A black box in its place | `false` | `"block"` |
+| Effects | Private is | A black box in its place | `"hide"` | `"black"` |
 |---|---|---|---|---|
 | nothing | a tile, another window draws | 2.7 | 2.9 | 2.8 |
 | nothing | the window that draws | 1.9 | 4.8 | 3.9 |
@@ -253,19 +253,19 @@ The release build on a machine with 16 cores, software renderer, twice in one
 run while nothing else ran. The largest difference is 6 %. While another build ran on the machine it was
 20 %, so do not compare numbers of a busy machine.
 
-| Outputs | Windows | Main thread, ms per frame | All threads, ms per frame |
+| Monitors | Windows | Main thread, ms per frame | All threads, ms per frame |
 |---|---|---|---|
 | 1 | 5 | 0.665 and 0.638 | 9.94 and 9.89 |
 | 1 | 30 | 0.709 and 0.671 | 10.12 and 9.97 |
 | 3 | 5 | 0.726 and 0.741 | 12.37 and 12.10 |
 | 3 | 30 | 0.604 and 0.606 | 9.14 and 9.24 |
 
-One minute at rest, 3 outputs and 30 windows: 0 wakeups, 0 ms of CPU, 0 process starts, 0 frames.
+One minute at rest, 3 monitors and 30 windows: 0 wakeups, 0 ms of CPU, 0 process starts, 0 frames.
 500 windows opened and closed: 52300 KiB before and after, 53 open files before and after.
 
 The same build on an RTX 5060:
 
-| Outputs | Windows | Main thread, ms per frame | All threads, ms per frame |
+| Monitors | Windows | Main thread, ms per frame | All threads, ms per frame |
 |---|---|---|---|
 | 1 | 5 | 1.796 | 1.80 |
 | 1 | 30 | 1.461 | 1.46 |
@@ -277,7 +277,7 @@ One minute at rest: 0 wakeups, 0 ms of CPU, 0 process starts, 0 frames.
 
 ## The EGL context and the upload of shm windows
 
-An RTX 5060, 30 hidden windows of 0.4 megapixels on average that draw 880 times a second
+An RTX 5060, 30 windows of 0.4 megapixels on average that no monitor shows, and that draw 880 times a second
 for the open Overview, two runs. The context goes back to none after each upload (wlroots alone), or only once so
 many bytes were uploaded:
 

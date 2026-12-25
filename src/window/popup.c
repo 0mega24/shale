@@ -141,7 +141,7 @@ static void cut_moving(struct shale_popup *popup, const struct shale_toplevel *t
 	const struct wlr_xdg_surface *base = popup->xdg_popup->base;
 	struct wlr_box cut = {0};
 	bool moves = toplevel->slide.active ||
-		     (shale_subspace_scrolls(server, d) && shale_toplevel_is_tiled(toplevel) &&
+		     (shale_subspace_pans(server, d) && shale_toplevel_is_tiled(toplevel) &&
 		      shale_toplevel_scale_animating(toplevel));
 	popup->on_the_way = moves || (popup->on_the_way &&
 				      base->current.configure_serial != base->scheduled_serial);
@@ -155,7 +155,7 @@ static void cut_moving(struct shale_popup *popup, const struct shale_toplevel *t
 	set_cut(popup, cut);
 }
 
-static bool popup_sync_tree(struct shale_popup *popup) {
+static bool update_popup_tree(struct shale_popup *popup) {
 	if (popup->tree == NULL) {
 		return false;
 	}
@@ -179,7 +179,7 @@ static bool popup_sync_tree(struct shale_popup *popup) {
 	const struct wlr_scene_node *now = &popup->tree->node;
 	return now->enabled != was.enabled || now->x != was.x || now->y != was.y;
 }
-bool shale_popups_sync(struct shale_server *s) {
+bool shale_popups_update(struct shale_server *s) {
 	bool changed = false;
 	struct shale_popup *popup;
 	wl_list_for_each(popup, &s->popups, link) {
@@ -193,7 +193,7 @@ bool shale_popups_sync(struct shale_server *s) {
 			shale_popup_unconstrain(s, popup->xdg_popup);
 			changed = true;
 		}
-		changed |= popup_sync_tree(popup);
+		changed |= update_popup_tree(popup);
 	}
 	return changed;
 }
@@ -210,7 +210,7 @@ static void xdg_popup_commit(struct wl_listener *listener, void *data) {
 	if (popup->tree != NULL) {
 		set_cut(popup, (struct wlr_box){0}); /* new content is not cut yet */
 	}
-	popup_sync_tree(popup);
+	update_popup_tree(popup);
 	const struct wlr_xdg_surface *xdg = popup->xdg_popup->base;
 	const struct wlr_box *place = &popup->xdg_popup->current.geometry;
 	shale_pointer_cover_changed(
@@ -233,7 +233,7 @@ static void popup_relative_destroy(struct wl_listener *listener, void *data) {
 		popup->xdg_popup->base->data =
 		    NULL; /* a nested popup goes with the parent's tree */
 	}
-	popup_sync_tree(popup);
+	update_popup_tree(popup);
 }
 
 static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
@@ -252,7 +252,7 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 		wlr_scene_node_destroy(&tree->node);
 	}
 	popup->xdg_popup->base->data = NULL;
-	shale_pointer_rebase(popup->server);
+	shale_pointer_schedule_lookup(popup->server);
 
 	free(popup);
 }
@@ -289,7 +289,7 @@ void shale_popup_handle_new(struct wl_listener *listener, void *data) {
 		if (popup->tree != NULL) {
 			popup->tree->node.data = parent_tree->node.data;
 			parent_tree = popup->tree;
-			popup_sync_tree(popup);
+			update_popup_tree(popup);
 		}
 	}
 	if (parent_tree == NULL && xdg_popup->parent != NULL) {

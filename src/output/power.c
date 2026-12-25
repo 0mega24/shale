@@ -25,7 +25,7 @@ static bool commit_enabled(struct shale_output *output, bool enabled, bool with_
 	return ok;
 }
 
-/* With the mode that it was given while it was dark. If the monitor refuses that, with the old one.
+/* With the mode that it was given while it slept. If the monitor refuses that, with the old one.
  */
 static bool wake(struct shale_output *output) {
 	bool with_mode = output->wake_width > 0;
@@ -44,7 +44,7 @@ static bool wake(struct shale_output *output) {
 		shale_output_management_update(output->server);
 	}
 	if (ok) {
-		shale_mirror_reconcile(output->server); /* a dark one is not made a mirror */
+		shale_mirror_update_all(output->server); /* one that sleeps is not made a mirror */
 	}
 	return ok;
 }
@@ -54,12 +54,13 @@ static bool commit_power(struct shale_output *output, bool enabled) {
 	output->wake_failed = enabled && !ok;
 	output->wake_tried_ms = shale_now_msec();
 	if (!ok) {
-		shale_log_error("output power change rejected for %s", output->wlr_output->name);
+		shale_log_error("monitor %s refuses to go on or off", output->wlr_output->name);
 	} else {
 		shale_session_lock_output_update(output);
-		shale_session_lock_maybe_acknowledge(output->server); /* a dark one shows nothing */
+		shale_session_lock_maybe_acknowledge(
+		    output->server); /* one that sleeps shows nothing */
 	}
-	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
+	shale_events_changed(output->server, SHALE_EVENTS_MONITORS);
 	shale_capture_answer_waiting(output->server);
 	shale_protocols_update_idle(output->server);
 	return ok;
@@ -120,7 +121,7 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 	double from = output->wlr_output->enabled
 			  ? shale_animation_opacity_at(&output->power_animation, now)
 			  : 1.0;
-	int duration = shale_config_get_int(output->server, "idle.power_fade_duration_ms", 500);
+	int duration = shale_config_get_int(output->server, "idle.power_fade_ms", 500);
 	if (duration > 60000) {
 		duration = 60000;
 	}

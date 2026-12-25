@@ -21,9 +21,9 @@ OPEN = 'open'
 W, H, ROW = 1280, 720, 360
 MINIMUM = 640  # of the window m
 CONFIG = '''config{["corner.radius"] = 0}
-profile("glide", {open = {duration_ms = 0}, close = {duration_ms = 0},
+animation("glide", {open = {duration_ms = 0}, close = {duration_ms = 0},
                   geometry = {tracks = {"scale"}, duration_ms = 240, curve = "linear"}})
-profile("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000, curve = "linear"}})
+animation("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000, curve = "linear"}})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"})
 '''
 
@@ -223,7 +223,7 @@ def limit(stage):
         ('one beside it is maximized', 'open a; open b', 'node a -t maximized', (0, 60)),
         ('one beside it is maximized, while it waits', 'open a; open b', 'node a -r 0.3; node a -t maximized', (0, 60)),
         ('a floating window moves', 'open a; open b; node b -t floating', 'node b -v 100 0', (0, 60)),
-        ('a row of columns moves', 'ipc subspace -l scroll; open a; open b; open c; open d', 'node a -f', (0, 60)),
+        ('a row of columns moves', 'ipc subspace -l columns; open a; open b; open c; open d', 'node a -f', (0, 60)),
     ]
     for profile in 'glide', 'none':
         for what, before, step, (first, last) in rows:
@@ -233,7 +233,7 @@ def limit(stage):
                 slow.write_text(f'{LIMIT} {times}')
                 frames = stage.change(step, 'b', after=None, until=start, most=2 * LIMIT * times)
                 slow.unlink()
-                stage.do('ipc subspace -l tiled')
+                stage.do('ipc subspace -l tree')
                 tries.append(start())
                 if tries[-1] is None or tries[-1] <= last or last < LIMIT <= tries[-1]:
                     break  # after the limit: that is no busy machine
@@ -285,13 +285,13 @@ def ends(stage, changes=(('', 'node a -r 0.3'), ('', 'node a -r 0.7'))):  # it s
         ('the other window is maximized, and not any more', 'node b -t maximized; node b -t maximized'),
         ('it goes to another workspace', 'node a -w two; ipc subspace -f two; node a -w one; ipc subspace -f one'),
         ('the Overview opens', 'ipc overview open; ipc overview close'),
-        ('it is minimized and comes back', 'node a -g hidden=on; node a -g hidden=off'),
+        ('it is minimized and comes back', 'node a -g minimized=on; node a -g minimized=off'),
         ('it floats', 'node a -t floating'),
         ('it floats, its client chooses the size, and it moves', 'ipc config floating.width_ratio 0.53; node a -t floating; a: sync; node a -v 10 10'),
         ('and it is hidden', 'node a -t floating; a: sync; ipc subspace -f two; ipc subspace -f one'),
-        ('it leaves the view in a row, and the fingers bring it back',
-         'ipc config gestures.follow true; ipc subspace -l scroll; node a -r 1; node b -r 1; node b -f; fake swipe begin 3; '
-         'fake swipe update 400 0 900; fake swipe update 400 0 920; fake swipe end 1300; ipc subspace -l tiled'),
+        ('it leaves the view in columns, and the fingers bring it back',
+         'ipc config gestures.follow_fingers true; ipc subspace -l columns; node a -r 1; node b -r 1; node b -f; fake swipe begin 3; '
+         'fake swipe update 400 0 900; fake swipe update 400 0 920; fake swipe end 1300; ipc subspace -l tree'),
         ('it goes to the scratchpad and comes back', 'ipc scratchpad move a; ipc scratchpad toggle a'),
         ('somebody records it', 'hand capture a'),
         ('it unmaps', 'unmap a; open a'),
@@ -334,7 +334,7 @@ def again(stage):
         ('it closes', 'close a'),
         ('it unmaps and comes back', 'unmap a; open a'),
         ('its workspace is hidden and comes back', 'ipc subspace -f two; ipc subspace -f one'),
-        ('it is minimized and comes back', 'node a -g hidden=on; node a -g hidden=off'),
+        ('it is minimized and comes back', 'node a -g minimized=on; node a -g minimized=off'),
         ('the session is locked', 'hand lock; locked; hand unlock'),
         ('the animation is turned off', 'ipc config animation.profile none; node a -r 0.4'),
     ]

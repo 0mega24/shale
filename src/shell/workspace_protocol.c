@@ -78,7 +78,7 @@ static bool urgent(struct shale_server *s, shale_id d) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
 		if (shale_toplevel_subspace(toplevel) == d &&
-		    (toplevel->flags & NODE_FLAG_URGENT)) {
+		    (toplevel->flags & SHALE_WINDOW_FLAG_URGENT)) {
 			return true;
 		}
 	}

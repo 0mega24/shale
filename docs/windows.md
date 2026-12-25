@@ -1,4 +1,4 @@
-# Windows: rules, borders, and the layouts scroll and canvas
+# Windows: rules, borders, and the layouts columns and canvas
 
 ## Rules
 
@@ -9,36 +9,36 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | Option | Values | Effect |
 | --- | --- | --- |
 | `workspace` | [selector](ipc.md#4-selectors) | The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor |
-| `monitor` | [selector](ipc.md#4-selectors) | Initial monitor |
-| `state` | `tiled`, `floating`, `fullscreen`, `maximized`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
-| `layer` | `below`, `normal`, `above` | Stacking layer |
-| `follow` | boolean | Follow routed window |
-| `sticky` | boolean | The window floats, and is on each subspace that its output shows |
-| `hidden`, `marked`, `urgent` | boolean | Initial flags |
-| `locked` | boolean | The window opens locked: `node -c` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
+| `monitor` | [selector](ipc.md#4-selectors) | The monitor it opens on |
+| `state` | `tiled`, `floating`, `fullscreen`, `maximized`, `scratchpad` | How it opens. `floating` wins over a window that asks to open maximized |
+| `level` | `below`, `normal`, `above` | Below the other windows, between them or above them |
+| `go_to_window` | boolean | With `workspace` or `monitor`: shale shows the place where the window opens, and the window gets the focus. Without it the focus stays where it is |
+| `sticky` | boolean | The window floats, and is on each subspace that its monitor shows |
+| `minimized`, `marked`, `urgent` | boolean | The window opens with this flag |
+| `protected` | boolean | The window opens protected: `node -c` and a taskbar do not close it. `node -k` and the window itself still do. `node -g protected=off` ends it |
 | `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window floats for the first time, or as a scratchpad: `800x600`, `50%x80%`. A % is of the subspace without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
 | `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same subspace. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the subspace. No rule: the middle |
 | `idle_inhibit` | `visible`, `focus`, `fullscreen`, `off` | Holds the idle stages and the idle clients while the window is on the monitor, has the focus, or is fullscreen on the monitor. `off`: not even when the window asks for it. A locked session is never held |
 | `activation` | `focus`, `urgent`, `off` | What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden subspace; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
-| `capture` | boolean, or `"block"` | `false`: a picture of the monitor leaves the window out and shows what is behind it. `"block"`: it is black there. The monitor shows it as always; see [private windows](#private-windows). Open windows follow too |
-| `focus` | boolean | Keyboard focus of an override-redirect X11 window |
-| `opacity` | 0–1 | Per-window opacity override |
-| `corner` | non-negative px | Corner-radius override |
-| `blur` | boolean | Blur override |
-| `blur_xray` | boolean, `auto` for a layer surface | Optimized blur override |
+| `private` | `false`, `"hide"`, `"black"` | `"hide"`: a picture of the monitor leaves the window out and shows what is behind it. `"black"`: it is black there. The monitor shows it as always; see [private windows](#private-windows). Open windows follow too |
+| `x11_popup_focus` | boolean | Whether an X11 popup (override-redirect), such as a menu or a launcher, gets the keyboard |
+| `opacity` | 0–1 | In place of `opacity.default` |
+| `corner` | 0 px or more | In place of `corner.radius` |
+| `blur` | boolean | Blur what is behind the window. It also needs `blur.enabled` |
+| `blur_xray` | boolean, `auto` for a layer surface | In place of `blur.xray` |
 | `blur_strength` | 0–10 | Blur strength of a layer surface, up to the strongest `blur.strength`. A lower one is blurred again on each change below or in it, also with xray |
-| `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
-| `dim_inactive` | 0–1 | Inactive dim override |
-| `animation` | profile name | Per-window profile override |
-| `focused_border_color`, `normal_border_color`, `urgent_border_color` | colors, without a space | The [border](#borders) of the window in this state |
-| `marked_border_color`, `locked_border_color`, `sticky_border_color`, `floating_border_color` | color, or empty for none | What its border shows for this flag |
+| `blur_ignore_transparent` | boolean | In place of `blur.ignore_transparent` |
+| `dim_unfocused` | 0–1 | In place of `dim_unfocused.strength` |
+| `animation` | name | The [animation](lua.md#animations) of the window, in place of `animation.profile` |
+| `focused_border_color`, `unfocused_border_color`, `urgent_border_color` | colors, without a space | The [border](#borders) of the window in this state |
+| `marked_border_color`, `protected_border_color`, `sticky_border_color`, `floating_border_color` | color, or empty for none | What its border shows for this flag |
 
-For `capture` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
+For `private` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
 
 Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
-value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
-and animation fields.
+value with a space in it. `shalec rule -a` stores each word and ignores the ones it does not know. A change of a rule for effects or the
+animation holds for open windows too.
 
 ## Borders
 
@@ -52,11 +52,11 @@ rule("ghostty", {focused_border_color = "#98C379,#5CC4C4,90deg"})
 
 - A gradient goes over the whole window, from the first color to the last one. The angle says where the last one is:
   `0deg` right, `90deg` at the bottom, and so on clockwise. Without an angle it is `0deg`.
-- A marked, locked, sticky or floating window shows the color of that flag as the last one of its border, so the color
+- A marked, protected, sticky or floating window shows the color of that flag as the last one of its border, so the color
   of the focus stays beside it. More than 8 colors do not fit: then the last ones of the gradient are left out.
 - An urgent window has its color also when it gets the focus because its workspace shows, a swipe ends at it, or another window
   closes. The mark ends with the first key, click, wheel or pointer move in the window, or when a command or a bar names it. A
-  modifier alone or a key of a binding does not end it.
+  modifier alone or a key of a bind does not end it.
 - `border.fade_ms` counts for each change of the colors: the focus, the urgent mark, a flag or a setting. The angle does not fade.
 - `border.turn_ms` turns the gradient of the focused window, in at most 30 steps in a second. Each step draws only the
   pixels of the border. It stands still while no pixel of the border is seen, while the session is locked or idle,
@@ -65,15 +65,15 @@ rule("ghostty", {focused_border_color = "#98C379,#5CC4C4,90deg"})
 ## Private windows
 
 ```lua
-rule("org.keepassxc.KeePassXC", {capture = "block"})
-rule("firefox:*:*Private Browsing*", {capture = false})
+rule("org.keepassxc.KeePassXC", {private = "black"})
+rule("firefox:*:*Private Browsing*", {private = "hide"})
 ```
 
 Such a window looks normal on the monitor, in the Overview and on a mirror. A picture of a monitor
 (wlr-screencopy, ext-image-copy-capture) has something else in its place:
 
-- `capture = false`: what is behind it, as if the window was not there. Its border and shadow are not there either.
-- `capture = "block"`: black. Who sees the picture knows that a window is there, and how large it is.
+- `private = "hide"`: what is behind it, as if the window was not there. Its border and shadow are not there either.
+- `private = "black"`: black. Who sees the picture knows that a window is there, and how large it is.
   Its border and the colors of it stay visible.
 
 The same holds for its popups and X11 menus, the popup of an input method, what is dragged out of it, and its last
@@ -85,66 +85,66 @@ A mirror is black as a whole in a recording while its source shows such a window
 - A dialog is a window of its own and needs a rule that matches it too.
 - A title counts from the moment the program sets it, which can be after its first picture. The class has no such gap.
 - X11 programs can read each other's windows through Xwayland. Shale does not see that.
-- With `capture = false`, a recording shows what moves behind the private window, so programs there draw while it runs. A single
+- With `private = "hide"`, a recording shows what moves behind the private window, so programs there draw while it runs. A single
   picture shows what they drew last.
-- `shalec rule -a` takes any value, and one that is no boolean makes the window black. In Lua it is an error and the
+- `shalec rule -a` takes any value, and one that it does not know makes the window black. In Lua it is an error and the
   option is skipped, so run `shale --check-config` after an edit.
-- The title and the app ID stay in the window list. A window of the event stream says `private`, so that a bar can leave
+- The title and the app ID stay in the window list. The event stream says that a window is `private`, so that a bar can leave
   its title out of the picture.
 
-## The scrolling layout
+## The columns
 
-`config("layout.mode", "scroll")` puts the windows of a subspace in a row of columns that is wider than its monitor. One
-workspace can have it alone: `config_for("web", "layout.mode", "scroll")`.
+`config("layout.default", "columns")` puts the windows of a subspace in columns side by side. All of them together can be wider than the monitor. One
+workspace can have it alone: `config_for("web", "layout.default", "columns")`.
 
 - A new window opens as a column of its own at the right of the focused one. No other window gets smaller.
-- The column with the focus is always whole in view, and the row moves only as far as it must for that. With
+- The column with the focus is always whole in view, and the columns move only as far as it must for that. With
   `focus_follows_pointer` a column that is partly in view gets the focus and stays where it is, until a click or a key.
 - A column that is wholly out of view draws nothing. One that is partly in view ends at the edge of the subspace: nothing of
-  it shows on the next monitor, unless [one row](#one-row-over-several-monitors) goes over both. A menu can lie over that edge, but while the row moves it ends at the edge of the monitor.
-- `node -f west` and `east` go along the row, and `node -v west` and `east` move a window along it: one that is alone in its
+  it shows on the next monitor, unless [the columns](#columns-over-several-monitors) go over both. A menu can lie over that edge, but while they move it ends at the edge of the monitor.
+- `node -f west` and `east` go from column to column, and `node -v west` and `east` move a window the same way: one that is alone in its
   column passes the next column, and one of several gets a column of its own.
 - `node -D SEL north` or `south`, or a drag to the upper or lower edge of a window, puts a window into a column. A drag to the
   left or right edge puts it between two columns.
-- `node -r 0.4` sets the width of a column, `node -r next` and `prev` step through `scroll.widths`, and a drag of an edge
+- `node -r 0.4` sets the width of a column, `node -r next` and `prev` step through `columns.widths`, and a drag of an edge
   changes only the column at its left.
-- With `gestures.follow` three fingers to the side move the row, when a column at that side is not whole in view. The row stops
+- With `gestures.follow_fingers` three fingers to the side move the columns, when one at that side is not whole in view. They stop
   at a column, which gets the focus. Else they pull the next workspace in.
-- In the Overview a small workspace shows its whole row, scaled to fit.
-- `subspace -l scroll` and `subspace -l tiled` change the layout of one subspace. The windows of a column are tiled as ever, and
+- In the Overview a small workspace shows all its columns, scaled to fit.
+- `subspace -l columns` and `subspace -l tree` change the layout of one subspace. The windows of a column are tiled as ever, and
   no change of the layout loses a window or its place.
 
-### One row over several monitors
+### Columns over several monitors
 
-With `layout.span` the monitors that show a workspace show one row, and each of them a part of it:
-`config_for("web", "layout.mode", "scroll")` and `config_for("web", "layout.span", true)`. The row goes on from the right side of one
+With `layout.span` the columns go over all monitors that show the workspace, and each of them shows a part:
+`config_for("web", "layout.default", "columns")` and `config_for("web", "layout.span", true)`. They go on from the right side of one
 monitor to the left side of the next one, in the order in which they stand.
 
 - The column with the focus is always whole on one monitor. Another one can lie over the bezel, and each monitor then shows its half.
-- `node -f west` and `east`, `node -v` and three fingers go along the whole row, and all its monitors move at once. A new window opens
+- `node -f west` and `east`, `node -v` and three fingers go along all columns, and all monitors move at once. A new window opens
   at the right of the focused one, also when the next monitor is empty.
-- When one of the monitors shows another workspace, or is unplugged, the others keep what they show. The columns that were there stay in
-  the row, out of view, and the focus or the fingers bring them in. When the monitor is back, it shows its part again.
-- At the end of the row three fingers change the workspace of the focused monitor only.
+- When one of the monitors shows another workspace, or is unplugged, the others keep what they show. The columns that were there stay,
+  out of view, and the focus or the fingers bring them in. When the monitor is back, it shows its part again.
+- After the last column three fingers change the workspace of the focused monitor only.
 - A width is a share of the narrowest monitor of the workspace, so that each column fits on each of them.
 - Fullscreen covers the monitor where the column was. A floating window stays on its monitor.
 - A window that leaves fullscreen comes back on the monitor where it was, with the focus: when its column would lie below a fullscreen
-  window of another monitor, the row moves for it, as far as the row goes.
+  window of another monitor, the columns move for it, as far as they go.
 - A column over the bezel has the scale of the monitor with most of it, and is less sharp on the other one when that has another scale.
-- Only monitors with the same top and the same height in the layout have one row. Others have a row each, as without `layout.span`.
-  When a monitor gets another height, the row breaks in two, and a column over the bezel ends at the monitor of its own part.
+- Only monitors with the same top and the same height in the layout share their columns. Others have their own, as without `layout.span`.
+  When a monitor gets another height, the columns break in two, and a column over the bezel ends at the monitor of its own part.
 
 ## The canvas
 
-`config("layout.mode", "canvas")` puts the windows of a subspace on a plane without an end, and the subspace shows a part of
-it: the view. One workspace can have it alone: `config_for("mail", "layout.mode", "canvas")`.
+`config("layout.default", "canvas")` puts the windows of a subspace on a plane without an end, and the subspace shows a part of
+it: the view. One workspace can have it alone: `config_for("mail", "layout.default", "canvas")`.
 
 - A new window takes `canvas.width` and `canvas.height` of the view and touches the focused window: at its right, below it, at
   its left or above it. A free side that is in view comes first. No other window moves or gets smaller.
 - No two windows overlap. One that closes or floats leaves a hole, and a later window can take it.
 - The window with the focus is whole in view when a command or a click gives it the focus. The view moves only as far as it must
   for that. With `focus_follows_pointer` a window that is partly in view gets the focus and the view stays, until a click or a key.
-- With `gestures.follow` three fingers move the view in each direction, and it stays where they let go. A workspace without a
+- With `gestures.follow_fingers` three fingers move the view in each direction, and it stays where they let go. A workspace without a
   window is pulled as ever, and a [gesture](ipc.md) with four fingers can change the workspace. `subspace -v DX DY` moves the
   view too: `subspace -v 0.5 0` by half of its width to the right. The fingers are tested with a pretended touchpad, not with a real one.
 - When the view leaves the window with the focus, the window nearest to the middle gets it. When none is in view, none has the
@@ -153,19 +153,19 @@ it: the view. One workspace can have it alone: `config_for("mail", "layout.mode"
   change places, and `node -D` puts one beside another.
 - A drag puts a window at the free place nearest to where you let go, and the preview shows it. At the edge of the monitor the
   view goes along.
-- `node -r 0.4` sets the width of a window, and `next` and `prev` step through `scroll.widths`. `node -z` and a drag of an edge
+- `node -r 0.4` sets the width of a window, and `next` and `prev` step through `columns.widths`. `node -z` and a drag of an edge
   change one side. A window that gets larger pushes what is in its way, and one that gets smaller pulls nothing back.
 - A canvas ends at the edges of its subspace, but the plane does not. So only `node -m` or a drag takes a window to the next
   monitor. `node -f DIR` goes there when no window of the canvas is on that side and `navigation.cross_monitor` is set.
 - In the Overview a small workspace shows all of its windows, scaled to fit.
 - Dialogs and other floating windows stay on the monitor when the view moves.
-- `subspace -l canvas` and `subspace -l tiled` change the layout of one subspace. At first each window lies where it was. Later
+- `subspace -l canvas` and `subspace -l tree` change the layout of one subspace. At first each window lies where it was. Later
   the canvas has the places that it had, and the tree has its own. Preselections and empty cells are only for the tree.
 
 ### One canvas over several monitors
 
 With `layout.span` the monitors that show a workspace show one plane, and each of them a part of it. The plane goes on at the next
-monitor, and the bezel takes no space. What is said of [one row](#one-row-over-several-monitors) holds here too: which monitors have one,
+monitor, and the bezel takes no space. What is said of [columns](#columns-over-several-monitors) holds here too: which monitors share them,
 that the window with the focus is whole on one of them, what stays when a monitor goes or shows another workspace, and that a size is a
 share of the narrowest one. The rest is as on one monitor, with these differences:
 

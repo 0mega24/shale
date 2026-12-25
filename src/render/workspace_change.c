@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* gestures.follow: a swipe to the side pulls the next workspace in. The windows of both slide by
- * the same way, on top of each other movement that they have. For all but the picture the workspace
- * changes at the end, as with a command: the stream, the focus and the bars. A row of columns that
- * goes on at that side moves first, and then the workspace stays. On a canvas the fingers move the
- * view in each direction, and it stays where they let go.
+/* gestures.follow_fingers: a swipe to the side pulls the next workspace in. The windows of both
+ * slide by the same way, on top of each other movement that they have. For all but the picture the
+ * workspace changes at the end, as with a command: the stream, the focus and the bars. A row of
+ * columns that goes on at that side moves first, and then the workspace stays. On a canvas the
+ * fingers move the view in each direction, and it stays where they let go.
  *
- * animation.workspace = slide: after a command the same code moves the same picture by the clock.
- * There the workspace has changed before, so the windows that leave are the hidden ones. */
+ * animation.workspace_change = slide: after a command the same code moves the same picture by the
+ * clock. There the workspace has changed before, so the windows that leave are the hidden ones. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +17,7 @@
 /* The first one after or before the shown ones. After the last one comes one that is not open yet,
  * and then none: the fingers do not go around, as they go one way. */
 static shale_id find_target(struct shale_server *server, bool forward) {
-	shale_id d = shale_monitor_subspace(server, server->mon);
+	shale_id d = shale_monitor_subspace(server, server->focused_monitor);
 	do {
 		d = shale_subspace_neighbour(server, d, forward);
 	} while (d != 0 && shale_subspace_shown(server, d));
@@ -46,13 +46,13 @@ static bool gets_next(struct shale_server *server, shale_id m, shale_id target) 
  * then its columns beside that one are here. */
 static shale_id monitor_of(const struct shale_toplevel *top, shale_id target) {
 	const struct shale_server *server = top->server;
-	const struct wlr_box here = shale_monitor_box(server, server->workspace_swipe.monitor);
+	const struct wlr_box here = shale_monitor_box(server, server->workspace_change.monitor);
 	struct wlr_box part;
-	bool joins = target != 0 && shale_toplevel_is_scrolled_out(top) &&
+	bool joins = target != 0 && shale_toplevel_out_of_view(top) &&
 		     shale_subspace_workspace(server, shale_toplevel_subspace(top)) ==
 			 shale_subspace_workspace(server, target) &&
 		     wlr_box_intersection(&part, &top->box, &here);
-	return joins ? server->workspace_swipe.monitor : shale_toplevel_monitor(server, top);
+	return joins ? server->workspace_change.monitor : shale_toplevel_monitor(server, top);
 }
 
 static bool is_drawn(struct shale_toplevel *top) {
@@ -70,11 +70,11 @@ static void slide_by(struct shale_toplevel *top, bool active, bool comes, struct
 
 /* `way`: to the side that the fingers go to. */
 static struct shale_ipoint sideways(const struct shale_server *server, double way) {
-	return (struct shale_ipoint){.x =
-					 (int)lround(server->workspace_swipe.forward ? -way : way)};
+	return (struct shale_ipoint){
+	    .x = (int)lround(server->workspace_change.forward ? -way : way)};
 }
 
-static struct shale_ipoint panned(const struct shale_workspace_swipe *swipe) {
+static struct shale_ipoint panned(const struct shale_workspace_change *swipe) {
 	return (struct shale_ipoint){(int)lround(swipe->x), (int)lround(swipe->y)};
 }
 
@@ -94,11 +94,11 @@ static bool is_reached(const struct shale_toplevel *top, struct shale_ipoint by)
  * the other side. */
 static int way_to(const struct shale_toplevel *top, bool forward) {
 	const struct shale_model *model = &top->server->model;
-	bool shows = shale_toplevel_is_tiled(top) && !shale_toplevel_is_hidden(top);
+	bool shows = shale_toplevel_is_tiled(top) && !shale_toplevel_is_minimized(top);
 	shale_id column = shows ? shale_node_column(model, top->id) : 0;
 	struct shale_box row, view;
 	if (column == 0 ||
-	    !shale_subspace_find_scroll(model, shale_toplevel_subspace(top), &row, &view)) {
+	    !shale_subspace_find_pan(model, shale_toplevel_subspace(top), &row, &view)) {
 		return 0;
 	}
 	const struct shale_node_place *place = &model->now.nodes[shale_id_row(column)];
@@ -128,13 +128,13 @@ static int along_span(struct shale_toplevel *top, int by) {
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 static void slide_window(struct shale_toplevel *top, shale_id target, double progress) {
 	struct shale_server *server = top->server;
-	const struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	const struct shale_workspace_change *swipe = &server->workspace_change;
 	shale_id d = shale_toplevel_subspace(top);
 	top->slide.monitor = shale_toplevel_monitor(server, top);
 	if (swipe->row != 0) {
 		bool moves = shale_subspace_shares_row(&server->model, d, swipe->row) &&
-			     shale_subspace_scrolls(server, d) && shale_toplevel_is_tiled(top) &&
-			     !shale_toplevel_is_hidden(top);
+			     shale_subspace_pans(server, d) && shale_toplevel_is_tiled(top) &&
+			     !shale_toplevel_is_minimized(top);
 		struct shale_ipoint by = panned(swipe);
 		if (moves) {
 			by.x = along_span(
@@ -148,7 +148,8 @@ static void slide_window(struct shale_toplevel *top, shale_id target, double pro
 	}
 	const shale_id m = top->slide.monitor = monitor_of(top, target);
 	bool stays = d == 0 || m == 0 ||
-		     (shale_toplevel_flags(top) & (NODE_FLAG_STICKY | NODE_FLAG_HIDDEN)) != 0;
+		     (shale_toplevel_flags(top) &
+		      (SHALE_WINDOW_FLAG_STICKY | SHALE_WINDOW_FLAG_MINIMIZED)) != 0;
 	bool changes = !stays && (m == swipe->monitor || gets_next(server, m, target));
 	bool comes =
 	    !stays && gets_next(server, m, target) &&
@@ -159,8 +160,8 @@ static void slide_window(struct shale_toplevel *top, shale_id target, double pro
 }
 
 static void slide(struct shale_server *server, double progress) {
-	shale_id target = server->workspace_swipe.target;
-	bool by_command = server->workspace_swipe.by_command;
+	shale_id target = server->workspace_change.target;
+	bool by_command = server->workspace_change.by_command;
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		if (by_command && top->slide.active) {
@@ -170,11 +171,11 @@ static void slide(struct shale_server *server, double progress) {
 			slide_window(top, target, progress);
 		}
 	}
-	shale_events_mark(server, 0); /* the popups follow at the end of the turn */
+	shale_events_changed(server, 0); /* the popups follow at the end of the turn */
 }
 
 static void end(struct shale_server *server, bool goes) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	swipe->active = false;
 	if (goes && !swipe->by_command) {
 		swipe->lands = true;
@@ -188,7 +189,7 @@ static void end(struct shale_server *server, bool goes) {
 		}
 	}
 	shale_scene_restack(server);
-	shale_pointer_rebase(server);
+	shale_pointer_schedule_lookup(server);
 }
 
 /* The window stays where the fingers let go of it. The caller says what place that is. */
@@ -196,12 +197,12 @@ static struct shale_ipoint end_slide(struct shale_toplevel *top) {
 	const struct shale_ipoint slide = {top->slide.x, top->slide.y};
 	top->slide.x = top->slide.y = 0;
 	top->slide.active = top->slide.comes_in = false;
-	shale_events_mark_window(top);
+	shale_events_changed_window(top);
 	return slide;
 }
 
 static void end_pan(struct shale_server *server) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	const struct shale_ipoint by = panned(swipe);
 	swipe->active = false;
 	struct shale_toplevel *top;
@@ -213,13 +214,13 @@ static void end_pan(struct shale_server *server) {
 	if (!shale_tree_move_view(server, swipe->row, (struct shale_ipoint){-by.x, -by.y}, true)) {
 		shale_tree_relayout_monitor(server, swipe->monitor);
 	}
-	shale_pointer_rebase(server);
+	shale_pointer_schedule_lookup(server);
 }
 
 /* The column that is nearest to where the row would come to rest gets the focus. The row goes there
  * from where the fingers let go, as after a command. */
 static void end_row(struct shale_server *server, uint32_t time) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	double rest = shale_swipe_heading(&swipe->fingers, time) * swipe->fingers.distance;
 	double nearest = fabs(rest); /* it stays */
 	swipe->active = false;
@@ -246,31 +247,31 @@ static void end_row(struct shale_server *server, uint32_t time) {
 		shale_focus_toplevel_by_swipe(chosen);
 	}
 	shale_tree_relayout_monitor(server, swipe->monitor);
-	shale_pointer_rebase(server);
+	shale_pointer_schedule_lookup(server);
 }
 
-void shale_workspace_swipe_stop(struct shale_server *server) {
-	if (server->workspace_swipe.active) {
+void shale_workspace_change_stop(struct shale_server *server) {
+	if (server->workspace_change.active) {
 		end(server, false);
 	}
 }
 
-void shale_workspace_swipe_finish(struct shale_server *server) {
-	const struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+void shale_workspace_change_finish(struct shale_server *server) {
+	const struct shale_workspace_change *swipe = &server->workspace_change;
 	if (swipe->active && !swipe->by_command && swipe->fingers.settle.active) {
 		end(server, swipe->fingers.goes);
 	}
 }
 
-void shale_workspace_swipe_land(struct shale_server *server) {
-	if (server->workspace_swipe.by_command) {
-		shale_workspace_swipe_stop(server);
+void shale_workspace_change_land(struct shale_server *server) {
+	if (server->workspace_change.by_command) {
+		shale_workspace_change_stop(server);
 	}
 }
 
 static enum shale_workspace_effect find_effect(struct shale_server *server) {
-	const char *effect = shale_config_get(server, "animation.workspace");
-	if (server->workspace_swipe.lands || server->session_locked ||
+	const char *effect = shale_config_get(server, "animation.workspace_change");
+	if (server->workspace_change.lands || server->session_locked ||
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
 	    server->model.now.focus_monitor == 0 ||
 	    shale_workspace_show_spec(server)->duration_ms == 0) {
@@ -281,11 +282,11 @@ static enum shale_workspace_effect find_effect(struct shale_server *server) {
 					     : SHALE_WORKSPACE_PLAIN;
 }
 
-void shale_workspace_change_begin(struct shale_server *server, bool animates) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+void shale_workspace_change_before(struct shale_server *server, bool animates) {
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	swipe->changes = animates ? find_effect(server) : SHALE_WORKSPACE_PLAIN;
 	if (swipe->changes != SHALE_WORKSPACE_SLIDE || !swipe->by_command) {
-		shale_workspace_swipe_stop(server);
+		shale_workspace_change_stop(server);
 	}
 	if (swipe->changes != SHALE_WORKSPACE_SLIDE) {
 		return;
@@ -325,7 +326,8 @@ static bool goes_forward(struct shale_server *server) {
 
 static bool slides_on(const struct shale_toplevel *top, shale_id m) {
 	return top->scene_tree != NULL && shale_toplevel_subspace(top) != 0 &&
-	       top->slide.monitor == m && (shale_toplevel_flags(top) & NODE_FLAG_STICKY) == 0;
+	       top->slide.monitor == m &&
+	       (shale_toplevel_flags(top) & SHALE_WINDOW_FLAG_STICKY) == 0;
 }
 
 /* Where the workspace that the monitor shows now begins its slide: where it is in the picture, or
@@ -373,7 +375,7 @@ static double plan_monitor(struct shale_server *server, shale_id m, bool forward
 			plan_window(top, start);
 		}
 	}
-	return start != 0 ? server->workspace_swipe.fingers.speed * before / -start : 0;
+	return start != 0 ? server->workspace_change.fingers.speed * before / -start : 0;
 }
 
 /* The windows that do not slide are at their places, or hidden. True: some do. */
@@ -391,9 +393,10 @@ static bool settle_others(struct shale_server *server) {
 }
 
 static void start_slide(struct shale_server *server) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	bool forward = goes_forward(server);
-	shale_id focused = server->model.now.focus_monitor; /* server->mon follows later */
+	shale_id focused =
+	    server->model.now.focus_monitor; /* server->focused_monitor follows later */
 	double speed = 0;
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
@@ -410,7 +413,7 @@ static void start_slide(struct shale_server *server) {
 	if (!settle_others(server)) {
 		return;
 	}
-	*swipe = (struct shale_workspace_swipe){
+	*swipe = (struct shale_workspace_change){
 	    .active = true,
 	    .by_command = true,
 	    .cuts = wl_list_length(&server->outputs) > 1,
@@ -420,12 +423,12 @@ static void start_slide(struct shale_server *server) {
 			   shale_now_msec());
 	slide(server, 0);
 	shale_scene_restack(server);
-	shale_animation_kick(server);
+	shale_animation_schedule(server);
 }
 
-void shale_workspace_change_end(struct shale_server *server) {
-	bool slides = server->workspace_swipe.changes == SHALE_WORKSPACE_SLIDE;
-	server->workspace_swipe.changes = SHALE_WORKSPACE_PLAIN;
+void shale_workspace_change_after(struct shale_server *server) {
+	bool slides = server->workspace_change.changes == SHALE_WORKSPACE_SLIDE;
+	server->workspace_change.changes = SHALE_WORKSPACE_PLAIN;
 	if (slides) {
 		start_slide(server);
 	}
@@ -442,28 +445,28 @@ static bool is_filled(const struct shale_server *server, shale_id m) {
 	return place->cover != 0 || place->filled;
 }
 
-bool shale_workspace_swipe_pans(const struct shale_server *server) {
+bool shale_workspace_change_pans(const struct shale_server *server) {
 	struct shale_box all, view;
-	shale_id d = shale_monitor_subspace(server, server->mon);
-	return shale_subspace_is_canvas(server, d) && !is_filled(server, server->mon) &&
-	       shale_subspace_find_scroll(&server->model, d, &all, &view);
+	shale_id d = shale_monitor_subspace(server, server->focused_monitor);
+	return shale_subspace_is_canvas(server, d) && !is_filled(server, server->focused_monitor) &&
+	       shale_subspace_find_pan(&server->model, d, &all, &view);
 }
 
-void shale_workspace_swipe_start(struct shale_server *server, bool forward) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+void shale_workspace_change_start(struct shale_server *server, bool forward) {
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	if (swipe->active) { /* the one before is almost at its end */
 		end(server, swipe->fingers.goes);
 	}
-	shale_id m = server->mon;
+	shale_id m = server->focused_monitor;
 	if (!shale_monitor_live(server, m)) {
 		return;
 	}
 	shale_id here = shale_monitor_subspace(server, m);
 	bool covered = is_filled(server, m);
-	bool pans = shale_workspace_swipe_pans(server);
+	bool pans = shale_workspace_change_pans(server);
 	int way = covered ? 0 : row_way(server, here, forward);
 	shale_id target = way > 0 || pans ? 0 : find_target(server, forward);
-	*swipe = (struct shale_workspace_swipe){
+	*swipe = (struct shale_workspace_change){
 	    .active = true,
 	    .forward = forward,
 	    .cuts = wl_list_length(&server->outputs) > 1,
@@ -480,7 +483,7 @@ void shale_workspace_swipe_start(struct shale_server *server, bool forward) {
 
 /* What the fingers do past the end is not kept: on the way back the view moves at once. */
 static void pan(struct shale_server *server, struct shale_dpoint by) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	const double x = swipe->x + by.x, y = swipe->y + by.y;
 	const int asked_right = -(int)lround(x), asked_down = -(int)lround(y);
 	int right = asked_right, down = asked_down;
@@ -489,20 +492,20 @@ static void pan(struct shale_server *server, struct shale_dpoint by) {
 	swipe->y = down == asked_down ? y : -down;
 }
 
-void shale_workspace_swipe_move(struct shale_server *server, struct shale_dpoint by,
-				uint32_t time) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+void shale_workspace_change_move(struct shale_server *server, struct shale_dpoint by,
+				 uint32_t time) {
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	if (swipe->active && swipe->pans) {
 		pan(server, by);
-		shale_animation_kick(server);
+		shale_animation_schedule(server);
 	} else if (swipe->active && !swipe->fingers.settle.active) {
 		shale_swipe_move(&swipe->fingers, swipe->forward ? -by.x : by.x, time);
-		shale_animation_kick(server);
+		shale_animation_schedule(server);
 	}
 }
 
-void shale_workspace_swipe_release(struct shale_server *server, uint32_t time) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+void shale_workspace_change_release(struct shale_server *server, uint32_t time) {
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	if (!swipe->active || swipe->fingers.settle.active) {
 		return;
 	}
@@ -516,13 +519,13 @@ void shale_workspace_swipe_release(struct shale_server *server, uint32_t time) {
 	}
 	shale_swipe_release(&swipe->fingers, time, shale_now_msec());
 	if (shale_workspace_show_spec(server)->duration_ms == 0) {
-		shale_workspace_swipe_finish(server);
+		shale_workspace_change_finish(server);
 	}
-	shale_animation_kick(server);
+	shale_animation_schedule(server);
 }
 
-bool shale_workspace_swipe_tick(struct shale_server *server, uint32_t now) {
-	struct shale_workspace_swipe *swipe = &server->workspace_swipe;
+bool shale_workspace_change_tick(struct shale_server *server, uint32_t now) {
+	struct shale_workspace_change *swipe = &server->workspace_change;
 	if (!swipe->active) {
 		return false;
 	}

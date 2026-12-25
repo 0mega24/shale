@@ -6,7 +6,7 @@
 
 #define MAX_CANDIDATES 256
 
-static bool part_matches(struct shale_server *server, struct shale_part part,
+static bool part_matches(struct shale_server *server, struct shale_node_ref part,
 			 const struct ipc_selector *sel) {
 	const struct shale_toplevel *window = shale_placement_window(server, part.window);
 	unsigned int flags = window != NULL ? shale_toplevel_flags(window) : 0;
@@ -19,26 +19,26 @@ static bool part_matches(struct shale_server *server, struct shale_part part,
 		case FILT_TILED:
 			val = window == NULL || shale_toplevel_is_tiled(window);
 			break;
-		case FILT_HIDDEN:
-			val = (flags & NODE_FLAG_HIDDEN) != 0;
+		case FILT_MINIMIZED:
+			val = (flags & SHALE_WINDOW_FLAG_MINIMIZED) != 0;
 			break;
 		case FILT_URGENT:
-			val = (flags & NODE_FLAG_URGENT) != 0;
+			val = (flags & SHALE_WINDOW_FLAG_URGENT) != 0;
 			break;
-		case FILT_LEAF:
-			val = part.kind != SHALE_PART_SPLIT;
+		case FILT_CELL:
+			val = part.kind != SHALE_NODE_REF_SPLIT;
 			break;
 		case FILT_WINDOW:
 			val = window != NULL;
 			break;
 		case FILT_STICKY:
-			val = (flags & NODE_FLAG_STICKY) != 0;
+			val = (flags & SHALE_WINDOW_FLAG_STICKY) != 0;
 			break;
-		case FILT_LOCKED:
-			val = (flags & NODE_FLAG_LOCKED) != 0;
+		case FILT_PROTECTED:
+			val = (flags & SHALE_WINDOW_FLAG_PROTECTED) != 0;
 			break;
 		case FILT_MARKED:
-			val = (flags & NODE_FLAG_MARKED) != 0;
+			val = (flags & SHALE_WINDOW_FLAG_MARKED) != 0;
 			break;
 		default:
 			val = true;
@@ -53,7 +53,7 @@ static bool part_matches(struct shale_server *server, struct shale_part part,
 	return true;
 }
 
-static int gather_candidates(struct shale_server *server, struct shale_part *out, int max) {
+static int gather_candidates(struct shale_server *server, struct shale_node_ref *out, int max) {
 	int n = 0;
 	shale_for_each_monitor(m, server) {
 		shale_for_each_subspace(d, server, m) {
@@ -75,67 +75,69 @@ static int gather_candidates(struct shale_server *server, struct shale_part *out
 }
 
 /* A window on a canvas. */
-static bool is_on_canvas(const struct shale_server *server, struct shale_part part) {
+static bool is_on_canvas(const struct shale_server *server, struct shale_node_ref part) {
 	const struct shale_toplevel *window = shale_placement_window(server, part.window);
 	return window != NULL && shale_toplevel_is_tiled(window) &&
 	       shale_subspace_is_canvas(server, shale_toplevel_subspace(window));
 }
 
 /* It can lie out of view, in a row of columns or on a canvas. */
-static bool is_in_layout(const struct shale_server *server, struct shale_part part) {
+static bool is_in_layout(const struct shale_server *server, struct shale_node_ref part) {
 	return shale_node_column(&server->model, part.id) != 0 || is_on_canvas(server, part);
 }
 
 /* What of a part shows: the edge of its subspace cuts it. False: nothing. */
-static bool find_shown_box(struct shale_server *server, struct shale_part part,
+static bool find_shown_box(struct shale_server *server, struct shale_node_ref part,
 			   struct shale_box *shown) {
 	const struct shale_toplevel *window = shale_placement_window(server, part.window);
-	shale_id d = shale_part_subspace(server, part);
-	struct wlr_box box = shale_part_rect(server, part);
+	shale_id d = shale_node_ref_subspace(server, part);
+	struct wlr_box box = shale_node_ref_rect(server, part);
 	bool shows =
 	    window != NULL ? shale_toplevel_drawn(window) : shale_subspace_shown(server, d);
 	if (is_in_layout(server, part)) {
 		const struct wlr_box area =
-		    shale_row_view(server, d, shale_part_monitor(server, part));
+		    shale_columns_view(server, d, shale_node_ref_monitor(server, part));
 		shows = shows && wlr_box_intersection(&box, &box, &area);
 	}
 	*shown = (struct shale_box){box.x, box.y, box.width, box.height};
 	return shows;
 }
 
-static struct shale_part chosen_part(struct shale_server *server) {
+static struct shale_node_ref chosen_part(struct shale_server *server) {
 	return shale_subspace_find_chosen(&server->model, shale_focused_subspace(server));
 }
 
-static struct shale_part focused_part(struct shale_server *server) {
+static struct shale_node_ref focused_part(struct shale_server *server) {
 	const struct shale_toplevel *focused = server->focused_toplevel;
 	return focused != NULL && shale_toplevel_subspace(focused) != 0
 		   ? shale_toplevel_part(focused)
 		   : chosen_part(server);
 }
 
-static struct shale_box part_box(struct shale_server *server, struct shale_part part) {
-	struct wlr_box box = shale_part_rect(server, part);
+static struct shale_box part_box(struct shale_server *server, struct shale_node_ref part) {
+	struct wlr_box box = shale_node_ref_rect(server, part);
 	return (struct shale_box){box.x, box.y, box.width, box.height};
 }
 
 /* In a row of columns or on a canvas: a part on that side, in view or not. In a row north and south
  * stay in the column. */
-static struct shale_part find_in_layout(struct shale_server *server, const struct ipc_selector *sel,
-					struct shale_part focus,
-					const struct shale_part *candidates, int candidate_count) {
+static struct shale_node_ref find_in_layout(struct shale_server *server,
+					    const struct ipc_selector *sel,
+					    struct shale_node_ref focus,
+					    const struct shale_node_ref *candidates,
+					    int candidate_count) {
 	const struct shale_model *model = &server->model;
 	shale_id own = shale_node_column(model, focus.id);
 	const struct shale_box from = part_box(server, focus);
-	struct shale_part best = {0};
+	struct shale_node_ref best = {0};
 	struct shale_box best_box = {0};
 	const bool canvas = is_on_canvas(server, focus);
 	for (int i = 0; i < candidate_count && (own != 0 || canvas); i++) {
-		struct shale_part candidate = candidates[i];
+		struct shale_node_ref candidate = candidates[i];
 		shale_id column = shale_node_column(model, candidate.id);
 		if (candidate.id == focus.id || !is_in_layout(server, candidate) ||
-		    !shale_subspace_shares_row(model, shale_part_subspace(server, candidate),
-					       shale_part_subspace(server, focus)) ||
+		    !shale_subspace_shares_row(model, shale_node_ref_subspace(server, candidate),
+					       shale_node_ref_subspace(server, focus)) ||
 		    ((sel->dir == SHALE_NORTH || sel->dir == SHALE_SOUTH) && column != own) ||
 		    !part_matches(server, candidate, sel)) {
 			continue;
@@ -150,16 +152,17 @@ static struct shale_part find_in_layout(struct shale_server *server, const struc
 	return best;
 }
 
-static struct shale_part resolve_direction(struct shale_server *server,
-					   const struct ipc_selector *sel,
-					   const struct shale_part *candidates,
-					   int candidate_count) {
-	struct shale_part focus = focused_part(server);
+static struct shale_node_ref resolve_direction(struct shale_server *server,
+					       const struct ipc_selector *sel,
+					       const struct shale_node_ref *candidates,
+					       int candidate_count) {
+	struct shale_node_ref focus = focused_part(server);
 	if (focus.id == 0) {
 		return focus;
 	}
-	shale_id focus_subspace = shale_part_subspace(server, focus);
-	struct shale_part best = find_in_layout(server, sel, focus, candidates, candidate_count);
+	shale_id focus_subspace = shale_node_ref_subspace(server, focus);
+	struct shale_node_ref best =
+	    find_in_layout(server, sel, focus, candidates, candidate_count);
 	if (best.id != 0) {
 		return best;
 	}
@@ -168,18 +171,18 @@ static struct shale_part resolve_direction(struct shale_server *server,
 	if (!find_shown_box(server, focus, &from)) {
 		from = part_box(server, focus);
 	}
-	shale_id focus_monitor = focus_subspace != 0 ? shale_part_monitor(server, focus) : 0;
+	shale_id focus_monitor = focus_subspace != 0 ? shale_node_ref_monitor(server, focus) : 0;
 	bool cross_monitor = shale_config_get_bool_for_subspace(server, focus_subspace,
 								"navigation.cross_monitor", false);
 
 	struct shale_box best_box = {0}, to;
 	for (int i = 0; i < candidate_count; i++) {
-		struct shale_part candidate = candidates[i];
+		struct shale_node_ref candidate = candidates[i];
 		if (candidate.id == focus.id || !find_shown_box(server, candidate, &to) ||
 		    !part_matches(server, candidate, sel)) {
 			continue;
 		}
-		shale_id candidate_subspace = shale_part_subspace(server, candidate);
+		shale_id candidate_subspace = shale_node_ref_subspace(server, candidate);
 		bool same_row =
 		    shale_subspace_shares_row(&server->model, candidate_subspace, focus_subspace);
 		if (sel->local && !same_row) {
@@ -190,7 +193,7 @@ static struct shale_part resolve_direction(struct shale_server *server,
 		}
 		if (!cross_monitor && candidate_subspace != 0 &&
 		    !shale_subspace_spans_to(&server->model, focus_subspace, candidate_subspace) &&
-		    shale_part_monitor(server, candidate) != focus_monitor) {
+		    shale_node_ref_monitor(server, candidate) != focus_monitor) {
 			continue;
 		}
 		if (shale_box_is_toward(from, sel->dir, to) &&
@@ -209,26 +212,26 @@ bool ipc_parse_id(const char *text, int base, uint32_t *id) {
 	return end != text && *end == '\0' && value <= UINT32_MAX;
 }
 
-struct shale_part ipc_find_part(struct shale_server *server, shale_id id) {
-	struct shale_part part = shale_part_find(&server->model, id);
-	return shale_part_subspace(server, part) != 0 ? part : (struct shale_part){0};
+struct shale_node_ref ipc_find_part(struct shale_server *server, shale_id id) {
+	struct shale_node_ref part = shale_node_ref_find(&server->model, id);
+	return shale_node_ref_subspace(server, part) != 0 ? part : (struct shale_node_ref){0};
 }
 
 /* When it came. A preselected space is no newer than its cell. */
-static uint64_t made(const struct shale_model *model, struct shale_part part) {
+static uint64_t made(const struct shale_model *model, struct shale_node_ref part) {
 	return part.window != 0 ? shale_window_find(model, part.window)->opened
 				: shale_node_find(model, part.node)->made;
 }
 
-static struct shale_part find_best(struct shale_server *server, const struct ipc_selector *sel,
-				   const struct shale_part *candidates, int count) {
-	struct shale_part best = {0};
+static struct shale_node_ref find_best(struct shale_server *server, const struct ipc_selector *sel,
+				       const struct shale_node_ref *candidates, int count) {
+	struct shale_node_ref best = {0};
 	double most = -1;
 	for (int i = 0; i < count; i++) {
 		if (!part_matches(server, candidates[i], sel)) {
 			continue;
 		}
-		struct wlr_box box = shale_part_rect(server, candidates[i]);
+		struct wlr_box box = shale_node_ref_rect(server, candidates[i]);
 		double value = sel->ref == SEL_NEWEST ? (double)made(&server->model, candidates[i])
 						      : (double)box.width * box.height;
 		if (value > most) {
@@ -239,15 +242,15 @@ static struct shale_part find_best(struct shale_server *server, const struct ipc
 	return best;
 }
 
-/* The leaf beside the chosen one, round the focused subspace. */
-static struct shale_part find_neighbour(struct shale_server *server, bool forward) {
+/* The cell beside the chosen one, round the focused subspace. */
+static struct shale_node_ref find_neighbour(struct shale_server *server, bool forward) {
 	shale_id d = shale_focused_subspace(server);
-	struct shale_part chosen = chosen_part(server), before = {0}, last = {0};
+	struct shale_node_ref chosen = chosen_part(server), before = {0}, last = {0};
 	if (d == 0) {
 		return chosen;
 	}
 	if (forward) {
-		struct shale_part next = shale_subspace_next_part(&server->model, d, chosen.id);
+		struct shale_node_ref next = shale_subspace_next_part(&server->model, d, chosen.id);
 		return next.id != 0 ? next : shale_subspace_next_part(&server->model, d, 0);
 	}
 	shale_for_each_part(part, server, d) {
@@ -259,11 +262,11 @@ static struct shale_part find_neighbour(struct shale_server *server, bool forwar
 	return before.id != 0 ? before : last;
 }
 
-struct shale_part ipc_selector_resolve_part(struct shale_server *server,
-					    const struct ipc_selector *sel) {
-	struct shale_part candidates[MAX_CANDIDATES];
+struct shale_node_ref ipc_selector_resolve_part(struct shale_server *server,
+						const struct ipc_selector *sel) {
+	struct shale_node_ref candidates[MAX_CANDIDATES];
 	int count = gather_candidates(server, candidates, MAX_CANDIDATES);
-	struct shale_part result = {0};
+	struct shale_node_ref result = {0};
 
 	switch (sel->ref) {
 	case SEL_FOCUSED:
@@ -275,7 +278,7 @@ struct shale_part ipc_selector_resolve_part(struct shale_server *server,
 			    shale_window_find(&server->model, server->model.now.focus);
 			const struct shale_window *last = shale_window_find_before(
 			    &server->model, now != NULL ? now->focused : 0);
-			result = shale_part_find(&server->model, last != NULL ? last->id : 0);
+			result = shale_node_ref_find(&server->model, last != NULL ? last->id : 0);
 		}
 		break;
 	case SEL_NEWEST:
@@ -297,26 +300,26 @@ struct shale_part ipc_selector_resolve_part(struct shale_server *server,
 		break;
 	}
 	}
-	bool matches =
-	    result.id != 0 && result.kind != SHALE_PART_SPLIT && part_matches(server, result, sel);
+	bool matches = result.id != 0 && result.kind != SHALE_NODE_REF_SPLIT &&
+		       part_matches(server, result, sel);
 	if (!matches) {
-		return (struct shale_part){0};
+		return (struct shale_node_ref){0};
 	}
 	for (int i = 0; i < sel->parents; i++) {
-		result = shale_part_find_parent(&server->model, result);
+		result = shale_node_ref_find_parent(&server->model, result);
 	}
 	return result;
 }
 
-struct shale_part ipc_selector_resolve_node(struct shale_server *server,
-					    const struct ipc_selector *sel) {
-	struct shale_part part = ipc_selector_resolve_part(server, sel);
-	return part.kind != SHALE_PART_SPLIT ? part : (struct shale_part){0};
+struct shale_node_ref ipc_selector_resolve_node(struct shale_server *server,
+						const struct ipc_selector *sel) {
+	struct shale_node_ref part = ipc_selector_resolve_part(server, sel);
+	return part.kind != SHALE_NODE_REF_SPLIT ? part : (struct shale_node_ref){0};
 }
 
 /* Round the monitors. */
 static shale_id other_monitor(struct shale_server *server, bool forward) {
-	shale_id m = shale_monitor_next_placed(server, server->mon, forward);
+	shale_id m = shale_monitor_next_placed(server, server->focused_monitor, forward);
 	return m != 0 ? m : shale_monitor_next_placed(server, 0, forward);
 }
 
@@ -332,8 +335,8 @@ static shale_id next_subspace(struct shale_server *server, shale_id m, bool forw
 	return next != 0 ? next : shale_subspace_next(server, m, 0, forward);
 }
 
-shale_id ipc_selector_resolve_subspace_ptr(struct shale_server *server,
-					   const struct ipc_selector *sel) {
+shale_id ipc_selector_resolve_subspace(struct shale_server *server,
+				       const struct ipc_selector *sel) {
 	if (sel->parents > 0) {
 		return 0; /* only a node has one */
 	}
@@ -435,8 +438,7 @@ shale_id ipc_selector_resolve_subspace_ptr(struct shale_server *server,
 	}
 }
 
-shale_id ipc_selector_resolve_monitor_ptr(struct shale_server *server,
-					  const struct ipc_selector *sel) {
+shale_id ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel) {
 	if (sel->parents > 0) {
 		return 0; /* only a node has one */
 	}
@@ -488,7 +490,7 @@ struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 		}
 		return NULL;
 	}
-	return shale_monitor_output(server, ipc_selector_resolve_monitor_ptr(server, sel));
+	return shale_monitor_output(server, ipc_selector_resolve_monitor(server, sel));
 }
 
 shale_id shale_ipc_find_subspace(struct shale_server *server, const char *selector) {
@@ -498,7 +500,7 @@ shale_id shale_ipc_find_subspace(struct shale_server *server, const char *select
 	if (named != 0 || !ipc_parse_selector(selector, &sel, err, sizeof(err))) {
 		return named;
 	}
-	return ipc_selector_resolve_subspace_ptr(server, &sel);
+	return ipc_selector_resolve_subspace(server, &sel);
 }
 
 shale_id shale_ipc_find_monitor(struct shale_server *server, const char *selector) {
@@ -508,5 +510,5 @@ shale_id shale_ipc_find_monitor(struct shale_server *server, const char *selecto
 	if (named != 0 || !ipc_parse_selector(selector, &sel, err, sizeof(err))) {
 		return named;
 	}
-	return ipc_selector_resolve_monitor_ptr(server, &sel);
+	return ipc_selector_resolve_monitor(server, &sel);
 }

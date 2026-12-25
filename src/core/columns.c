@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* The layout "scroll": the children of the top split are columns side by side, and the row of them
+/* The layout "columns": the children of the top split are columns side by side, and the row of them
  * can be wider than the subspace. A top split with its children one above the other is one column,
  * and inside a column the tree tiles as always. The other layouts keep the widths, and read none of
  * this. */
@@ -9,7 +9,7 @@
 #include "internal.h"
 
 bool shale_node_is_row(const struct shale_node *node) {
-	return node != NULL && node->parent == 0 && node->first != 0 && !node->stacked;
+	return node != NULL && node->parent == 0 && node->first != 0 && !node->top_bottom;
 }
 
 struct shale_node *shale_node_find_column(const struct shale_model *model, shale_id id) {
@@ -30,7 +30,7 @@ static const struct shale_node *first_column(const struct shale_model *model,
 struct shale_box shale_subspace_view(const struct shale_subspace *subspace, struct shale_box area) {
 	int inset = subspace->settings.row_inset;
 	bool canvas = subspace->layout == SHALE_LAYOUT_CANVAS;
-	if ((canvas || subspace->layout == SHALE_LAYOUT_SCROLL) && area.width > 2 * inset) {
+	if ((canvas || subspace->layout == SHALE_LAYOUT_COLUMNS) && area.width > 2 * inset) {
 		area.x += inset;
 		area.width -= 2 * inset;
 	}
@@ -49,12 +49,12 @@ static bool is_newer_in_row(const struct shale_window *window, const struct shal
 						: window->opened < than->opened;
 }
 
-const struct shale_window *shale_row_newest(const struct shale_model *model,
-					    const struct shale_subspace *subspace) {
+const struct shale_window *shale_columns_newest(const struct shale_model *model,
+						const struct shale_subspace *subspace) {
 	const struct shale_window *newest = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == subspace->id && window->node != 0 &&
-		    shale_window_has_space(window) && !window->hidden &&
+		    shale_window_has_space(window) && !window->minimized &&
 		    (newest == NULL || is_newer_in_row(window, newest))) {
 			newest = window;
 		}
@@ -82,7 +82,7 @@ const struct shale_window *shale_span_newest(const struct shale_model *model,
 		if (result->subspaces[shale_id_row(subspace->id)].span.lead != lead) {
 			continue;
 		}
-		const struct shale_window *window = shale_row_newest(model, subspace);
+		const struct shale_window *window = shale_columns_newest(model, subspace);
 		if (window != NULL && (newest == NULL || is_newer_in_row(window, newest))) {
 			newest = window;
 		}
@@ -104,8 +104,8 @@ static int follow_side(int all, int from, int size, int view, int view_size) {
 	return all + from < view ? view - from : all;
 }
 
-void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
-			 bool rests) {
+void shale_pan_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
+		      bool rests) {
 	int x = all->x + box.x, y = all->y + box.y;
 	bool seen = x < view.x + view.width && x + box.width > view.x && y < view.y + view.height &&
 		    y + box.height > view.y;
@@ -115,7 +115,7 @@ void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct sha
 	}
 }
 
-bool shale_scroll_is_rounded(double share, double now, int size, int exact_size) {
+bool shale_pan_is_rounded(double share, double now, int size, int exact_size) {
 	return size != exact_size && fabs(share - now) * size < 1.5;
 }
 
@@ -181,20 +181,19 @@ static struct kept_row find_kept(const struct shale_model *model, const struct s
 	for (int i = 0; i < span->member_count; i++) {
 		const struct shale_subspace *subspace =
 		    shale_subspace_find(model, span->members[i]);
-		const struct shale_scroll scroll = subspace->scroll;
-		const struct shale_node *column = shale_node_find_column(model, scroll.cell);
+		const struct shale_pan pan = subspace->pan;
+		const struct shale_node *column = shale_node_find_column(model, pan.cell);
 		const struct shale_span_part *part = shale_span_find_part(
 		    span, result->subspaces[shale_id_row(subspace->id)].span.monitor);
-		best.other_parts |= scroll.monitor != (part != NULL ? part->monitor : 0);
+		best.other_parts |= pan.monitor != (part != NULL ? part->monitor : 0);
 		enum shale_kept holds =
-		    part != NULL && part->monitor == scroll.monitor ? scroll.kept : SHALE_KEPT_OLD;
-		if (holds == SHALE_KEPT_NEWEST && (newest == NULL || newest->node != scroll.cell)) {
+		    part != NULL && part->monitor == pan.monitor ? pan.kept : SHALE_KEPT_OLD;
+		if (holds == SHALE_KEPT_NEWEST && (newest == NULL || newest->node != pan.cell)) {
 			holds = SHALE_KEPT_SHOWN; /* it was the newest one of fewer monitors */
 		}
 		if (part != NULL && column != NULL && (!found || holds > best.kept)) {
-			const int at = scroll.at_width == span->unit
-					   ? scroll.at
-					   : (int)lround(scroll.x * span->unit);
+			const int at =
+			    pan.at_width == span->unit ? pan.at : (int)lround(pan.x * span->unit);
 			best.start =
 			    part->from + at - result->nodes[shale_id_row(column->id)].along;
 			best.kept = holds;
@@ -252,7 +251,7 @@ static int find_start(const struct shale_model *model, const struct shale_span *
 	const struct kept_row kept = find_kept(model, span, result, newest);
 	bool rests = newest != NULL && row_stays(span, kept);
 	for (int i = 0; i < span->member_count; i++) {
-		rests |= shale_scroll_rests(shale_subspace_find(model, span->members[i]), newest);
+		rests |= shale_pan_rests(shale_subspace_find(model, span->members[i]), newest);
 	}
 	if (span->member_count > 1 && rests && kept.start < span->width && kept.start + width > 0) {
 		return kept.start;
@@ -267,8 +266,8 @@ static int find_start(const struct shale_model *model, const struct shale_span *
 	return rests && seen ? start : follow_column(span, kept.start, width, place);
 }
 
-void shale_row_place(const struct shale_model *model, const struct shale_span *span,
-		     struct shale_arrangement *result) {
+void shale_columns_place(const struct shale_model *model, const struct shale_span *span,
+			 struct shale_arrangement *result) {
 	const int width = line_up(model, span, result);
 	const int start = width > 0 ? find_start(model, span, result, width) : 0;
 	const struct shale_box view = {span->parts[0].view.x, span->y, span->width, span->height};
@@ -303,11 +302,11 @@ void shale_row_place(const struct shale_model *model, const struct shale_span *s
 	}
 }
 
-struct shale_node *shale_row_neighbor(const struct shale_model *model,
-				      const struct shale_node *column, bool forward) {
+struct shale_node *shale_columns_neighbor(const struct shale_model *model,
+					  const struct shale_node *column, bool forward) {
 	struct shale_node *next = shale_node_shown_neighbor(model, column, forward);
 	const struct shale_subspace *subspace = shale_node_find_subspace(model, column->id);
-	if (next != NULL || subspace == NULL || subspace->layout != SHALE_LAYOUT_SCROLL) {
+	if (next != NULL || subspace == NULL || subspace->layout != SHALE_LAYOUT_COLUMNS) {
 		return next;
 	}
 	const struct shale_arrangement *now = &model->now;
@@ -325,10 +324,11 @@ struct shale_node *shale_row_neighbor(const struct shale_model *model,
 	return found != NULL ? shale_node_find(model, found->id) : NULL;
 }
 
-shale_id shale_row_last_monitor(const struct shale_model *model, const struct shale_window *window,
-				enum shale_direction direction) {
+shale_id shale_columns_last_monitor(const struct shale_model *model,
+				    const struct shale_window *window,
+				    enum shale_direction direction) {
 	const struct shale_arrangement *now = &model->now;
-	if (shale_direction_is_stacked(direction)) {
+	if (shale_direction_is_top_bottom(direction)) {
 		return now->windows[shale_id_row(window->id)].monitor;
 	}
 	struct shale_span span =
@@ -344,24 +344,24 @@ static void keep_place(const struct shale_model *model, struct shale_subspace *s
 		       const struct shale_node *column, int beside) {
 	const struct shale_span_place *span =
 	    &model->now.subspaces[shale_id_row(subspace->id)].span;
-	struct shale_scroll *scroll = &subspace->scroll;
-	scroll->at = model->now.nodes[shale_id_row(column->id)].along - span->from + beside;
-	scroll->at_width = scroll->view_width = span->unit;
-	scroll->x = (double)scroll->at / span->unit;
+	struct shale_pan *pan = &subspace->pan;
+	pan->at = model->now.nodes[shale_id_row(column->id)].along - span->from + beside;
+	pan->at_width = pan->view_width = span->unit;
+	pan->x = (double)pan->at / span->unit;
 }
 
 static void keep_column(const struct shale_model *model, struct shale_subspace *subspace,
 			const struct shale_node *column, shale_id cell, enum shale_kept kept) {
-	struct shale_scroll *scroll = &subspace->scroll;
-	const struct shale_scroll was = *scroll;
+	struct shale_pan *pan = &subspace->pan;
+	const struct shale_pan was = *pan;
 	keep_place(model, subspace, column, 0);
 	if (was.cell == cell && was.kept == kept &&
-	    shale_scroll_is_rounded(was.x, scroll->x, scroll->at_width, was.view_width)) {
-		scroll->x = was.x;
-		scroll->view_width = was.view_width;
+	    shale_pan_is_rounded(was.x, pan->x, pan->at_width, was.view_width)) {
+		pan->x = was.x;
+		pan->view_width = was.view_width;
 	}
-	scroll->cell = cell;
-	scroll->kept = kept;
+	pan->cell = cell;
+	pan->kept = kept;
 }
 
 /* Each monitor that shows the row keeps the first column there, and the one with the newest window
@@ -385,12 +385,12 @@ static void store_row(struct shale_model *model, struct shale_span *span) {
 				       ? place->span.monitor
 				       : 0;
 		/* Alone it can be a guest, and has the same share when it is at home again. */
-		if (joined && subspace->scroll.monitor != monitor) {
-			subspace->scroll.kept = SHALE_KEPT_OLD;
+		if (joined && subspace->pan.monitor != monitor) {
+			subspace->pan.kept = SHALE_KEPT_OLD;
 		}
-		subspace->scroll.monitor = monitor;
+		subspace->pan.monitor = monitor;
 		if (!span->one_away) {
-			subspace->scroll.rank = i;
+			subspace->pan.rank = i;
 		}
 		if (front != NULL && (!joined || now->nodes[shale_id_row(front->id)].in_view) &&
 		    now->nodes[shale_id_row(front->id)].monitor == place->span.monitor) {
@@ -405,13 +405,13 @@ static void store_row(struct shale_model *model, struct shale_span *span) {
 					    other_cell(model, column->id, 0), SHALE_KEPT_SHOWN);
 			}
 		}
-		subspace->scroll.kept = keeps ? SHALE_KEPT_SHOWN : SHALE_KEPT_OLD;
+		subspace->pan.kept = keeps ? SHALE_KEPT_SHOWN : SHALE_KEPT_OLD;
 	}
 }
 
-void shale_rows_store(struct shale_model *model) {
+void shale_columns_store(struct shale_model *model) {
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
-		if (subspace->layout == SHALE_LAYOUT_SCROLL &&
+		if (subspace->layout == SHALE_LAYOUT_COLUMNS &&
 		    model->now.subspaces[shale_id_row(subspace->id)].span.lead == subspace->id) {
 			struct shale_span span = shale_span_find(model, &model->now, subspace->id);
 			store_row(model, &span);
@@ -420,37 +420,37 @@ void shale_rows_store(struct shale_model *model) {
 	}
 }
 
-void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subspace,
-			  shale_id cell) {
-	bool scrolls = subspace->layout == SHALE_LAYOUT_SCROLL;
+void shale_columns_leave_cell(struct shale_model *model, struct shale_subspace *subspace,
+			      shale_id cell) {
+	bool scrolls = subspace->layout == SHALE_LAYOUT_COLUMNS;
 	const struct shale_node *column = shale_node_find_column(model, cell);
 	const struct shale_node *next = NULL;
 	shale_for_each(struct shale_subspace, other, &model->subspaces) {
-		if (other->scroll.cell != cell) {
+		if (other->pan.cell != cell) {
 			continue;
 		}
-		other->scroll.cell = other_cell(model, column->id, cell);
-		other->scroll.kept = SHALE_KEPT_OLD; /* the share was for the cell that goes */
-		if (other->scroll.cell != 0 || !scrolls) {
+		other->pan.cell = other_cell(model, column->id, cell);
+		other->pan.kept = SHALE_KEPT_OLD; /* the share was for the cell that goes */
+		if (other->pan.cell != 0 || !scrolls) {
 			continue;
 		}
-		next = shale_row_neighbor(model, column, true);
+		next = shale_columns_neighbor(model, column, true);
 		if (next == NULL) { /* else the next one comes to its place */
-			next = shale_row_neighbor(model, column, false);
+			next = shale_columns_neighbor(model, column, false);
 			if (next != NULL) {
 				keep_place(model, other, next, 0);
 			} else {
-				other->scroll.x = other->scroll.at_width = 0;
+				other->pan.x = other->pan.at_width = 0;
 			}
 		}
-		other->scroll.cell = next != NULL ? other_cell(model, next->id, 0) : 0;
+		other->pan.cell = next != NULL ? other_cell(model, next->id, 0) : 0;
 	}
 }
 
-shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, bool forward) {
+shale_id shale_columns_find_side(const struct shale_model *model, shale_id cell, bool forward) {
 	const struct shale_node *column = shale_node_find_column(model, cell);
 	if (model->now.nodes[shale_id_row(column->id)].cells <= 1) {
-		column = shale_row_neighbor(model, column, forward);
+		column = shale_columns_neighbor(model, column, forward);
 	}
 	return column != NULL ? other_cell(model, column->id, cell) : 0;
 }
@@ -458,9 +458,9 @@ shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, boo
 /* NULL: it is not in a row, or it has no space there. */
 static struct shale_node *shown_column(const struct shale_model *model, shale_id id) {
 	const struct shale_subspace *subspace =
-	    shale_node_find_subspace(model, shale_part_node(model, id));
-	struct shale_node *column = shale_node_find_column(model, shale_part_node(model, id));
-	bool shown = subspace != NULL && subspace->layout == SHALE_LAYOUT_SCROLL &&
+	    shale_node_find_subspace(model, shale_node_ref_node(model, id));
+	struct shale_node *column = shale_node_find_column(model, shale_node_ref_node(model, id));
+	bool shown = subspace != NULL && subspace->layout == SHALE_LAYOUT_COLUMNS &&
 		     !shale_node_is_row(column) &&
 		     model->now.nodes[shale_id_row(column->id)].cells > 0;
 	return shown ? column : NULL;
@@ -473,7 +473,7 @@ shale_id shale_node_column(const struct shale_model *model, shale_id id) {
 
 /* The window of a cell on a canvas. */
 static struct shale_window *canvas_window(const struct shale_model *model, shale_id id) {
-	const struct shale_node *cell = shale_node_find(model, shale_part_node(model, id));
+	const struct shale_node *cell = shale_node_find(model, shale_node_ref_node(model, id));
 	struct shale_window *window = shale_window_find(model, cell != NULL ? cell->window : 0);
 	const struct shale_subspace *subspace =
 	    shale_subspace_find(model, window != NULL ? window->subspace : 0);
@@ -496,13 +496,13 @@ double shale_node_column_width(const struct shale_model *model, shale_id id) {
 	       model->now.subspaces[shale_id_row(subspace->id)].span.unit;
 }
 
-bool shale_subspace_find_scroll(const struct shale_model *model, shale_id id, struct shale_box *all,
-				struct shale_box *view) {
+bool shale_subspace_find_pan(const struct shale_model *model, shale_id id, struct shale_box *all,
+			     struct shale_box *view) {
 	const struct shale_subspace *subspace = shale_subspace_find(model, id);
 	if (subspace != NULL && subspace->layout == SHALE_LAYOUT_CANVAS) {
 		return shale_canvas_find_extent(model, subspace, all, view);
 	}
-	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_SCROLL) {
+	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_COLUMNS) {
 		return false;
 	}
 	const struct shale_span_place *span = &model->now.subspaces[shale_id_row(id)].span;
@@ -517,7 +517,7 @@ bool shale_subspace_find_part(const struct shale_model *model, shale_id id, shal
 	if (subspace != NULL && subspace->layout == SHALE_LAYOUT_CANVAS) {
 		return shale_canvas_find_part(model, subspace, monitor, all, view);
 	}
-	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_SCROLL) {
+	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_COLUMNS) {
 		return false;
 	}
 	const struct shale_arrangement *now = &model->now;
@@ -573,7 +573,7 @@ bool shale_node_set_column_width(struct shale_model *model, shale_id id, double 
 	return true;
 }
 
-bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, int delta) {
+bool shale_columns_move_edge(struct shale_model *model, struct shale_node *column, int delta) {
 	const struct shale_arrangement *now = &model->now;
 	struct shale_subspace *subspace = shale_node_find_subspace(model, column->id);
 	const struct shale_span_place *span = &now->subspaces[shale_id_row(subspace->id)].span;
@@ -587,9 +587,9 @@ bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, i
 	/* Its left side stays, also when the window with the focus is in the one beside it. */
 	struct shale_subspace *holds = shale_subspace_find(
 	    model, shale_span_member_on(model, now, subspace->id, place->monitor));
-	holds->scroll.cell = other_cell(model, column->id, 0);
+	holds->pan.cell = other_cell(model, column->id, 0);
 	keep_place(model, holds, column, 0);
-	holds->scroll.kept = SHALE_KEPT_HELD;
+	holds->pan.kept = SHALE_KEPT_HELD;
 	shale_span_set_rest(model, subspace->id, shale_span_newest(model, now, span->lead));
 	column->width = width / unit.width;
 	shale_model_update(model);
@@ -621,9 +621,9 @@ void shale_span_uncover(struct shale_model *model, const struct shale_window *wi
 		if (start > 0 || (start < 0 && start + span->all.width < span->view.width)) {
 			return;
 		}
-		holds->scroll.cell = window->node;
+		holds->pan.cell = window->node;
 		keep_place(model, holds, column, by);
-		holds->scroll.kept = SHALE_KEPT_HELD;
+		holds->pan.kept = SHALE_KEPT_HELD;
 	}
 	shale_span_set_rest(model, holds->id, window);
 	shale_model_update(model);

@@ -12,7 +12,7 @@ import scroll_layout  # noqa: E402
 from scroll_layout import LEFT, RIGHT, Row, pictures  # noqa: E402
 from session import changed, pixels_of  # noqa: E402
 
-CONFIG = scroll_layout.CONFIG.replace('"scroll"', '"canvas"')
+CONFIG = scroll_layout.CONFIG.replace('"columns"', '"canvas"')
 # `plane` has the windows from the left, each with its x, y, width and height; one in brackets is out of view. The monitor is
 # 1280x720, and a new window is half as wide and as high as it.
 THREE = 'open a; open b; open c; plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'
@@ -43,19 +43,19 @@ COMMANDS = [
     ('or none, when none is in view', 'open a; open b; node b -v south; node b -v south; node b -v south; node a -f; ipc subspace -v 0 1; focus None; '
      'ipc subspace -v 0 -0.5; focus a'),
     ('the view stops at the last window', 'open a; ipc subspace -v 40 40; plane a -576 -684 640 720; fails subspace -v 1 1; ipc subspace -v -40 0; plane a 1216 -684 640 720'),
-    ('only a canvas has a view to move', 'ipc subspace -l tiled; open a; fails subspace -v 1 1; ipc subspace -l scroll; fails subspace -v 1 1; '
+    ('only a canvas has a view to move', 'ipc subspace -l tree; open a; fails subspace -v 1 1; ipc subspace -l columns; fails subspace -v 1 1; '
      'ipc subspace -l canvas; ipc subspace -v 0.1 0; plane a -128 0 640 720'),
-    ('the gaps', 'ipc config window_gap 20; ipc config window_gap_inner 10; open a; open b; open c; plane (a -605 20 615 680), b 20 20 615 680, c 645 20 615 680'),
+    ('the gaps', 'ipc config outer_gap 20; ipc config inner_gap 10; open a; open b; open c; plane (a -605 20 615 680), b 20 20 615 680, c 645 20 615 680'),
     ('fullscreen and back', f'{THREE}; ipc subspace -v 0 0.25; node c -t fullscreen; box c 0 0 1280 720; fails subspace -v 0 0.1; node c -t tiled; '
      'plane (a -640 -180 640 720), b 0 -180 640 720, c 640 -180 640 720'),
     ('a floating window leaves a hole and comes back to it', f'{THREE}; node b -t floating; plane (a -640 0 640 720), c 640 0 640 720; node b -t tiled; '
      'plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'),
-    ('a hidden window keeps its place', f'{THREE}; node b -g hidden=on; is_ b visible False; node b -g hidden=off; plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'),
+    ('a hidden window keeps its place', f'{THREE}; node b -g minimized=on; is_ b visible False; node b -g minimized=off; plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'),
     ('to another workspace and back', f'{THREE}; node c -w two; ipc subspace -f two; plane c 0 0 640 720; node c -w one; ipc subspace -f one; node b -f; '
      'node c -f; plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'),
-    ('a change of the layout loses nothing', f'{THREE}; node c -v south; node c -r 0.4; ipc subspace -l tiled; layout tiled; box a 0 0 640 720; '
+    ('a change of the layout loses nothing', f'{THREE}; node c -v south; node c -r 0.4; ipc subspace -l tree; layout tree; box a 0 0 640 720; '
      'ipc subspace -l canvas; layout canvas; plane (a -640 -720 640 720), (b 0 -720 640 720), c 640 0 512 720; ipc subspace -l next; layout monocle; ipc subspace -l next; '
-     'layout canvas; ipc config layout.mode tiled; layout tiled; ipc config layout.mode canvas; plane (a -640 -720 640 720), (b 0 -720 640 720), c 640 0 512 720'),
+     'layout canvas; ipc config layout.default tree; layout tree; ipc config layout.default canvas; plane (a -640 -720 640 720), (b 0 -720 640 720), c 640 0 512 720'),
     ('a move stays on the canvas, and -m goes to the next monitor', 'open a; node a -v east; plane a 640 0 640 720; node a -v east; plane a 640 0 640 720; node a -m HEADLESS-2; ipc monitor -f HEADLESS-2; '
      'plane a 1280 0 640 720; ipc monitor -f HEADLESS-1; open b; plane b 0 0 640 720'),
     ('the focus goes on to the next monitor', 'ipc config navigation.cross_monitor true; ipc subspace -f side; open d; ipc subspace -f one; open a; open b; '
@@ -65,11 +65,11 @@ COMMANDS = [
     ('a resize on the other monitor leaves the view, and the focus brings its window in', f'ipc subspace -f side; open d; ipc subspace -f one; {THREE}; '
      'ipc subspace -v -0.25 0.25; node d -z right -100 0; plane a -320 -180 640 720, b 320 -180 640 720, c 960 -180 640 720; node c -f; '
      'plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'),
-    ('move mode', f'{THREE}; node a -f; node a --chord east; key 36; plane (b 640 -720 640 720), a 640 0 640 720, (c 1280 -720 640 720)'),
+    ('a move with two keys', f'{THREE}; node a -f; node a --pick-place east; key 36; plane (b 640 -720 640 720), a 640 0 640 720, (c 1280 -720 640 720)'),
     ('a window comes back while it still moves out of view', f'{THREE}; node b -v south; ipc config animation.profile slow; node a -f; node b -f; focus b; '
      'is_ b visible True; node a -f; ipc config animation.profile none; still; plane a 0 0 640 720, (b 640 720 640 720), (c 1280 0 640 720)'),
 ]
-GRAB = 'ipc config pointer_action3 resize_side; hand: modifiers 64'
+GRAB = 'ipc config pointer.right_drag resize_side; hand: modifiers 64'
 LOOSE = 'hand: modifiers 0'
 POINTER = [
     ('a drag goes to the nearest free place', f'{SMALL}; {GRAB}; move 960 180; press; move 300 500; color 100 600 204545; '
@@ -80,16 +80,16 @@ POINTER = [
     ('the view goes along at the edge', f'open a; open b; {GRAB}; move 960 300; press; move 960 717; above a -420; move 960 690; release; {LOOSE}; '
      'plane (a 0 -720 640 720), b 0 0 640 720; focus b'),
     ('not in the middle', f'open a; open b; {GRAB}; move 960 300; press; move 960 640; sleep .3; plane a 0 0 640 720, b 640 0 640 720; move 960 300; release; {LOOSE}'),
-    ('from a tiled subspace', f'ipc subspace -f side; ipc subspace -l tiled; open n; ipc subspace -f one; {SMALL}; {GRAB}; move 1900 300; press; move 300 500; release; {LOOSE}; '
+    ('from a tiled subspace', f'ipc subspace -f side; ipc subspace -l tree; open n; ipc subspace -f one; {SMALL}; {GRAB}; move 1900 300; press; move 300 500; release; {LOOSE}; '
      'focus n; plane a 0 0 640 360, n 0 360 640 360, b 640 0 640 360'),
-    ('to a tiled subspace on the next monitor', f'ipc subspace -f side; ipc subspace -l tiled; open n; ipc subspace -f one; {SMALL}; {GRAB}; move 960 180; press; '
+    ('to a tiled subspace on the next monitor', f'ipc subspace -f side; ipc subspace -l tree; open n; ipc subspace -f one; {SMALL}; {GRAB}; move 960 180; press; '
      f'move 1300 300; release; {LOOSE}; focus b; box b 1280 0 640 720; ipc subspace -f one; plane a 0 0 640 360'),
     ('to a canvas on the next monitor', f'ipc subspace -f side; open n; ipc subspace -f one; open a; open b; {GRAB}; move 960 300; press; move 2200 300; release; {LOOSE}; '
      'focus b; plane n 1280 0 640 720, b 1920 0 640 720'),
     ('to an empty one', f'open a; open b; {GRAB}; move 960 300; press; move 2200 300; release; {LOOSE}; focus b; plane b 1280 0 640 720'),
     ('a drag of a side', f'open a; open b; {GRAB}; move 660 300; press 273; move 560 300; plane a -100 0 640 720, b 540 0 740 720; move 610 300; release 273; {LOOSE}; '
      'plane a -100 0 640 720, b 590 0 690 720'),
-    ('a drag of a corner', f'{SMALL}; {GRAB}; ipc config pointer_action3 resize_corner; move 600 340; press 273; move 700 440; release 273; {LOOSE}; '
+    ('a drag of a corner', f'{SMALL}; {GRAB}; ipc config pointer.right_drag resize_corner; move 600 340; press 273; move 700 440; release 273; {LOOSE}; '
      'plane a 0 0 740 460, b 740 0 640 360'),
     ('a hover gives the focus and moves nothing', f'{THREE}; ipc subspace -v -0.25 0; ipc config focus_follows_pointer true; move 640 300; move 100 300; focus a; '
      'plane a -320 0 640 720, b 320 0 640 720, c 960 0 640 720; press; release; plane a 0 0 640 720, b 640 0 640 720, (c 1280 0 640 720)'),
@@ -108,7 +108,7 @@ SWIPE = [
      'plane a -340 100 640 720, b 300 100 640 720, c 940 100 640 720'),
     ('a window opens', f'{THREE}; node b -f; begin; pan 300 0 900; open d; fake swipe end 1200; focus d'),
     ('all windows close', f'{THREE}; begin; pan 300 0 900; close a; close b; close c; pan 310 0 1000; fake swipe end 1200; on one'),
-    ('another layout', f'{THREE}; begin; pan 300 0 900; ipc subspace -l tiled; pan 310 0 1000; fake swipe end 1200; layout tiled; box a 0 0 640 720; corner 0 300'),
+    ('another layout', f'{THREE}; begin; pan 300 0 900; ipc subspace -l tree; pan 310 0 1000; fake swipe end 1200; layout tree; box a 0 0 640 720; corner 0 300'),
     ('the overview', f'{THREE}; begin; pan 300 0 900; ipc overview open; fake swipe end 1200; ipc overview close; still; plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720; corner 640 0'),
     ('on the second monitor', f'ipc subspace -f side; {THREE.split("; plane")[0]}; begin; pan 300 100 900; fake swipe end 1200; '
      'plane a 940 100 640 720, b 1580 100 640 720, c 2220 100 640 720'),
@@ -171,7 +171,7 @@ class Canvas(Row):
     def reset(self):
         super().reset()
         self.do('ipc subspace -f two; ipc subspace -l canvas; ipc subspace -f side; ipc subspace -l canvas; ipc subspace -f one; ipc subspace -l canvas; '
-                'ipc config canvas.width 0.5; ipc config canvas.height 1; ipc config window_gap 0; ipc config window_gap_inner 0; forget')
+                'ipc config canvas.width 0.5; ipc config canvas.height 1; ipc config outer_gap 0; ipc config inner_gap 0; forget')
 
 
 def edges(stage):
@@ -185,8 +185,8 @@ def edges(stage):
         what = f'scale {scale}, {turn}, the next monitor is {side}'
         for monitor in LEFT, RIGHT:
             stage.ipc('monitor', monitor, '--scale', scale, '--transform', turn)
-        stage.ipc('monitor', LEFT, '--pos', '0,0')
-        stage.ipc('monitor', RIGHT, '--pos', place)
+        stage.ipc('monitor', LEFT, '--position', '0,0')
+        stage.ipc('monitor', RIGHT, '--position', place)
         stage.do('ipc subspace -f one')
         empty = pictures(stage, LEFT, RIGHT)[RIGHT]
         stage.do('open a')
@@ -218,7 +218,7 @@ def edges(stage):
 def leaves(stage):
     """What leaves or enters the view crosses no other monitor on its way."""
     wrong = []
-    for steps in ('node a -f', 'node a -f; still; node c -f', 'ipc subspace -v 0.4 0.4', 'node b -v south', 'node c -v east', 'ipc subspace -l tiled', 'ipc subspace -l scroll', 'node c -t fullscreen',
+    for steps in ('node a -f', 'node a -f; still; node c -f', 'ipc subspace -v 0.4 0.4', 'node b -v south', 'node c -v east', 'ipc subspace -l tree', 'ipc subspace -l columns', 'node c -t fullscreen',
                   f'{GRAB}; move 300 300; press; node b -z right 300 0; move 1277 300'):  # the view moves while c is still on its way
         stage.do(f'{THREE}; still; ipc config animation.profile slow')
         stage.do(steps)

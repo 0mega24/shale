@@ -19,10 +19,10 @@
 #include "input_devices.h"
 #include "shale.h"
 
-void shale_input_note_user_action(struct shale_server *s) {
+void shale_input_count_action(struct shale_server *s) {
 	s->last_user_action_msec = shale_now_msec();
 	s->user_actions++;
-	shale_workspace_swipe_finish(s);
+	shale_workspace_change_finish(s);
 }
 
 void shale_input_activity(struct shale_server *s, struct wlr_seat *seat) {
@@ -141,7 +141,7 @@ void shale_input_configure_devices(struct shale_server *s) {
 		}
 	}
 }
-bool shale_input_reconfigure(struct shale_server *s) {
+bool shale_input_apply_keyboard(struct shale_server *s) {
 	if (!s->input_state) {
 		return true;
 	}
@@ -166,7 +166,7 @@ bool shale_input_reconfigure(struct shale_server *s) {
 		wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, rate, delay);
 	}
 	xkb_keymap_unref(keymap);
-	shale_transient_seats_reconfigure(s);
+	shale_transient_seats_apply_repeat(s);
 	shale_input_configure_devices(s);
 	return true;
 }
@@ -306,7 +306,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
 	if (!released) {
-		shale_input_note_user_action(server);
+		shale_input_count_action(server);
 	}
 	/* Modal handlers run before the binding matcher and intentionally
 	 * consume releases. Stop repeat here so entering a modal command can
@@ -356,7 +356,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 			handled = true;
 		} else if (handle_vt_switch(server, modifiers, released, syms[i]) ||
 			   shale_overview_handle_key(server, &key) ||
-			   shale_move_chord_handle_key(server, syms[i], released)) {
+			   shale_pick_place_handle_key(server, syms[i], released)) {
 			handled = true;
 		} else if (!inhibited && shale_bindings_handle_key(server, modifiers, syms[i],
 								   released, &replay)) {
@@ -494,7 +494,7 @@ void shale_input_press_ended(struct shale_server *server) {
 	if (server->grabbed_toplevel != NULL && !shale_input_press_held(server)) {
 		shale_reset_cursor_mode(server);
 	}
-	shale_pointer_rebase_if_due(server);
+	shale_pointer_schedule_lookup_if_due(server);
 }
 
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device) {

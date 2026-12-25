@@ -33,7 +33,7 @@ static struct lua_pending_layout *find_layout(const struct shale_lua_pending *co
 	return NULL;
 }
 
-/* layout("columns", function(area, windows) ... return boxes end) */
+/* layout("thirds", function(area, windows) ... return boxes end) */
 int shale_lua_call_layout(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	struct lua_pending_layout layout = {0};
@@ -63,17 +63,16 @@ void shale_lua_check_layouts(struct shale_lua_pending *pending) {
 	struct lua_pending_config *c, *tmp;
 	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
 		int built_in;
-		if (strcmp(c->key, "layout.mode") != 0 ||
+		if (strcmp(c->key, "layout.default") != 0 ||
 		    ipc_value_of(ipc_layouts, c->value, &built_in) ||
 		    find_layout(pending, c->value) != NULL) {
 			continue;
 		}
 		char err[512];
 		snprintf(err, sizeof(err),
-			 "%slayout.mode: '%s' is not tiled, monocle, scroll or canvas, and no "
-			 "layout() has "
-			 "this name",
-			 c->where, c->value);
+			 "%slayout.default: '%s' is not tree, monocle, columns or canvas, and no "
+			 "layout() has this name%s",
+			 c->where, c->value, ipc_renamed("layout", c->value));
 		shale_lua_report_error(pending, err);
 		wl_list_remove(&c->link);
 		free(c);
@@ -141,8 +140,8 @@ static int ask(lua_State *L) {
 	for (int i = 0; i < answer->count; i++) {
 		lua_newtable(L);
 		set_number(L, "id", answer->rows[i].tile.window);
-		set_number(L, "share_x", answer->rows[i].tile.shares[0]);
-		set_number(L, "share_y", answer->rows[i].tile.shares[1]);
+		set_number(L, "weight_x", answer->rows[i].tile.shares[0]);
+		set_number(L, "weight_y", answer->rows[i].tile.shares[1]);
 		lua_rawseti(L, -2, i + 1);
 	}
 	lua_call(L, 2, 1);
@@ -243,7 +242,7 @@ static struct lua_layout_answer *find_answer(struct shale_lua_pending *config,
 bool shale_lua_arrange(void *data, const struct shale_layout_question *question,
 		       struct shale_box *boxes) {
 	struct shale_lua_pending *config = data;
-	struct lua_pending_layout *layout = find_layout(config, question->function);
+	struct lua_pending_layout *layout = find_layout(config, question->custom_layout);
 	if (layout == NULL || layout->strikes >= SHALE_LUA_STRIKES) {
 		return false;
 	}

@@ -5,7 +5,7 @@
 
 /* The monitor() option of each profile field. */
 const char *const shale_lua_monitor_fields[MONITOR_FIELD_COUNT] = {
-    [MONITOR_POS] = "pos",	   [MONITOR_MODE] = "mode",
+    [MONITOR_POS] = "position",	   [MONITOR_MODE] = "mode",
     [MONITOR_SCALE] = "scale",	   [MONITOR_TRANSFORM] = "transform",
     [MONITOR_ENABLED] = "enabled", [MONITOR_NAME] = "name",
     [MONITOR_VRR] = "vrr",
@@ -145,7 +145,7 @@ static int monitor_item(lua_State *L) {
 	const char *name = shale_lua_key_name(L, 2);
 	int field = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, name);
 	if (field < 0) {
-		return luaL_error(L, "no field '%s'", name);
+		return luaL_error(L, "no field '%s'%s", name, ipc_renamed("monitor()", name));
 	}
 	if (lua_type(L, 3) != types[field]) {
 		return luaL_error(L, "%s must be a %s", name, lua_typename(L, types[field]));
@@ -156,11 +156,11 @@ static int monitor_item(lua_State *L) {
 	case MONITOR_POS:
 		config->has_position = true;
 		lua_rawgeti(L, 3, 1);
-		config->x = (int)shale_lua_check_number(L, -1, "pos x", -SHALE_OUTPUT_PLACE_MAX,
-							SHALE_OUTPUT_PLACE_MAX);
+		config->x = (int)shale_lua_check_number(
+		    L, -1, "position x", -SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX);
 		lua_rawgeti(L, 3, 2);
-		config->y = (int)shale_lua_check_number(L, -1, "pos y", -SHALE_OUTPUT_PLACE_MAX,
-							SHALE_OUTPUT_PLACE_MAX);
+		config->y = (int)shale_lua_check_number(
+		    L, -1, "position y", -SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX);
 		break;
 	case MONITOR_MODE: {
 		char mode[64];

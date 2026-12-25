@@ -17,7 +17,7 @@ class Stage(Session):
     border = 0
 
     def __init__(self, config='', args=(), **env):
-        super().__init__(f'config{{border_width = {self.border}, window_gap = 0, ["overview.animation"] = "none"}}\n' + config, args,
+        super().__init__(f'config{{border_width = {self.border}, outer_gap = 0, ["overview.animation"] = "none"}}\n' + config, args,
                          **({'LD_PRELOAD': ':'.join(os.environ[name] for name in SHIMS)} if FAKES else {}) | {'WLR_HEADLESS_OUTPUTS': '2'} | env)
         self.env['FAKE_INPUT'] = str(self.path/'input')
         os.mkfifo(self.env['FAKE_INPUT'])
@@ -66,7 +66,7 @@ class Stage(Session):
     # --- the devices; a place is in the layout
     def measure(self):
         """After a change of the monitors."""
-        boxes = [m['box'] for m in self.state().monitors.values() if m['on']]
+        boxes = [m['box'] for m in self.state().monitors.values() if m['awake']]
         self.left = min(box['x'] for box in boxes)
         self.width = max(box['x'] + box['width'] for box in boxes) - self.left
         self.height = max(box['y'] + box['height'] for box in boxes)
@@ -101,7 +101,7 @@ class Stage(Session):
     def monitors(self, name, count):
         """SIGHUP takes the last monitor away, SIGUSR2 brings one."""
         self.signal(getattr(signal, name))
-        self.until(lambda: sum(m['connected'] for m in self.state().monitors.values()) +
+        self.until(lambda: sum(m['in_use'] for m in self.state().monitors.values()) +
                    sum('mirror_of' in m for m in self.query('--perf')['monitors'].values()) == int(count), f'{count} monitors')
 
     def x(self, what):
@@ -150,7 +150,7 @@ class Stage(Session):
     def rest(self):
         """Each window has drawn at the size of its box; the client draws a width in steps of 8."""
         def drawn(w):
-            edges = 0 if w['state'] == 'fullscreen' else 2 * self.border
+            edges = 0 if w['kind'] == 'fullscreen' or 'borderless' in w['flags'] else 2 * self.border
             width, height = (w['box'][k] - edges for k in ('width', 'height'))
             return self.root(w['id'])['content_size'] == {'width': width & ~7, 'height': height}
         self.until(lambda: all(drawn(w) for w in self.windows().values() if w['visible']), lambda: 'the size of ' + str(
@@ -286,7 +286,7 @@ class Stage(Session):
         """down, motion, up or cancel; the place is a window and a point in it."""
         if place:
             x, y = self.at(place[0], int(place[1]), int(place[2]))
-            monitor = next(m for m in self.state().monitors.values() if m['on'] and
+            monitor = next(m for m in self.state().monitors.values() if m['awake'] and
                           0 <= x - m['box']['x'] < m['box']['width'])
             box = monitor['box']
             self.fake('panel', monitor['connector'])

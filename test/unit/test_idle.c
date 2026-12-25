@@ -113,8 +113,8 @@ int main(void) {
 	CHECK(output.power_overlay == NULL);
 
 	/* Zero duration retains immediate transitions for opt-out. */
-	shale_config_set(&server, "idle.fade_duration_ms", "0");
-	shale_config_set(&server, "idle.power_fade_duration_ms", "0");
+	shale_config_set(&server, "idle.fade_ms", "0");
+	shale_config_set(&server, "idle.power_fade_ms", "0");
 	stage(&server, "dim");
 	NEAR(server.idle.dim_overlay->color[3], 144.0 / 255);
 	shale_idle_notify_activity(&server);

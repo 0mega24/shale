@@ -129,11 +129,11 @@ def smart_gaps():
         assert session.config_errors() == [], session.config_errors()
 
 
-def focus():
-    """contrib/plugins/focus: however the time ends, no window stays on the workspace later."""
-    with with_plugins('config("dim_inactive.default", 0.1)\nrule("dialog", {state = "floating"})\n'
+def quiet():
+    """contrib/plugins/quiet: however the time ends, no window stays on the workspace later."""
+    with with_plugins('config("dim_unfocused.strength", 0.1)\nrule("dialog", {state = "floating"})\n'
                       'rule("elsewhere", {workspace = "two"})\nworkspace("one", {"any"}) workspace("two", {"any"}) workspace("later", {"any"})\n'
-                      'plugin("focus", {done = "echo done >>$XDG_RUNTIME_DIR/done", dim = 0.6})\n') as session:
+                      'plugin("quiet", {done = "echo done >>$XDG_RUNTIME_DIR/done", dim = 0.6})\n') as session:
         client = session.client()
         stream = Stream(session)
         stream.apply()
@@ -147,7 +147,7 @@ def focus():
 
         def state():
             focus = stream.focus['window'] and stream.windows[str(stream.focus['window'])]['app_id']
-            return places(), focus, float(session.ipc('config', 'dim_inactive.default'))
+            return places(), focus, float(session.ipc('config', 'dim_unfocused.strength'))
 
         def work():
             window = next(w['id'] for w in stream.windows.values() if w['app_id'] == 'work')
@@ -171,13 +171,13 @@ def focus():
         for name in ('first', 'work'):
             client('open', name)
         home = {'first': 'one', 'work': 'one'}
-        ends = [('a second call', lambda: session.ipc('lua', 'focus'), True),
+        ends = [('a second call', lambda: session.ipc('lua', 'quiet'), True),
                 ('a reload', lambda: session.signal(signal.SIGUSR1), False),
                 ('a reload of a changed file', edit, False)]
         for what, end, tells in ends:
             for look in (False, True):  # the user can be on the subspace later when it ends
                 work()
-                assert session.ipc('lua', 'focus', '60') == 'focus for 60 minutes'
+                assert session.ipc('lua', 'quiet', '60') == 'quiet for 60 minutes'
                 client('open', 'new')
                 session.wait(lambda: places().get('new') == 'later', lambda: f'{what}: {places()}')
                 assert state()[1] == 'work', (what, state())
@@ -199,20 +199,20 @@ def focus():
                     client('close', name)
         work()
         before, loads = ended(), stream.session['config']['loads']
-        assert session.ipc('lua', 'focus', '0.005') == 'focus for 0.005 minutes'
+        assert session.ipc('lua', 'quiet', '0.005') == 'quiet for 0.005 minutes'
         wait_for_end(before)
         session.wait(lambda: state() == (home, 'work', 0.1), lambda: f'the end: {state()}')
-        session.ipc('config', 'dim_inactive.default', '0.3')
+        session.ipc('config', 'dim_unfocused.strength', '0.3')
         edit()
         session.wait(lambda: stream.session['config']['loads'] > loads, 'the reload')
         time.sleep(0.1)  # the plugin looks 10 ms after it
         assert state() == (home, 'work', 0.3), 'a reload brought an old value back'
-        answer = session.refused('lua', 'focus', 'long')
-        assert 'focus takes a number of minutes' in answer and session.config_errors() == [], (answer, session.config_errors())
+        answer = session.refused('lua', 'quiet', 'long')
+        assert 'quiet takes a number of minutes' in answer and session.config_errors() == [], (answer, session.config_errors())
         assert state()[2] == 0.3, state()
 
 
 broken()
 reload()
 smart_gaps()
-focus()
+quiet()

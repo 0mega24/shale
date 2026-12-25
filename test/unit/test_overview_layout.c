@@ -12,9 +12,9 @@ static const struct shale_overview_layout_options base_options = {
     .bounds = {0, 0, 1920, 1080},
     .outer_gap = 32,
     .inner_gap = 20,
-    .subspace_gap = 32,
-    .subspace_label_height = 24,
-    .max_preview_scale = 1.0,
+    .workspace_gap = 32,
+    .workspace_label_height = 24,
+    .max_card_scale = 1.0,
 };
 
 static bool overlaps(struct shale_overview_rect a, struct shale_overview_rect b, int gap) {
@@ -104,40 +104,43 @@ static struct shale_overview_strip strip_of(double min_scale) {
 }
 
 static void test_strip(void) {
-	struct shale_overview_rect panels[9];
+	struct shale_overview_rect thumbnails[9];
 	struct shale_overview_strip strip = strip_of(0.5);
 	/* One: as large as the height allows, below the label. */
-	double scale = shale_overview_layout_strip(panels, 1, 0, &strip);
-	assert(scale > 0.85 && panels[0].y >= 72 && panels[0].y + panels[0].height <= 1048);
-	assert(abs(panels[0].x * 2 + panels[0].width - 1920) <= 1);
+	double scale = shale_overview_layout_strip(thumbnails, 1, 0, &strip);
+	assert(scale > 0.85 && thumbnails[0].y >= 72 &&
+	       thumbnails[0].y + thumbnails[0].height <= 1048);
+	assert(abs(thumbnails[0].x * 2 + thumbnails[0].width - 1920) <= 1);
 	/* Nine: half size, the current one in the middle, in order. */
-	scale = shale_overview_layout_strip(panels, 9, 3, &strip);
-	assert(fabs(scale - 0.5) < 1e-9 && panels[3].x == 480 && panels[3].width == 960);
+	scale = shale_overview_layout_strip(thumbnails, 9, 3, &strip);
+	assert(fabs(scale - 0.5) < 1e-9 && thumbnails[3].x == 480 && thumbnails[3].width == 960);
 	for (int i = 1; i < 9; i++) {
-		assert(panels[i].x == panels[i - 1].x + 960 + 32);
+		assert(thumbnails[i].x == thumbnails[i - 1].x + 960 + 32);
 	}
 	/* Small enough: all are on the monitor, whichever is the current one. */
 	strip = strip_of(0.05);
 	for (size_t current = 0; current < 9; current += 8) {
-		shale_overview_layout_strip(panels, 9, current, &strip);
-		assert(panels[0].x >= 32 && panels[8].x + panels[8].width <= 1920 - 32);
+		shale_overview_layout_strip(thumbnails, 9, current, &strip);
+		assert(thumbnails[0].x >= 32 && thumbnails[8].x + thumbnails[8].width <= 1920 - 32);
 	}
 	/* From top to bottom, beside a bar on the left. */
 	strip = strip_of(0.5);
 	strip.vertical = true;
 	strip.bounds = (struct shale_overview_rect){100, 0, 1820, 1080};
-	shale_overview_layout_strip(panels, 9, 3, &strip);
-	assert(panels[3].y == 270 && panels[3].height == 540 &&
-	       panels[3].x == 100 + (1820 - 960) / 2);
+	shale_overview_layout_strip(thumbnails, 9, 3, &strip);
+	assert(thumbnails[3].y == 270 && thumbnails[3].height == 540 &&
+	       thumbnails[3].x == 100 + (1820 - 960) / 2);
 	for (int i = 1; i < 9; i++) {
-		assert(panels[i].y == panels[i - 1].y + 540 + 32 && panels[i].x == panels[0].x);
+		assert(thumbnails[i].y == thumbnails[i - 1].y + 540 + 32 &&
+		       thumbnails[i].x == thumbnails[0].x);
 	}
 	strip.min_scale = 0.05;
-	shale_overview_layout_strip(panels, 9, 8, &strip);
-	assert(panels[0].y >= 32 && panels[8].y + panels[8].height <= 1080 - 32);
+	shale_overview_layout_strip(thumbnails, 9, 8, &strip);
+	assert(thumbnails[0].y >= 32 && thumbnails[8].y + thumbnails[8].height <= 1080 - 32);
 	/* One: the name still has room beside it. */
-	shale_overview_layout_strip(panels, 1, 0, &strip);
-	assert(panels[0].x == 100 + 32 + 160 && panels[0].x + panels[0].width <= 1920 - 32);
+	shale_overview_layout_strip(thumbnails, 1, 0, &strip);
+	assert(thumbnails[0].x == 100 + 32 + 160 &&
+	       thumbnails[0].x + thumbnails[0].width <= 1920 - 32);
 }
 
 static void test_filmstrip(void) {

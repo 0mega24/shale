@@ -60,15 +60,15 @@ static void test_node_negated_filter(void) {
 }
 
 static void test_node_negated_filter_bang(void) {
-	char *argv[] = {"node", "next.local.leaf.!hidden.!marked", "-f"};
+	char *argv[] = {"node", "next.local.cell.!minimized.!marked", "-f"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.u.node.target.ref == SEL_NEXT);
 	CHECK(cmd.u.node.target.local == true);
 	CHECK(cmd.u.node.target.filter_count == 3);
-	CHECK(cmd.u.node.target.filters[0].filt == FILT_LEAF);
+	CHECK(cmd.u.node.target.filters[0].filt == FILT_CELL);
 	CHECK(cmd.u.node.target.filters[0].negate == false);
-	CHECK(cmd.u.node.target.filters[1].filt == FILT_HIDDEN);
+	CHECK(cmd.u.node.target.filters[1].filt == FILT_MINIMIZED);
 	CHECK(cmd.u.node.target.filters[1].negate == true);
 	CHECK(cmd.u.node.target.filters[2].filt == FILT_MARKED);
 	CHECK(cmd.u.node.target.filters[2].negate == true);
@@ -115,7 +115,7 @@ static void test_node_multi_action(void) {
 	CHECK(cmd.u.node.actions[2].kind == NACT_EQUALIZE);
 }
 
-static void test_node_presel_dir_and_insert_receptacle_flags(void) {
+static void test_node_preselect_and_insert_slot_flags(void) {
 	char *argv[] = {"node", "-p", "east"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
@@ -125,7 +125,7 @@ static void test_node_presel_dir_and_insert_receptacle_flags(void) {
 	char *argv2[] = {"node", "-i"};
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 2, &cmd2));
-	CHECK(cmd2.u.node.actions[0].kind == NACT_INSERT_RECEPTACLE);
+	CHECK(cmd2.u.node.actions[0].kind == NACT_INSERT_SLOT);
 }
 
 static void test_node_split_even(void) {
@@ -199,16 +199,16 @@ static void test_subspace_layout_cycle(void) {
 }
 
 static void test_subspace_add_void(void) {
-	char *argv[] = {"subspace", "--add-void", "focused"};
+	char *argv[] = {"subspace", "--add-spacer", "focused"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.subject == SUBJ_SUBSPACE);
-	CHECK(cmd.u.subspace.actions[0].kind == SACT_ADD_VOID);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_ADD_SPACER);
 	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_FOCUSED);
 }
 
 static void test_monitor_pos_and_mode(void) {
-	char *argv[] = {"monitor", "--pos", "100,200"};
+	char *argv[] = {"monitor", "--position", "100,200"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.u.monitor.actions[0].kind == MACT_POS);
@@ -287,7 +287,6 @@ static void test_removed_options(void) {
 	} rows[] = {
 	    {{"desktop", "-f", "1"}, "unknown subject 'desktop'"},
 	    {{"group", "-a", "1"}, "unknown subject 'group'"},
-	    {{"workspace", "-f", "1"}, "unknown workspace flag '-f'"},
 	    {{"node", "-d", "1"}, "unknown node flag '-d'"},
 	    {{"node", "--to-desktop", "1"}, "unknown node flag '--to-desktop'"},
 	    {{"query", "-D"}, "unknown query flag '-D'"},
@@ -295,7 +294,7 @@ static void test_removed_options(void) {
 	    {{"query", "-G"}, "unknown query flag '-G'"},
 	    {{"query", "--groups"}, "unknown query flag '--groups'"},
 	    {{"query", "-T", "-d", "1"}, "unknown query flag '-d'"},
-	    {{"config", "-d", "1", "window_gap"}, "unexpected trailing arguments to config"},
+	    {{"config", "-d", "1", "outer_gap"}, "unexpected trailing arguments to config"},
 	    {{"workspace", "-r", "laptop", "a:b:c"}, "unknown workspace flag '-r'"},
 	    {{"workspace", "--role", "laptop", "a:b:c"}, "unknown workspace flag '--role'"},
 	    {{"workspace", "--policy", "laptop", "park"}, "unknown workspace flag '--policy'"},
@@ -322,7 +321,7 @@ static void test_removed_options(void) {
 	    {{"subspace", "--reset"}, "unknown subspace flag '--reset'"},
 	    {{"query", "-R"}, "unknown query flag '-R'"},
 	    {{"query", "--roles"}, "unknown query flag '--roles'"},
-	    {{"config", "-r", "laptop", "window_gap"}, "unexpected trailing arguments to config"},
+	    {{"config", "-r", "laptop", "outer_gap"}, "unexpected trailing arguments to config"},
 	};
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		struct ipc_command cmd;
@@ -340,13 +339,16 @@ static void test_removed_options(void) {
 	}
 }
 
-static void test_workspace_activate(void) {
-	char *argv[] = {"workspace", "-a", "1"};
+static void test_workspace_show_and_focus(void) {
+	char *argv[] = {"workspace", "-a", "1", "-f", "2"};
 	struct ipc_command cmd;
-	CHECK(parse(argv, 3, &cmd));
+	CHECK(parse(argv, 5, &cmd));
 	CHECK(cmd.subject == SUBJ_WORKSPACE);
-	CHECK(cmd.u.workspace.action_count == 1);
+	CHECK(cmd.u.workspace.action_count == 2);
+	CHECK(cmd.u.workspace.actions[0].kind == WACT_SHOW);
 	CHECK(strcmp(cmd.u.workspace.actions[0].str, "1") == 0);
+	CHECK(cmd.u.workspace.actions[1].kind == WACT_FOCUS);
+	CHECK(strcmp(cmd.u.workspace.actions[1].str, "2") == 0);
 }
 
 static void test_workspace_unknown_flag(void) {
@@ -402,20 +404,20 @@ static void test_config_get_set(void) {
 }
 
 static void test_config_scoped(void) {
-	char *argv[] = {"config", "-m", "focused", "window_gap", "10"};
+	char *argv[] = {"config", "-m", "focused", "outer_gap", "10"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 5, &cmd));
 	CHECK(cmd.u.config.has_scope);
 	CHECK(cmd.u.config.scope_is_monitor);
-	CHECK(strcmp(cmd.u.config.key, "window_gap") == 0);
+	CHECK(strcmp(cmd.u.config.key, "outer_gap") == 0);
 	CHECK(strcmp(cmd.u.config.value, "10") == 0);
 
-	char *argv2[] = {"config", "-w", "focused", "window_gap", "11"};
+	char *argv2[] = {"config", "-w", "focused", "outer_gap", "11"};
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 5, &cmd2));
 	CHECK(cmd2.u.config.has_scope);
 	CHECK(!cmd2.u.config.scope_is_monitor);
-	CHECK(strcmp(cmd2.u.config.key, "window_gap") == 0);
+	CHECK(strcmp(cmd2.u.config.key, "outer_gap") == 0);
 	CHECK(strcmp(cmd2.u.config.value, "11") == 0);
 }
 
@@ -530,10 +532,10 @@ static void test_overview_verbs(void) {
 	CHECK(parse(close, 2, &cmd));
 	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
 
-	char *options[] = {"overview",		"open",	    "--mode", "switch", "--filter",
+	char *options[] = {"overview",		"open",	    "--style", "switcher", "--filter",
 			   "current-workspace", "--reverse"};
 	CHECK(parse(options, 7, &cmd));
-	CHECK(strcmp(cmd.u.overview.mode, "switch") == 0);
+	CHECK(strcmp(cmd.u.overview.style, "switcher") == 0);
 	CHECK(strcmp(cmd.u.overview.filter, "current-workspace") == 0);
 	CHECK(cmd.u.overview.reverse);
 
@@ -665,7 +667,7 @@ static void test_input_limits(void) {
 	    {{"wm", "--bind", "@", "--", "x"}, 5, 255, NULL},
 	    {{"wm", "--bind", "c", "--", "@"}, 5, 255, NULL},
 	    {{"wm", "--bind", "c", "--", "@"}, 5, SHALE_MAX_BIND_ARGS, "x"},
-	    {{"overview", "--mode", "@"}, 3, 15, NULL},
+	    {{"overview", "--style", "@"}, 3, 15, NULL},
 	    {{"overview", "--filter", "@"}, 3, 31, NULL},
 	    {{"overview", "search", "@"}, 3, 255, NULL},
 	    {{"scratchpad", "toggle", "@"}, 3, 63, NULL},
@@ -738,7 +740,7 @@ int main(void) {
 	test_node_flag_default_toggle();
 	test_node_move_resize();
 	test_node_multi_action();
-	test_node_presel_dir_and_insert_receptacle_flags();
+	test_node_preselect_and_insert_slot_flags();
 	test_node_split_even();
 	test_subspace_layout();
 	test_subspace_monitor_qualified_swap();
@@ -747,7 +749,7 @@ int main(void) {
 	test_monitor_pos_and_mode();
 	test_monitor_transform_and_enabled();
 	test_removed_options();
-	test_workspace_activate();
+	test_workspace_show_and_focus();
 	test_workspace_unknown_flag();
 	test_query_requires_flag();
 	test_query_tree_with_scope();

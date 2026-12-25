@@ -164,7 +164,7 @@ static void handle_client_destroy(struct wl_listener *listener, void *data) {
 		    "with all X11 programs; the next one starts a new Xwayland",
 		    LOOKS * LOOK_MS / 1000);
 		server->x11_hangs++;
-		shale_events_mark(server, SHALE_EVENTS_SESSION);
+		shale_events_changed(server, SHALE_EVENTS_SESSION);
 	}
 	wl_list_remove(&watch->client_destroy.link);
 	free_watch(watch);

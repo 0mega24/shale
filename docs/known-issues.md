@@ -23,7 +23,7 @@ one, an issue that says how it went helps, also when all is well.
 - **A program that records into shared memory costs shale much CPU time.** For each frame wlroots waits for the GPU and
   reads the whole picture (`copy_shm` in `types/wlr_ext_image_copy_capture_v1.c`): about 30 ms at 3840x2160 on an RTX 5060, and
   340 ms while other work kept that card busy. A recorder with dmabufs does not go this way.
-- **A slow recorder does not slow down what is behind a private window** (`capture = false`). With ext-image-copy-capture wlroots
+- **A slow recorder does not slow down what is behind a private window** (`private = "hide"`). With ext-image-copy-capture wlroots
   does not tell when a recorder waits for a picture, only that it records, so what moves there makes frames at the rate of the
   monitor also for a recorder that takes one picture a second.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
@@ -52,7 +52,7 @@ one, an issue that says how it went helps, also when all is well.
   takes a pointer that is fully outside (`intel_check_cursor`). Other drivers are not read, and none is tried.
 - **A second monitor of the same model that was never connected before, plugged in while a text console shows**, can take
   the windows of the first one. That needs two monitors whose EDID is the same, serial number included. After the console
-  wlroots announces all outputs again, one by one (`scan_drm_connectors` in `backend/drm/drm.c`). If the new one comes first,
+  wlroots announces all monitors again, one by one (`scan_drm_connectors` in `backend/drm/drm.c`). If the new one comes first,
   it looks like the first monitor on another port. With two that shale has seen side by side the port tells them apart.
 - **After a reset of the GPU a window can be missing or old** until its program draws: the program lost its own GL
   context and makes no new one, or it destroyed its last buffer and does not draw for a new size. A fullscreen Wayland
@@ -92,7 +92,7 @@ one, an issue that says how it went helps, also when all is well.
   -m`. A window that shows already stays on its monitor.
 - **The view of a game on X11 jumps once** when its window moves: X keeps the pointer where it was, at the edge of the window.
 - **An X11 game that loses the focus and gets it back within a frame** counts its own warp as motion: use `node -m MONITOR -f`.
-- **A window with very many subsurfaces costs CPU**, because shale looks at all of them for each one (`sync_content_node`): when
+- **A window with very many subsurfaces costs CPU**, because shale looks at all of them for each one (`apply_content_node`): when
   all commit, 40 take 0.25 ms and 160 take 2.5 ms (debug build).
 
 ## Build and test

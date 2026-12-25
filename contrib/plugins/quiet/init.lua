@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- Quiet time: `shalec lua focus 25` gives 25 minutes. The windows without the focus are dimmed, and a new one waits on the
+-- Quiet time: `shalec lua quiet 25` gives 25 minutes. The windows without the focus are dimmed, and a new one waits on the
 -- workspace `later`, which the config declares: `workspace("later", {"any"})`. At the end, or with a second call, all of
 -- them come back.
 return function(options)
     local later = options.workspace or "later"
-    local dim = "dim_inactive.default"
-    local stop -- ends the timer; nil while there is no focus time
+    local dim = "dim_unfocused.strength"
+    local stop -- ends the timer; nil while there is no quiet time
 
     local function find_later()
         for id, subspace in pairs(shale.get("subspace")) do
@@ -22,7 +22,7 @@ return function(options)
             return
         end
         local before = shale.run("config", "-w", later, dim)
-        if before ~= "" and before ~= shale.run("config", dim) then -- else no focus time ran
+        if before ~= "" and before ~= shale.run("config", dim) then -- else no quiet time ran
             shale.run("config", dim, before)
             shale.run("config", "-w", later, dim, "")
         end
@@ -39,26 +39,26 @@ return function(options)
     local function finish()
         stop()
         bring_back()
-        shale.spawn(options.done or "notify-send 'The focus time is over'")
+        shale.spawn(options.done or "notify-send 'The quiet time is over'")
     end
 
-    command("focus", function(args)
+    command("quiet", function(args)
         if stop then
             finish()
-            return "the focus time is over"
+            return "the quiet time is over"
         end
-        assert(find_later(), 'focus needs the line workspace("' .. later .. '", {"any"})')
-        local minutes = assert(tonumber(args[1] or options.minutes or 25), "focus takes a number of minutes")
+        assert(find_later(), 'quiet needs the line workspace("' .. later .. '", {"any"})')
+        local minutes = assert(tonumber(args[1] or options.minutes or 25), "quiet takes a number of minutes")
         stop = shale.after(minutes * 60000, finish)
         -- The workspace keeps the old value, also through a reload.
         shale.run("config", "-w", later, dim, shale.run("config", dim))
         shale.run("config", dim, options.dim or 0.5)
-        return "focus for " .. minutes .. " minutes"
+        return "quiet for " .. minutes .. " minutes"
     end)
 
     on("window", function(new, old)
         -- A dialog floats and stays.
-        if stop and new and not old and new.visible and new.mode == "tiled" and new.subspace ~= find_later() then
+        if stop and new and not old and new.visible and new.state == "tiled" and new.subspace ~= find_later() then
             shale.run("node", new.id, "-w", later)
         end
     end)

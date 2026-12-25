@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scroll_layout  # noqa: E402
 from scroll_layout import LEFT, Row  # noqa: E402
 
-CONFIG = scroll_layout.CONFIG.replace('"scroll"', '"tiled"') + '''config{window_gap = 10, window_gap_inner = 10, ["canvas.height"] = 0.5}
+CONFIG = scroll_layout.CONFIG.replace('"columns"', '"tree"') + '''config{outer_gap = 10, inner_gap = 10, ["canvas.height"] = 0.5}
 layout("thirds", function(area, windows)
     local boxes, width = {}, math.floor(area.width / #windows)
     for i = 1, #windows do boxes[i] = {x = (i - 1) * width, y = 0, width = width, height = area.height} end
@@ -22,15 +22,15 @@ rule("d", {state = "maximized"})
 # they had. `kept`: all is as before. The monitor is 1280x720.
 THREE = 'open a; open b; open c; node b -f; keep'
 MAX = 'node b -t maximized; filled b'
-LAYOUTS = ('tiled', 'monocle', 'scroll', 'canvas', 'thirds')
+LAYOUTS = ('tree', 'monocle', 'columns', 'canvas', 'thirds')
 COMMANDS = [
     # First: the end of a row takes all rules away.
     ('a rule of the config', 'open a; open d; box d 10 10 1260 700; is_ d maximized True; is_ a visible False; node d -t maximized; box d 645 10 625 700'),
     *[(f'and back, {layout}', f'ipc subspace -l {layout}; {THREE}; {MAX}; state b maximized; node b -t maximized; kept; focus b; state b tiled') for layout in LAYOUTS],
-    *[(f'the focus on another tile ends it, {layout}', f'ipc subspace -l {layout}; {THREE}; {MAX}; node a -f; is_ b maximized False; is_ a visible True; node b -f; is_ b visible True{"" if layout == "scroll" else "; kept"}')
+    *[(f'the focus on another tile ends it, {layout}', f'ipc subspace -l {layout}; {THREE}; {MAX}; node a -f; is_ b maximized False; is_ a visible True; node b -f; is_ b visible True{"" if layout == "columns" else "; kept"}')
       for layout in LAYOUTS],
     ('below a bar', f'start bar; bar: layer bar top 32; {THREE}; node b -t maximized; box b 10 42 1260 668; node b -t maximized; kept; bar: close bar'),
-    ('a direction goes on from its place', f'ipc subspace -l scroll; {THREE}; {MAX}; node -f west; focus a; is_ b maximized False'),
+    ('a direction goes on from its place', f'ipc subspace -l columns; {THREE}; {MAX}; node -f west; focus a; is_ b maximized False'),
     ('the focus on another workspace, monitor or floating window leaves it', f'ipc subspace -f side; open s; ipc subspace -f one; open f fixed; {THREE}; {MAX}; is_ f visible True; node f -f; focus f; filled b; ipc subspace -f two; '
      'ipc subspace -f one; filled b; ipc subspace -f side; focus s; filled b; node b -f; node b -t maximized; kept'),
     ('a dialog opens above it', f'{THREE}; {MAX}; open f fixed; focus f; is_ f visible True; filled b; close f; focus b; filled b'),
@@ -47,34 +47,34 @@ COMMANDS = [
     ('below fullscreen', f'{THREE}; {MAX}; node b -t fullscreen; box b 0 0 1280 720; is_ b maximized True; node b -t fullscreen; filled b; node b -t maximized; kept'),
     ('it ends below fullscreen', f'{THREE}; node b -t fullscreen; node b -t maximized; is_ b maximized True; node a -f; is_ b maximized False; node b -f; node b -t fullscreen; kept'),
     *[(f'node -t {state} ends it', f'{THREE}; {MAX}; node b -t {state}; is_ b maximized False; is_ a visible True; state_of b {state}; node b -t tiled; kept') for state in ('tiled', 'pseudo_tiled', 'floating')],
-    ('hidden, and shown again', f'{THREE}; {MAX}; node b -g hidden=on; is_ a visible True; is_ c visible True; node b -f; filled b; node b -t maximized; kept'),
+    ('hidden, and shown again', f'{THREE}; {MAX}; node b -g minimized=on; is_ a visible True; is_ c visible True; node b -f; filled b; node b -t maximized; kept'),
     *[(f'its monitor goes and comes back, {layout}', f'ipc subspace -f side; ipc subspace -l {layout}; {THREE}; node b -t maximized; box b 1290 10 1260 700; monitors SIGHUP 1; monitors SIGUSR2 2; '
-       'box b 1290 10 1260 700; is_ a visible False; node b -f; node b -t maximized; kept') for layout in ('tiled', 'scroll', 'canvas')],
-    ('another layout meanwhile', f'ipc subspace -l canvas; {THREE}; {MAX}; ipc subspace -l tiled; box b 10 10 1260 700; is_ a visible False; ipc subspace -l canvas; filled b; node b -t maximized; kept'),
+       'box b 1290 10 1260 700; is_ a visible False; node b -f; node b -t maximized; kept') for layout in ('tree', 'columns', 'canvas')],
+    ('another layout meanwhile', f'ipc subspace -l canvas; {THREE}; {MAX}; ipc subspace -l tree; box b 10 10 1260 700; is_ a visible False; ipc subspace -l canvas; filled b; node b -t maximized; kept'),
     ('a canvas shows no other part', f'ipc subspace -l canvas; {THREE}; {MAX}; fails subspace -v 0.1 0; node b -t maximized; ipc subspace -v 0.1 0'),
     ('a rule', f'open a; w: listen sizes; ipc rule -a d state=maximized; forget; open d; box d 10 10 1260 700; is_ d maximized True; is_ a visible False; heard w size d 1248 688; '
      'only size d 1248 688; node d -t maximized; is_ a visible True; box d 645 10 625 700'),
-    ('a floating one keeps its box, and hides nothing', f'{THREE}; node b -t floating; still; keep; node b -t maximized; box b 10 10 1260 700; is_ a visible True; is_ b mode floating; node a -f; '
+    ('a floating one keeps its box, and hides nothing', f'{THREE}; node b -t floating; still; keep; node b -t maximized; box b 10 10 1260 700; is_ a visible True; is_ b state floating; node a -f; '
      'is_ b maximized True; node b -f; node b -t maximized; kept'),
-    ('a row over two monitors: one tile for each', 'ipc subspace -f pair; ipc config layout.span true; ipc subspace -l scroll; open a; open b; open c; open d; node d -f; keep; node d -t maximized; '
+    ('a row over two monitors: one tile for each', 'ipc subspace -f pair; ipc config layout.span true; ipc subspace -l columns; open a; open b; open c; open d; node d -f; keep; node d -t maximized; '
      'box d 1290 10 1260 700; is_ c visible False; is_ a visible True; is_ b visible True; node a -f; is_ d maximized True; node b -t maximized; box b 10 10 1260 700; is_ a visible False; '
      'is_ d maximized True; node b -t maximized; node c -f; is_ d maximized False; is_ d visible True; node d -f; kept; ipc config layout.span false'),
 ]
 ON_B = 'to b 60 60; press; release; settle'
-POINTER = 'ipc config pointer_action3 resize_side; hand: modifiers 64'
+POINTER = 'ipc config pointer.right_drag resize_side; hand: modifiers 64'
 HANDS = [
     ('the button of the program', f'{THREE}; {ON_B}; w: maximize b; filled b; w: restore b; kept'),
     ('a key of the program', f'{THREE}; key 30; w: maximize b; filled b; key 30; w: restore b; kept'),
     ('not without a press since it opened', f'move 300 300; press; release; {THREE}; w: maximize c; settle; kept'),
     ('not with a press in another window', f'open z program; {THREE}; to b 60 60; press; release; z: maximize z; settle; kept'),
-    ('a drag ends it', f'ipc subspace -l scroll; {THREE}; {MAX}; {POINTER}; move 640 300; press; move 660 300; is_ b maximized False; is_ c visible True; release; hand: modifiers 0'),
+    ('a drag ends it', f'ipc subspace -l columns; {THREE}; {MAX}; {POINTER}; move 640 300; press; move 660 300; is_ b maximized False; is_ c visible True; release; hand: modifiers 0'),
     ('a resize too', f'{THREE}; {MAX}; {POINTER}; move 100 300; press 273; move 90 300; is_ b maximized False; is_ a visible True; release 273; hand: modifiers 0'),
     ('the windows behind it get no frames', f'{THREE}; {MAX}; still; w: draw a; silent a; node b -t maximized; heard w frame a'),
     ('its slow animation hides them, and shows them again', f'{THREE}; ipc config animation.profile slow; {MAX}; front b; node b -t maximized; front b; kept; still; kept; ipc config animation.profile none'),
 ]
 SWIPE = [
     *[(f'the swipe pulls the workspace, {layout}', f'ipc subspace -l {layout}; {THREE}; {MAX}; begin; fingers 900 900; fake swipe end 1200; on two; ipc subspace -f one; filled b; node b -t maximized; kept')
-      for layout in ('scroll', 'canvas')],
+      for layout in ('columns', 'canvas')],
 ]
 OVERVIEW = [
     *[(f'the tiles are at their places, {layout}', f'ipc subspace -l {layout}; {THREE}; ipc overview open; learn; ipc overview close; still; {MAX}; ipc overview open; same b; '
@@ -99,8 +99,8 @@ class Maximize(Row):
 
         def now():
             windows, seen = self.windows(), self.seen()
-            here = [n for n, w in windows.items() if w['mode'] != 'floating' and w['subspace']['id'] == windows[name]['subspace']['id'] and n != name]
-            return (windows[name]['maximized'] and windows[name]['mode'] == 'tiled' and seen[name] == (*box, True) and
+            here = [n for n, w in windows.items() if w['state'] != 'floating' and w['subspace']['id'] == windows[name]['subspace']['id'] and n != name]
+            return (windows[name]['maximized'] and windows[name]['state'] == 'tiled' and seen[name] == (*box, True) and
                     all(not seen[n][-1] and seen[n][:-1] == self.was.get(n, seen[n])[:-1] for n in here))
         self.until(now, lambda: f'{name} to fill its monitor: {self.seen()}, before {self.was}')
 
@@ -108,11 +108,12 @@ class Maximize(Row):
         """Without a name: what the stream says."""
         if name is None:
             return super().state()
-        got = self.root(self.windows()[name]['id'])['state']
+        root = self.root(self.windows()[name]['id'])
+        got = next((over for over in ('fullscreen', 'maximized') if root[over]), root['state'])
         assert got == want, f'query -T says {got} for {name}, not {want}'
 
     def state_of(self, name, want):
-        self.is_(name, 'mode', want)
+        self.is_(name, 'state', want)
 
     def fails(self, *command):
         assert not self.command(*command)['ok'], f'{" ".join(command)} works'
@@ -166,8 +167,8 @@ class Maximize(Row):
     def reset(self):
         self.was = {}
         super().reset()
-        self.do('ipc subspace -f pair; ipc subspace -l tiled; ipc subspace -f two; ipc subspace -l tiled; ipc subspace -f side; ipc subspace -l tiled; '
-                'ipc subspace -f one; ipc subspace -l tiled; ipc config animation.profile none; forget')
+        self.do('ipc subspace -f pair; ipc subspace -l tree; ipc subspace -f two; ipc subspace -l tree; ipc subspace -f side; ipc subspace -l tree; '
+                'ipc subspace -f one; ipc subspace -l tree; ipc config animation.profile none; forget')
 
 
 if __name__ == '__main__':

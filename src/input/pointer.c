@@ -290,13 +290,13 @@ void shale_pointer_return(struct shale_server *server) {
  * one, and no click is lost. A press is for the window on the monitor, drawn or not, and waits for
  * X in shale_xwayland_hold_press. */
 static void pointer_lookup(struct shale_server *server, bool press) {
-	if ((!server->pointer_rebase_due && !press) ||
+	if ((!server->pointer_lookup_due && !press) ||
 	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
-	    server->overview.phase != SHALE_OVERVIEW_HIDDEN || server->workspace_swipe.active ||
+	    server->overview.phase != SHALE_OVERVIEW_HIDDEN || server->workspace_change.active ||
 	    server->seat->pointer_state.button_count > 0) {
 		return;
 	}
-	bool held = server->pointer_rebase_due && follow_held_window(server);
+	bool held = server->pointer_lookup_due && follow_held_window(server);
 	double sx, sy;
 	struct wlr_surface *surface = NULL, *focused = server->seat->pointer_state.focused_surface;
 	struct shale_toplevel *toplevel = shale_subspace_toplevel_at(
@@ -308,7 +308,7 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	    .hit = toplevel,
 	};
 	if (held && toplevel == NULL) {
-		return; /* a panel over a game does not take the pointer from it */
+		return; /* a bar over a game does not take the pointer from it */
 	}
 	settle_find(server, server->seat, surface, &search);
 	bool x11 = toplevel != NULL && toplevel->xwayland_surface != NULL;
@@ -320,7 +320,7 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 		return;
 	}
 	server->pointer_was_locked &= !press;
-	if (!server->pointer_rebase_due) {
+	if (!server->pointer_lookup_due) {
 		return;
 	}
 	bool settles = search.next != NULL || (x11 && shale_xwayland_behind(server));
@@ -330,26 +330,26 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	if (x11 && server->pointer_was_locked && surface == focused) {
 		return; /* A game can still hold the pointer, and takes a point for a motion. */
 	}
-	server->pointer_rebase_due = settles;
+	server->pointer_lookup_due = settles;
 	/* The same surface gets no new enter, so tell it the new point. */
 	if (pointer_enter_at_cursor(server, &sx, &sy, &toplevel)) {
 		shale_pointer_send_point(server, sx, sy);
 	}
 }
 
-static void pointer_rebase(void *data) {
+static void run_lookup(void *data) {
 	struct shale_server *server = data;
-	server->pointer_rebase_idle = NULL;
+	server->pointer_lookup_idle = NULL;
 	pointer_lookup(server, false);
 }
 
-void shale_pointer_rebase(struct shale_server *server) {
-	server->pointer_rebase_due = true;
-	if (server->seat == NULL || server->cursor == NULL || server->pointer_rebase_idle != NULL) {
+void shale_pointer_schedule_lookup(struct shale_server *server) {
+	server->pointer_lookup_due = true;
+	if (server->seat == NULL || server->cursor == NULL || server->pointer_lookup_idle != NULL) {
 		return;
 	}
-	server->pointer_rebase_idle = wl_event_loop_add_idle(
-	    wl_display_get_event_loop(server->wl_display), pointer_rebase, server);
+	server->pointer_lookup_idle = wl_event_loop_add_idle(
+	    wl_display_get_event_loop(server->wl_display), run_lookup, server);
 }
 
 void shale_pointer_cover_changed(struct shale_server *server, const struct wlr_surface *surface,
@@ -359,13 +359,13 @@ void shale_pointer_cover_changed(struct shale_server *server, const struct wlr_s
 	if (!wlr_box_equal(&now, last) ||
 	    (surface->current.committed & WLR_SURFACE_STATE_INPUT_REGION) != 0) {
 		*last = now;
-		shale_pointer_rebase(server);
+		shale_pointer_schedule_lookup(server);
 	}
 }
 
-void shale_pointer_rebase_if_due(struct shale_server *server) {
-	if (server->pointer_rebase_due) {
-		shale_pointer_rebase(server);
+void shale_pointer_schedule_lookup_if_due(struct shale_server *server) {
+	if (server->pointer_lookup_due) {
+		shale_pointer_schedule_lookup(server);
 	}
 }
 
@@ -397,7 +397,7 @@ static void pointer_follow(void *data) {
 	bool by_pointer = server->pointer_follow_by_pointer;
 	server->pointer_follow_by_pointer = false;
 
-	shale_id m = server->mon;
+	shale_id m = server->focused_monitor;
 	uint32_t monitor_id = m;
 	bool monitor_changed = monitor_id != server->pointer_follow_monitor_id;
 	server->pointer_follow_monitor_id = monitor_id;
@@ -490,7 +490,7 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 	wlr_seat_pointer_notify_button(server->seat, time, button, state);
 	if (state == WL_POINTER_BUTTON_STATE_RELEASED && pointer->button_count == 0) {
 		wlr_seat_pointer_notify_frame(server->seat);
-		shale_pointer_rebase(server);
+		shale_pointer_schedule_lookup(server);
 	}
 }
 
@@ -621,13 +621,13 @@ static enum shale_pointer_action pointer_action_for_button(struct shale_server *
 	const char *key;
 	switch (button) {
 	case BTN_LEFT:
-		key = "pointer_action1";
+		key = "pointer.left_drag";
 		break;
 	case BTN_MIDDLE:
-		key = "pointer_action2";
+		key = "pointer.middle_drag";
 		break;
 	case BTN_RIGHT:
-		key = "pointer_action3";
+		key = "pointer.right_drag";
 		break;
 	default:
 		return POINTER_ACTION_NONE;
@@ -687,11 +687,11 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
-		shale_input_note_user_action(server);
-		shale_workspace_swipe_land(server);
+		shale_input_count_action(server);
+		shale_workspace_change_land(server);
 		pointer_lookup(server, true);
 	} else {
-		shale_pointer_rebase_if_due(server);
+		shale_pointer_schedule_lookup_if_due(server);
 	}
 	shale_pointer_follow(server, true);
 
@@ -725,7 +725,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 			return; /* another button: the move goes on */
 		}
 		if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
-			shale_tiled_move_finish(server);
+			shale_tile_drag_finish(server);
 		}
 		shale_reset_cursor_mode(server);
 		return;
@@ -747,7 +747,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 		       ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	}
 	uint32_t want_mod = 0;
-	const char *modname = shale_config_get(server, "pointer_modifier");
+	const char *modname = shale_config_get(server, "pointer.modifier");
 	const char *resolved_modname = "super";
 	if (modname != NULL) {
 		resolved_modname = modname;
@@ -776,7 +776,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 					server->grabbed_toplevel = toplevel;
 					server->grab_x = server->cursor->x - toplevel->box.x;
 					server->grab_y = server->cursor->y - toplevel->box.y;
-					shale_tiled_move_preview_begin(server);
+					shale_drop_preview_begin(server);
 					shale_cursor_set_xcursor(server, "grab");
 					wlr_seat_pointer_notify_clear_focus(server->seat);
 				}

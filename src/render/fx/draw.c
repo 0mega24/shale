@@ -484,7 +484,7 @@ static bool use(struct program *program, struct wlr_box target) {
 	return true;
 }
 
-static struct wlr_box screen_of(const struct fx_pass *pass) {
+static struct wlr_box target_of(const struct fx_pass *pass) {
 	return (struct wlr_box){0, 0, pass->buffer->width, pass->buffer->height};
 }
 
@@ -583,7 +583,7 @@ static void draw_box(struct fx_pass *pass, const struct fx_rect *fx,
 	struct program *program = shadow     ? &programs.shadow
 				  : gradient ? &programs.gradient
 					     : &programs.rect;
-	if (!use(program, screen_of(pass))) {
+	if (!use(program, target_of(pass))) {
 		pixman_region32_fini(&region);
 		return;
 	}
@@ -710,7 +710,7 @@ void fx_draw_buffer(struct fx_pass *pass, struct fx_buffer *fx,
 	/* It waits for the client too, so it comes first, also when it draws nothing. */
 	fx_draw_plain(pass, fx, &inner);
 
-	if (pixman_region32_not_empty(&edges) && use(program, screen_of(pass))) {
+	if (pixman_region32_not_empty(&edges) && use(program, target_of(pass))) {
 		set_shape(program, &shape);
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(texture.target, texture.tex);
@@ -798,7 +798,7 @@ static void draw_blurred(struct fx_pass *pass, const struct fx_rect *fx,
 		bool external = mask_attribs.target == GL_TEXTURE_EXTERNAL_OES;
 		program = &programs.picture[external ? MASKED_EXTERNAL : MASKED];
 	}
-	if (!use(program, screen_of(pass))) {
+	if (!use(program, target_of(pass))) {
 		wlr_texture_destroy(loaded);
 		return;
 	}
@@ -903,7 +903,7 @@ bool fx_draw_finished(struct fx_pass *pass, GLuint texture, const pixman_region3
 		fx_draw_hdr_failed = true;
 		return false;
 	}
-	const struct wlr_box screen = screen_of(pass);
+	const struct wlr_box screen = target_of(pass);
 	const double angle = degrees * M_PI / 180, c = cos(angle), s = sin(angle);
 	const double x = screen.width / 2.0, y = screen.height / 2.0;
 	const struct from from = {{(float)c, (float)s, (float)(x - x * c - y * s)},

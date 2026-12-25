@@ -209,7 +209,7 @@ def focus_after(stage):
     stage.node('x', '-f')
     for hidden in (False, True):
         if hidden:
-            stage.node('a', '-f', '-g', 'hidden=on')
+            stage.node('a', '-f', '-g', 'minimized=on')
         assert stage.windows()['x']['focused'], stage.windows()
         locker = lock(stage)
         stage.node('a', '-f')  # under a lock it changes nothing
@@ -228,7 +228,7 @@ CHANGES = [
     ('nothing', '', 'a', ''),
     ('it floats', 'node a -t floating', 'a', 'node a -t tiled'),
     ('the other one floats', 'node b -t floating', 'a', 'node b -t tiled'),
-    ('it hides', 'node a -g hidden=on', 'b', 'node a -g hidden=off'),
+    ('it hides', 'node a -g minimized=on', 'b', 'node a -g minimized=off'),
     ('it goes to the other monitor', 'node a -m HEADLESS-2', 'b', 'node a -m HEADLESS-1'),
     ('its workspace changes places', 'ipc subspace HEADLESS-1/home -s HEADLESS-2/side', 'a', 'ipc subspace HEADLESS-1/home -s HEADLESS-2/side'),
     ('the other monitor gets the focus', 'ipc monitor HEADLESS-2 -f', 'c', ''),
@@ -264,7 +264,7 @@ def focus_behind():
 def asleep():
     """The monitors go to sleep before the frame with the cover shows, as with `swaylock & wlopm --off`: then no window shows
     either."""
-    with Stage('config("idle.power_fade_duration_ms", 0)', FAKE_SESSION='1') as stage:
+    with Stage('config("idle.power_fade_ms", 0)', FAKE_SESSION='1') as stage:
         stage.open('a')
         stage.move(*HOME)
         wire = Wire(stage)
@@ -324,7 +324,7 @@ def edge():
     not while a window with a live blur moves over it."""
     monitor, wrong = 'HEADLESS-1', []
 
-    with Glass('config{["animation.profile"] = "default", ["blur.enabled"] = true, border_width = 0, window_gap = 0}\n'
+    with Glass('config{["animation.profile"] = "default", ["blur.enabled"] = true, border_width = 0, outer_gap = 0}\n'
                'rule("c", {opacity = 0.3, blur = true, blur_xray = false, state = "floating"})') as stage:
         stage.x11_display()
         stage.ipc('monitor', monitor, '-f')
@@ -366,9 +366,9 @@ def dims():
             config.write('\nidle({{timeout_ms = 1, action = "dim"}})\n')
         stage.signal(signal.SIGUSR1)
 
-    for what, start in (('the idle time', idle), ('the switch row', lambda stage: stage.ipc('overview', 'open', '--mode', 'switch'))):
+    for what, start in (('the idle time', idle), ('the switch row', lambda stage: stage.ipc('overview', 'open', '--style', 'switcher'))):
         with Glass('config{["animation.profile"] = "none", border_width = 0, ["idle.dim_color"] = "#00000080", '
-                   '["idle.fade_duration_ms"] = 0, ["overview.dim_color"] = "#00000080"}', WLR_HEADLESS_OUTPUTS='1') as stage:
+                   '["idle.fade_ms"] = 0, ["overview.dim_color"] = "#00000080"}', WLR_HEADLESS_OUTPUTS='1') as stage:
             stage.x11_display()
             stage.ipc('monitor', 'HEADLESS-1', '--scale', '1.75')
             stage.open('x', program='X11_TEST_CLIENT_BIN', fixed=True)('color', 'x', 'ff0000')
@@ -393,7 +393,7 @@ def fade():
         stage.open('x', program='X11_TEST_CLIENT_BIN', fixed=True)('color', 'x', 'ff0000')
 
         def power(mode, fade_ms):
-            stage.ipc('config', 'idle.power_fade_duration_ms', str(fade_ms))
+            stage.ipc('config', 'idle.power_fade_ms', str(fade_ms))
             wire('p.set_mode', mode)
 
         def corner():

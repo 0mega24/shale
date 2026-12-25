@@ -12,7 +12,7 @@ from stage import Stage  # noqa: E402
 from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
-CONFIG = '''config{["animation.profile"] = "none", border_width = 6, window_gap = 20, ["corner.radius"] = 12, ["zoom.max"] = 8, ["idle.power_fade_duration_ms"] = 0,
+CONFIG = '''config{["animation.profile"] = "none", border_width = 6, outer_gap = 20, ["corner.radius"] = 12, ["zoom.max"] = 8, ["idle.power_fade_ms"] = 0,
        ["shadow.enabled"] = true, ["blur.enabled"] = true, ["blur.noise"] = 0, ["opacity.default"] = 0.8}
 rule("top", {state = "floating", size = "400x300", position = "300,200", blur = true})
 rule("float", {state = "floating", size = "300x211", position = "31,401"})
@@ -190,7 +190,7 @@ def dark(stage):
 
     def lit(want, what):
         def on():
-            return [m['on'] for m in sorted(stage.state().monitors.values(), key=lambda m: m['connector']) if m['connected']]
+            return [m['awake'] for m in sorted(stage.state().monitors.values(), key=lambda m: m['connector']) if m['in_use']]
         stage.until(lambda: on() == want, lambda: f'the monitors to be {want}, not {on()}: {what}')
 
     stage.move(500, 300)
@@ -265,8 +265,8 @@ def plug(stage):
         # A mirror is no monitor, so --perf has it
         monitors = [m for m in stage.state().monitors.values() if m['connector'] == third]
         mirror = stage.query('--perf')['monitors'].get(third, {}).get('mirror_of')
-        return ([{key: m[key] for key in ('on', 'connected', 'box', 'area', 'scale', 'transform', 'vrr')} for m in monitors], mirror,
-                {name: (w['box'], w['visible'], w['state']) for name, w in stage.windows().items()}, stage.glass(third) if lit.exists() else None)
+        return ([{key: m[key] for key in ('awake', 'in_use', 'box', 'area', 'scale', 'transform', 'vrr')} for m in monitors], mirror,
+                {name: (w['box'], w['visible'], w['kind']) for name, w in stage.windows().items()}, stage.glass(third) if lit.exists() else None)
 
     def told(want):
         now = look()
@@ -285,14 +285,14 @@ def plug(stage):
     # The kernel refuses it: the next input tries again
     stage.refuse(third)
     plugged(3)
-    assert not look()[0][0]['on'] and not lit.exists(), 'it lights up although it is refused'
+    assert not look()[0][0]['awake'] and not lit.exists(), 'it lights up although it is refused'
     stage.refuse()
     time.sleep(.6)  # it tries twice a second at most
     stage.move(500, 300)
-    stage.until(lambda: look()[0][0]['on'] and lit.exists(), 'the refused monitor to light up with an input')
+    stage.until(lambda: look()[0][0]['awake'] and lit.exists(), 'the refused monitor to light up with an input')
     plugged(2)
     first = True
-    for what, line in (('its first mode', ''), ('a line in the config', 'pos = {2560, 0}, mode = "1600x900", scale = 1.25, transform = "90"'),
+    for what, line in (('its first mode', ''), ('a line in the config', 'position = {2560, 0}, mode = "1600x900", scale = 1.25, transform = "90"'),
                        ('a line that disables it', 'enabled = false'), ('a mirror', None)):
         config.write_text(text + (f'\nmonitor("unknown:unknown:{third}", {{{line}}})\n' if line else ''))
         stage.signal(signal.SIGUSR1)
@@ -349,7 +349,7 @@ def no_buffer(stage):
     stage.do('float: commit float')
     assert stage.both() == empty, 'a commit without a buffer'
     # Nothing of a private window that was above it stays
-    stage.ipc('rule', '-a', 'secret', 'capture=off')
+    stage.ipc('rule', '-a', 'secret', 'private=hide')
     stage.node('float', '-f')
     stage.keep('secret')
     stage.node('secret', '-t', 'floating')
@@ -364,8 +364,8 @@ def no_buffer(stage):
     stage.reset()
     stage.do('a: draw a')
     stage.back()
-    for mode in ('rows', 'workspaces', 'switch'):
-        stage.ipc('overview', 'open', '--mode', mode)
+    for mode in ('windows', 'workspaces', 'switcher'):
+        stage.ipc('overview', 'open', '--style', mode)
         stage.ipc('overview', 'close')
     stage.ipc('overview', 'open')
     empty = stage.both()

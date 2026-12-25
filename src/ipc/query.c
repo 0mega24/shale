@@ -18,42 +18,39 @@
 #include "render/fx/scene.h"
 
 /* `share`: of the split above, for a child of one that is in the answer. */
-static void append_part(struct strbuf *sb, struct shale_server *server, struct shale_part part,
+static void append_part(struct strbuf *sb, struct shale_server *server, struct shale_node_ref part,
 			const double *share) {
 	if (part.id == 0) {
 		sb_append(sb, "null");
 		return;
 	}
 	struct shale_toplevel *window = shale_placement_window(server, part.window);
-	struct wlr_box box = shale_part_rect(server, part);
+	struct wlr_box box = shale_node_ref_rect(server, part);
 	sb_append(sb, "{");
-	if (part.kind != SHALE_PART_SPLIT) {
+	if (part.kind != SHALE_NODE_REF_SPLIT) {
 		sb_appendf(sb, "\"id\":\"0x%x\",", part.id);
 	}
 	if (share != NULL) {
 		sb_appendf(sb, "\"share\":%.4f,", *share);
 	}
-	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},", box.x,
-		   box.y, box.width, box.height);
+	sb_appendf(sb, "\"box\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},", box.x, box.y,
+		   box.width, box.height);
 	/* A split and an empty cell show as a normal tiled window. */
-	int state = SHALE_WINDOW_TILED;
-	enum shale_layer layer = LAYER_NORMAL;
+	enum shale_window_state state = SHALE_WINDOW_TILED;
+	enum shale_level level = SHALE_LEVEL_NORMAL;
 	unsigned int flags = 0;
 	if (window != NULL) {
-		state = (int)shale_toplevel_window(window)->mode;
-		if (shale_toplevel_is_fullscreen(window)) {
-			state = IPC_FULLSCREEN;
-		} else if (shale_toplevel_is_maximized(window)) {
-			state = IPC_MAXIMIZED;
-		}
-		layer = window->layer;
+		state = shale_toplevel_window(window)->state;
+		level = window->level;
 		flags = shale_toplevel_flags(window);
 	}
-	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",",
-		   ipc_name_of(ipc_node_states, state, "tiled"),
-		   ipc_name_of(ipc_layers, layer, "normal"));
+	sb_appendf(sb, "\"state\":\"%s\",\"fullscreen\":%s,\"maximized\":%s,\"level\":\"%s\",",
+		   ipc_name_of(ipc_window_states, (int)state, "tiled"),
+		   window != NULL && shale_toplevel_is_fullscreen(window) ? "true" : "false",
+		   window != NULL && shale_toplevel_is_maximized(window) ? "true" : "false",
+		   ipc_name_of(ipc_levels, level, "normal"));
 	/* A cell without a window shows the settings of its subspace. */
-	shale_id d = shale_part_subspace(server, part);
+	shale_id d = shale_node_ref_subspace(server, part);
 	const char *animation_profile = "default";
 	double opacity = subspace_effective_opacity(server, d);
 	int corner = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
@@ -83,10 +80,10 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	}
 	sb_append(sb, "],");
 
-	if (part.kind != SHALE_PART_SPLIT) {
-		sb_append(sb, "\"type\":\"leaf\",");
+	if (part.kind != SHALE_NODE_REF_SPLIT) {
+		sb_append(sb, "\"type\":\"cell\",");
 		if (window != NULL) {
-			sb_append(sb, "\"client\":{\"app_id\":");
+			sb_append(sb, "\"window\":{\"app_id\":");
 			const char *app_id = shale_toplevel_app_id(window);
 			if (app_id == NULL) {
 				app_id = "";
@@ -113,20 +110,21 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 			sb_appendf(sb, ",\"content_size\":{\"width\":%d,\"height\":%d}", width,
 				   height);
 		} else {
-			sb_append(sb, "\"client\":null");
+			sb_append(sb, "\"window\":null");
 		}
 	} else {
 		const struct shale_node *node = shale_node_find(&server->model, part.node);
 		bool of_space = node->first == 0; /* the split that a preselected space makes */
-		bool stacked = of_space ? node->preselect_direction == SHALE_NORTH ||
-					      node->preselect_direction == SHALE_SOUTH
-					: node->stacked;
-		sb_appendf(sb, "\"type\":\"container\",\"split_type\":\"%s\",\"children\":[",
-			   stacked ? "horizontal" : "vertical");
-		struct shale_part child;
+		bool top_bottom = of_space ? node->preselect_direction == SHALE_NORTH ||
+						 node->preselect_direction == SHALE_SOUTH
+					   : node->top_bottom;
+		sb_appendf(sb, "\"type\":\"split\",\"split\":\"%s\",\"children\":[",
+			   top_bottom ? "horizontal" : "vertical");
+		struct shale_node_ref child;
 		double part_share = 0;
 		for (int i = 0;
-		     (child = shale_part_find_child(&server->model, part, i, &part_share)).id != 0;
+		     (child = shale_node_ref_find_child(&server->model, part, i, &part_share)).id !=
+		     0;
 		     i++) {
 			sb_append(sb, i > 0 ? "," : "");
 			append_part(sb, server, child, &part_share);
@@ -136,10 +134,10 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	sb_append(sb, "}");
 }
 
-char *ipc_json_tree(struct shale_server *server, struct shale_part root) {
+char *ipc_json_tree(struct shale_server *server, struct shale_node_ref root) {
 	struct strbuf sb;
 	sb_init(&sb);
-	sb_append(&sb, "{\"version\":5,\"type\":\"tree\",\"root\":");
+	sb_append(&sb, "{\"version\":6,\"type\":\"tree\",\"root\":");
 	append_part(&sb, server, root, NULL);
 	sb_append(&sb, "}");
 	return sb.data;
@@ -192,8 +190,8 @@ char *ipc_json_devices(struct shale_server *server) {
 	return sb.data;
 }
 
-static void append_blur_stats(struct strbuf *sb, struct shale_server *server,
-			      struct wlr_scene_blur *blur, const struct shale_blur_stats *stats) {
+static void append_blur_stats(struct strbuf *sb, struct shale_server *server, struct fx_blur *blur,
+			      const struct shale_blur_stats *stats) {
 	char blocker[160];
 	shale_fx_blur_describe_blocker(server, stats, blocker, sizeof(blocker));
 	sb_appendf(sb,
@@ -218,7 +216,7 @@ char *ipc_json_blur(struct shale_server *server) {
 	sb_init(&sb);
 	struct blur_data *k = shale_fx_blur_kernel(server);
 	sb_appendf(&sb,
-		   "{\"version\":5,\"type\":\"blur\",\"kernel\":{"
+		   "{\"version\":6,\"type\":\"blur\",\"kernel\":{"
 		   "\"folded_strength\":%.3f,\"passes\":%d,\"radius\":%.3f,"
 		   "\"reach_px\":%d,\"noise\":%.4f,\"brightness\":%.4f,"
 		   "\"contrast\":%.4f,\"saturation\":%.4f},\"outputs\":[",
@@ -299,7 +297,7 @@ struct blur_tally {
 	int cached;
 };
 
-static void tally_blur(struct wlr_scene_blur *blur, struct blur_tally *t) {
+static void tally_blur(struct fx_blur *blur, struct blur_tally *t) {
 	int x, y;
 	if (blur == NULL || !wlr_scene_node_coords(&blur->node, &x, &y)) {
 		return;
@@ -366,7 +364,7 @@ char *ipc_json_effects(struct shale_server *server, shale_id d) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_appendf(&sb,
-		   "{\"version\":5,\"type\":\"effects\",\"renderer\":\"%s\","
+		   "{\"version\":6,\"type\":\"effects\",\"renderer\":\"%s\","
 		   "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
 		   "\"blur\":{\"enabled\":%s,\"strength\":%d},"
 		   "\"corner\":{\"configured_radius\":%d},"
@@ -400,7 +398,7 @@ char *ipc_json_perf(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_appendf(&sb,
-		   "{\"version\":5,\"type\":\"perf\","
+		   "{\"version\":6,\"type\":\"perf\","
 		   "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
 		   "\"frames_rendered\":%llu,\"damage_px\":%llu,"
 		   "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"

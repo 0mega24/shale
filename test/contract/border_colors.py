@@ -16,7 +16,7 @@ from session import pixel  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 
 RADIUS = 14
-CONFIG = f'''config{{["corner.radius"] = {RADIUS}, window_gap = 20, borderless_monocle = false, gapless_monocle = false,
+CONFIG = f'''config{{["corner.radius"] = {RADIUS}, outer_gap = 20, borderless_monocle = false, gapless_monocle = false,
     ["overview.selection_color"] = "#00000000"}}
 workspace("one", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-1"}}) workspace("side", {{"HEADLESS-2"}})
 '''
@@ -71,7 +71,7 @@ def gradient(stage):
     cases = [*itertools.product(['normal'], (1, 1.25, 1.5, 2), (3, 5)), *itertools.product(turned, (1, 1.5), [4])]
     for (turn, scale, border), text in zip(cases, itertools.cycle(pairs)):
         stage.border, gap = border, next(gap for gap in range(21, 25) if ((840 if '90' in turn or '270' in turn else 1260) / scale - 2 * gap - 2 * border) % 8 == 0)
-        stage.do(f'ipc monitor HEADLESS-1 --mode 1260x840 --transform {turn} --scale {scale}; ipc config window_gap {gap}; ipc config border_width {border}')
+        stage.do(f'ipc monitor HEADLESS-1 --mode 1260x840 --transform {turn} --scale {scale}; ipc config outer_gap {gap}; ipc config border_width {border}')
         stage.rest()
         stage.still()
         pictures = []
@@ -91,14 +91,14 @@ def gradient(stage):
 RED, GREEN, BLUE, WHITE, GREY, BLACK = '#FF0000', '#00FF00', '#0000FF', '#FFFFFF', '#404040', '#000000'
 # What is done, and the colors at the left and the right end of the window a. It starts tiled, with the focus.
 STATES = [
-    ('the focus', f'ipc config focused_border_color {RED}; ipc config normal_border_color {GREY}; ipc config urgent_border_color {WHITE}', RED, RED),
+    ('the focus', f'ipc config focused_border_color {RED}; ipc config unfocused_border_color {GREY}; ipc config urgent_border_color {WHITE}', RED, RED),
     ('a gradient', f'ipc config focused_border_color {RED},{BLUE}', RED, BLUE),
     ('a marked window without a color for it', 'node a -g marked=on', RED, BLUE),
     ('with one', f'ipc config marked_border_color {GREEN}', RED, GREEN),
     ('beside one color', f'ipc config focused_border_color {RED}', RED, GREEN),
-    ('and locked', f'node a -g locked=on; ipc config locked_border_color {WHITE}', RED, WHITE),
+    ('and locked', f'node a -g protected=on; ipc config protected_border_color {WHITE}', RED, WHITE),
     ('not marked', 'node a -g marked=off', RED, WHITE),
-    ('not locked', 'node a -g locked=off', RED, RED),
+    ('not locked', 'node a -g protected=off', RED, RED),
     ('it floats', f'ipc config floating_border_color {BLUE}; node a -t floating', RED, BLUE),
     ('and is sticky', f'ipc config sticky_border_color {GREEN}; unset floating_border_color; node a -g sticky=on', RED, GREEN),
     ('no more', 'node a -g sticky=off; node a -t tiled', RED, RED),
@@ -187,7 +187,7 @@ def way(stage, key, look, most, rows):
 def fade(stage):
     """What starts a fade, the colors at both ends."""
     stage.open('a')
-    stage.do(f'rest; ipc config normal_border_color {BLUE}; ipc config marked_border_color {GREEN}; ipc config focused_border_color {RED}; still')
+    stage.do(f'rest; ipc config unfocused_border_color {BLUE}; ipc config marked_border_color {GREEN}; ipc config focused_border_color {RED}; still')
     wrong = way(stage, 'border.fade_ms', edge, 2 * (1240 + 680) * 4 + 4 * 20 * 20, [  # with the squares of the corners
         ('the focus goes', 'ipc monitor -f HEADLESS-2', RED, BLUE), ('the focus comes', 'ipc monitor -f HEADLESS-1', BLUE, RED),
         ('another color', f'ipc config focused_border_color {WHITE}', RED, WHITE),
@@ -199,20 +199,20 @@ def fade(stage):
 
 
 def dim(stage):
-    """The same for dim_inactive, in the middle of the window, which is grey."""
+    """The same for dim_unfocused, in the middle of the window, which is grey."""
     def middle(stage):
         return pixel(stage.capture('HEADLESS-1'), 640, 360)
     stage.open('a')
-    stage.do(f'rest; ipc config dim_inactive.default 1; ipc config dim_inactive.unfocused_color {GREEN}; ipc config dim_inactive.urgent_color {BLUE}; still')
+    stage.do(f'rest; ipc config dim_unfocused.strength 1; ipc config dim_unfocused.color {GREEN}; ipc config dim_unfocused.urgent_color {BLUE}; still')
     client, half = '#%02X%02X%02X' % middle(stage), '#40BF40'
-    wrong = way(stage, 'dim_inactive.fade_ms', middle, 1280 * 720, [
+    wrong = way(stage, 'dim_unfocused.fade_ms', middle, 1280 * 720, [
         ('the focus goes', 'ipc monitor -f HEADLESS-2', client, GREEN), ('it is urgent', 'node a -g urgent=on', GREEN, BLUE),
         ('the focus comes', 'node a -f', BLUE, client),
-        ('another strength', 'ipc monitor -f HEADLESS-2; ipc config dim_inactive.default .5', client, half)])
+        ('another strength', 'ipc monitor -f HEADLESS-2; ipc config dim_unfocused.strength .5', client, half)])
     stage.do('ipc monitor -f HEADLESS-1')
     if '#%02X%02X%02X' % middle(stage) != client:
         wrong.append('without a time it is not there at once')
-    stage.do('ipc config dim_inactive.default 1; ipc config dim_inactive.fade_ms 3000; still; ipc monitor -f HEADLESS-2')
+    stage.do('ipc config dim_unfocused.strength 1; ipc config dim_unfocused.fade_ms 3000; still; ipc monitor -f HEADLESS-2')
     time.sleep(1.5)
     there = middle(stage)
     stage.ipc('monitor', '-f', 'HEADLESS-1')
@@ -269,7 +269,7 @@ def turn(stage, battery=False):
             ('one color', f'ipc config focused_border_color {RED}', f'ipc config focused_border_color {RED},{BLUE}'),
             ('another workspace', 'ipc subspace -f two', 'ipc subspace -f one'),
             ('fullscreen', 'node a -t fullscreen', 'node a -t tiled'),
-            ('monocle without a border', 'ipc config borderless_monocle true; ipc subspace -l monocle', 'ipc subspace -l tiled'),
+            ('monocle without a border', 'ipc config borderless_monocle true; ipc subspace -l monocle', 'ipc subspace -l tree'),
             ('the Overview', 'ipc overview open', 'ipc overview close'),
             ('no turn', 'ipc config border.turn_ms 0', 'ipc config border.turn_ms 2000'),
             # A real monitor is a new one after that, and draws. The headless one needs the pointer.
@@ -313,7 +313,7 @@ def places(stage):
     def pictures(what, count):
         """While the border has one color after the other, and then with all drawn again."""
         for color in ('#00FF00,#0000FF', '#FFFFFF', '#FF00FF,#FFFF00,90deg')[:count]:
-            stage.ipc('config', 'normal_border_color', color)
+            stage.ipc('config', 'unfocused_border_color', color)
             stage.still()
             quick = stage.capture('HEADLESS-1')
             stage.do('ipc monitor HEADLESS-1 --scale 2; ipc monitor HEADLESS-1 --scale 1; rest; still')
@@ -322,8 +322,8 @@ def places(stage):
             if off:
                 wrong.append(f'{what}, {color}: {off} pixels are old')
             yield quick
-    for how, options in [('covers', 'capture=on'), ('blurs', 'opacity=0.5 blur=on'), ('blurs the background', 'opacity=0.5 blur=on blur_xray=on'),
-                         ('is left out', 'capture=off'), ('is black', 'capture=block')]:
+    for how, options in [('covers', 'private=false'), ('blurs', 'opacity=0.5 blur=on'), ('blurs the background', 'opacity=0.5 blur=on blur_xray=on'),
+                         ('is left out', 'private=hide'), ('is black', 'private=black')]:
         stage.do(f'ipc rule -a b state=floating size=304x200 position=8,100 {options}; open b; rest; still')
         seen = list(pictures(f'the window above {how}', 3))
         got = [pixel(frame, 21, y) for frame in seen for y in (200, 500)]  # below the other window, and beside it

@@ -13,7 +13,7 @@ void sb_init(struct strbuf *sb) {
 	sb->len = 0;
 }
 
-static void sb_ensure(struct strbuf *sb, size_t extra) {
+static void sb_reserve(struct strbuf *sb, size_t extra) {
 	if (sb->len + extra + 1 > sb->cap) {
 		while (sb->len + extra + 1 > sb->cap) {
 			sb->cap *= 2;
@@ -23,7 +23,7 @@ static void sb_ensure(struct strbuf *sb, size_t extra) {
 }
 
 static void sb_append_len(struct strbuf *sb, const char *s, size_t l) {
-	sb_ensure(sb, l);
+	sb_reserve(sb, l);
 	memcpy(sb->data + sb->len, s, l);
 	sb->len += l;
 	sb->data[sb->len] = '\0';
@@ -39,7 +39,7 @@ void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
 	int n = vsnprintf(NULL, 0, fmt, ap);
 	va_end(ap);
 	if (n > 0) {
-		sb_ensure(sb, (size_t)n);
+		sb_reserve(sb, (size_t)n);
 		vsnprintf(sb->data + sb->len, (size_t)n + 1, fmt, again);
 		sb->len += (size_t)n;
 	}

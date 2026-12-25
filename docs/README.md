@@ -8,7 +8,7 @@ For users:
 - [Configuration](configuration.md): how `init.lua` loads, what a reload does, every call
   - [Settings](settings.md): every key, with its default
   - [Monitors and workspaces](monitors.md): which workspace is where, mirrors, zoom, tilt, HDR
-  - [Windows](windows.md): rules, borders, private windows, the layouts scroll and canvas
+  - [Windows](windows.md): rules, borders, private windows, the layouts columns and canvas
   - [Lua](lua.md): functions, commands, layouts, hooks and plugins
 - [IPC](ipc.md): `shalec`, selectors, queries, the names of keys and gestures
 - [Event stream](stream.md): the full state, then each change

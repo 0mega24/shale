@@ -163,7 +163,7 @@ if DEVICE is None:
     sys.exit(77)
 device = os.open(DEVICE, os.O_RDWR | os.O_CLOEXEC)
 failed = []
-with Synced('config("cursor.theme", "none") profile("slow", {close = {duration_ms = 600000}, hide = {duration_ms = 600000}})', SYNC_DEVICE=DEVICE,
+with Synced('config("cursor.theme", "none") animation("slow", {close = {duration_ms = 600000}, hide = {duration_ms = 600000}})', SYNC_DEVICE=DEVICE,
             LD_PRELOAD=':'.join(os.environ[name] for name in (*SHIMS, 'FAKE_SYNC_SO') if FAKES)) as stage:
     if not stage.begin(device):
         assert not GPU, f'no explicit sync with {DEVICE}'

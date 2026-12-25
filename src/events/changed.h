@@ -15,8 +15,8 @@ enum shale_events_kind {
 	SHALE_EVENTS_CARDS = 1 << 6,
 	SHALE_EVENTS_OVERVIEW = 1 << 7,
 	SHALE_EVENTS_STACK = 1 << 8,
-	SHALE_EVENTS_PANELS = 1 << 9,
-	SHALE_EVENTS_MOVE = 1 << 10,
+	SHALE_EVENTS_THUMBNAILS = 1 << 9,
+	SHALE_EVENTS_PICK_PLACE = 1 << 10,
 };
 
 /* compare.c */
@@ -24,10 +24,10 @@ void shale_events_init(struct shale_server *server);
 void shale_events_finish(struct shale_server *server);
 /* Call after a change of something that a record holds. The records are compared once, when the
  * turn of the event loop ends. With SHALE_CHECK_MODEL=1 a change that nobody marked aborts. */
-void shale_events_mark(struct shale_server *server, unsigned int kinds);
-void shale_events_mark_window(struct shale_toplevel *toplevel);	  /* NULL: no window */
-void shale_events_mark_windows(struct shale_server *server);	  /* all of them */
-void shale_events_forget_window(struct shale_toplevel *toplevel); /* before its memory is freed */
+void shale_events_changed(struct shale_server *server, unsigned int kinds);
+void shale_events_changed_window(struct shale_toplevel *toplevel); /* NULL: no window */
+void shale_events_changed_windows(struct shale_server *server);	   /* all of them */
+void shale_events_forget_window(struct shale_toplevel *toplevel);  /* before its memory is freed */
 
 /* messages.c */
 bool shale_is_text(const char *bytes); /* false when they are not UTF-8 */

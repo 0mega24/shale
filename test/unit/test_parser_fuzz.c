@@ -19,12 +19,12 @@ static int failures = 0;
 static const char *const commands[] = {
     "node -f next.local -w ^2 -m eDP-1 -n biggest -s 0x12",
     "node 7 -g sticky=on -g urgent -l above -t floating -p ~west -o 0.3 -r 0.7",
-    "node last.!hidden -v 10 -20 -v north -z left -5 5 -F horizontal -E -B -C forward",
-    "node -i --split east 4 --chord south -D next east -c -k",
+    "node last.!minimized -v 10 -20 -v north -z left -5 5 -F horizontal -E -B -C forward",
+    "node -i --split east 4 --pick-place south -D next east -c -k",
     "subspace ^2/3 -f next -s DP-1/web -l monocle",
-    "subspace focused/^1 --add-void DP-1/web",
+    "subspace focused/^1 --add-spacer DP-1/web",
     "monitor DP-1 -f -n desk --primary",
-    "monitor --mode 1920x1080@59.94Hz --scale 1.5 --pos -1920,0 --transform 90 --vrr on",
+    "monitor --mode 1920x1080@59.94Hz --scale 1.5 --position -1920,0 --transform 90 --vrr on",
     "monitor DEL:U2720Q:ABC123 --enabled false --mirror off --mirror HDMI-A-1",
     "monitor --zoom + --zoom - --zoom 2.5 --zoom off",
     "workspace -a work -a mail",
@@ -32,19 +32,19 @@ static const char *const commands[] = {
     "query -T -m focused -w ^1 -n newest.window",
     "rule -a firefox state=floating workspace=^2 opacity=0.9",
     "rule -r 3",
-    "config -m DP-1 window_gap 12",
+    "config -m DP-1 outer_gap 12",
     "wm --bind super+j --repeat-delay 200 --repeat-interval 30 -- shalec node -f west",
     "wm --unbind super+w;s",
-    "overview open --mode workspaces --filter current-app --reverse",
+    "overview open --style workspaces --filter current-app --reverse",
     "scratchpad toggle term",
     "lua gap 12 -f",
 };
 
 static const char *const selectors[] = {
     "focused.local.!floating.window",
-    "~hidden",
+    "~minimized",
     "0x2",
-    "biggest.tiled.leaf.!urgent",
+    "biggest.tiled.cell.!urgent",
     "west.local",
     "eDP-1/web",
     "focused/^2",
@@ -52,7 +52,7 @@ static const char *const selectors[] = {
     "prev/main.local",
     "DEL:U2720Q:1",
     "last.marked",
-    "newest.sticky.locked",
+    "newest.sticky.protected",
 };
 
 static const char *const documents[] = {
@@ -65,7 +65,7 @@ static const char *const documents[] = {
 /* What an insert puts before and after a part of the input. */
 static const char *const wraps[][2] = {
     {"[", "]"}, {"{\"a\":", "}"}, {"\"", "\""},	   {"\\", "\\"}, {"\\ud83d", ""},
-    {".", "."}, {".!", ".leaf"},  {"^", "/"},	   {"/", "/"},	 {" ", " "},
+    {".", "."}, {".!", ".cell"},  {"^", "/"},	   {"/", "/"},	 {" ", " "},
     {" -", ""}, {"~", ""},	  {"9", "e99999"}, {"0x", ""},	 {"\xc3", "\xa9"},
 };
 
@@ -177,8 +177,8 @@ static void setup_server(void) {
 	static struct shale_output output;
 	wl_list_insert(&server.outputs, &output.link);
 	bind_output(&server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 100});
-	shale_tree_insert_receptacle(&server);
-	shale_tree_insert_receptacle(&server);
+	shale_tree_insert_slot(&server);
+	shale_tree_insert_slot(&server);
 }
 
 static bool run_selector(const struct input *in, char *err, size_t errlen) {
@@ -189,8 +189,8 @@ static bool run_selector(const struct input *in, char *err, size_t errlen) {
 		return false;
 	}
 	ipc_selector_resolve_node(&server, &cmd.u.query.n_sel);
-	ipc_selector_resolve_subspace_ptr(&server, &cmd.u.query.n_sel);
-	ipc_selector_resolve_monitor_ptr(&server, &cmd.u.query.n_sel);
+	ipc_selector_resolve_subspace(&server, &cmd.u.query.n_sel);
+	ipc_selector_resolve_monitor(&server, &cmd.u.query.n_sel);
 	return true;
 }
 

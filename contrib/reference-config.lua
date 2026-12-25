@@ -6,83 +6,59 @@
 
 config({
     -- general
-    -- integer px: Window and feedback border width; `0` hides the border
+    -- integer px: Width of the border of a window and of the drop preview; `0`: no border
     ["border_width"] = 2,
-    -- boolean: Remove borders in monocle
+    -- boolean: No border in the layout `monocle`
     ["borderless_monocle"] = true,
     -- color or none: The same for a floating window
     ["floating_border_color"] = "",
     -- boolean: The pointer gives keyboard focus to a window it enters
     ["focus_follows_pointer"] = false,
-    -- colors: Focused window border: one color or a gradient
+    -- colors: Border of the focused window: one color or a gradient
     ["focused_border_color"] = "#5CC4C4",
-    -- boolean: Remove outer gaps in monocle
+    -- boolean: No gap at the edge of the monitor in the layout `monocle`
     ["gapless_monocle"] = true,
     -- boolean: Drives a monitor in HDR, if it can
     ["hdr"] = false,
-    -- color or none: The same for a locked window
-    ["locked_border_color"] = "",
+    -- integer px: Gap between two windows side by side
+    ["inner_gap"] = 0,
     -- color or none: Shown in the border of a marked window, beside the color of the focus
     ["marked_border_color"] = "",
-    -- integer px: Distance `node -v DIR` moves a floating window, clamped to 0–10000
+    -- integer px: How far `node -v DIR` moves a floating window, clamped to 0–10000
     ["move_step"] = 20,
-    -- colors: Unfocused window border
-    ["normal_border_color"] = "#2F4256",
-    -- enum: Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click
-    ["pointer_action1"] = "move",
-    -- enum: Modifier + button 2, the same words
-    ["pointer_action2"] = "resize_side",
-    -- enum: Modifier + button 3, the same words
-    ["pointer_action3"] = "resize_corner",
+    -- integer px: Gap between the windows and the edge of the monitor. At the first and the last column of the layout `columns` it is at least half of `inner_gap`. Gaps get smaller where a window has no room
+    ["outer_gap"] = 0,
     -- boolean: A keyboard focus change moves the pointer to the center of the focused window
     ["pointer_follows_focus"] = false,
     -- boolean: A monitor focus change moves the pointer to the center of that monitor
     ["pointer_follows_monitor"] = false,
-    -- enum: `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over `pointer_action1/2/3`
-    ["pointer_modifier"] = "super",
-    -- color: Tiled drag/drop preview color
-    ["pointer_move_preview_color"] = "#5CC4C4",
-    -- integer ms: Preview geometry transition, clamped to 0–500
-    ["pointer_move_preview_duration_ms"] = 120,
-    -- number: Empty-subspace preview alpha, clamped to 0–1
-    ["pointer_move_preview_empty_fill_alpha"] = 0.14,
-    -- number: Empty target size, clamped to 0.1–1
-    ["pointer_move_preview_empty_scale"] = 0.72,
-    -- integer ms: Initial preview fade, clamped to 0–500
-    ["pointer_move_preview_fade_duration_ms"] = 100,
-    -- number: Occupied-target preview alpha, clamped to 0–1
-    ["pointer_move_preview_fill_alpha"] = 0.35,
-    -- color: Preselection outline/fill base
-    ["presel_feedback_color"] = "#5CC4C4",
-    -- number: Preselection fill alpha
-    ["presel_feedback_fill_alpha"] = 0.12,
+    -- color or none: The same for a protected window
+    ["protected_border_color"] = "",
     -- number: Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own
     ["sdr_brightness"] = 203,
-    -- number: Initial split ratio for newly created nodes
+    -- number: Share that the first of two windows gets in a new split
     ["split_ratio"] = 0.5,
     -- color or none: The same for a sticky window
     ["sticky_border_color"] = "",
     -- number: Turns the picture of a monitor clockwise, -5 to 5 degrees
     ["tilt"] = 0,
-    -- colors: Urgent window border
+    -- colors: Border of the other windows
+    ["unfocused_border_color"] = "#2F4256",
+    -- colors: Border of an urgent window
     ["urgent_border_color"] = "#E5533D",
-    -- integer px: Outer edge gap. At the ends of a row in the layout `scroll` it is at least half of `window_gap_inner`. Gaps get smaller where a window has no room
-    ["window_gap"] = 0,
-    -- integer px: Total gap across a sibling split fence
-    ["window_gap_inner"] = 0,
 
     -- animation
-    -- profile name: Default named animation profile
+    -- animation name: The animation of the windows
     ["animation.profile"] = "default",
-    -- enum: How a key or a command changes the workspace. `none`: each window by its own profile. `slide`: the old and the new workspace move to the side as one picture. `fade`: one fades into the other. See a change of the workspace
-    ["animation.workspace"] = "none",
+    -- enum: How a key or a command changes the workspace. `none`: each window by its own animation. `slide`: the old and the new workspace move to the side as one picture. `fade`: one fades into the other. See a change of the workspace
+    ["animation.workspace_change"] = "none",
 
     -- bindings
-    -- integer ms: One-shot chain timeout
+    -- integer ms: How long a chain waits for its next key
     ["bindings.chain_timeout_ms"] = 1000,
-    -- integer ms: Key-repeat initial delay; disabled by default, positive enables repeat globally
+    -- integer ms: How long the key of a bind is held before the bind repeats; `0`: it does not repeat
     ["bindings.repeat_delay_ms"] = 0,
-    -- integer ms: Repeat interval; `0` disables repeat
+    -- integer ms: Time between two repeats; `0`: no repeat
     ["bindings.repeat_interval_ms"] = 40,
 
     -- blur
@@ -92,21 +68,21 @@ config({
     ["blur.contrast"] = 0.9,
     -- boolean: Enable the blur behind windows. A window also needs a rule: `rule("*", {blur = true})` for all of them
     ["blur.enabled"] = false,
-    -- boolean: Mask transparent client pixels out of blur
+    -- boolean: No blur where a window is fully transparent
     ["blur.ignore_transparent"] = false,
     -- number: Blur noise, clamped to 0–1
     ["blur.noise"] = 0.02,
-    -- integer: Pass count of the blur, for all windows, clamped to 0–10
+    -- integer: How often the blur runs, for all windows; more is softer, clamped to 0–10
     ["blur.passes"] = 3,
     -- integer: Radius of the blur, for all windows, clamped to 0–10
     ["blur.radius"] = 5,
     -- number: Blur saturation, clamped to 0–2
     ["blur.saturation"] = 1.1,
-    -- number: `-1` means full/default; otherwise 0–10 mapped to 0–1
+    -- number: How strong the blur is, 0 to 10. `-1` is full strength
     ["blur.strength"] = -1,
-    -- enum: `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path
+    -- enum: `wallpaper`: a tile blurs only the wallpaper, as in SwayFX, also while it moves over others. That is calculated once, so a change of a window beside it costs nothing. `exact`: the colors of the tiles beside it are in its edge too, and the blur is calculated again in each frame in which they change
     ["blur.tiled_backdrop"] = "wallpaper",
-    -- boolean: Use optimized bottom-layer blur sampling
+    -- boolean: Each blur shows only the wallpaper, not the windows between. That costs less
     ["blur.xray"] = false,
 
     -- border
@@ -121,43 +97,63 @@ config({
     -- number: Width of a new window on a canvas as a share of the subspace, 0.05 to 1
     ["canvas.width"] = 0.5,
 
+    -- columns
+    -- number: Width of a new column as a share of the subspace, 0.05 to 1
+    ["columns.width"] = 0.5,
+    -- widths: The steps of `node -r next` and `prev`
+    ["columns.widths"] = "1/3 1/2 2/3 1",
+
     -- corner
-    -- integer px: Rounded-corner radius; `0` gives square corners
+    -- integer px: Radius of the corners; `0`: square
     ["corner.radius"] = 0,
 
     -- cursor
-    -- integer px: Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later
+    -- integer px: The size of the cursor, 8 to 256. Programs that start later get it as `XCURSOR_SIZE`
     ["cursor.size"] = 24,
-    -- XCursor theme: Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default
+    -- XCursor theme: The theme of the cursor. Programs that start later get it as `XCURSOR_THEME`. Empty: the default of libxcursor
     ["cursor.theme"] = "",
 
-    -- dim_inactive
-    -- number: Unfocused dim strength, clamped to 0–1
-    ["dim_inactive.default"] = 0.0,
+    -- dim_unfocused
+    -- color: The color of the dimming
+    ["dim_unfocused.color"] = "#000000FF",
     -- integer ms: How long the dimming takes to change, for example when the focus goes, 0 to 10000; `0`: at once
-    ["dim_inactive.fade_ms"] = "0",
-    -- color: Ordinary inactive overlay color
-    ["dim_inactive.unfocused_color"] = "#000000FF",
-    -- color: Urgent inactive overlay color
-    ["dim_inactive.urgent_color"] = "#900000FF",
+    ["dim_unfocused.fade_ms"] = "0",
+    -- number: How much the windows without the focus are dimmed, clamped to 0–1
+    ["dim_unfocused.strength"] = 0.0,
+    -- color: The same for an urgent window
+    ["dim_unfocused.urgent_color"] = "#900000FF",
+
+    -- drop_preview
+    -- color: Color of the preview that shows where a dragged window goes
+    ["drop_preview.color"] = "#5CC4C4",
+    -- integer ms: How long the preview takes to its next place, clamped to 0–500
+    ["drop_preview.duration_ms"] = 120,
+    -- number: How solid it is on an empty subspace, clamped to 0–1
+    ["drop_preview.empty_fill_alpha"] = 0.14,
+    -- number: How large it is on an empty subspace, as a share of it, clamped to 0.1–1
+    ["drop_preview.empty_scale"] = 0.72,
+    -- integer ms: How long the preview takes to appear, clamped to 0–500
+    ["drop_preview.fade_duration_ms"] = 100,
+    -- number: How solid the preview is over a window, clamped to 0–1
+    ["drop_preview.fill_alpha"] = 0.35,
 
     -- floating
-    -- number: Initial floating height; invalid ratios fall back to default
+    -- number: Height of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default
     ["floating.height_ratio"] = 0.6,
-    -- number: Initial floating width; invalid ratios fall back to default
+    -- number: Width of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default
     ["floating.width_ratio"] = 0.5,
 
     -- gestures
-    -- boolean: Three fingers to the side pull the next workspace in, or move a row of columns or the view of a canvas; see gestures
-    ["gestures.follow"] = false,
+    -- boolean: Three fingers to the side pull the next workspace in, or move the columns or the view of a canvas; see gestures
+    ["gestures.follow_fingers"] = false,
 
     -- idle
-    -- color: Internal full-scene idle dim overlay
+    -- color: The color that `dim` of `idle()` puts over everything
     ["idle.dim_color"] = "#00000090",
-    -- integer ms: Smooth dim and undim transition; `0` makes it immediate, maximum `60000`
-    ["idle.fade_duration_ms"] = 500,
-    -- integer ms: Fade to black before output power-off and fade in after power-on, including output-power protocol requests; `0` makes it immediate, maximum `60000`
-    ["idle.power_fade_duration_ms"] = 500,
+    -- integer ms: How long `dim` takes, and its end, up to `60000`; `0`: at once
+    ["idle.fade_ms"] = 500,
+    -- integer ms: How long a monitor fades to black before it sleeps, and back when it wakes, also by a program such as wlopm, up to `60000`; `0`: at once
+    ["idle.power_fade_ms"] = 500,
 
     -- input
     -- enum: `adaptive` or `flat`
@@ -180,8 +176,8 @@ config({
     ["input.scroll_method"] = "",
     -- number: Factor for the distance of each scroll, 0 to 100
     ["input.scroll_speed"] = 1,
-    -- output name: Map tablets to one output; empty uses the whole layout
-    ["input.tablet_output"] = "",
+    -- monitor name: The monitor that a tablet draws on; empty: all of them
+    ["input.tablet_monitor"] = "",
     -- boolean: A tap on the touchpad is a click
     ["input.tap_to_click"] = true,
 
@@ -190,13 +186,13 @@ config({
     ["keyboard.layout"] = "",
     -- XKB string: XKB model; empty inherits the environment
     ["keyboard.model"] = "",
-    -- boolean: Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone
+    -- boolean: Turn Num Lock on when a keyboard appears (at the start, or when it is plugged in); a reload does not
     ["keyboard.numlock"] = false,
     -- XKB string: XKB options, e.g. `caps:escape`
     ["keyboard.options"] = "",
-    -- integer ms: Application key repeat delay
+    -- integer ms: How long a key is held before it repeats in a program
     ["keyboard.repeat_delay_ms"] = 600,
-    -- integer Hz: Application key repeat rate; `0` disables client repeat
+    -- integer Hz: How fast a held key repeats in a program; `0`: not at all
     ["keyboard.repeat_rate"] = 25,
     -- XKB string: XKB rules; empty inherits `XKB_DEFAULT_RULES`
     ["keyboard.rules"] = "",
@@ -204,41 +200,41 @@ config({
     ["keyboard.variant"] = "",
 
     -- layout
-    -- integer px: Absolute minimum used by split feasibility, clamped to 0–10000
+    -- `tree`, `monocle`, `columns`, `canvas` or a name: The layout of a subspace: a tree of tiles, one window at a time, columns side by side, a plane without an end, or a `layout()` of the config
+    ["layout.default"] = "tree",
+    -- integer px: The least height of a tile, clamped to 0–10000
     ["layout.min_window_height"] = 60,
-    -- number: Output-relative height floor
+    -- number: The least height of a tile as a share of the monitor
     ["layout.min_window_height_ratio"] = 0.10,
-    -- integer px: Absolute minimum used by split feasibility, clamped to 0–10000
+    -- integer px: The least width of a tile, clamped to 0–10000. A split that would make a smaller one is refused, and a new window without room floats
     ["layout.min_window_width"] = 80,
-    -- number: Output-relative width floor
+    -- number: The least width of a tile as a share of the monitor. The larger of the two counts
     ["layout.min_window_width_ratio"] = 0.10,
-    -- `tiled`, `monocle`, `scroll`, `canvas` or a name: The layout of a subspace: a tree of tiles, one window at a time, a row of columns, a plane without an end, or a `layout()` of the config
-    ["layout.mode"] = "tiled",
-    -- boolean: The monitors of a workspace are one: a new window takes an empty one, and the columns of `scroll` are one row over all of them, the windows of `canvas` on one plane
+    -- boolean: The monitors of a workspace are one: a new window takes an empty one, and the columns of `columns` go over all of them, the windows of `canvas` on one plane
     ["layout.span"] = false,
 
     -- monitor
-    -- list of monitors: Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{"desk", "laptop"}`, and over IPC `"desk; laptop"`. The first connected one is primary. When none is connected, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen
+    -- list of monitors: Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{"desk", "laptop"}`, and over IPC `"desk; laptop"`. The first one in use is primary. When none is, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen
     ["monitor.primary"] = "",
 
     -- navigation
-    -- boolean: Allow unqualified directional focus to cross outputs
+    -- boolean: `node -f DIR` goes on to the next monitor when no window is on that side
     ["navigation.cross_monitor"] = false,
 
     -- opacity
-    -- number: Window opacity, clamped to 0–1
+    -- number: Opacity of the windows, clamped to 0–1
     ["opacity.default"] = 1.0,
-    -- boolean: Master per-window opacity switch
+    -- boolean: Whether windows can be translucent at all
     ["opacity.enabled"] = true,
 
     -- overview
-    -- profile: Open, close, and geometry animation profile
-    ["overview.animation"] = "skippy",
-    -- enum: `workspaces`: each workspace is a small copy of its monitor; `rows`: all windows in rows, those of a workspace together; `switch`: one row in the middle, for a held key (pictures of each)
-    ["overview.arrangement"] = "workspaces",
+    -- animation name: How the Overview opens and closes, and how its cards move
+    ["overview.animation"] = "quick",
     -- boolean: Blur behind cards
     ["overview.blur"] = false,
-    -- color: What darkens the wallpaper behind the cards; in the switch row, the desktop
+    -- integer: Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit
+    ["overview.card_fps"] = 30,
+    -- color: What darkens the wallpaper behind the cards; in the style `switcher`, the desktop
     ["overview.dim_color"] = "#000000A0",
     -- enum: The small workspaces from left to right, or `vertical`: from top to bottom, with the names beside them
     ["overview.direction"] = "horizontal",
@@ -246,83 +242,89 @@ config({
     ["overview.empty_workspaces"] = false,
     -- enum: `all-workspaces`, `current-workspace`, or `current-app`
     ["overview.filter"] = "all-workspaces",
-    -- boolean: Hover changes the stable selection
-    ["overview.focus_follows_mouse"] = true,
     -- integer px: Gap between the windows, where they are not in their own places
     ["overview.inner_gap"] = 20,
-    -- number: The largest scale of a window in the rows and in the switch row
-    ["overview.max_preview_scale"] = 1.0,
+    -- number: The largest scale of a window in the styles `windows` and `switcher`
+    ["overview.max_card_scale"] = 1.0,
     -- number: The least size of a small workspace, as a part of its monitor (0.05 to 1). When all of them fit larger than this they are larger, so one workspace alone is as large as fits. When they do not fit, the ones at the ends are past the edge
     ["overview.min_scale"] = 0.5,
     -- integer px: Distance to the edge of the monitor, and to the bar
     ["overview.outer_gap"] = 32,
-    -- color: The mark of the chosen card: a ring around its border
+    -- boolean: The pointer selects the card that it is on
+    ["overview.select_on_hover"] = true,
+    -- color: The line around the selected card
     ["overview.selection_color"] = "#5CC4C4FF",
-    -- integer px: Selected-card outline width, clamped to 1–32
+    -- integer px: Width of that line, clamped to 1–32
     ["overview.selection_width"] = 4,
+    -- enum: `workspaces`: each workspace is a small copy of its monitor; `windows`: all windows in lines, those of a workspace together; `switcher`: one line in the middle, for a held key (pictures of each)
+    ["overview.style"] = "workspaces",
+    -- keysym: The release of this key takes the selected window in the style `switcher`
+    ["overview.switcher_release_key"] = "Super_L",
     -- integer px: Gap between the workspaces
-    ["overview.subspace_gap"] = 32,
+    ["overview.workspace_gap"] = 32,
     -- integer px: Room for the name of a workspace, which a shell draws (`label`)
-    ["overview.subspace_label_height"] = 40,
-    -- keysym: Release-to-commit key in switch mode
-    ["overview.switch_release_key"] = "Super_L",
+    ["overview.workspace_label_height"] = 40,
 
-    -- preview
-    -- integer: Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit
-    ["preview.max_fps"] = 30,
+    -- pointer
+    -- enum: Modifier and the left button: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click
+    ["pointer.left_drag"] = "move",
+    -- enum: Modifier and the middle button, the same words
+    ["pointer.middle_drag"] = "resize_side",
+    -- enum: `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over the three `pointer.*_drag`
+    ["pointer.modifier"] = "super",
+    -- enum: Modifier and the right button, the same words
+    ["pointer.right_drag"] = "resize_corner",
+
+    -- preselect
+    -- color: Color of the space that a preselection keeps
+    ["preselect.color"] = "#5CC4C4",
+    -- number: How solid the inside of that space is, 0 to 1
+    ["preselect.fill_alpha"] = 0.12,
 
     -- render
-    -- boolean: Let fullscreen tearing hints request asynchronous commits
+    -- boolean: A fullscreen program that asks for tearing gets it: its picture shows at once, also in the middle of a refresh
     ["render.allow_tearing"] = false,
 
-    -- scratch
-    -- number: Centered scratchpad height ratio
-    ["scratch.height_ratio"] = 0.5,
-    -- number: Centered scratchpad width ratio
-    ["scratch.width_ratio"] = 0.5,
-
     -- scratchpad
-    -- profile name: Default named scratchpad profile
+    -- name: The scratchpad that `scratchpad toggle` without a name takes
     ["scratchpad.default"] = "",
-
-    -- scroll
-    -- number: Width of a new column as a share of the subspace, 0.05 to 1
-    ["scroll.width"] = 0.5,
-    -- widths: The steps of `node -r next` and `prev`
-    ["scroll.widths"] = "1/3 1/2 2/3 1",
+    -- number: Height of a scratchpad as a share of the subspace
+    ["scratchpad.height_ratio"] = 0.5,
+    -- number: Width of a scratchpad as a share of the subspace
+    ["scratchpad.width_ratio"] = 0.5,
 
     -- session
-    -- boolean: Permit compositor-handled VT switching
+    -- boolean: Ctrl+Alt+F1 to F12 go to another text console
     ["session.vt_switching"] = true,
 
     -- shadow
-    -- number: Shadow blur sigma; negative becomes zero
+    -- number: How soft the edge of the shadow is; less than 0 counts as 0
     ["shadow.blur_sigma"] = 20,
-    -- color: Shadow color and alpha
+    -- color: Color of the shadow
     ["shadow.color"] = "#0000007F",
     -- boolean: Enable window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can lie over the next one
     ["shadow.enabled"] = false,
-    -- integer px: Horizontal shadow offset
+    -- integer px: How far the shadow is to the right
     ["shadow.offset_x"] = 0,
-    -- integer px: Vertical shadow offset
+    -- integer px: How far the shadow is down
     ["shadow.offset_y"] = 0,
 
     -- underscan
-    -- integer px: Bottom output inset
+    -- integer px: Free room at the bottom edge
     ["underscan.bottom"] = "0",
-    -- integer px: Left output inset
+    -- integer px: Free room at the left edge
     ["underscan.left"] = "0",
-    -- integer px: Right output inset
+    -- integer px: Free room at the right edge
     ["underscan.right"] = "0",
-    -- integer px: Top output inset, before panel reservations
+    -- integer px: Free room at the top edge of the monitor, above the bars
     ["underscan.top"] = "0",
 
     -- xwayland
-    -- boolean: Start/stop Xwayland; global-only
+    -- boolean: X11 programs can run. Only for all of shale
     ["xwayland.enabled"] = true,
 
     -- zoom
-    -- curve: How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of a `profile()`
+    -- curve: How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of an `animation()`
     ["zoom.curve"] = "ease-out",
     -- integer ms: How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once
     ["zoom.duration_ms"] = 0,

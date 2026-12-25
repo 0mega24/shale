@@ -109,8 +109,8 @@ bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wl
 	const struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_subspace(toplevel);
 	bool tile = !shale_toplevel_is_floating(toplevel);
-	bool row = tile && shale_subspace_scrolls(server, d);
-	bool slides = toplevel->slide.active && server->workspace_swipe.cuts;
+	bool row = tile && shale_subspace_pans(server, d);
+	bool slides = toplevel->slide.active && server->workspace_change.cuts;
 	bool leaves = toplevel->leaves_row && shale_toplevel_scale_animating(toplevel);
 	if (!tile && !slides && !leaves) {
 		return false;
@@ -123,10 +123,10 @@ bool shale_toplevel_find_limits(const struct shale_toplevel *toplevel, struct wl
 		return false; /* no monitor shows it */
 	}
 	if (row && !shale_toplevel_is_fullscreen(toplevel)) {
-		struct wlr_box area = shale_row_view(server, d, m);
+		struct wlr_box area = shale_columns_view(server, d, m);
 		int left = area.x, right = area.x + area.width;
 		if (slides &&
-		    server->workspace_swipe.row == 0) { /* the subspace moves, not its row */
+		    server->workspace_change.row == 0) { /* the subspace moves, not its row */
 			left = max_int(limits->x, left + toplevel->slide.x);
 			right = min_int(limits->x + limits->width, right + toplevel->slide.x);
 		}
@@ -184,7 +184,7 @@ void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x, int y) {
 	if (apply_limits(toplevel, position_of(toplevel))) {
 		const struct wlr_box content = box_inset(shale_toplevel_effect_box(toplevel),
 							 shale_toplevel_border_width(toplevel));
-		shale_toplevel_sync_content(toplevel, content.width, content.height, true);
+		shale_toplevel_apply_content(toplevel, content.width, content.height, true);
 	}
 }
 
@@ -229,9 +229,9 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel) {
 	if (shale_toplevel_scale_animating(toplevel)) {
-		toplevel->server->pointer_rebase_due = true;
+		toplevel->server->pointer_lookup_due = true;
 	} else {
-		shale_pointer_rebase(toplevel->server);
+		shale_pointer_schedule_lookup(toplevel->server);
 	}
 }
 
@@ -300,7 +300,7 @@ static void content_committed(struct wl_listener *listener, void *data) {
 		shale_overview_mark_drawn(toplevel->server, toplevel->id, content->buffer,
 					  &surface->buffer_damage);
 	}
-	shale_pointer_rebase_if_due(toplevel->server);
+	shale_pointer_schedule_lookup_if_due(toplevel->server);
 }
 
 static void content_client_committed(struct wl_listener *listener, void *data) {
@@ -332,7 +332,7 @@ static void outputs_update(struct wl_listener *listener, void *data) {
 	const struct shale_server *server = toplevel->server;
 	struct wlr_scene_outputs_update_event *event = data;
 	if (!shale_toplevel_is_tiled(toplevel) ||
-	    !shale_subspace_scrolls(server, shale_toplevel_subspace(toplevel))) {
+	    !shale_subspace_pans(server, shale_toplevel_subspace(toplevel))) {
 		return;
 	}
 	const struct shale_output *own =
@@ -458,11 +458,11 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 /* The iterators of wlroots skip a hidden window, which has a card in the Overview, and a subsurface
  * that is not mapped yet, whose first commit needs the listener. Popups have root surfaces of their
  * own and stay outside. */
-static void sync_content_node(struct content_transform_ctx *ctx, struct wlr_scene_node *node) {
+static void apply_content_node(struct content_transform_ctx *ctx, struct wlr_scene_node *node) {
 	if (node->type == WLR_SCENE_NODE_TREE) {
 		struct wlr_scene_node *child;
 		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
-			sync_content_node(ctx, child);
+			apply_content_node(ctx, child);
 		}
 	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
 		ctx->buffer = wlr_scene_buffer_from_node(node);
@@ -505,8 +505,8 @@ static bool backdrop_update(struct shale_toplevel *toplevel, struct wlr_surface 
 	return waits;
 }
 
-static void sync_content(struct shale_toplevel *toplevel, struct shale_ipoint position, int dest_w,
-			 int dest_h, bool keep_pad) {
+static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint position, int dest_w,
+			  int dest_h, bool keep_pad) {
 	apply_limits(toplevel, position);
 	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 	if (surface == NULL) {
@@ -568,7 +568,7 @@ static void sync_content(struct shale_toplevel *toplevel, struct shale_ipoint po
 		wlr_scene_node_set_position(&toplevel->content_tree->node, geo.x + (x > 0 ? x : 0),
 					    geo.y + (y > 0 ? y : 0));
 	}
-	sync_content_node(&ctx, &toplevel->scene_tree->node);
+	apply_content_node(&ctx, &toplevel->scene_tree->node);
 	if (animating && !zooms) {
 		shale_toplevel_place_picture(
 		    toplevel, (struct shale_isize){dest_w, dest_h},
@@ -577,30 +577,30 @@ static void sync_content(struct shale_toplevel *toplevel, struct shale_ipoint po
 	} else {
 		shale_toplevel_drop_picture(toplevel);
 	}
-	shale_popups_sync(toplevel->server);
+	shale_popups_update(toplevel->server);
 	shale_input_method_update_popups(toplevel->server);
 }
 
 /* keep_pad: old content that waits for the client does not jump to the middle of a larger box. */
-void shale_toplevel_sync_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
-				 bool keep_pad) {
+void shale_toplevel_apply_content(struct shale_toplevel *toplevel, int dest_w, int dest_h,
+				  bool keep_pad) {
 	if (toplevel != NULL && toplevel->scene_tree != NULL) {
-		sync_content(toplevel, position_of(toplevel), dest_w, dest_h, keep_pad);
+		apply_content(toplevel, position_of(toplevel), dest_w, dest_h, keep_pad);
 	}
 }
 
-void shale_toplevel_sync_content_for(struct shale_toplevel *toplevel, struct shale_ipoint position,
-				     int dest_w, int dest_h) {
+void shale_toplevel_apply_content_for(struct shale_toplevel *toplevel, struct shale_ipoint position,
+				      int dest_w, int dest_h) {
 	position.x += toplevel->slide.x;
 	position.y += toplevel->slide.y;
-	sync_content(toplevel, position, dest_w, dest_h, false);
+	apply_content(toplevel, position, dest_w, dest_h, false);
 }
 
 /* Clips the content to its new box at once: the client can take a while to draw the new size. */
 void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content) {
 	shale_toplevel_set_position(toplevel, content.x, content.y);
 	if (!shale_toplevel_scale_animating(toplevel)) {
-		shale_toplevel_sync_content(toplevel, content.width, content.height, true);
+		shale_toplevel_apply_content(toplevel, content.width, content.height, true);
 	}
 }
 

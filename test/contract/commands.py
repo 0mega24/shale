@@ -20,28 +20,28 @@ LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"})'
 SIDE = ' workspace("side", {"HEADLESS-2"})'
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
-RULE = ('workspace=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on opacity=0.8 '
+RULE = ('workspace=web monitor=DP-1 state=floating level=above go_to_window=on sticky=off minimized=off border=on opacity=0.8 '
         'corner=6 blur=on')
 
 NODE = [
     ('selectors', f'{ABC}; node b -f; picks b focused; picks b focused.window; picks b focused.tiled; '
-     'picks b focused.leaf.!hidden; picks b focused -m focused -w focused; picks c last; '
+     'picks b focused.cell.!minimized; picks b focused -m focused -w focused; picks c last; '
      'picks c newest; picks c newest.local; picks c next; picks a prev; '
      'picks a west; picks c south; picks a biggest; refused no_such_node query -T -n focused.floating; '
-     'refused no_such_node query -T -n focused.!leaf; refused no_such_node query -T -n focused.~tiled; '
+     'refused no_such_node query -T -n focused.!cell; refused no_such_node query -T -n focused.~tiled; '
      'refused no_such_node query -T -n east; refused no_matching_node_to_focus node -f east'),
     ('filters', 'open a; ' + '; '.join(f'refused no_such_node query -T -n newest.{flag}; node a -g {flag}=on; picks a newest.{flag}; '
-     f'refused no_such_node query -T -n newest.!{flag}' for flag in ('urgent', 'sticky', 'locked', 'marked', 'hidden'))),
+     f'refused no_such_node query -T -n newest.!{flag}' for flag in ('urgent', 'sticky', 'protected', 'marked', 'minimized'))),
     ('an id that is no node', f'{AB}; refused no_matching_node node 0xffffff -F horizontal; refused no_matching_node node 0xffffff -B; '
      'refused no_matching_node node 0xffffff -E; refused no_matching_node node 0xffffff -c; refused no_matching_node node 0xffffff -k; '
      'refused no_matching_node node a+wide.parent -F horizontal; refused no_matching_node node a+wide -g marked=on; '
      'refused no_matching_node node a+x -g marked=on; tree a|b; flags a; flags b'),
     ('no window for a command', '; '.join(f'refused no_matching_node node {change}' for change in (
         '-w far', '-m HEADLESS-1', '-n focused', '-s focused', '-l above', '-t floating', '-D focused east', '-z left 1 0', '-p east'))),
-    ('floating leaves the tree and returns', f'{ABC}; node a -t floating; is a state floating; tree b/c; '
-     'node a -t tiled; is a state tiled; tree a|(b/c)'),
-    ('fullscreen twice', f'{AB}; node a -t fullscreen; is a state fullscreen; tree b; node a -t fullscreen; is a state tiled; tree a|b'),
-    ('tiled ends fullscreen', f'{AB}; node a -t fullscreen; node a -t tiled; is a state tiled; tree a|b'),
+    ('floating leaves the tree and returns', f'{ABC}; node a -t floating; is a kind floating; tree b/c; '
+     'node a -t tiled; is a kind tiled; tree a|(b/c)'),
+    ('fullscreen twice', f'{AB}; node a -t fullscreen; is a kind fullscreen; tree b; node a -t fullscreen; is a kind tiled; tree a|b'),
+    ('tiled ends fullscreen', f'{AB}; node a -t fullscreen; node a -t tiled; is a kind tiled; tree a|b'),
     # the tree
     ('a ratio is the share of that window', f'{AB}; node -r 0.3; tree a|0.7|b; box a 0 0 896 720; box b 896 0 384 720; node a -r 0.6; tree a|0.6|b'),
     ('mirror, balance and equal parts', f'{ABC}; node c -r 0.7; node a.parent -F vertical; tree (b/0.3/c)|a; node a.parent -F horizontal; '
@@ -50,12 +50,12 @@ NODE = [
     ('the split above a window', f'{ABC}; node c.parent -F horizontal; tree a|(c/b); node b -F horizontal; tree a|(b/c); '
      'node focused.parent -r 0.7; tree a|0.3|(b/c); refused node_is_in_no_split node c.parent.parent -r 0.4; node b -r 0.6; tree a|0.3|(b/0.6/c); '
      'node c -E; tree a|0.3|(b/c); node a -B; tree a|0.33|(b/c); node a -E -F vertical; tree (b/c)|a; '
-     'get query -T -n c.parent; has root.type container; has root.rectangle.width 640; node c -p east; node c -r 0.2; '
+     'get query -T -n c.parent; has root.type split; has root.box.width 640; node c -p east; node c -r 0.2; '
      'tree (b/(c|0.2|.))|a; node east -r 0.8; tree (b/(c|0.2|.))|a; node c.parent -r 0.5; tree (b/(c|0.2|.))|a; node c.parent -F vertical; tree (b/(.|0.8|c))|a; node c.parent.parent -F horizontal; tree ((.|0.8|c)/b)|a'),
     ('a split has no id, and few commands take one', f'{ABC}; refused no_matching_node node c.parent.parent.parent -E; '
      'refused only_-r,_-F,_-E_and_-B node c.parent -f; refused only_-r,_-F,_-E_and_-B node c.parent -c; '
-     'refused no_matching_node_to_swallow node a -n c.parent; refused no_matching_node_to_focus node -f c.parent; '
-     'refused comes_last node c.parent.leaf -E; refused no_such_subspace subspace -f home.parent; '
+     'refused no_matching_node_to_go_beside node a -n c.parent; refused no_matching_node_to_focus node -f c.parent; '
+     'refused comes_last node c.parent.cell -E; refused no_such_subspace subspace -f home.parent; '
      'refused no_such_monitor monitor -f HEADLESS-1.parent; node a -t floating; refused no_matching_node node a.parent -E; tree b/c'),
     ('a window in no split', f'{AB}; node b -t floating; ' + '; '.join(
         f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
@@ -89,21 +89,21 @@ NODE = [
      'refused -D_requires_SEL_and node a -D b; refused -D_requires_SEL_and node a -D b center'),
     ('move to a side', f'{AB}; node b -v west; tree b|a'),
     ('windows that opened on a hidden workspace', 'ipc rule -a a workspace=far; ipc rule -a b workspace=far; ipc rule -a c workspace=far; '
-     'open a; open b; open c; is b state tiled; is c state tiled; node c -f; tree a|(b/c); focus c; node c -c; gone c; focus b; tree a|b'),
+     'open a; open b; open c; is b kind tiled; is c kind tiled; node c -f; tree a|(b/c); focus c; node c -c; gone c; focus b; tree a|b'),
     ('half a pixel', f'{AB}; node a -r 0.146484375; box a 0 0 188 720; box b 188 0 1092 720'),
-    ('a gap that has no room is smaller', f'{AB}; ipc config window_gap 400; box a 400 359 240 1; box b 640 359 240 1; ipc config window_gap 10000; box a 639 359 1 1; '
-     'box b 640 359 1 1; ipc config window_gap 0; ipc config window_gap_inner 10000; box a 0 0 1 720; box b 1279 0 1 720; ipc subspace -l monocle; '
-     'ipc config gapless_monocle false; ipc config window_gap 10000; box a 639 359 1 1; ipc subspace -l scroll; settle; ipc subspace -l canvas; settle'),
-    ('gaps take no room from a split', 'ipc config layout.min_window_width 600; ipc config window_gap 100; open a; open b; is b state tiled; tree a|b'),
+    ('a gap that has no room is smaller', f'{AB}; ipc config outer_gap 400; box a 400 359 240 1; box b 640 359 240 1; ipc config outer_gap 10000; box a 639 359 1 1; '
+     'box b 640 359 1 1; ipc config outer_gap 0; ipc config inner_gap 10000; box a 0 0 1 720; box b 1279 0 1 720; ipc subspace -l monocle; '
+     'ipc config gapless_monocle false; ipc config outer_gap 10000; box a 639 359 1 1; ipc subspace -l columns; settle; ipc subspace -l canvas; settle'),
+    ('gaps take no room from a split', 'ipc config layout.min_window_width 600; ipc config outer_gap 100; open a; open b; is b kind tiled; tree a|b'),
     ('a fullscreen tile that moved has its place there', 'open a; node a -t fullscreen; node a -w far; ipc subspace -f far; open c; '
      'node a -t tiled; tree a|c'),
     ('a sticky window keeps its place in the tree', f'{AB}; node a -t floating; node a -g sticky=on; ipc subspace -f far; '
      'ipc subspace -f home; node a -g sticky=off; node a -t tiled; tree a|b'),
     ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
      'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_beside_the_focused_one node -i; '
-     'refused no_room_for_an_empty_cell_beside_that_node subspace --add-void a; tree a|b'),
+     'refused no_room_for_an_empty_cell_beside_that_node subspace --add-spacer a; tree a|b'),
     ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
-     'ipc subspace -l tiled; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
+     'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
      'node a -z right 9000 0; box a 0 0 1152 720; box b 1152 0 128 720'),
     # the place of a floating window
     ('move and resize', 'ipc config border_width 0; open a; node -t floating; box a 320 144 640 432; '
@@ -111,14 +111,14 @@ NODE = [
     # flags and layers
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),
-    ('layers', 'open a; ' + '; '.join(f'node -l {to}; is a layer {to}' for to in ('below', 'normal', 'above'))),
+    ('layers', 'open a; ' + '; '.join(f'node -l {to}; is a level {to}' for to in ('below', 'normal', 'above'))),
     # the focus, and what is on the monitor
-    ('hidden gives the focus away', f'{AB}; node a -f; focus a; node a -g hidden=on; focus b; node b -g hidden=on; focus -; '
-     'node a -g hidden=off; focus a; node b -f; focus b; flags b'),
+    ('hidden gives the focus away', f'{AB}; node a -f; focus a; node a -g minimized=on; focus b; node b -g minimized=on; focus -; '
+     'node a -g minimized=off; focus a; node b -f; focus b; flags b'),
     ('only a window that is not hidden, on a subspace that is shown, is drawn', f'{AB}; node b -w far; '
-     'is b visible False; node b -g hidden=on; is b visible False; node b -g hidden=off; is b visible False; '
-     'node a -t floating; is a visible True; node a -g hidden=on; is a visible False; node a -t tiled; is a visible False; '
-     'node b -w home; is b visible True; node a -D b east; is a visible False; node a -g hidden=off; is a visible True'),
+     'is b visible False; node b -g minimized=on; is b visible False; node b -g minimized=off; is b visible False; '
+     'node a -t floating; is a visible True; node a -g minimized=on; is a visible False; node a -t tiled; is a visible False; '
+     'node b -w home; is b visible True; node a -D b east; is a visible False; node a -g minimized=off; is a visible True'),
     ('a move that hides the focused window', f'{AB}; node b -w far; node a -f; focus a; node a -n b; focus -; '
      'node a -w home; focus a; node b -w home; focus a; node a -w far; focus b; node a -w home; focus b; node b -w far; focus a'),
     ('swap with a hidden subspace', f'{AB}; node a -w far; node a -s b; is a visible True; is b visible False; on home a; '
@@ -137,12 +137,12 @@ NODE = [
              'last -n west': 'a|b', 'last -s west': 'a|b', '-s west': 'a|b', 'west -s last': 'a|b', 'west -s focused': 'a|b'}.items()] + [
     ] + [(f'a preselection {side}', f'open a; node -p {side}; tree {tree}; node -p ~{side}; tree a')
          for side, tree in {'west': '.|a', 'east': 'a|.', 'north': './a', 'south': 'a/.'}.items()] + [
-    ('the space of a preselection', f'{AB}; node -p west; refused no_matching_node_to_swallow_into node -n west; '
+    ('the space of a preselection', f'{AB}; node -p west; refused no_matching_node_to_go_beside node -n west; '
      'refused node_is_the_space_of_a_preselection node west -p west; refused node_is_the_space_of_a_preselection node west -o 0.3; '
      'refused node_is_the_space_of_a_preselection node west -p ~west; refused no_matching_node node west -C forward -p west'),
     ('a new window takes the space with the focus', f'{AB}; node -p west; node -f west; open c; tree a|(c|b); node -k; gone c; '
      'tree a|b'),
-    ('a void beside the space', f'{AB}; node -p west; node -f west; ipc subspace --add-void b; tree a|(.|b); open c; tree a|((./c)|b)'),
+    ('a void beside the space', f'{AB}; node -p west; node -f west; ipc subspace --add-spacer b; tree a|(.|b); open c; tree a|((./c)|b)'),
     ('no preselection for a floating window', 'open a; node -t floating; refused node_is_not_tiled node -p west; '
      'refused node_is_not_tiled node -o 0.3'),
     ] + [(f'after {action} the next action is for the same window', f'{AB}; node a -f; node {action} -g marked=on; flags a marked; flags b')
@@ -153,27 +153,27 @@ SUBSPACE = [
     ('subspaces', 'spaces home,far; focused subspace home; ipc subspace -f far; focused subspace far; '
      'ipc subspace -f last; focused subspace home; ipc subspace -f focused; focused subspace home; ipc subspace focused/far -f; focused subspace far; '
      'refused no_such_subspace subspace -f none'),
-    ('layouts', 'open a; layouts tiled; ipc subspace -l monocle; layouts monocle; ipc subspace -l next; layouts tiled; ipc subspace -l prev; '
-     'layouts monocle; ipc subspace -l tiled; layouts tiled'),
-    ('empty leaves', 'ipc subspace --add-void; tree .; ipc subspace --add-void focused; tree .|.; open a; tree (./a)|.; node a -c; gone a; '
+    ('layouts', 'open a; layouts tree; ipc subspace -l monocle; layouts monocle; ipc subspace -l next; layouts tree; ipc subspace -l prev; '
+     'layouts monocle; ipc subspace -l tree; layouts tree'),
+    ('empty leaves', 'ipc subspace --add-spacer; tree .; ipc subspace --add-spacer focused; tree .|.; open a; tree (./a)|.; node a -c; gone a; '
      'tree .|.'),
     ('swap', f'{AB}; ipc subspace home -s far; spaces home,far; tree -; on far a,b; ipc subspace -s far; tree a|b; '
      'ipc subspace -s focused; tree a|b; refused no_such_subspace subspace -s none'),
     ('one monitor', 'ipc monitor -f focused; refused no_such_monitor monitor -f none; refused invalid_mode monitor HEADLESS-1 --mode wide; '
-     'refused other_output_settings monitor HEADLESS-1 --enabled false --scale 2; refused logical_monitor_actions monitor HEADLESS-1 --enabled false -f; '
-     'refused no_such_monitor config -m none window_gap 1; refused no_such_workspace config -w none window_gap 1; refused no_such_output monitor none --scale 2'),
-    ('the overview', 'refused not_one_of overview open --mode gird; '
+     'refused other_monitor_settings monitor HEADLESS-1 --enabled false --scale 2; refused logical_monitor_actions monitor HEADLESS-1 --enabled false -f; '
+     'refused no_such_monitor config -m none outer_gap 1; refused no_such_workspace config -w none outer_gap 1; refused no_such_monitor monitor none --scale 2'),
+    ('the overview', 'refused not_one_of overview open --style gird; '
      'refused not_one_of overview open --filter all-desktops; open a; '
      'ipc overview open; ipc overview open; ipc overview select newest; ipc overview close; ipc overview close; '
      f'{CLOSED}; ipc overview toggle; ipc overview select newest; ipc overview toggle; {CLOSED}; '
-     'ipc overview open --mode workspaces --filter current-workspace; ipc overview select newest; ipc overview close; '
-     f'{CLOSED}; ipc overview open --mode switch --reverse; ipc overview select newest; ipc overview close; {CLOSED}')]
+     'ipc overview open --style workspaces --filter current-workspace; ipc overview select newest; ipc overview close; '
+     f'{CLOSED}; ipc overview open --style switcher --reverse; ipc overview select newest; ipc overview close; {CLOSED}')]
 
 QUERY = [
-    ('nothing there', 'says {"version":5,"type":"tree","root":null} query -T; says {"version":5,"type":"tree","root":null} query -T -m focused -w focused; '
+    ('nothing there', 'says {"version":6,"type":"tree","root":null} query -T; says {"version":6,"type":"tree","root":null} query -T -m focused -w focused; '
      'windows_are -; refused no_such_monitor query -m none -T; refused no_such_workspace query -w none -T; refused no_such_node query -n focused -T; '
      'refused query_requires_one_of query -m focused'),
-    ('the effects', 'get query --effects; has version 5; has type effects; has renderer gles2; has opacity.enabled true; '
+    ('the effects', 'get query --effects; has version 6; has type effects; has renderer gles2; has opacity.enabled true; '
      'has opacity.default 1.0; has blur.enabled false; has blur.strength 10; '
      'has corner.configured_radius 0; has animation.enabled false; ipc config opacity.default 0.75; ipc config corner.radius 8; '
      'ipc config blur.enabled true; ipc config blur.strength 5; ipc config animation.profile slide-up; '
@@ -183,14 +183,14 @@ QUERY = [
 
 RULES = [
     ('the list', 'ipc rule -a a state=floating; says *a*state=floating rule -l; refused no_such_rule rule -r last+wide; '
-     f'ipc rule -a A:main:Term {RULE}; says *a*A:main:Term*{RULE.replace(" ", "*")} rule -l; ipc rule -a b state=scratch; '
-     'says *b*state=scratch rule -l; ipc rule -r last; says *a*A:main:Term*blur=on rule -l; ipc rule -r all; says - rule -l'),
+     f'ipc rule -a A:main:Term {RULE}; says *a*A:main:Term*{RULE.replace(" ", "*")} rule -l; ipc rule -a b state=scratchpad; '
+     'says *b*state=scratchpad rule -l; ipc rule -r last; says *a*A:main:Term*blur=on rule -l; ipc rule -r all; says - rule -l'),
     ('a list over 4096 bytes', '; '.join(f'ipc rule -a {WIDE.format(i)} state=floating' for i in range(40)) +
      '; says ' + ''.join(f'*{WIDE.format(i)}*' for i in range(40)) + ' rule -l'),
-    ('state=floating', 'ipc rule -a b state=floating; ' + AB + '; is b state floating; is a state tiled; box b 320 144 640 432; tree a'),
-    ('state=fullscreen', 'ipc rule -a a state=fullscreen; open a; is a state fullscreen'),
-    ('layer', 'ipc rule -a a layer=above; open a; is a layer above'),
-    ('flags', 'ipc rule -a a locked=on marked=on; open a; flags a locked marked'),
+    ('state=floating', 'ipc rule -a b state=floating; ' + AB + '; is b kind floating; is a kind tiled; box b 320 144 640 432; tree a'),
+    ('state=fullscreen', 'ipc rule -a a state=fullscreen; open a; is a kind fullscreen'),
+    ('layer', 'ipc rule -a a level=above; open a; is a level above'),
+    ('flags', 'ipc rule -a a protected=on marked=on; open a; flags a protected marked'),
     ('border', 'ipc rule -a a border=off; open a; flags a borderless'),
     ('the effects of all', 'ipc config opacity.default 0.6; ipc config corner.radius 9; open a; effects a 0.6 9 False'),
     ('the effects of one', 'ipc config opacity.default 0.6; ipc config corner.radius 9; ipc config blur.enabled true; '
@@ -200,16 +200,16 @@ RULES = [
     ('effects of a window that is there', 'open a; effects a 1.0 0 False; ipc rule -a a opacity=0.7 corner=5 blur=on; effects a 0.7 5 False; '
      'ipc config blur.enabled true; effects a 0.7 5 True; ipc rule -r all; effects a 1.0 0 False'),
     ('subspace', 'ipc rule -a a workspace=far; open a; on home -; on far a; focused subspace home'),
-    ('subspace and follow', 'ipc rule -a a workspace=far follow=on; open a; on far a; focused subspace far; focus a')]
+    ('subspace and follow', 'ipc rule -a a workspace=far go_to_window=on; open a; on far a; focused subspace far; focus a')]
 
-SCRATCH_AB = 'ipc rule -a a state=scratch; ipc rule -a b state=scratch'
+SCRATCH_AB = 'ipc rule -a a state=scratchpad; ipc rule -a b state=scratchpad'
 SCRATCHPAD = [
-    ('no window', 'ipc config scratchpad.profile_music ; ipc scratchpad toggle; ipc scratchpad toggle music; ipc scratchpad toggle last; '
+    ('no window', 'ipc config scratchpad.command.music ; ipc scratchpad toggle; ipc scratchpad toggle music; ipc scratchpad toggle last; '
      'ipc scratchpad hide; ipc scratchpad hide music; ipc scratchpad cycle; refused no_matching_node node -c; '
      'refused no_focused_window_to_move scratchpad move'),
-    ('a toggle that starts the program shows it', 'ipc rule -a a state=scratch; ipc config scratchpad.profile_a true; ipc scratchpad toggle a; '
+    ('a toggle that starts the program shows it', 'ipc rule -a a state=scratchpad; ipc config scratchpad.command.a true; ipc scratchpad toggle a; '
      'scratch a; focus -; windows_are -; ipc scratchpad move; windows_are a; focus a'),
-    ('show and hide', 'open c; ipc rule -a a state=scratch; ipc rule -a b state=scratch; scratch a; scratch b; seen -; ipc scratchpad toggle a; '
+    ('show and hide', 'open c; ipc rule -a a state=scratchpad; ipc rule -a b state=scratchpad; scratch a; scratch b; seen -; ipc scratchpad toggle a; '
      'seen a; ipc scratchpad hide; seen -; focus c; ipc scratchpad toggle a; ipc scratchpad hide a; seen -; ipc scratchpad toggle a; '
      'ipc scratchpad toggle; seen -; ipc scratchpad toggle last; seen a; ipc scratchpad move; tree c|a; ipc scratchpad toggle b; seen b; '
      'ipc scratchpad toggle b; seen -; ipc scratchpad cycle; seen b; ipc scratchpad move; tree c|(a/b)'),
@@ -218,26 +218,26 @@ SCRATCHPAD = [
       for first, last in (('direct', 'direct'), ('daemon', 'session'), ('server', 'server'), ('daemon', 'server'), ('direct', 'x11'))],
     ('a window of nobody before the one that was launched', f'{SCRATCH_AB}; launch one a; scratch b; seen b; tell a open a; seen a; '
      'ipc scratchpad toggle one; seen -; ipc scratchpad toggle one; seen a'),
-    ('a second window of one launch leaves the other alone', f'{SCRATCH_AB}; ipc rule -a c state=scratch; launch one a; launch two b; '
+    ('a second window of one launch leaves the other alone', f'{SCRATCH_AB}; ipc rule -a c state=scratchpad; launch one a; launch two b; '
      'tell a open a; tell a open c; tell b open b; seen b; ipc scratchpad toggle one; seen a; ipc scratchpad toggle two; seen b'),
-    ('a launch that ended without a window', f'{SCRATCH_AB}; ipc config scratchpad.profile_gone true; ipc scratchpad toggle gone; launch two b; '
+    ('a launch that ended without a window', f'{SCRATCH_AB}; ipc config scratchpad.command.gone true; ipc scratchpad toggle gone; launch two b; '
      'tell b open b; seen b; ipc scratchpad toggle two; seen -; scratch a; seen a; ipc scratchpad toggle two; seen b; ipc scratchpad toggle gone; seen a'),
     ('launched again soon after its window closed', f'{SCRATCH_AB}; launch one a server; tell a open a; seen a; tell a close a; seen -; '
      'launch one a server; tell a open a; seen a'),
     # A window in front is the one that a user means, not the tile behind it.
-    ('close the one in front', 'open c; ipc rule -a a state=scratch; ipc rule -a b state=scratch; ipc rule -a d state=scratch; scratch a; scratch b; '
+    ('close the one in front', 'open c; ipc rule -a a state=scratchpad; ipc rule -a b state=scratchpad; ipc rule -a d state=scratchpad; scratch a; scratch b; '
      'scratch d; ipc scratchpad toggle a; ipc node -c; heard a closed a; settle; focus c; ipc scratchpad toggle b; ipc scratchpad hide; '
      'ipc scratchpad toggle b; ipc node focused -c; heard b closed b; '
      'ipc scratchpad toggle d; refused no_matching_node node focused.floating -c; ipc scratchpad hide; '
      'windows_are c; ipc node -c; heard c closed c'),
     ('kill the one in front', 'open c; open k; ipc scratchpad move; ipc scratchpad toggle last; seen k; ipc node -k; seen -; focus c; '
      'ipc scratchpad cycle; seen -; windows_are c'),
-    ('to the tree and back', 'ipc rule -a a state=scratch; scratch a; windows_are -; ipc scratchpad toggle; ipc scratchpad move; tree a; flags a; '
+    ('to the tree and back', 'ipc rule -a a state=scratchpad; scratch a; windows_are -; ipc scratchpad toggle; ipc scratchpad move; tree a; flags a; '
      'ipc scratchpad move; tree -; ipc scratchpad toggle A; ipc scratchpad move; tree a; ipc scratchpad move; tree -; refused no_matching_node node -c'),
     ('a dialog in front moves with its window', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; tell p open d child p; focus d; '
      'ipc scratchpad move; windows_are d,p; focus p; node d -f; node p -f'),
     ('a dialog gives the focus to its hidden window', 'open a; open p; ipc scratchpad move S; tell p open d child p; unseen p; '
-     'node d -g hidden=off; node d -f; focus d; tell p close d; middle p HEADLESS-1; ipc scratchpad toggle S; unseen p; focus a'),
+     'node d -g minimized=off; node d -f; focus d; tell p close d; middle p HEADLESS-1; ipc scratchpad toggle S; unseen p; focus a'),
     ('a dialog of a hidden window waits with it', 'open p; ipc scratchpad move S; tell p open d child p; node d -g marked=on; unseen p; '
      'unseen d; focus -; ipc scratchpad toggle S; middle p HEADLESS-1; ipc scratchpad toggle S; focus -'),
     ('a modal dialog goes there without its window', 'open a; open p; tell p open d modal p; focus d; ipc scratchpad move S; unseen d; focus p; '
@@ -246,8 +246,8 @@ SCRATCHPAD = [
 # A key, its default and another value
 KEYS = """border_width 0 7 bindings.chain_timeout_ms 1000 250 bindings.repeat_delay_ms 0 300 bindings.repeat_interval_ms 40 50
 scratchpad.default - term idle.dim_color #00000090 #202020CC layout.min_window_width 80 120
-layout.min_window_height 60 90 layout.min_window_width_ratio 0.10 0.15 layout.min_window_height_ratio 0.10 0.20 session.vt_switching true false xwayland.enabled true false pointer_modifier super alt
-pointer_action1 move focus pointer_action2 resize_side focus pointer_action3 resize_corner focus opacity.enabled true false
+layout.min_window_height 60 90 layout.min_window_width_ratio 0.10 0.15 layout.min_window_height_ratio 0.10 0.20 session.vt_switching true false xwayland.enabled true false pointer.modifier super alt
+pointer.left_drag move focus pointer.middle_drag resize_side focus pointer.right_drag resize_corner focus opacity.enabled true false
 border.fade_ms 0 150 border.turn_ms 0 6000 sticky_border_color - #E5C07B focused_border_color #5CC4C4 #5CC4C4,#C678DD,45deg
 opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5""".split()
@@ -317,15 +317,15 @@ MONITORS = [
     ('a sticky window has the focus where nothing else is', 'open a; node a -g sticky=on; ipc subspace -f far; focus a; open b; focus b; '
      'node b -w home; focus a; ipc subspace -f home; focus b'),
     # `far` goes to that monitor and stays there.
-    ('a scratchpad window on a monitor without a workspace', 'ipc rule -a p state=scratch; scratch p; ipc monitor -f HEADLESS-3; '
+    ('a scratchpad window on a monitor without a workspace', 'ipc rule -a p state=scratchpad; scratch p; ipc monitor -f HEADLESS-3; '
      'ipc scratchpad toggle p; ipc scratchpad move; focus p; box p 2560 0 1280 720'),
     # HEADLESS-2 comes back on the right of all.
     ('the monitor of a scratchpad window goes', 'open a; ipc monitor -f HEADLESS-2; open p; ipc scratchpad move S; ipc scratchpad toggle S; '
      'middle p HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; middle p HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; '
      'middle p HEADLESS-1'),
-    ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --pos 5000,0; '
+    ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --position 5000,0; '
      'middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1920x1080; middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1280x720; '
-     'ipc monitor HEADLESS-1 --pos 0,0; middle p HEADLESS-1'),
+     'ipc monitor HEADLESS-1 --position 0,0; middle p HEADLESS-1'),
     ('a menu, and the monitor of its window goes', 'open a; ipc monitor -f HEADLESS-2; x11 x; tell x open m menu child x; focus -; '
      f'ipc monitor HEADLESS-2 --enabled false; focus a; tell x close m; focus a; ipc monitor HEADLESS-2 --enabled true; focus a; {HERE}'),
     ('a monitor leaves while the pointer moves an edge on it', 'ipc subspace -f side; open a; node --split east 3; open b; open c; to b 400 100; '
@@ -336,10 +336,10 @@ MONITORS = [
 # `home` is on both monitors, and `side` can show on the second one instead.
 SHARED = [
     ('a focus in monocle leaves the other monitor alone', f'{AB}; ipc subspace -l monocle; ipc subspace -f side; open c; '
-     'node a -f; focus a; is c visible True; ipc subspace -l tiled'),
-    ('a setting of a workspace is for all its parts', 'ipc config window_gap 0; open a; ipc monitor -f HEADLESS-2; open b; '
-     'ipc config -w home window_gap 20; box a 20 20 1240 680; box b 1300 20 1240 680'),
-    ('layout.mode', 'ipc config layout.mode monocle; layouts monocle monocle; ipc config -w home layout.mode tiled; layouts tiled tiled'),
+     'node a -f; focus a; is c visible True; ipc subspace -l tree'),
+    ('a setting of a workspace is for all its parts', 'ipc config outer_gap 0; open a; ipc monitor -f HEADLESS-2; open b; '
+     'ipc config -w home outer_gap 20; box a 20 20 1240 680; box b 1300 20 1240 680'),
+    ('layout.default', 'ipc config layout.default monocle; layouts monocle monocle; ipc config -w home layout.default tree; layouts tree tree'),
 ]
 
 
@@ -367,7 +367,7 @@ class Commands(Stage):
     def picks(self, want, selector, *scope):
         """The window that a selector finds."""
         root = json.loads(self.ask('query', '-T', *scope, '-n', selector))['root']
-        assert root['client'] and root['client']['app_id'] == want, f'{selector} is {root}, not {want}'
+        assert root['window'] and root['window']['app_id'] == want, f'{selector} is {root}, not {want}'
         assert int(root['id'], 16) == self.windows()[want]['id'], root
 
     def focused(self, kind, want):
@@ -405,9 +405,9 @@ class Commands(Stage):
         """The tree of the subspace: a|b side by side, a/b above each other, . for an empty leaf. Children that are not
         equal have their shares: a|0.3|b for the first of two, a|b|c@0.5,0.2,0.3 for more."""
         def draw(node, inner=True):
-            if node['type'] == 'leaf':
-                return node['client']['app_id'] if node['client'] else '.'
-            line = '|' if node['split_type'] == 'vertical' else '/'
+            if node['type'] == 'cell':
+                return node['window']['app_id'] if node['window'] else '.'
+            line = '|' if node['split'] == 'vertical' else '/'
             shares = [child['share'] for child in node['children']]
             assert abs(sum(shares) - 1) < 0.001, shares
             texts = [draw(child) for child in node['children']]
@@ -443,7 +443,7 @@ class Commands(Stage):
         """The scratchpad starts the program, which then opens its window with `tell`."""
         if how == 'server':  # another program, that it only calls
             self.bound.clear()
-            self.ipc('config', f'scratchpad.profile_{profile}', 'echo "token $XDG_ACTIVATION_TOKEN" >$BOUND')
+            self.ipc('config', f'scratchpad.command.{profile}', 'echo "token $XDG_ACTIVATION_TOKEN" >$BOUND')
             self.ipc('scratchpad', 'toggle', profile)
             self.wait(lambda: self.bound, 'the token')
             self.start(name)('token', name, self.bound[0].decode().partition(' ')[2] or '-')
@@ -454,7 +454,7 @@ class Commands(Stage):
         stdin, stdout = [open(os.open(pipe, os.O_RDWR), mode, buffering=0) for pipe, mode in zip(pipes, ('wb', 'rb'))]
         program = 'X11_TEST_CLIENT_BIN' if how == 'x11' else 'WAYLAND_CLIENT_BIN'
         run = f'{os.environ[program]} <{pipes[0]} >{pipes[1]}'
-        self.ipc('config', f'scratchpad.profile_{profile}',
+        self.ipc('config', f'scratchpad.command.{profile}',
                  {'session': f'setsid {run}; true', 'daemon': f'({run} &)'}.get(how, f'{run}; true'))
         self.ipc('scratchpad', 'toggle', profile)
         # shale ends it with its other children.
@@ -488,7 +488,7 @@ class Commands(Stage):
     def seen(self, want):
         """The scratchpad window that shows."""
         def got():
-            return ','.join(w['app_id'] for w in self.state().windows.values() if w['mode'] == 'scratch' and w['visible']) or '-'
+            return ','.join(w['app_id'] for w in self.state().windows.values() if w['state'] == 'scratchpad' and w['visible']) or '-'
         self.wait(lambda: got() == want, lambda: f'{want} to show, not {got()}')
 
     def unseen(self, name):
@@ -525,7 +525,7 @@ class Commands(Stage):
         state = self.state()
         got = [','.join(s['name'] for s in sorted(state.subspaces.values(), key=lambda s: s['order'])
                         if s['monitor'] == m['id'] and (s['shown'] or not shown)) or '-'
-               for m in sorted(state.monitors.values(), key=lambda m: m['connector']) if m['on']]
+               for m in sorted(state.monitors.values(), key=lambda m: m['connector']) if m['awake']]
         assert got == [*want], f'the monitors have {got}, not {want}'
 
     def shows(self, *want):
@@ -548,7 +548,7 @@ class Commands(Stage):
         """A program that shale starts, with its environment."""
         self.bound.clear()
         profile = f'p{len(want)}{self.reads}'
-        self.ipc('config', f'scratchpad.profile_{profile}', ' '.join(command) + ' >$BOUND')
+        self.ipc('config', f'scratchpad.command.{profile}', ' '.join(command) + ' >$BOUND')
         self.ipc('scratchpad', 'toggle', profile)
         self.wait(lambda: self.bound, f'the output of {command}')
         got = self.bound[0].decode().replace(' ', '_')

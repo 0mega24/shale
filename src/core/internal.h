@@ -23,7 +23,7 @@ bool shale_table_has_room(const struct shale_table *table, uint32_t rows);
 bool shale_text_copy(char *target, size_t size, const char *text);
 
 /* Makes the subspaces that the config lines give for the monitors so far, and drops the others. */
-void shale_rules_apply(struct shale_model *model);
+void shale_workspace_lines_apply(struct shale_model *model);
 
 /* The monitor with the focus. While all are away, the last one that had it. */
 shale_id shale_monitor_find_newest(const struct shale_model *model);
@@ -37,7 +37,7 @@ bool shale_window_is_in_family(const struct shale_model *model, const struct sha
 
 /* It is seen on each workspace of its monitor. */
 static inline bool shale_window_follows(const struct shale_window *window) {
-	return window->sticky && window->mode == SHALE_WINDOW_FLOATING && window->fullscreen == 0;
+	return window->sticky && window->state == SHALE_WINDOW_FLOATING && window->fullscreen == 0;
 }
 
 /* It is sticky, and seen on another workspace than its own. */
@@ -54,8 +54,8 @@ void shale_workspace_touch(struct shale_model *model, shale_id workspace);
 void shale_subspace_touch(struct shale_model *model, shale_id id);
 
 /* The monitor showed the workspace at that time, or later. */
-void shale_view_touch(struct shale_model *model, shale_id monitor, shale_id workspace,
-		      uint64_t shown);
+void shale_shown_workspace_touch(struct shale_model *model, shale_id monitor, shale_id workspace,
+				 uint64_t shown);
 
 bool shale_box_overlaps(struct shale_box a, struct shale_box b);
 /* Not larger than the area, and inside it. */
@@ -63,9 +63,9 @@ struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
 /* The box that a smallest size in its tree is a share of. */
 struct shale_box shale_subspace_measure(const struct shale_subspace_place *place);
 int shale_subspace_min_size(const struct shale_subspace *subspace, struct shale_box area,
-			    bool stacked);
+			    bool top_bottom);
 
-static inline bool shale_direction_is_stacked(enum shale_direction direction) {
+static inline bool shale_direction_is_top_bottom(enum shale_direction direction) {
 	return direction == SHALE_NORTH || direction == SHALE_SOUTH;
 }
 
@@ -74,8 +74,8 @@ static inline bool shale_direction_is_first(enum shale_direction direction) {
 	return direction == SHALE_NORTH || direction == SHALE_WEST;
 }
 
-static inline int shale_box_extent(struct shale_box box, bool stacked) {
-	return stacked ? box.height : box.width;
+static inline int shale_box_extent(struct shale_box box, bool top_bottom) {
+	return top_bottom ? box.height : box.width;
 }
 
 /* The body adds and removes no node. */
@@ -99,7 +99,7 @@ struct shale_node *shale_node_shown_neighbor(const struct shale_model *model,
 const struct shale_node *shale_node_sharing(const struct shale_model *model,
 					    const struct shale_node *node);
 bool shale_node_has_room(const struct shale_model *model, shale_id subspace, shale_id cell,
-			 bool stacked);
+			 bool top_bottom);
 
 static inline bool shale_node_is_empty(const struct shale_node *node) {
 	return node->window == 0 && node->first == 0;
@@ -112,7 +112,7 @@ static inline int shale_least_size(int minimum, int cells) {
 
 /* It has space in the tree, also while it is fullscreen. */
 static inline bool shale_window_has_space(const struct shale_window *window) {
-	return window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED;
+	return window->state == SHALE_WINDOW_TILED || window->state == SHALE_WINDOW_PSEUDO_TILED;
 }
 
 /* It is in its cell, so commands on tiles apply to it. */
@@ -140,7 +140,7 @@ bool shale_node_merge(struct shale_model *model, struct shale_subspace *from,
 		      struct shale_subspace *to);
 /* The cell of a part: the one with the window, or that keeps the space. A node is its own. 0 = the
  * id finds nothing. */
-shale_id shale_part_node(const struct shale_model *model, shale_id id);
+shale_id shale_node_ref_node(const struct shale_model *model, shale_id id);
 void shale_node_unlink(struct shale_model *model, struct shale_window *window);
 /* The next or previous cell with a tiled window. Node 0 gives the first or the last one. */
 shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
@@ -148,30 +148,30 @@ shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, sh
 
 /* Moves all, with the box in it, as little as brings the box in view. When it rests, a part
  * of the box is enough. The box begins at the corner of all. */
-void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
-			 bool rests);
+void shale_pan_follow(struct shale_box *all, struct shale_box box, struct shale_box view,
+		      bool rests);
 
-static inline bool shale_scroll_rests(const struct shale_subspace *subspace,
-				      const struct shale_window *newest) {
+static inline bool shale_pan_rests(const struct shale_subspace *subspace,
+				   const struct shale_window *newest) {
 	return newest != NULL &&
 	       (subspace->layout == SHALE_LAYOUT_CANVAS ? subspace->plane.rests
-							: subspace->scroll.rests) == newest->id;
+							: subspace->pan.rests) == newest->id;
 }
 
 /* In the layout that it has now. NULL: the view does not rest. */
-static inline void shale_scroll_set_rest(struct shale_subspace *subspace,
-					 const struct shale_window *window) {
+static inline void shale_pan_set_rest(struct shale_subspace *subspace,
+				      const struct shale_window *window) {
 	const shale_id id = window != NULL ? window->id : 0;
 	if (subspace->layout == SHALE_LAYOUT_CANVAS) {
 		subspace->plane.rests = id;
-	} else if (subspace->layout == SHALE_LAYOUT_SCROLL) {
-		subspace->scroll.rests = id;
+	} else if (subspace->layout == SHALE_LAYOUT_COLUMNS) {
+		subspace->pan.rests = id;
 	}
 }
 
 /* The share is still right for a view of another size, where rounded edges can move all by a pixel.
  * So it has the same place again when the monitor comes back. */
-bool shale_scroll_is_rounded(double share, double now, int size, int exact_size);
+bool shale_pan_is_rounded(double share, double now, int size, int exact_size);
 
 /* The part of the subspace that shows whole windows. */
 struct shale_box shale_subspace_view(const struct shale_subspace *subspace, struct shale_box area);
@@ -237,35 +237,36 @@ bool shale_node_is_row(const struct shale_node *node);
 /* The column that the node is in, or is. The row gives itself. */
 struct shale_node *shale_node_find_column(const struct shale_model *model, shale_id id);
 /* Gives the columns and the row their boxes. The cells are counted before. */
-void shale_row_place(const struct shale_model *model, const struct shale_span *span,
-		     struct shale_arrangement *result);
+void shale_columns_place(const struct shale_model *model, const struct shale_span *span,
+			 struct shale_arrangement *result);
 /* The column after this one or before it that has space, also in the tree of the next monitor. */
-struct shale_node *shale_row_neighbor(const struct shale_model *model,
-				      const struct shale_node *column, bool forward);
+struct shale_node *shale_columns_neighbor(const struct shale_model *model,
+					  const struct shale_node *column, bool forward);
 /* Of those that show the row of the window, the one at the end of that side. */
-shale_id shale_row_last_monitor(const struct shale_model *model, const struct shale_window *window,
-				enum shale_direction direction);
+shale_id shale_columns_last_monitor(const struct shale_model *model,
+				    const struct shale_window *window,
+				    enum shale_direction direction);
 /* The window whose column is in view: the newest focused one. A fullscreen one counts, so that it
  * comes back to the same place. */
-const struct shale_window *shale_row_newest(const struct shale_model *model,
-					    const struct shale_subspace *subspace);
+const struct shale_window *shale_columns_newest(const struct shale_model *model,
+						const struct shale_subspace *subspace);
 /* The same for all subspaces of a row. */
 const struct shale_window *shale_span_newest(const struct shale_model *model,
 					     const struct shale_arrangement *result, shale_id lead);
-void shale_rows_store(struct shale_model *model);
+void shale_columns_store(struct shale_model *model);
 /* The cell goes: another one keeps the place of the row. */
-void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subspace,
-			  shale_id cell);
+void shale_columns_leave_cell(struct shale_model *model, struct shale_subspace *subspace,
+			      shale_id cell);
 /* The cell beside which a window goes that moves to that side: in its own column when others are
  * there, else in the next one. 0: it is alone at the end. */
-shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, bool forward);
+shale_id shale_columns_find_side(const struct shale_model *model, shale_id cell, bool forward);
 /* A tile that was fullscreen on `monitor` is below another fullscreen window now. The row or the
  * plane goes so far that it is whole on `monitor`, and stays where it is when it ends before that.
  */
 void shale_span_uncover(struct shale_model *model, const struct shale_window *window,
 			shale_id monitor);
 /* Moves the right side of a column. */
-bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, int delta);
+bool shale_columns_move_edge(struct shale_model *model, struct shale_node *column, int delta);
 
 /* Canvas. Each window of a canvas that has no spot yet gets one. False: none did. */
 bool shale_canvas_settle(struct shale_model *model);
@@ -319,18 +320,19 @@ bool shale_canvas_move_toward(struct shale_model *model, struct shale_window *wi
 
 /* Function. The tree gave the windows their boxes before, and these take their place. False: they
  * stay, as there is no answer, or a box is below the minimum. */
-bool shale_function_place(const struct shale_model *model, const struct shale_subspace *subspace,
-			  struct shale_arrangement *result);
+bool shale_custom_layout_place(const struct shale_model *model,
+			       const struct shale_subspace *subspace,
+			       struct shale_arrangement *result);
 /* Whether a window can open beside a cell: the function makes room for it, or each one would be too
  * small, or this is for the tree to say. */
 enum shale_room { SHALE_ROOM_YES, SHALE_ROOM_NO, SHALE_ROOM_AS_TREE };
-enum shale_room shale_function_find_room(const struct shale_model *model,
-					 const struct shale_subspace *subspace, shale_id window,
-					 shale_id beside);
+enum shale_room shale_custom_layout_find_room(const struct shale_model *model,
+					      const struct shale_subspace *subspace,
+					      shale_id window, shale_id beside);
 /* As shale_node_find_edge and shale_node_move_edge. */
-shale_id shale_function_find_edge(const struct shale_model *model, shale_id cell,
-				  enum shale_direction side);
-bool shale_function_move_edge(struct shale_model *model, struct shale_subspace *subspace,
-			      shale_id cell, bool stacked, int delta);
+shale_id shale_custom_layout_find_edge(const struct shale_model *model, shale_id cell,
+				       enum shale_direction side);
+bool shale_custom_layout_move_edge(struct shale_model *model, struct shale_subspace *subspace,
+				   shale_id cell, bool top_bottom, int delta);
 
 #endif

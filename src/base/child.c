@@ -66,9 +66,9 @@ void shale_child_watch(struct shale_child **children, pid_t pid) {
 }
 
 /* A child leads its own process group, see setsid(). */
-static bool group_alive(pid_t pid) { return kill(-pid, 0) == 0 || errno == EPERM; }
+static bool processes_alive(pid_t pid) { return kill(-pid, 0) == 0 || errno == EPERM; }
 
-static void signal_groups(const struct shale_child *child, int signal_number) {
+static void signal_processes(const struct shale_child *child, int signal_number) {
 	for (; child != NULL; child = child->next) {
 		kill(-child->pid, signal_number);
 	}
@@ -90,7 +90,7 @@ void shale_child_reap(struct shale_child **children) {
 			pid_t rv = waitpid(child->pid, NULL, WNOHANG);
 			child->exited = rv == child->pid || (rv < 0 && errno == ECHILD);
 		}
-		if (child->exited && !group_alive(child->pid)) {
+		if (child->exited && !processes_alive(child->pid)) {
 			*link = child->next;
 			free(child);
 		} else {
@@ -100,8 +100,8 @@ void shale_child_reap(struct shale_child **children) {
 }
 
 void shale_child_terminate_all(struct shale_child **children) {
-	signal_groups(*children, SIGTERM);
+	signal_processes(*children, SIGTERM);
 	reap_all(children);
-	signal_groups(*children, SIGKILL);
+	signal_processes(*children, SIGKILL);
 	reap_all(children);
 }

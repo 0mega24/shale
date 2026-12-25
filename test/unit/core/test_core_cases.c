@@ -703,9 +703,9 @@ static const struct test_case CASES[] = {
      "open a; maximize a; show 2; open b; send b 1; show 1",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"in a row the view stays", "one",
-     "scroll; open a; open b; open c; focus b; maximize b; maximize b off",
+     "columns; open a; open b; open c; focus b; maximize b; maximize b off",
      "primary 1: *b 0,0 500x600, c 500,0 500x600; hidden a"},
-    {"it fills the area there too", "one", "scroll; open a; open b; open c; focus b; maximize b",
+    {"it fills the area there too", "one", "columns; open a; open b; open c; focus b; maximize b",
      "primary 1: *b 0,0 1000x600; hidden a c"},
     {"on a canvas its place stays taken", "one",
      "canvas; open a; open b; maximize b; open c - tile behind; maximize b off",
@@ -749,56 +749,58 @@ static const struct test_case CASES[] = {
      "show 4; monitor secondary; open b; monocle; monitor primary; open a; move-toward a east",
      "primary 4; secondary 4: *a 1000,0 1000x600; reference 4; hidden b"},
 
-    /* scratch */
-    {"a scratch window opens hidden", "one", "open a; open s - scratch",
+    /* scratchpad */
+    {"a scratchpad window opens hidden", "one", "open a; open s - scratchpad",
      "primary 1: *a 0,0 1000x600; hidden s"},
     {"it shows on the focused monitor", "desktop",
-     "show 4; monitor secondary; open b; open s - scratch; focus s",
+     "show 4; monitor secondary; open b; open s - scratchpad; focus s",
      "primary 4; secondary 4: b 1000,0 1000x600, *s 1250,150 500x300; reference 4"},
-    {"it hides when the focus leaves", "one", "open a; open s - scratch; focus s; focus a",
+    {"it hides when the focus leaves", "one", "open a; open s - scratchpad; focus s; focus a",
      "primary 1: *a 0,0 1000x600; hidden s"},
     {"hiding it gives the focus back", "one",
-     "open a; open b; focus a; open s - scratch; focus s; hide s",
+     "open a; open b; focus a; open s - scratchpad; focus s; hide s",
      "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden s"},
-    {"only one shows", "one", "open s - scratch; open t - scratch; focus s; focus t",
+    {"only one shows", "one", "open s - scratchpad; open t - scratchpad; focus s; focus t",
      "primary 1: *t 250,150 500x300; hidden s"},
     {"it is above a fullscreen window", "one",
-     "open a; fullscreen a; open s - scratch; focus s; open b",
+     "open a; fullscreen a; open s - scratchpad; focus s; open b",
      "primary 1: a 0,0 1000x600, *s 250,150 500x300, ~b 500,0 500x600"},
     {"after it an empty subspace has the focus again", "desktop",
-     "show 4; open a; unplug secondary; go 4/secondary; open s - scratch; focus s; hide s",
+     "show 4; open a; unplug secondary; go 4/secondary; open s - scratchpad; focus s; hide s",
      "primary 4: a 0,0 1000x600; reference 4; hidden s"},
     {"and the next window opens there", "desktop",
-     "show 4; open a; unplug secondary; go 4/secondary; open s - scratch; focus s; hide s; open b; "
+     "show 4; open a; unplug secondary; go 4/secondary; open s - scratchpad; focus s; hide s; open "
+     "b; "
      "plug secondary",
      "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4; hidden s"},
     {"also while it shows", "desktop",
-     "show 4; open a; unplug secondary; go 4/secondary; open s - scratch; focus s; open b; "
+     "show 4; open a; unplug secondary; go 4/secondary; open s - scratchpad; focus s; open b; "
      "plug secondary",
      "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4; hidden s"},
-    {"it can join the tiles", "one", "open a; open s - scratch; focus s; tile s",
+    {"it can join the tiles", "one", "open a; open s - scratchpad; focus s; tile s",
      "primary 1: a 0,0 500x600, *s 500,0 500x600"},
-    {"a tile can become one", "one", "open a; open b; scratch b",
+    {"a tile can become one", "one", "open a; open b; scratchpad b",
      "primary 1: *a 0,0 1000x600; hidden b"},
     {"it moves to the next monitor on an unplug", "desktop",
-     "show 4; monitor secondary; open s - scratch; focus s; unplug secondary",
+     "show 4; monitor secondary; open s - scratchpad; focus s; unplug secondary",
      "primary 4: *s 250,150 500x300; reference 4"},
     {"it stays while a dialog of it has the focus", "one",
-     "open a; open s - scratch; focus s; open d - float of-s",
+     "open a; open s - scratchpad; focus s; open d - float of-s",
      "primary 1: a 0,0 1000x600, s 250,150 500x300, *d 250,120 500x360"},
     {"the dialog gives the focus back to it", "one",
-     "open a; open s - scratch; focus s; open d - float of-s; close d",
+     "open a; open s - scratchpad; focus s; open d - float of-s; close d",
      "primary 1: a 0,0 1000x600, *s 250,150 500x300"},
     {"it hides when the user goes to its monitor", "one",
-     "open a; open s - scratch; focus s; monitor primary", "primary 1: *a 0,0 1000x600; hidden s"},
+     "open a; open s - scratchpad; focus s; monitor primary",
+     "primary 1: *a 0,0 1000x600; hidden s"},
     {"it shows again when the only monitor is back", "one",
-     "open a; open s - scratch; focus s; unplug primary; plug primary",
+     "open a; open s - scratchpad; focus s; unplug primary; plug primary",
      "primary 1: a 0,0 1000x600, *s 250,150 500x300"},
     {"not when it hid while the monitor was away", "one",
-     "open a; open s - scratch; focus s; unplug primary; hide s; plug primary",
+     "open a; open s - scratchpad; focus s; unplug primary; hide s; plug primary",
      "primary 1: *a 0,0 1000x600; hidden s"},
     {"it does not count as the last window", "one",
-     "open a; open b; open s - scratch; focus s; focus b; last a",
+     "open a; open b; open s - scratchpad; focus s; focus b; last a",
      "primary 1: a 0,0 500x600, "
      "*b 500,0 500x600; hidden s"},
 
@@ -828,11 +830,11 @@ static const struct test_case CASES[] = {
     {"fullscreen pauses it", "one", "open a; sticky a; fullscreen a; seen a 1/primary; show 2",
      "primary 2; hidden a"},
     {"after the scratchpad it is a tile that stays", "one",
-     "open a; sticky a; scratch a; tile a; show 2; seen a 1/primary", "primary 2; hidden a"},
+     "open a; sticky a; scratchpad a; tile a; show 2; seen a 1/primary", "primary 2; hidden a"},
     {"it stays a tile when the user ends sticky there", "one",
-     "open a; sticky a; scratch a; tile a; sticky a off", "primary 1: *a 0,0 1000x600"},
+     "open a; sticky a; scratchpad a; tile a; sticky a off", "primary 1: *a 0,0 1000x600"},
     {"and sticky again once it floats", "one",
-     "open a; sticky a; scratch a; tile a; float a; show 2", "primary 2: *a 250,120 500x360"},
+     "open a; sticky a; scratchpad a; tile a; float a; show 2", "primary 2: *a 250,120 500x360"},
     {"it follows its subspace on an unplug", "desktop",
      "show 6; open a; sticky a; show 4; unplug secondary",
      "primary 4: *a 250,120 500x360; reference 4"},
@@ -1050,11 +1052,11 @@ static const struct test_case MONITOR_CASES[] = {
      "show 4; open a; monitor secondary; show 6; open s; unplug secondary; show 6; plug secondary",
      "primary 4: a 0,0 1000x600; secondary 6: *s 1000,0 1000x600; reference 4"},
 
-    /* the monitor returns on any port: the subspace goes back with its changes */
-    {"it returns on any port", "desktop",
+    /* the monitor returns on any connector: the subspace goes back with its changes */
+    {"it returns on any connector", "desktop",
      "show 4; open a; open b 4/secondary; unplug secondary; plug secondary HDMI-1",
      "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference 4"},
-    {"two monitors return on the port of the other", "desktop",
+    {"two monitors return on the connector of the other", "desktop",
      "show 4; open b 4/secondary; open c 4/reference; unplug secondary; unplug reference; plug "
      "secondary DP-3; plug reference DP-2",
      "primary 4; secondary 4: b 1000,0 1000x600; reference 4: c 2000,0 500x400"},
@@ -1203,7 +1205,7 @@ static const struct test_case MONITOR_CASES[] = {
     {"two displays with one identity stay distinct", "one",
      "twin DP-8 left; twin DP-9 right; unplug left; unplug right; twin DP-9 again; twin DP-8 more",
      "primary 1; more -; again -"},
-    {"each port keeps its windows", "any",
+    {"each connector keeps its windows", "any",
      "twin DP-8 left; twin DP-9 right; monitor left; show 2; open a; monitor right; show 3; open "
      "b; "
      "unplug left; unplug right; twin DP-9 right; twin DP-8 left",
@@ -1336,9 +1338,9 @@ static shale_id part_named(const struct world *world, shale_id root, const char 
 	if (length > 1 && name[length - 1] == '^') {
 		char below[16];
 		snprintf(below, sizeof(below), "%.*s", (int)length - 1, name);
-		struct shale_part part =
-		    shale_part_find(&world->model, part_named(world, root, below));
-		return shale_part_find_parent(&world->model, part).id;
+		struct shale_node_ref part =
+		    shale_node_ref_find(&world->model, part_named(world, root, below));
+		return shale_node_ref_find_parent(&world->model, part).id;
 	}
 	if (name[0] == '+') {
 		shale_id owner = part_named(world, root, name + 1);
@@ -1349,7 +1351,7 @@ static shale_id part_named(const struct world *world, shale_id root, const char 
 	return number > 0 ? find_empty(&world->model, root, &number) : window_named(world, name);
 }
 
-static void append_part(const struct world *world, struct shale_part part, char *text,
+static void append_part(const struct world *world, struct shale_node_ref part, char *text,
 			size_t size) {
 	const struct shale_node *cell = shale_node_find(&world->model, part.node);
 	const char *name = "e";
@@ -1360,7 +1362,7 @@ static void append_part(const struct world *world, struct shale_part part, char 
 	}
 	size_t length = strlen(text);
 	snprintf(text + length, size - length, "%s%s%s", length > 0 ? "|" : "",
-		 part.kind == SHALE_PART_SPACE ? "+" : "", name);
+		 part.kind == SHALE_NODE_REF_PRESELECTION ? "+" : "", name);
 }
 
 static bool plug(struct shale_model *model, struct shale_display display, const char *name) {
@@ -1373,7 +1375,7 @@ static bool plug(struct shale_model *model, struct shale_display display, const 
 static bool configure(struct shale_model *model, const char *name) {
 	enum { LINES_MAX = 32 };
 	char text[512], workspaces[LINES_MAX][8];
-	struct shale_subspace_rule rules[LINES_MAX] = {0};
+	struct shale_workspace_line rules[LINES_MAX] = {0};
 	uint32_t count = 0;
 	for (size_t i = 0; i < sizeof(CONFIGS) / sizeof(CONFIGS[0]); i++) {
 		if (strcmp(CONFIGS[i].name, name) == 0) {
@@ -1390,7 +1392,7 @@ static bool configure(struct shale_model *model, const char *name) {
 	for (char *line = strtok_r(text, " ", &rest); line != NULL;
 	     line = strtok_r(NULL, " ", &rest)) {
 		char *names = strchr(line, ':');
-		struct shale_subspace_rule *rule = &rules[count];
+		struct shale_workspace_line *rule = &rules[count];
 		*names++ = '\0';
 		char *workspace = strchr(line, '=');
 		if (workspace != NULL) {
@@ -1469,12 +1471,12 @@ static enum shale_direction direction_of(const char *word) {
 	}
 }
 
-static enum shale_window_mode mode_of(const char *word) {
+static enum shale_window_state state_of(const char *word) {
 	if (strcmp(word, "float") == 0) {
 		return SHALE_WINDOW_FLOATING;
 	}
-	if (strcmp(word, "scratch") == 0) {
-		return SHALE_WINDOW_SCRATCH;
+	if (strcmp(word, "scratchpad") == 0) {
+		return SHALE_WINDOW_SCRATCHPAD;
 	}
 	return strcmp(word, "pseudo") == 0 ? SHALE_WINDOW_PSEUDO_TILED : SHALE_WINDOW_TILED;
 }
@@ -1524,9 +1526,9 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "open") == 0) {
 		struct shale_opening opening = {.subspace = subspace_named(model, words[2]),
-						.mode = mode_of(words[3])};
+						.state = state_of(words[3])};
 		for (int i = 3; i < 5; i++) {
-			opening.hidden |= strcmp(words[i], "hidden") == 0;
+			opening.minimized |= strcmp(words[i], "hidden") == 0;
 			opening.leaves_focus |= strcmp(words[i], "behind") == 0;
 			if (strcmp(words[i], "spread") == 0) {
 				opening.subspace = shale_subspace_find_for_tile(
@@ -1570,10 +1572,10 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "parts") == 0) { /* the leaves, in order */
 		char text[64] = "";
-		struct shale_part part = {0};
+		struct shale_node_ref part = {0};
 		while ((part = shale_subspace_next_part(model, focused, part.id)).id != 0) {
-			bool found = shale_part_find(model, part.id).kind == part.kind;
-			append_part(world, found ? part : (struct shale_part){0}, text,
+			bool found = shale_node_ref_find(model, part.id).kind == part.kind;
+			append_part(world, found ? part : (struct shale_node_ref){0}, text,
 				    sizeof(text));
 		}
 		return strcmp(text, words[1]) == 0;
@@ -1585,7 +1587,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "flip-at") == 0) {
 		return shale_node_flip(model, part_named(world, root, words[1]),
-				       words[2][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
+				       words[2][0] == 'h' ? SHALE_TOP_BOTTOM : SHALE_LEFT_RIGHT);
 	}
 	if (subspace != NULL && strcmp(verb, "minimum") == 0) {
 		struct shale_subspace_settings settings = subspace->settings;
@@ -1607,7 +1609,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "flip") == 0) {
 		return shale_node_flip(model, root,
-				       words[1][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
+				       words[1][0] == 'h' ? SHALE_TOP_BOTTOM : SHALE_LEFT_RIGHT);
 	}
 	if (strcmp(verb, "balance") == 0) {
 		return shale_node_balance(
@@ -1664,8 +1666,8 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_monitor_focus(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "float") == 0 || strcmp(verb, "tile") == 0 ||
-	    strcmp(verb, "pseudo") == 0 || strcmp(verb, "scratch") == 0) {
-		return shale_window_set_mode(model, window, mode_of(verb));
+	    strcmp(verb, "pseudo") == 0 || strcmp(verb, "scratchpad") == 0) {
+		return shale_window_set_state(model, window, state_of(verb));
 	}
 	if (strcmp(verb, "fullscreen") == 0) {
 		return shale_window_set_fullscreen(model, window, words[2][0] == '\0');
@@ -1680,19 +1682,20 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_window_set_parent(model, window, other);
 	}
 	if (strcmp(verb, "conceal") == 0) {
-		return shale_window_set_hidden(model, window, words[2][0] == '\0');
+		return shale_window_set_minimized(model, window, words[2][0] == '\0');
 	}
 	if (strcmp(verb, "primary") == 0) {
 		return shale_monitor_set_primary(model, monitor_named(model, words[1]));
 	}
 	if (strcmp(verb, "hide") == 0) {
-		return shale_window_hide_scratch(model, window);
+		return shale_window_hide_scratchpad(model, window);
 	}
 	if (strcmp(verb, "monocle") == 0 || strcmp(verb, "tree") == 0 ||
-	    strcmp(verb, "scroll") == 0 || strcmp(verb, "canvas") == 0) {
+	    strcmp(verb, "columns") == 0 || strcmp(verb, "canvas") == 0) {
 		return shale_subspace_set_layout(model, focused,
-						 verb[0] == 'm'	  ? SHALE_LAYOUT_MONOCLE
-						 : verb[0] == 's' ? SHALE_LAYOUT_SCROLL
+						 verb[0] == 'm' ? SHALE_LAYOUT_MONOCLE
+						 : strcmp(verb, "columns") == 0
+						     ? SHALE_LAYOUT_COLUMNS
 						 : verb[0] == 'c' ? SHALE_LAYOUT_CANVAS
 								  : SHALE_LAYOUT_TREE,
 						 NULL);
@@ -1737,7 +1740,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 			struct shale_subspace_settings settings = other_one->settings;
 			settings.row_inset = (int)strtol(words[1], NULL, 10);
 			settings.layout =
-			    verb[0] == 's' ? SHALE_LAYOUT_SCROLL : SHALE_LAYOUT_CANVAS;
+			    verb[0] == 's' ? SHALE_LAYOUT_COLUMNS : SHALE_LAYOUT_CANVAS;
 			settings.spans = strcmp(words[2], "off") != 0;
 			if (other_one->workspace == subspace->workspace) {
 				shale_subspace_set_settings(model, other_one->id, settings);
@@ -1773,7 +1776,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "plug") == 0) {
 		struct shale_display display = display_for(words[1]);
 		if (words[2][0] != '\0') {
-			display.port = words[2];
+			display.connector = words[2];
 		}
 		if (words[3][0] != '\0') {
 			display.box.height = display.area.height = (int)strtol(words[3], NULL, 10);
@@ -1928,8 +1931,8 @@ static bool check_limits(void) {
 	passed = passed && !shale_monitor_set_key(&model, monitor, "any");
 
 	const char *longest = text + SHALE_IDENTITY_SIZE - 63, *longer = longest - 1;
-	const struct shale_subspace_rule good = {longest, longest, {longest}, false};
-	const struct shale_subspace_rule wrong[][2] = {
+	const struct shale_workspace_line good = {longest, longest, {longest}, false};
+	const struct shale_workspace_line wrong[][2] = {
 	    {good, {longer, "1", {"a"}, false}}, {good, {"1", longer, {"a"}, false}},
 	    {good, {"1", "1", {longer}, false}}, {good, {"1", "1", {NULL}, false}},
 	    {good, {NULL, "1", {"a"}, false}},	 {good, good},
@@ -1990,8 +1993,8 @@ static const struct test_case PLACE_CASES[] = {
     {"it waits at home while its monitor is away", "one",
      "open a; sticky a; show 2; unplug primary; seen a 1/primary; plug primary; seen a 2/primary",
      "primary 2: *a 250,120 500x360"},
-    {"another window is where it is, a scratch window nowhere", "one",
-     "open a; show 2; seen a 1/primary; open s - scratch; seen s -", "primary 2; hidden a s"},
+    {"another window is where it is, a scratchpad window nowhere", "one",
+     "open a; show 2; seen a 1/primary; open s - scratchpad; seen s -", "primary 2; hidden a s"},
     {"a blank monitor has none", "one", "plug tv; target tv -; target primary 1/primary",
      "primary 1; tv -"},
 
@@ -2049,135 +2052,137 @@ static const struct test_case PLACE_CASES[] = {
 /* A subspace as a row of columns. */
 static const struct test_case SCROLL_CASES[] = {
     /* what opens and closes */
-    {"one window has a half, at the left", "one", "scroll; open a", "primary 1: *a 0,0 500x600"},
+    {"one window has a half, at the left", "one", "columns; open a", "primary 1: *a 0,0 500x600"},
     {"a new window is a column at the right, and none gets smaller", "one",
-     "scroll; open a; open b; open c", "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+     "columns; open a; open b; open c", "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
     {"it goes beside the one with the focus", "one",
-     "scroll; open a; open b; open c; focus a; open d",
+     "columns; open a; open b; open c; focus a; open d",
      "primary 1: a 0,0 500x600, *d 500,0 500x600; hidden b c"},
     {"without the focus it moves no row", "one",
-     "scroll; open a; open b; open c; open d; choose a; open e - - behind; parts a|e|b|c|d",
+     "columns; open a; open b; open c; open d; choose a; open e - - behind; parts a|e|b|c|d",
      "primary 1: c 0,0 500x600, *d 500,0 500x600; hidden a b e"},
     {"it never floats for want of room", "small",
-     "scroll; open a; open b; open c; open d; open e; open f",
+     "columns; open a; open b; open c; open d; open e; open f",
      "primary 1: e 0,0 100x200, *f 100,0 100x200; hidden a b c d"},
     {"a dialog floats, and the row stands still", "one",
-     "scroll; open a; open b; open c; open d - float of-a",
+     "columns; open a; open b; open c; open d - float of-a",
      "primary 1: b 0,0 500x600, c 500,0 500x600, *d 250,120 500x360; hidden a"},
     {"the row goes back to the window that had the focus before", "one",
-     "scroll; open a; open b; open c; close c", "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+     "columns; open a; open b; open c; close c", "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"one closes out of view: the row stands still", "one",
-     "scroll; open a; open b; open c; open d; close a",
+     "columns; open a; open b; open c; open d; close a",
      "primary 1: c 0,0 500x600, *d 500,0 500x600; hidden b"},
     {"one closes in view: the next one comes to its place", "one",
-     "scroll; open a; open b; open c; open d; focus b; close b",
+     "columns; open a; open b; open c; open d; focus b; close b",
      "primary 1: c 0,0 500x600, *d 500,0 500x600; hidden a"},
     /* the focus */
-    {"a column out of view comes in", "one", "scroll; open a; open b; open c; focus a",
+    {"a column out of view comes in", "one", "columns; open a; open b; open c; focus a",
      "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden c"},
-    {"one in view moves no row", "one", "scroll; open a; open b; open c; focus b",
+    {"one in view moves no row", "one", "columns; open a; open b; open c; focus b",
      "primary 1: *b 0,0 500x600, c 500,0 500x600; hidden a"},
-    {"the pointer moves no row", "one", "scroll; open a; open b; width b 0.75; focus a; hover b",
+    {"the pointer moves no row", "one", "columns; open a; open b; width b 0.75; focus a; hover b",
      "primary 1: a 0,0 500x600, *b 500,0 750x600"},
     {"also on the way back", "one",
-     "scroll; open a; open b; width b 0.75; focus a; hover b; hover a",
+     "columns; open a; open b; width b 0.75; focus a; hover b; hover a",
      "primary 1: *a 0,0 500x600, b 500,0 750x600"},
     {"until the user means the window", "one",
-     "scroll; open a; open b; width b 0.75; focus a; hover b; focus b",
+     "columns; open a; open b; width b 0.75; focus a; hover b; focus b",
      "primary 1: a -250,0 500x600, *b 250,0 750x600"},
     {"also the pointer brings one that is out of view", "one",
-     "scroll; open a; open b; open c; hover a",
+     "columns; open a; open b; open c; hover a",
      "primary 1: *a 0,0 500x600, b 500,0 500x600; hidden c"},
     {"a window that opens comes in whole, also after the pointer", "one",
-     "scroll; open a; open b; width b 0.3; hover a; hover b; open c",
+     "columns; open a; open b; width b 0.3; hover a; hover b; open c",
      "primary 1: a -300,0 500x600, b 200,0 300x600, *c 500,0 500x600"},
     /* moves */
-    {"a window passes the next column", "one", "scroll; open a; open b; open c; move-toward c west",
+    {"a window passes the next column", "one",
+     "columns; open a; open b; open c; move-toward c west",
      "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
     {"up to the end of the row, also out of view", "one",
-     "scroll; open a; open b; open c; move-toward b west; refused move-toward b west",
+     "columns; open a; open b; open c; move-toward b west; refused move-toward b west",
      "primary 1: a 0,0 500x600, *c 500,0 500x600; hidden b"},
     {"an edge up or down is in the column", "one",
-     "scroll; open a; open b; open c; beside c b south",
+     "columns; open a; open b; open c; beside c b south",
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
     {"where it goes up and down", "one",
-     "scroll; open a; open b; open c; beside c b south; move-toward c north",
+     "columns; open a; open b; open c; beside c b south; move-toward c north",
      "primary 1: a 0,0 500x600, b 500,300 500x300, *c 500,0 500x300"},
     {"out of it to the east", "one",
-     "scroll; open a; open b; open c; beside c b south; move-toward c east",
+     "columns; open a; open b; open c; beside c b south; move-toward c east",
      "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
     {"and to the west", "one",
-     "scroll; open a; open b; open c; beside c b south; move-toward c west",
+     "columns; open a; open b; open c; beside c b south; move-toward c west",
      "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
     {"an edge at the side is a column", "one",
-     "scroll; open a; open b; open c; beside a c east; refused beside a c east",
+     "columns; open a; open b; open c; beside a c east; refused beside a c east",
      "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
-    {"the width goes along", "one", "scroll; open a; open b; width a 0.3; move-toward a east",
+    {"the width goes along", "one", "columns; open a; open b; width a 0.3; move-toward a east",
      "primary 1: a 500,0 300x600, *b 0,0 500x600"},
     {"at the end it joins the next monitor", "desktop",
-     "show 6; scroll; monitor primary; show 1; scroll; open a; move-toward a east",
+     "show 6; columns; monitor primary; show 1; columns; open a; move-toward a east",
      "primary 1; secondary 6: *a 1000,0 500x600; reference 4"},
-    {"two change places", "one", "scroll; open a; open b; open c; swap a c",
+    {"two change places", "one", "columns; open a; open b; open c; swap a c",
      "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
     {"a preselected space at the side is the next column", "one",
-     "scroll; open a; open b; preselect b west 0.5; open c",
+     "columns; open a; open b; preselect b west 0.5; open c",
      "primary 1: b 500,0 500x600, *c 0,0 500x600; hidden a"},
-    {"one below is in the column", "one", "scroll; open a; open b; preselect b south 0.5; open c",
+    {"one below is in the column", "one", "columns; open a; open b; preselect b south 0.5; open c",
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
-    {"an empty column waits", "one", "scroll; open a; empty wait; open b; open c; parts a|b|c",
+    {"an empty column waits", "one", "columns; open a; empty wait; open b; open c; parts a|b|c",
      "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
-    {"more of them", "one", "scroll; open a; split a east 3; open b",
+    {"more of them", "one", "columns; open a; split a east 3; open b",
      "primary 1: a 0,0 500x600, *b 500,0 500x600, +1000,0 500x600"},
     /* widths */
     {"three thirds fill the subspace", "one",
-     "scroll; open a; open b; open c; width a 0.333333333333; width b 0.333333333333; width c "
+     "columns; open a; open b; open c; width a 0.333333333333; width b 0.333333333333; width c "
      "0.333333333333",
      "primary 1: a 0,0 333x600, b 333,0 334x600, *c 667,0 333x600"},
-    {"a ratio is the width of a column", "one", "scroll; open a; open b; ratio a 0.3",
+    {"a ratio is the width of a column", "one", "columns; open a; open b; ratio a 0.3",
      "primary 1: a 0,0 300x600, *b 300,0 500x600"},
     {"but in a column the share of its height", "one",
-     "scroll; open a; open b; beside b a south; ratio b 0.3",
+     "columns; open a; open b; beside b a south; ratio b 0.3",
      "primary 1: a 0,0 500x420, *b 0,420 500x180"},
     {"an edge changes only the column before it, and the row stays", "one",
-     "scroll; open a; open b; resize a east 100", "primary 1: a 0,0 600x600, *b 600,0 500x600"},
+     "columns; open a; open b; resize a east 100", "primary 1: a 0,0 600x600, *b 600,0 500x600"},
     {"the edge at its other side is the same", "one",
-     "scroll; open a; open b; resize b west -100; refused resize a west 10",
+     "columns; open a; open b; resize b west -100; refused resize a west 10",
      "primary 1: a 0,0 400x600, *b 400,0 500x600"},
-    {"the last column has an edge too", "one", "scroll; open a; resize a east 100",
+    {"the last column has an edge too", "one", "columns; open a; resize a east 100",
      "primary 1: *a 0,0 600x600"},
     {"down to the minimum", "one",
-     "scroll; open a; open b; resize a east -1000; refused resize a east -1",
+     "columns; open a; open b; resize a east -1000; refused resize a east -1",
      "primary 1: a 0,0 100x600, *b 100,0 500x600"},
     {"equalize gives all the default", "one",
-     "scroll; open a; open b; width a 0.3; width b 0.9; equalize",
+     "columns; open a; open b; width a 0.3; width b 0.9; equalize",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"the sides stay free for the gaps", "one", "inset 10; scroll; open a; open b; open c",
+    {"the sides stay free for the gaps", "one", "inset 10; columns; open a; open b; open c",
      "primary 1: b 10,0 490x600, *c 500,0 490x600; hidden a"},
     /* the same tree */
-    {"the children of the top split are the columns", "one", "open a; open b; open c; scroll",
+    {"the children of the top split are the columns", "one", "open a; open b; open c; columns",
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
     {"back in the tree each has its share again", "one",
-     "open a; open b; open c; scroll; width a 0.3; tree",
+     "open a; open b; open c; columns; width a 0.3; tree",
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
-    {"and the row its widths", "one", "scroll; open a; open b; width a 0.3; tree; scroll",
+    {"and the row its widths", "one", "columns; open a; open b; width a 0.3; tree; columns",
      "primary 1: a 0,0 300x600, *b 300,0 500x600"},
-    {"one that floats leaves the row", "one", "scroll; open a; open b; open c; float b",
+    {"one that floats leaves the row", "one", "columns; open a; open b; open c; float b",
      "primary 1: a 0,0 500x600, b 250,120 500x360, *c 500,0 500x600"},
-    {"and comes back to its place", "one", "scroll; open a; open b; open c; float b; tile b",
+    {"and comes back to its place", "one", "columns; open a; open b; open c; float b; tile b",
      "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
-    {"fullscreen covers the row", "one", "scroll; open a; open b; open c; fullscreen c",
+    {"fullscreen covers the row", "one", "columns; open a; open b; open c; fullscreen c",
      "primary 1: ~b 0,0 500x600, *c 0,0 1000x600; hidden a"},
     {"which is there after it", "one",
-     "scroll; open a; open b; open c; fullscreen c; fullscreen c off",
+     "columns; open a; open b; open c; fullscreen c; fullscreen c off",
      "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
     {"a window of the row can have the focus below it", "one",
-     "scroll; open a; open b; open c; fullscreen c; focus a",
+     "columns; open a; open b; open c; fullscreen c; focus a",
      "primary 1: ~*a 0,0 500x600, ~b 500,0 500x600, c 0,0 1000x600"},
     {"an unplug and back change nothing", "desktop",
-     "scroll; open a; open b; open c; focus b; unplug primary; plug primary",
+     "columns; open a; open b; open c; focus b; unplug primary; plug primary",
      "primary 1: *b 0,0 500x600, c 500,0 500x600; secondary 4; reference 4; hidden a"},
     {"a workspace that goes gives its columns", "one",
-     "scroll; open a; open b; show 2; scroll; open c; open d; show 1; reload first; parts a|b|c|d",
+     "columns; open a; open b; show 2; columns; open c; open d; show 1; reload first; parts "
+     "a|b|c|d",
      "primary 1: a 0,0 500x600, *b 500,0 500x600; hidden c d"},
 };
 
@@ -2623,23 +2628,23 @@ static const struct test_case CANVAS_CASES[] = {
      "canvas; open a; open b; open c; view -250 0; tree; canvas",
      "primary 1: a -250,0 500x600, b 250,0 500x600, *c 750,0 500x600"},
     {"and so is a row", "one",
-     "scroll; open a; open b; width b 0.7; focus a; hover b; tree; scroll",
+     "columns; open a; open b; width b 0.7; focus a; hover b; tree; columns",
      "primary 1: a 0,0 500x600, *b 500,0 700x600"},
     {"a monitor comes back and the view is where it was, to the pixel", "one",
      "new-size 0.5002 1; canvas; open a; open b; unplug primary; parent a b; "
      "plug primary",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"and so does a row", "one",
-     "scroll; open a; open b; open c; width a 0.5002; width b 0.5002; focus a; focus b; "
+     "columns; open a; open b; open c; width a 0.5002; width b 0.5002; focus a; focus b; "
      "unplug primary; parent a b; plug primary",
      "primary 1: a 0,0 500x600, *b 500,0 500x600; hidden c"},
     /* other layouts */
     {"at first each window has the box that it had", "one", "open a; open b; open c; canvas",
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
-    {"also after scroll", "one", "scroll; open a; open b; open c; canvas",
+    {"also after columns", "one", "columns; open a; open b; open c; canvas",
      "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
     {"the view goes to the window that a hover chose in a row", "one",
-     "canvas; open a; open b; move-toward b south; move-toward b south; focus a; scroll; hover b; "
+     "canvas; open a; open b; move-toward b south; move-toward b south; focus a; columns; hover b; "
      "canvas",
      "primary 1: *b 500,0 500x600; hidden a"},
     {"after monocle that of the tree", "one", "open a; open b; monocle; canvas",
@@ -2738,7 +2743,8 @@ static bool run_place_step(const struct world *world, char words[5][16], bool *a
 	return true;
 }
 
-/* A monitor goes by the name that the user gave, or by its port. One that is too long is none. */
+/* A monitor goes by the name that the user gave, or by its connector. One that is too long is none.
+ */
 static bool check_names(void) {
 	char longer[SHALE_NAME_SIZE + 1];
 	memset(longer, 'x', sizeof(longer) - 1);
@@ -2747,14 +2753,14 @@ static bool check_names(void) {
 	shale_model_init(&model);
 	shale_id id = shale_monitor_connect(&model, DISPLAYS[0]);
 	const struct shale_monitor *monitor = shale_monitor_find(&model, id);
-	const char *port = DISPLAYS[0].port;
-	bool passed = strcmp(shale_monitor_name(monitor), port) == 0;
+	const char *connector = DISPLAYS[0].connector;
+	bool passed = strcmp(shale_monitor_name(monitor), connector) == 0;
 	passed = passed && !shale_monitor_set_name(&model, id, longer);
-	passed = passed && strcmp(shale_monitor_name(monitor), port) == 0;
+	passed = passed && strcmp(shale_monitor_name(monitor), connector) == 0;
 	passed = passed && shale_monitor_set_name(&model, id, longer + 1);
 	passed = passed && strcmp(shale_monitor_name(monitor), longer + 1) == 0;
 	passed = passed && shale_monitor_set_name(&model, id, "");
-	passed = passed && strcmp(shale_monitor_name(monitor), port) == 0;
+	passed = passed && strcmp(shale_monitor_name(monitor), connector) == 0;
 	shale_model_finish(&model);
 	if (!passed) {
 		printf("FAIL names\n");
@@ -2782,7 +2788,7 @@ static bool check_follow(void) {
 	bool good = true;
 	for (size_t i = 0; i < sizeof(FOLLOWS) / sizeof(FOLLOWS[0]); i++) {
 		struct shale_box all = view;
-		shale_scroll_follow(&all, FOLLOWS[i].box, view, FOLLOWS[i].rests);
+		shale_pan_follow(&all, FOLLOWS[i].box, view, FOLLOWS[i].rests);
 		if (all.x != FOLLOWS[i].x || all.y != FOLLOWS[i].y) {
 			printf("the view follows, %s: %d,%d and not %d,%d\n", FOLLOWS[i].name,
 			       all.x, all.y, FOLLOWS[i].x, FOLLOWS[i].y);

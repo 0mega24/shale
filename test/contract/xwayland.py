@@ -206,7 +206,7 @@ def display():
             return stage.bound[0].decode()
 
         def reload(line, profile):
-            (stage.path/'config/shale/init.lua').write_text(f'{line}\nconfig("scratchpad.profile_{profile}", "echo $DISPLAY >$BOUND")')
+            (stage.path/'config/shale/init.lua').write_text(f'{line}\nconfig("scratchpad.command.{profile}", "echo $DISPLAY >$BOUND")')
             stage.signal(signal.SIGUSR1)
             return started(profile)
         name = stage.x11_display()

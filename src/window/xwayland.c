@@ -11,7 +11,7 @@
 /* Xwayland's root window covers only non-negative layout space, so an X11 window on an output
  * left of or above 0,0 gets no input. Xwayland gets the layout moved to start
  * at 0,0, and X coordinates carry the same offset. */
-static void sync_xwayland_layout(struct shale_server *server) {
+static void update_xwayland_layout(struct shale_server *server) {
 	struct wlr_box box;
 	wlr_output_layout_get_box(server->output_layout, NULL, &box);
 	int dx = box.x < 0 ? -box.x : 0;
@@ -51,7 +51,7 @@ static void sync_xwayland_layout(struct shale_server *server) {
 static void handle_xwayland_layout_change(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_server *server = wl_container_of(listener, server, xwayland_layout_change);
-	sync_xwayland_layout(server);
+	update_xwayland_layout(server);
 }
 
 /* Put the default arrow on the X root window. Without it, an X11 window that sets no cursor of its
@@ -130,14 +130,14 @@ static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t 
 	server->xwm_read = xcb_total_read(wlr_xwayland_get_xwm_connection(xwayland));
 	if (server->wake_read < server->x11_change && map->event >= server->x11_change) {
 		/* X keeps the pointer where the window was before the move. */
-		server->pointer_rebase_due = true;
+		server->pointer_lookup_due = true;
 	}
 	server->wake_read = map->event;
 	if (server->wake_read == server->x11_hold.wake) {
 		shale_xwayland_end_hold(server);
 	}
 	if (!shale_xwayland_behind(server)) {
-		shale_pointer_rebase_if_due(server);
+		shale_pointer_schedule_lookup_if_due(server);
 	}
 	return true;
 }
@@ -218,7 +218,7 @@ static bool start_xwayland(struct shale_server *server) {
 	wl_signal_add(&server->xwayland->events.ready, &server->xwayland_ready);
 	server->xwayland_layout_change.notify = handle_xwayland_layout_change;
 	wl_signal_add(&server->output_layout->events.change, &server->xwayland_layout_change);
-	sync_xwayland_layout(server);
+	update_xwayland_layout(server);
 	server->xwayland->data = server;
 	server->xwayland->user_event_handler = handle_x11_event;
 	/* The loop calls a check source after each dispatch; the timer is only for a new try. */

@@ -168,7 +168,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	shale_xwayland_frame_extents(toplevel, bw);
 	toplevel->applied_border_width = bw;
 	toplevel->box = box;
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	struct wlr_box content = box_inset(box, bw);
 	if (!waits) {
 		if (box_changed && shale_toplevel_scale_animating(toplevel)) {
@@ -220,7 +220,7 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel) {
 		shale_toplevel_place_content(toplevel, content);
 		shale_toplevel_set_size(toplevel, content.width, content.height);
 	} else if (toplevel->xwayland_surface != NULL) {
-		shale_xwayland_reconfigure_decorations(toplevel); /* its content stays */
+		shale_xwayland_apply_decorations(toplevel); /* its content stays */
 	} else {
 		shale_toplevel_apply_outer_box_immediate(toplevel, toplevel->given);
 	}
@@ -270,14 +270,14 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	}
 	shale_id from = shale_toplevel_subspace(toplevel);
 	if (from != d) {
-		shale_events_mark_window(toplevel);
+		shale_events_changed_window(toplevel);
 		shale_window_move_to_subspace(&server->model, toplevel->id, d);
 		shale_placement_set_box(toplevel, given); /* on this monitor now */
 		shale_tree_relayout_rows(server, from, d);
 		/* Its old subspace may be hidden, and the window with it. */
-		shale_toplevel_set_visible(toplevel, !shale_toplevel_is_hidden(toplevel));
+		shale_toplevel_set_visible(toplevel, !shale_toplevel_is_minimized(toplevel));
 	}
 	if (toplevel->id == server->model.now.focus) {
-		shale_focus_sync(server);
+		shale_focus_update_monitor(server);
 	}
 }

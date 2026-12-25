@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """Check the names that the files in the folders of src/ define (docs/STYLE_GUIDE.md, Words and Names).
 
-The words that a name may not have are the "Not" columns of the style guide.
+The words that a name may not have are the "Not" columns of the style guide. They hold in all of src/, the shape of a
+name only outside of OLD.
 """
 import re
 import subprocess
@@ -41,21 +42,23 @@ def problems(path, text, banned_words):
             names += values
             yield from (f'{value}: a value of an enum starts with SHALE_' for value in values
                         if not value.startswith('SHALE_'))
+    stem = Path(path).stem.split('_')
     for name in dict.fromkeys(names):
         for part in name.lower().split('_'):
             word = part if part in banned_words else part.removesuffix('s')
-            if word in banned_words and word not in Path(path).stem.split('_'):
+            if word in banned_words and word not in stem and stem[-1] != 'protocol':
                 yield f'{name}: not "{word}"'
 
 
 def main():
     words = banned()
-    paths = [path for path in subprocess.run(['git', 'ls-files', 'src/*/*.[ch]'], check=True, text=True,
-                                             capture_output=True).stdout.splitlines() if not path.startswith(OLD)]
+    paths = subprocess.run(['git', 'ls-files', 'src/*/*.[ch]'], check=True, text=True,
+                           capture_output=True).stdout.splitlines()
     if not words or not paths:
         sys.exit('check-names: no words or no files, the check is broken')
     bad = [f'{path}: {problem}' for path in paths
-           for problem in problems(path, COMMENT_OR_TEXT.sub('', Path(path).read_text()), words)]
+           for problem in problems(path, COMMENT_OR_TEXT.sub('', Path(path).read_text()), words)
+           if ': not "' in problem or not path.startswith(OLD)]
     print('\n'.join(bad) or f'names ok: {len(paths)} files')
     if bad:
         print(f'The words and verbs are in {GUIDE}.')

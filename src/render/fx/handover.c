@@ -528,7 +528,7 @@ void fx_handover_check(struct wlr_scene_output *output) {
 	wlr_buffer_init(&buffer->base, &check_buffer_impl, 2, 2);
 	struct wlr_scene_rect *rect =
 	    wlr_scene_rect_create(&scene->tree, 16, 16, (float[4]){0, 0, 0, 1});
-	wlr_scene_rect_set_corner_radius(rect, 4);
+	fx_rect_set_corner_radius(rect, 4);
 	struct wlr_scene_buffer *node = wlr_scene_buffer_create(&scene->tree, &buffer->base);
 	struct wlr_scene_output *view = wlr_scene_output_create(scene, output->output);
 	struct check_pass check = {

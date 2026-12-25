@@ -31,9 +31,9 @@ ROWS = [
      f"ipc rule -a * border=on; frame T 2; x_box T 80 90 200 150; ipc rule -r all; frame T 0; x_box T 80 90 200 150; green {PALETTE}", {}),
     ('it asks for the focus, as the program in front', 'x: activate T; is_ T focused True; x: activate T; flags T', {'x': 'unfocus P; focus T'}),
     # The root window has no place left of 0,0, so shale moves the layout for Xwayland only
-    ('a monitor left of 0,0', f'ipc monitor HEADLESS-1 --pos 0,0; ipc monitor HEADLESS-2 --pos -1280,0; measure; x_box T 1360 90 200 150; is_box T 80 90; to T 10 10; {CLICK}; '
+    ('a monitor left of 0,0', f'ipc monitor HEADLESS-1 --position 0,0; ipc monitor HEADLESS-2 --position -1280,0; measure; x_box T 1360 90 200 150; is_box T 80 90; to T 10 10; {CLICK}; '
      f'{HEARD} 10 10; node T -v -1280 0; x_box T 80 90 200 150; to T 10 10; {CLICK}', {'x': '; '.join(['press T 10 10; release T 10 10'] * 2)}),
-    ('the monitor goes back', f'node T -v 1280 0; ipc monitor HEADLESS-2 --pos 1280,0; measure; x_box T 80 90 200 150; to T 10 10; {CLICK}',
+    ('the monitor goes back', f'node T -v 1280 0; ipc monitor HEADLESS-2 --position 1280,0; measure; x_box T 80 90 200 150; to T 10 10; {CLICK}',
      {'x': 'press T 10 10; release T 10 10'}),
     # Without a new enter wlroots drops the motion, and Xwayland clicks at the old place
     ('the pointer follows it to the same point', f'to T 10 10; node T -v 1280 0; x_box T 1360 90 200 150; to T 10 10; {CLICK}; {HEARD} 10 10; node T -v -1280 0; x_box T 80 90 200 150',
@@ -48,7 +48,7 @@ ROWS = [
      'ipc scratchpad hide probe; ipc scratchpad toggle probe; edges P 0; ipc rule -r all; x: close T; x: close P', None),
 
     # It lies on both monitors. The place of the release says that the menu has the pointer all the time.
-    ('a menu that takes the keyboard', f'ipc rule -a V focus=true; menu y V utility; y: color V 00ff00; y: box V 1200 50 320 240; green {MENU}; listed 0; forget; {KEY}; '
+    ('a menu that takes the keyboard', f'ipc rule -a V x11_popup_focus=true; menu y V utility; y: color V 00ff00; y: box V 1200 50 320 240; green {MENU}; listed 0; forget; {KEY}; '
      f'move 1230 80; press; green {MENU - 48 * 48}; move 1330 160; release; move 600 700; green {MENU}',
      {'y': 'key V 30 1; key V 30 0; press V 30 30; release V 130 110'}),
     ('a menu of Wine, which takes no keyboard', f'y: close V; ipc rule -r all; y: open O; y: color O 0000ff; is_ O focused True; menu y V still child O; y: color V 00ff00; '
@@ -111,7 +111,7 @@ class Tool(Stage):
 
     def title(self, name):
         subprocess.run(['xdotool', 'set_window', '--name', TITLE, self.x_id('x', name)], env=self.env, check=True, timeout=HANG)
-        self.until(lambda: self.root(self.windows()[name]['id'])['client']['title'] == TITLE, 'the long title')
+        self.until(lambda: self.root(self.windows()[name]['id'])['window']['title'] == TITLE, 'the long title')
 
     def is_box(self, name, x, y):
         box = self.windows()[name]['box']
