@@ -436,6 +436,29 @@ static bool leave_scratchpad(struct shale_model *model, struct shale_window *win
 	return true;
 }
 
+bool shale_window_leave_scratchpad(struct shale_model *model, shale_id id, shale_id subspace) {
+	struct shale_window *window = shale_window_find(model, id);
+	shale_subspace_open(model, subspace);
+	if (window == NULL || window->state != SHALE_WINDOW_SCRATCHPAD ||
+	    shale_subspace_find(model, subspace) == NULL ||
+	    !shale_table_has_room(&model->nodes, 2)) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	if (model->focus == id) {
+		model->focus = 0;
+	}
+	window->state = SHALE_WINDOW_TILED;
+	shale_window_enter_subspace(model, window, shale_span_find_entry(model, subspace, window));
+	if (!shale_node_insert(model, window, true)) {
+		window->state = SHALE_WINDOW_FLOATING;
+	}
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	shale_window_follow_monitor(model, window);
+	return true;
+}
+
 /* A column can be on another monitor than its subspace, and a floating window cannot. */
 static void float_where_shown(struct shale_model *model, struct shale_window *window) {
 	shale_id subspace = shale_span_member_on(model, &model->now, window->subspace,

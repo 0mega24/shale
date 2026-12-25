@@ -268,6 +268,15 @@ SCRATCHPAD = [
     ('a place of its own', f'open c; {SCRATCH_AB}; scratch a; node @a --place 0,0,50%x100%; seen -; node @a -f; seen a; '
      'placed a 0 0 640 720; ipc scratchpad hide; ipc scratchpad toggle a; placed a 0 0 640 720; node -g marked --place 100,50,320x200; '
      'placed a 100 50 320 200'),
+    ('a place off the monitor', f'open c; {SCRATCH_AB}; scratch a; node @a --place 3000,0,320x200; node @a -f; placed a 960 0 320 200; '
+     'node @a --place 900,0,320x200; ipc monitor HEADLESS-1 --mode 640x480; placed a 320 0 320 200; ipc monitor HEADLESS-1 --mode 1280x720; '
+     'placed a 900 0 320 200; seen a'),
+    ('nothing is left for a command after the kill', f'open c; {SCRATCH_AB}; scratch a; refused no_matching_node node @a --kill --focus; '
+     'windows_are c; focus c'),
+    ('out of it without the focus, the view of a canvas stays', f'{SCRATCH_AB}; ipc subspace -l canvas; open c; open d; scratch a; node c -f; '
+     'ipc subspace -v 0.25 0; box c -320 0 640 720; node @a -w home; focus c; box c -320 0 640 720'),
+    ('a sticky one comes out of it and floats', 'open c; open a; node a -g sticky -t floating; ipc scratchpad move; '
+     'node @a -w far -t floating; is a visible True; node a -f; focus a'),
     ('what it can not do has a reason', f'open c; {SCRATCH_AB}; scratch a; node @a -f; '
      'refused scratchpad_hide_hides_it node -g minimized; refused shows_on_each_one node @a -g sticky; refused --place_sets_it node -v 5 5; '
      'refused --place_sets_it node @a -v west; refused --place_sets_it node @a -z left 5 5; refused -w_takes_it_out node -t floating; '
@@ -380,6 +389,10 @@ MONITORS = [
     ('the monitor of a scratchpad window goes', 'open a; ipc monitor -f HEADLESS-2; open p; ipc scratchpad move S; ipc scratchpad toggle S; '
      'middle p HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; middle p HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; '
      'middle p HEADLESS-1'),
+    ('a scratchpad window over the edge belongs to the monitor with the focus', 'ipc rule -a p state=scratchpad; scratch p; pad_on -; '
+     'node @p --place 1200,0,600x200; node @p -f; placed p 1200 0 600 200; pad_on HEADLESS-1; ipc scratchpad hide; pad_on -; '
+     'ipc monitor -f HEADLESS-2; node @p -f; placed p 2480 0 600 200; pad_on HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; '
+     'pad_on HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; pad_on HEADLESS-1'),
     ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --position 5000,0; '
      'middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1920x1080; middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1280x720; '
      'ipc monitor HEADLESS-1 --position 0,0; middle p HEADLESS-1'),
@@ -558,6 +571,14 @@ class Commands(Stage):
         def got():
             return [str(self.record(name)['box'][k]) for k in ('x', 'y', 'width', 'height')]
         self.until(lambda: got() == [*want], lambda: f'{name} to be at {want}, not {got()}')
+
+    def pad_on(self, want):
+        """The monitor of the scratchpad window, for a client that had each patch."""
+        def got():
+            state = self.state()
+            on = next(w['scratchpad_monitor'] for w in state.windows.values() if w['state'] == 'scratchpad')
+            return state.monitors[str(on)]['connector'] if on else '-'
+        self.until(lambda: got() == want, lambda: f'{want} to have it, not {got()}')
 
     def unseen(self, name):
         self.wait(lambda: not self.record(name)['visible'], f'{name} to hide')

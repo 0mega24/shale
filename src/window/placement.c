@@ -504,8 +504,7 @@ bool shale_placement_open_window(struct shale_toplevel *toplevel, shale_id d,
 	struct shale_model *model = &toplevel->server->model;
 	const struct shale_window *window;
 	if (toplevel->id != 0) { /* from the scratchpad */
-		shale_window_set_state(model, toplevel->id, state);
-		shale_window_move_to_subspace(model, toplevel->id, d);
+		shale_window_leave_scratchpad(model, toplevel->id, d);
 		window = shale_window_find(model, toplevel->id);
 	} else {
 		window =
