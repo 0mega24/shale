@@ -108,7 +108,7 @@ static bool arrange(void *data, const struct shale_layout_question *question,
 		int size = (int)lround(extent * done / total) - from;
 		boxes[i] = stack ? (struct shale_box){start, from, question->width - start, size}
 				 : (struct shale_box){from, 0, size, question->height};
-		if (size < 1) { /* as shale_lua_arrange */
+		if (boxes[i].width < 1 || boxes[i].height < 1) { /* as shale_lua_arrange */
 			refused++;
 			return false;
 		}
@@ -329,11 +329,14 @@ static void check_row(const struct shale_model *model, const struct shale_subspa
 			CHECK(column != front || rests ||
 			      (place->box.x >= part->view.x &&
 			       place->box.x + place->box.width <= part->view.x + part->view.width));
+			/* A pseudo-tiled one can be narrower than the part of its column in view.
+			 */
 			CHECK(column != front || newest->fullscreen != 0 ||
 			      now->windows[shale_id_row(newest->id)].maximized ||
 			      now->windows[shale_id_row(newest->id)].behind ||
 			      now->windows[shale_id_row(newest->id)].visible ==
-				  (span.visible && place->in_view));
+				  (span.visible && place->in_view) ||
+			      (newest->mode == SHALE_WINDOW_PSEUDO_TILED && place->in_view));
 			at_side |= column == front && span.part_count > 1 &&
 				   (abs(place->along - part->from) <= ROUNDED ||
 				    abs(end - part->from - part->view.width) <= ROUNDED);
@@ -1015,9 +1018,16 @@ static struct shale_table copy_table(const struct shale_table *table) {
 	return copy;
 }
 
+/* Each command starts with it. The first one after a monitor came can join canvases, and the second
+ * one lets the view follow the focus again. */
+static void start_commands(struct shale_model *model) {
+	shale_model_store_focus(model);
+	shale_model_store_focus(model);
+}
+
 /* The view goes so far that the window is at its corner. */
 static void check_view_reaches(struct shale_model *model, shale_id id) {
-	shale_model_store_focus(model); /* each command starts with it, and it can join canvases */
+	start_commands(model);
 	const struct shale_window *window = shale_window_find(model, id);
 	const struct shale_span_place span =
 	    model->now.subspaces[shale_id_row(window->subspace)].span;
@@ -1027,8 +1037,8 @@ static void check_view_reaches(struct shale_model *model, shale_id id) {
 		    &model->now.subspaces[shale_id_row(subspace->id)];
 		const struct shale_monitor_place *shown =
 		    &model->now.monitors[shale_id_row(place->monitor)];
-		if (place->span.lead != span.lead || !place->visible || shown->cover != 0 ||
-		    shown->filled) {
+		if (place->span.lead != span.lead || !place->visible || !place->span.visible ||
+		    shown->cover != 0 || shown->filled) {
 			continue;
 		}
 		if (at.along != 0 || at.content.y != span.view.y) {
@@ -1084,8 +1094,8 @@ static void check_open_behind(struct shale_model *model, shale_id window) {
 		shale_span_newest(model, &model->now,
 				  model->now.subspaces[shale_id_row(subspace->id)].span.lead) ||
 	    shale_node_find(model, newest->node)->preselected ||
-	    model->now.nodes[shale_id_row(subspace->root)].box.width <
-		model->now.subspaces[shale_id_row(subspace->id)].area.width + 20) {
+	    model->now.subspaces[shale_id_row(subspace->id)].span.all.width <
+		model->now.subspaces[shale_id_row(subspace->id)].span.view.width + 20) {
 		return;
 	}
 	int was = model->now.nodes[shale_id_row(newest->node)].box.x;
@@ -1117,6 +1127,28 @@ static int x_seen_from(const struct shale_model *model, const struct shale_windo
 	return x;
 }
 
+/* Where the part on this monitor begins. */
+static int left_of_part(const struct shale_model *model, const struct shale_span_place *place,
+			shale_id monitor) {
+	struct shale_span span = shale_span_find(model, &model->now, place->lead);
+	const struct shale_span_part *part = shale_span_find_part(&span, monitor);
+	const int left = part != NULL ? part->view.x : INT_MAX;
+	shale_span_finish(&span);
+	return left;
+}
+
+static bool has_guest(const struct shale_model *model, shale_id lead) {
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		const struct shale_subspace_place *place =
+		    &model->now.subspaces[shale_id_row(subspace->id)];
+		if (place->span.lead == lead && place->monitor != 0 &&
+		    place->monitor != shale_subspace_find_home(model, subspace->id)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool has_only(const struct shale_model *model, const struct shale_span *span) {
 	shale_id workspace = shale_subspace_find(model, span->members[0])->workspace;
 	int count = 0;
@@ -1143,14 +1175,15 @@ static void check_part_away(struct shale_model *model, shale_id subspace) {
 	shale_id away = place->monitor;
 	shale_id stays = front != NULL ? model->now.nodes[shale_id_row(front->id)].monitor : 0;
 	const shale_id workspace = shale_subspace_find(model, subspace)->workspace;
-	const bool guest = shale_subspace_find_home(model, subspace) != away;
 	bool runs = has_only(model, &span) && span.part_count > 1 && stays != 0 && stays != away &&
 		    model->now.nodes[shale_id_row(front->id)].in_view && count <= WINDOWS_MAX * 2;
-	const int unit = span.unit;
+	const int unit = span.unit, height = span.height;
 	shale_span_finish(&span);
 	if (!runs) {
 		return;
 	}
+	const bool guest = has_guest(model, place->span.lead);
+	const int left = left_of_part(model, &place->span, stays);
 	parts_away++;
 	memcpy(was, model->now.windows, count * sizeof(was[0]));
 	for (int back = 0; back < 2; back++) {
@@ -1162,16 +1195,27 @@ static void check_part_away(struct shale_model *model, shale_id subspace) {
 		}
 		check_model(model);
 		/* The other one can go back to the workspace that it had without this one, and the
-		 * widths are for the narrowest monitor, which a guest can be on. */
+		 * widths are for the narrowest monitor, which a guest can be on. The height is what
+		 * their gaps leave to all of them, and a guest can bring another one on the left.
+		 */
+		const struct shale_span_place *now_span =
+		    &model->now.subspaces[shale_id_row(subspace)].span;
 		if (model->now.monitors[shale_id_row(stays)].workspace != workspace ||
-		    (guest && model->now.subspaces[shale_id_row(subspace)].span.unit != unit)) {
+		    now_span->view.height != height ||
+		    left_of_part(model, now_span, stays) != left ||
+		    (now_span->unit != unit && (guest || has_guest(model, now_span->lead)))) {
 			continue;
 		}
 		shale_for_each(struct shale_window, window, &model->windows) {
 			const struct shale_window_place *now =
 			    &model->now.windows[shale_id_row(window->id)];
 			const struct shale_window_place *then = &was[shale_id_row(window->id)];
-			if (then->visible && then->monitor == stays && window->node != 0) {
+			/* One that fills a monitor goes back to that one, and when its own goes it
+			 * fills this one. */
+			const bool returns = (window->fullscreen != 0 || window->maximized != 0) &&
+					     window->filled_monitor != stays;
+			if (then->visible && then->monitor == stays && window->node != 0 &&
+			    !returns && !now->behind) {
 				struct shale_box box = now->box;
 				box.x = x_seen_from(model, window, stays);
 				CHECK(now->visible && memcmp(&box, &then->box, sizeof(box)) == 0);
@@ -1205,6 +1249,7 @@ static void check_open_on_canvas(struct shale_model *model, shale_id subspace) {
 
 /* It goes as far as the limit says, which the fingers of a swipe stop at before. */
 static void check_move_view(struct shale_model *model, shale_id subspace) {
+	start_commands(model);
 	const struct shale_subspace_place before = model->now.subspaces[shale_id_row(subspace)];
 	int right = below(3000) - 1500, down = below(3000) - 1500;
 	int limit_right = right, limit_down = down;

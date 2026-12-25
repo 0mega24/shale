@@ -696,12 +696,10 @@ bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id t
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return false;
 	}
-	const struct shale_spot spot = is_on_canvas(model, other)
-					   ? shale_canvas_find_spot_at(model, window, other, side)
-					   : (struct shale_spot){0};
 	put_beside(model, window, other->node, side);
-	if (spot.width != 0) {
-		window->spot = spot;
+	if (is_on_canvas(model, other)) {
+		/* After it, because it can join two canvases, and that moves the other window. */
+		window->spot = shale_canvas_find_spot_at(model, window, other, side);
 		shale_model_update(model);
 		shale_window_follow_monitor(model, window);
 	}

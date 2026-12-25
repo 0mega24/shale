@@ -67,7 +67,7 @@ CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.j
 # It has no swipes: after one the focus changes only when the workspace has arrived.
 MOVES = SEED % 3 == 0
 if MOVES:
-    CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "%s"}' % ('canvas' if SEED % 2 else 'scroll')
+    CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "%s"}' % ('canvas' if SEED % 4 > 1 else 'scroll')
 else:  # The others change the workspace as one picture.
     CONFIG += '\nprofile("comes", {show = {duration_ms = 150}, hide = {duration_ms = 0}})\n'
     CONFIG += 'config{["animation.profile"] = "comes", ["animation.workspace"] = "%s"}' % ('slide' if SEED % 3 == 1 else 'fade')
@@ -252,7 +252,9 @@ class Walk:
         """What the walk knows, or another protocol: the scratchpad, the session, and the identifiers."""
         self.lister.events.clear()
         self.lister('list')
-        config = {'loads': self.loads, 'errors': [], 'error_count': 0}
+        # The layout "stack" fails with seven windows, and an error stays until the next load.
+        errors = [error for error in self.stream.session['config']['errors'] if error.endswith(': seven')]
+        config = {'loads': self.loads, 'errors': errors, 'error_count': len(errors)}
         return (sorted(w.name for w in self.windows.values() if w.in_scratchpad),
                 {'locked': self.locker is not None, 'xwayland_hangs': 0, 'idle': None, 'chord': None, 'config': config}, sorted(self.lister.events))
 
@@ -337,8 +339,10 @@ class Walk:
         return name
 
     def is_alone(self, name, at):
-        """The only tile of a monitor that shows the same workspace."""
+        """The only tile of a monitor that shows the same workspace, or a column of the same row."""
         part, here = (self.stream.subspaces[str(id)] for id in (at, self.here))
+        if part['workspace'] == here['workspace'] and part['layout'] == here['layout'] == 'scroll':
+            return True
         tiles = [w['app_id'] for w in self.listed() if w['state'] == 'tiled' and w['visible'] and w['monitor']['id'] == part['monitor']]
         return part['workspace'] == here['workspace'] and part['monitor'] != here['monitor'] and set(tiles) <= {name}
 
@@ -511,12 +515,12 @@ class Walk:
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
         def perf():
             return self.session.query('--perf')
-        if MOVES:
-            time.sleep(.3)  # a move takes 200 ms, and can change no pixel in the first half of them
         for _ in range(5):  # on a busy machine a window can still draw its last change: that is not of the focus
             before = {'damage_px': None}
             while before['damage_px'] != (before := perf())['damage_px']:
-                time.sleep(.1)
+                # A move takes 200 ms and can change no pixel before its end, and a change of size waits up to 150 ms
+                # for its clients.
+                time.sleep(.3)
             self.ipc('node', self.ids()[window.name], '-f')
             time.sleep(.1)
             now = perf()
@@ -678,7 +682,9 @@ class Walk:
                                       for k in ('width', 'height')), 'the floating windows to draw')
         before, order = self.places(), [m['name'] for m in self.monitors()]
         heights = {m['connector']: (m['box']['y'], m['box']['height']) for m in self.monitors()}
-        tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['state'] == 'tiled']
+        tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['state'] in ('tiled', 'pseudo_tiled')]
+        ids = {m['id']: m['connector'] for m in self.monitors()}
+        shown = {(s['name'], ids[s['monitor']]) for s in self.stream.subspaces.values() if s['shown'] and s['monitor'] in ids}
         gone = []
         for _ in range(self.rng.randint(1, len(self.plugged))):
             gone.append(self.unplug())
@@ -693,8 +699,11 @@ class Walk:
             other_order = order != [m['name'] for m in self.monitors()]
             # A monitor that showed nothing of it takes a window that lost its monitor, and keeps it.
             left = {(subspace['name'], heights[monitor]) for w, subspace, monitor in tiled if w['visible'] and monitor and monitor not in [m.split()[0] for m in gone]}
+            # One of another height was not in the row. Its subspace halves a monitor that is, and the widths are for the narrowest.
+            guests = {(name, heights[monitor]) for name, monitor in shown if monitor in [m.split()[0] for m in gone]}
             for w, subspace, monitor in tiled:
-                if subspace['layout'] in ('scroll', 'canvas') and (other_order or (subspace['name'], heights.get(monitor)) not in left):
+                guest = any(name == subspace['name'] and height != heights.get(monitor) for name, height in guests)
+                if subspace['layout'] in ('scroll', 'canvas') and (other_order or guest or (subspace['name'], heights.get(monitor)) not in left):
                     moved.pop(w['app_id'], None)
         assert not moved, f'not in their place after {gone} went and {back} came: {moved}'
         return gone, back

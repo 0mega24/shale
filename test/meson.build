@@ -427,6 +427,9 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
+    foreach part : ['0', '1']
+      contract_tests += {'name': 'swallow_plugin_' + part, 'prog': 'contract/swallow_plugin.py', 'args': [part], 'bins': devices, 'timeout': 120}
+    endforeach
     foreach part : ['commands', 'pointer', 'errors', 'reload']
       contract_tests += {'name': 'lua_layouts_' + part, 'prog': 'contract/lua_layouts.py', 'args': [part], 'bins': devices}
     endforeach

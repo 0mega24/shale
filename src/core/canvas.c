@@ -30,11 +30,6 @@ static bool is_whole_in(struct shale_spot spot, struct shale_spot view) {
 	       spot.y + TINY > view.y && spot.y + spot.height < view.y + view.height + TINY;
 }
 
-static bool boxes_overlap(struct shale_box a, struct shale_box b) {
-	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height &&
-	       b.y < a.y + a.height;
-}
-
 static struct shale_box box_around(struct shale_box a, struct shale_box b) {
 	int right = a.x + a.width, bottom = a.y + a.height;
 	right = b.x + b.width > right ? b.x + b.width : right;
@@ -441,7 +436,7 @@ static struct shale_box find_plane(const struct shale_model *model, const struct
 	if (rests && span->member_count > 1) {
 		const struct shale_box all = {plane.x + extent.x, plane.y + extent.y, extent.width,
 					      extent.height};
-		if (boxes_overlap(all, view)) {
+		if (shale_box_overlaps(all, view)) {
 			return plane;
 		}
 		rests = false; /* all of them were on the monitor that went */
@@ -480,7 +475,7 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_span
 		box.x += plane.x;
 		box.y += plane.y;
 		place->along = box.x - view.x;
-		place->in_view = boxes_overlap(box, view);
+		place->in_view = shale_box_overlaps(box, view);
 		const struct shale_span_part *part =
 		    shale_span_part_at(span, place->along, box.width);
 		place->monitor = part->monitor;
@@ -614,6 +609,9 @@ static int find_guide(const struct shale_model *model, const struct shale_span *
 	return guide;
 }
 
+/* The share for whole pixels: with a part of one a window could move by a pixel. */
+static double whole_pixels(double share, int unit) { return (double)lround(share * unit) / unit; }
+
 /* The members that come go to the plane of the lead, so that each monitor goes on showing what it
  * shows. One without a plane so far comes from another layout, and its windows keep their pixels.
  */
@@ -636,8 +634,11 @@ static void join_plane(struct shale_model *model, const struct shale_span *span,
 			move_spots(model, subspace, scale, 0, 0);
 			plane->left |= was == 0; /* a tiny one gets larger */
 		} else if (i != at && (was == 0 || was != id)) {
-			move_spots(model, subspace, scale, from + plane->x * scale - guide_x,
-				   plane->y - guide_y);
+			move_spots(model, subspace, scale,
+				   whole_pixels(from + plane->x * scale, span->unit) -
+				       whole_pixels(guide_x, span->unit),
+				   whole_pixels(plane->y, span->height) -
+				       whole_pixels(guide_y, span->height));
 			plane->left = true; /* it can be in the way */
 		}
 		if (i >= 0 && (was == 0 || was != id)) {
@@ -1070,7 +1071,8 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
 	const struct shale_monitor_place *shown =
 	    &model->now.monitors[shale_id_row(place_of(model, id)->monitor)];
 	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_CANVAS ||
-	    !place_of(model, id)->visible || shown->cover != 0 || shown->filled) {
+	    !place_of(model, id)->visible || !place_of(model, id)->span.visible ||
+	    shown->cover != 0 || shown->filled) {
 		return false;
 	}
 	const struct shale_subspace_place was = *place_of(model, id);

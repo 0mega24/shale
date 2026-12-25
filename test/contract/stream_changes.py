@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """What one step changes in the event stream: exactly these fields of these objects. A command goes over the
 stream too, and its answer comes when the client has the whole change. A `stack`, a `node` and an `identifier` are left
-out, because the random walk compares them. So are the boxes in ROWS, not in the other tables."""
+out, because the random walk compares them, and a `pid` (swallow_plugin.py). So are the boxes in ROWS, not in the other tables."""
 import signal
 import sys
 from pathlib import Path
@@ -136,7 +136,7 @@ OVERHANG = [
     ('node {a} -f', 'a b'), ('node {b} -l above', 'b a'), ('node {b} -l normal', 'a b'), ('subspace two -f', 'b'),
     ('subspace one -f', 'a b'),
 ]
-LEFT_OUT = ('stack', 'node', 'id', 'identifier')
+LEFT_OUT = ('stack', 'node', 'id', 'identifier', 'pid')
 
 
 def box(x, y, width, height):

@@ -319,11 +319,12 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 	}
 	const struct shale_node_place *places = tiling->result->nodes;
 	struct cutter cutter = {.box = box, .stacked = node->stacked};
-	int minimum = tiling_minimum(tiling, node->stacked), count = 0;
+	int minimum = tiling_minimum(tiling, node->stacked), least = 0;
 	shale_for_each_child(child, tiling->model, node) {
-		count += places[shale_id_row(child->id)].cells > 0;
+		const int cells = places[shale_id_row(child->id)].cells;
+		least += cells > 0 ? shale_least_size(minimum, cells) : 0;
 	}
-	if (minimum * count > shale_box_extent(box, node->stacked)) {
+	if (least > shale_box_extent(box, node->stacked)) {
 		minimum = 0;
 	}
 	shale_for_each_child(child, tiling->model, node) {
@@ -369,6 +370,11 @@ static struct shale_box center_box(struct shale_box box, struct shale_box area) 
 	box.x = area.x + (area.width - box.width) / 2;
 	box.y = area.y + (area.height - box.height) / 2;
 	return box;
+}
+
+bool shale_box_overlaps(struct shale_box a, struct shale_box b) {
+	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height &&
+	       b.y < a.y + a.height;
 }
 
 struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area) {
@@ -499,14 +505,25 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		place->visible = place->visible && subspace->monocle == window->id;
 		place->box = subspace->area;
 	}
-	if (subspace->span.unit != 0 && window->node != 0) {
-		place->visible = place->visible && place_in_span(model, window, result)->in_view;
-	}
-	if (own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0) {
+	const bool canvas = own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0;
+	const struct shale_node_place *cell = subspace->span.unit != 0 && window->node != 0
+						  ? place_in_span(model, window, result)
+						  : NULL;
+	const int cell_x = cell == NULL ? 0 : canvas ? cell->content.x : cell->box.x;
+	place->visible = place->visible && (cell == NULL || cell->in_view);
+	if (canvas) {
 		place->box = result->nodes[shale_id_row(window->node)].content;
 	}
 	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
 		place->box = center_box(window->box, place->box);
+		/* A part of its cell can be in view without it. The view is that of its cell, which
+		 * can be larger than the monitor: with a gap below 0, or over several of them. */
+		if (cell != NULL) {
+			struct shale_box seen = place->box;
+			seen.x += subspace->span.view.x + cell->along - cell_x;
+			place->visible =
+			    place->visible && shale_box_overlaps(seen, subspace->span.view);
+		}
 	}
 }
 
@@ -573,6 +590,7 @@ static void place_maximized(const struct shale_model *model, const struct shale_
 	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
 	place->visible = !window->hidden && monitor != NULL &&
 			 result->monitors[shale_id_row(monitor->id)].workspace == own->workspace;
+	place->behind = false; /* one on the monitor of its cell can have come before */
 	if (window->hidden) {
 		return;
 	}

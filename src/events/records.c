@@ -199,6 +199,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->layer = toplevel->layer;
 	r->flags = shale_toplevel_flags(toplevel);
 	r->private = toplevel->privacy != SHALE_PUBLIC;
+	r->pid = (uint32_t)shale_toplevel_pid(toplevel);
 	r->mode = window->mode;
 	r->parent = window->parent;
 	r->fullscreen = window->fullscreen != 0;
@@ -371,6 +372,7 @@ static const struct shale_record_field window_fields[] = {
     WORDS(window, layer, WORD, ipc_layers),
     WORDS(window, flags, FLAGS, ipc_node_flags),
     FIELD(window, private, BOOL),
+    FIELD(window, pid, NUMBER),
 };
 static const struct shale_record_field focus_fields[] = {
     FIELD(focus, window, ID),
