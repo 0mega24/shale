@@ -28,7 +28,8 @@ version and goes into the binary, so an update of the system does not change an 
 | `bin/shale`, `bin/shalec` | The compositor and its command line |
 | `bin/shale-session`, `share/wayland-sessions/shale.desktop` | The start from a console and from a login manager |
 | `bin/shale-doctor` | Says what a session misses |
-| `share/shale/` | The first config, a file with every setting, and the plugins |
+| `share/shale/` | The first config, the examples, a file with every setting, and the plugins |
+| `share/man/man1/` | The manual pages `shale` and `shalec` |
 | `share/xdg-desktop-portal/`, `lib/systemd/user/` | Which portals the session uses, and its target for systemd |
 
 ## With Nix

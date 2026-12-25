@@ -1,0 +1,126 @@
+.\" SPDX-License-Identifier: BSD-2-Clause
+.Dd December 25, 2026
+.Dt SHALE 1
+.Os
+.Sh NAME
+.Nm shale ,
+.Nm shale-session ,
+.Nm shale-doctor
+.Nd tiling Wayland compositor
+.Sh SYNOPSIS
+.Nm shale-session
+.Op Ar option ...
+.Nm shale
+.Op Fl d
+.Op Fl l Ar file
+.Op Fl s Ar command
+.Op Fl -no-hooks
+.Nm shale
+.Fl -check-config
+.Op Ar path
+.Nm shale-doctor
+.Sh DESCRIPTION
+.Nm shale
+puts windows in tiles.
+It draws blur, shadows and round corners with its own renderer.
+.Xr shalec 1
+controls it.
+.Pp
+Choose
+.Sy Shale
+in the login manager, or run
+.Nm shale-session
+on a text console.
+It sets up the session, writes a log, and gives its options to
+.Nm shale .
+Inside another Wayland or X11 session
+.Nm shale
+opens as a window.
+.Pp
+.Nm shale-doctor ,
+in a terminal of the session, names each part that is missing or wrong.
+.Pp
+Without a config, Super+Return opens a terminal and Super+D a launcher.
+Super+Shift+E, twice within a second, quits.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl d
+Log more, to find a fault.
+.It Fl l Ar file
+Log to
+.Ar file
+too.
+A new file starts at 5 MiB.
+.It Fl s Ar command
+Run
+.Ar command
+when the session starts.
+.It Fl -check-config Op Ar path
+Print the mistakes in a config, a folder or an
+.Pa init.lua ,
+and end.
+No display is needed.
+.It Fl -no-hooks
+Call no function of
+.Fn on
+and
+.Fn shale.after
+in the config.
+.It Fl h , Fl -help
+Show the options.
+.It Fl v , Fl -version
+Show the version.
+.El
+.Sh SIGNALS
+.Bl -tag -width SIGUSR1
+.It Dv SIGUSR1
+Load the config again.
+A file that is broken changes nothing.
+.It Dv SIGTERM
+End the session.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SHALE_LOG_FILE
+As
+.Fl l .
+.It Ev WLR_DRM_DEVICES
+The graphics cards to use, with colons between them.
+.It Ev WLR_RENDERER_FORCE_SOFTWARE
+With 1, draw without a graphics card.
+.El
+.Sh FILES
+The first of these configs that exists is used:
+.Bl -tag -width Ds
+.It Pa $XDG_CONFIG_HOME/shale/init.lua
+The config of the user, else in
+.Pa ~/.config .
+.It Pa /etc/xdg/shale/init.lua
+The config for all users.
+.El
+.Pp
+Else shale runs the one that is built in.
+.Bl -tag -width Ds
+.It Pa share/shale/init.lua
+The built-in config, to copy.
+Beside it are
+.Pa reference-config.lua
+with every setting,
+.Pa examples
+and
+.Pa plugins .
+.It Pa ~/.local/state/shale/shale.log
+The log of
+.Nm shale-session .
+.El
+.Sh EXIT STATUS
+.Nm shale
+ends with 1 when it cannot start, or when
+.Fl -check-config
+finds a mistake.
+.Nm shale-doctor
+ends with 1 when a part is missing that a normal day needs.
+.Sh SEE ALSO
+.Xr shalec 1
+.Pp
+.Lk https://github.com/0mega24/shale/tree/main/docs "All pages"
