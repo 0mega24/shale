@@ -462,6 +462,9 @@ void shale_placement_update(struct shale_server *server);
 /* After a change of a setting or a layout. Then a window can be on another monitor, or hidden with
  * its subspace, as one row over several monitors is one no more. */
 void shale_placement_relayout(struct shale_server *server);
+/* After the user changed a monitor that stays, by a command or with a display tool. A reload and a
+ * monitor that comes give the focus again, and that joins the canvases too. */
+void shale_placement_take_monitors(struct shale_server *server);
 /* False: there is no such workspace. */
 bool shale_placement_show_workspace(struct shale_server *server, const char *name);
 /* The subspace of the workspace on the focused monitor, else on another one, else a parked one. */

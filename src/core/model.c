@@ -102,6 +102,14 @@ void shale_model_update(struct shale_model *model) {
 	shale_canvas_store(model);
 }
 
+bool shale_model_take_monitors(struct shale_model *model) {
+	const bool joined = shale_canvas_unite(model);
+	if (joined) {
+		shale_model_resolve(model);
+	}
+	return joined;
+}
+
 void shale_model_take_settings(struct shale_model *model) {
 	shale_model_update(model);
 	shale_tabs_end(model);

@@ -307,6 +307,8 @@ bool shale_columns_move_edge(struct shale_model *model, struct shale_node *colum
 /* Canvas, canvas_join.c. Subspaces that go over several monitors together get one plane, and those
  * that do not any more have one each. False: no window and no view moved. */
 bool shale_canvas_join(struct shale_model *model);
+/* Only the first half: none parts. False: there were none to join. */
+bool shale_canvas_unite(struct shale_model *model);
 /* What it needs of canvas.c. A window has its spot also while it is hidden or fullscreen. One that
  * floats left it free, and of the tabs of a cell only the front one counts. */
 bool shale_window_has_spot(const struct shale_model *model, const struct shale_window *window);

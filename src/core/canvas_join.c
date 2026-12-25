@@ -158,18 +158,17 @@ static bool unite_planes(struct shale_model *model) {
 	return joined;
 }
 
-bool shale_canvas_join(struct shale_model *model) {
-	struct shale_plane *before = shale_xcalloc(model->subspaces.count + 1, sizeof(*before));
+static struct shale_plane *copy_planes(const struct shale_model *model) {
+	struct shale_plane *planes = shale_xcalloc(model->subspaces.count + 1, sizeof(*planes));
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
-		before[shale_id_row(subspace->id)] = subspace->plane;
-		subspace->plane.left |= subspace->layout != SHALE_LAYOUT_CANVAS;
+		planes[shale_id_row(subspace->id)] = subspace->plane;
 	}
-	part_planes(model);
-	const bool joined = unite_planes(model);
-	bool moved = joined;
-	if (joined) {
-		shale_arrangement_resolve(model, &model->now);
-	}
+	return planes;
+}
+
+/* The windows of those that come go to their place on the one plane. True: one moved. */
+static bool move_together(struct shale_model *model, const struct shale_plane *before) {
+	bool moved = false;
 	shale_for_each(struct shale_subspace, lead, &model->subspaces) {
 		if (lead->layout != SHALE_LAYOUT_CANVAS ||
 		    shale_subspace_find_lead(model, lead->id) != lead->id) {
@@ -194,6 +193,31 @@ bool shale_canvas_join(struct shale_model *model) {
 		}
 		shale_span_finish(&span);
 	}
-	free(before);
 	return moved;
+}
+
+bool shale_canvas_join(struct shale_model *model) {
+	struct shale_plane *before = copy_planes(model);
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		subspace->plane.left |= subspace->layout != SHALE_LAYOUT_CANVAS;
+	}
+	part_planes(model);
+	const bool joined = unite_planes(model);
+	if (joined) {
+		shale_arrangement_resolve(model, &model->now);
+	}
+	const bool moved = move_together(model, before);
+	free(before);
+	return joined || moved;
+}
+
+bool shale_canvas_unite(struct shale_model *model) {
+	struct shale_plane *before = copy_planes(model);
+	const bool joined = unite_planes(model);
+	if (joined) {
+		shale_arrangement_resolve(model, &model->now);
+		move_together(model, before);
+	}
+	free(before);
+	return joined;
 }

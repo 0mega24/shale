@@ -728,6 +728,14 @@ void shale_placement_relayout(struct shale_server *server) {
 	}
 }
 
+void shale_placement_take_monitors(struct shale_server *server) {
+	if (shale_model_take_monitors(&server->model)) {
+		shale_events_changed(server, SHALE_EVENTS_SUBSPACES | SHALE_EVENTS_FOCUS);
+		shale_events_changed_windows(server); /* their monitors */
+		shale_placement_relayout(server);
+	}
+}
+
 /* At least one monitor shows a workspace. */
 static void open_first(struct shale_server *server) {
 	const struct shale_model *model = &server->model;

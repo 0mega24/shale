@@ -3,6 +3,7 @@
 """The layout canvas with layout.span: one plane goes over the monitors of its workspace.
 
 canvas_span.py commands|pointer|swipe|change|overview|stream|edge|private"""
+import signal
 import sys
 from pathlib import Path
 
@@ -12,6 +13,7 @@ import scroll_span  # noqa: E402
 from canvas import FREE, GRAB, LOOSE, Canvas  # noqa: E402
 from scroll_layout import LEFT, RIGHT  # noqa: E402
 from scroll_span import FIVE, FOUR, OVER, Span  # noqa: E402
+from wire import Wire  # noqa: E402
 
 CONFIG = scroll_span.CONFIG.replace('"columns"', '"canvas"')
 # Windows of half a monitor lie as in a row. `row` has the x and the width of each, `plane` also the y and the height.
@@ -46,6 +48,15 @@ COMMANDS = [
      'monitors SIGUSR2 2; ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
     ('another height makes two canvases, and the same height one', f'{FOUR}; ipc monitor {RIGHT} --scale 1.25; focus d; ipc monitor {RIGHT} --scale 1; '
      'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
+    *((f'{how} after a new window: the canvases join at once, and nothing moves later', f'open a; open b; open c; node a -w one; {how} 1.25; node a -f; open d; {how} 1; '
+       'row_of pair (b 640 640), c 1280 640; node d -i; row_of pair (b 640 640), c 1280 640')
+      for how in (f'ipc monitor {RIGHT} --scale', 'reload', 'tool')),
+    ('and with the end of a mirror', f'open a; open b; open c; node a -w one; ipc monitor {RIGHT} --scale 1.25; node a -f; open d; ipc monitor {RIGHT} --mirror {LEFT}; '
+     f'ipc monitor {RIGHT} --scale 1; ipc monitor {RIGHT} --mirror off; row_of pair (b 640 640), c 1280 640; node d -i; row_of pair (b 640 640), c 1280 640'),
+    ('also the windows of a workspace that is not in front', f'open a; open b; open c; node a -w one; ipc monitor {LEFT} --scale 1.5; node a -f; open d; ipc monitor {LEFT} --scale 1; '
+     'row_of pair (b 640 640), c 1280 640; node d -i; row_of pair (b 640 640), c 1280 640'),
+    ('a reload that changes no monitor moves no window', f'open a; open b; open c; ipc monitor {RIGHT} --scale 1.25; open d; reload 1.25; reload 1.25; '
+     'row a 0 640, b 640 640, c 1280 512, d 1792 512; reload 1'),
     ('with free placement a window goes to any place of both, and that stays', f'open a; ipc config canvas.height 0.5; open b; {FREE}; node b -v 900 30; plane a 0 0 640 720, b 1540 30 640 360; ipc subspace -l tree; '
      'box a 0 0 1280 720; box b 1280 0 1280 720; ipc subspace -l canvas; plane a 0 0 640 720, b 1540 30 640 360; monitors SIGHUP 1; monitors SIGUSR2 2; ipc subspace -f pair; '
      'plane a 0 0 640 720, b 1540 30 640 360; ipc config layout.span false; ipc config layout.span true; plane a 0 0 640 720, b 1540 30 640 360; node b -v -900 0; plane a 0 0 640 720, b 640 30 640 360'),
@@ -83,6 +94,26 @@ class Plane(Span, Canvas):
     def refused(self, why, *command):
         answer = self.command(*command)
         assert not answer['ok'] and why.replace('@', ' ') in str(answer), answer
+
+    def reload(self, scale):
+        """init.lua gives the right monitor this scale."""
+        (self.path/'config/shale/init.lua').write_text(f'config("animation.profile", "none")\nconfig{{border_width = {self.border}, outer_gap = 0}}\n'
+                                                       f'{CONFIG}monitor("unknown:unknown:{RIGHT}", {{scale = {scale}}})\n')
+        self.signal(signal.SIGUSR1)
+        self.scaled(scale)
+
+    def tool(self, scale):
+        """A display tool gives it to the right monitor."""
+        wire = Wire(self)
+        for step in ('bind t zwlr_output_manager_v1', 'expect t.head $right', 'expect t.head $left', 'expect t.done $now', 't.create_configuration c $now',
+                     'c.enable_head l $left', 'c.enable_head r $right', f'r.set_scale {scale}', 'c.apply', 'expect c.succeeded'):
+            wire(*step.split())
+        wire.close()
+        self.scaled(scale)
+
+    def scaled(self, scale):
+        self.until(lambda: next(m['scale'] for m in self.state().monitors.values() if m['connector'] == RIGHT) == float(scale), f'the scale {scale}')
+        self.stream.catch_up()
 
     def west_of(self, name, x):
         self.wait(lambda: self.windows()[name]['box']['x'] < int(x), f'{name} left of {x}')

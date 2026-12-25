@@ -248,6 +248,7 @@ static struct ipc_response configure_output(struct monitor_run *run) {
 	if (was_unbound && run->output->monitor != 0) {
 		shale_lua_output_bound(run->output);
 	}
+	shale_placement_take_monitors(run->server);
 	run->m = run->output->monitor;
 	return resp_ok(NULL);
 }
