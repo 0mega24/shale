@@ -844,7 +844,7 @@ static void test_scoped_config_drives_layout(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
 
-	shale_tree_insert_slot(&server);
+	shale_tree_insert_slot(&server, shale_focused_subspace(&server), 0);
 	shale_id d = shale_monitor_subspace(&server, server.focused_monitor);
 	CHECK(leaf_box(&server, d, 0).x == 0);
 	CHECK(leaf_box(&server, d, 0).width == 200);

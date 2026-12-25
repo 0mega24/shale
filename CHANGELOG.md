@@ -264,6 +264,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - An X11 window in the scratchpad that asks for another place keeps the one that shale shows, so its menus open there.
 - A window that closes, or a workspace that goes or comes in the middle of a fade, goes on from what is seen. It was at full opacity for a moment.
 - `node -k` ends a window whose process is gone or in a container. Before, it stayed, unseen and with the focus.
+- `config_for()`, `shalec config -m` and `-w` refuse a setting that shale reads only for all of it, such as `zoom.max`. Before, they took it
+  and it did nothing. The settings in docs/settings.md say for what each can be set.
+- `node SEL -C` and `node SEL -i` act on the workspace of that node, not on the one with the focus. A flag or a level for an empty cell is refused.
 
 ### Security
 

@@ -624,8 +624,9 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 void shale_tree_add_floating_toplevel_on_subspace(struct shale_server *server,
 						  struct shale_toplevel *toplevel, shale_id d,
 						  struct wlr_box box, bool log_overflow);
-/* An empty cell for the next window, beside the focused one. False: there is no room for two. */
-bool shale_tree_insert_slot(struct shale_server *server);
+/* An empty cell on d for the next window, beside that node, or with 0 beside the focused cell of d.
+ * False: there is no room for two. */
+bool shale_tree_insert_slot(struct shale_server *server, shale_id d, shale_id beside);
 /* An empty cell that stays, beside target. No target: on d beside its focused cell. */
 bool shale_tree_insert_spacer(struct shale_server *server, shale_id d,
 			      struct shale_node_ref target);

@@ -177,8 +177,8 @@ static void setup_server(void) {
 	static struct shale_output output;
 	wl_list_insert(&server.outputs, &output.link);
 	bind_output(&server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 100});
-	shale_tree_insert_slot(&server);
-	shale_tree_insert_slot(&server);
+	shale_tree_insert_slot(&server, shale_focused_subspace(&server), 0);
+	shale_tree_insert_slot(&server, shale_focused_subspace(&server), 0);
 }
 
 static bool run_selector(const struct input *in, char *err, size_t errlen) {

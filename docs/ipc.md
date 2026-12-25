@@ -101,10 +101,10 @@ the same on another connector. A monitor without a usable EDID is `unknown:unkno
 | `-F`, `--flip` | `horizontal\|vertical` | turn around the order of the children of a split, and of all splits below it. Each keeps its share |
 | `-E`, `--equalize` | | give all children of a split the same share, and so in all splits below it. `.parent` up to the top split takes the whole subspace |
 | `-B`, `--balance` | | give each cell below a split the same room. With `layout.span` this goes over all monitors of the workspace |
-| `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
+| `-C`, `--circulate` | `forward\|backward` | rotate the order of the windows on the subspace of the node, without changing splits |
 | `-c`, `--close` | | ask the program to close the window. A `protected` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | end the client of the window with `SIGKILL`. A Wayland client also loses its connection, so the window goes in any case. An error for an X11 window whose process cannot be reached |
-| `-i`, `--insert-slot` | | put a slot at the selected place; refused without room for two |
+| `-i`, `--insert-slot` | | put a slot beside the node, or at the selected place; refused without room for two |
 | `--pick-place` | `[DIR]` | move a tiled node to another place with two keys. The first (`h/j/k/l` or an arrow) takes the target: the nearest tiled window on that side, else the next monitor. The preview of a drag shows its middle. The second takes the place there: a direction for that edge, `Space` or `Enter` to change places with it. `BackSpace` goes back to the first key, `Escape` ends it. With `DIR` the target is taken and one key is left. The letters of the keys come from a shell, by [`pick_place`](stream.md#objects) of the event stream |
 | `--split` | `DIR COUNT` | divide the selected cell into `COUNT` equal ones along `DIR`. The window stays in one, and the others are slots. In a split of that direction they are more children of it. Otherwise they get a split of their own |
 

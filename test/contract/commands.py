@@ -60,6 +60,12 @@ NODE = [
     ('a window in no split', f'{AB}; node b -t floating; ' + '; '.join(
         f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
+    ('circulate on the subspace of the node', f'{ABC}; ipc subspace -f far; open x; open y; node a -C forward; tree x|y; '
+     'refused no_matching_node node 0xffffff -C forward; tree x|y; ipc subspace -f home; tree c|(a/b)'),
+    ('a slot beside the node that a command names', f'{AB}; node a -i; tree (a/.)|b; ipc subspace -f far; refused no_matching_node node 0xffffff -i; '
+     'node b -i; tree -; node -i; tree .; ipc subspace -f home; tree (a/.)|(b/.)'),
+    ('a cell has no flag and no level', 'open a; node -i; ' + '; '.join(
+        f'refused the_node_is_a_cell_without_a_window node newest.!window {change}' for change in ('-g marked=on', '-g sticky', '-l above', '-t floating'))),
     ('an empty cell', 'open a; node -i; tree a|.; picks a newest.window; open b; tree a|b'),
     ('a preselection goes before an empty cell', 'open a; node -i; node a -f; node a -p west; open b; tree (b|a)|.; open c; tree (b|a)|c'),
     ('--split', 'open a; node --split east 3; tree a|.|.; open b; tree a|b|.; node b --split south 2; tree a|(b/.)|.; '
@@ -100,7 +106,7 @@ NODE = [
     ('a sticky window keeps its place in the tree', f'{AB}; node a -t floating; node a -g sticky=on; ipc subspace -f far; '
      'ipc subspace -f home; node a -g sticky=off; node a -t tiled; tree a|b'),
     ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
-     'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_beside_the_focused_one node -i; '
+     'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_there node -i; '
      'refused no_room_for_an_empty_cell_beside_that_node subspace --add-spacer a; tree a|b'),
     ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
      'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '

@@ -232,9 +232,8 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	return true;
 }
 
-bool shale_tree_insert_slot(struct shale_server *server) {
-	shale_id d = shale_focused_subspace(server);
-	shale_id cell = shale_subspace_insert_empty_cell(&server->model, d, 0, true);
+bool shale_tree_insert_slot(struct shale_server *server, shale_id d, shale_id beside) {
+	shale_id cell = shale_subspace_insert_empty_cell(&server->model, d, beside, true);
 	shale_node_choose(&server->model, cell);
 	shale_tree_relayout_subspace(server, d);
 	return cell != 0;
