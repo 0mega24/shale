@@ -5,8 +5,10 @@
  * A real monitor waits for the GPU, and a frame is in the memory only then, so it waits here too.
  * While $MONITOR_MEMORY/row has a number, NAME.rows gets a line for each frame: the time in ms, and
  * the colors in that row of pixels with their widths.
- * While $MONITOR_MEMORY/no-second is there, the scene draws into no buffer but the next of the
- * monitor. */
+ * While $MONITOR_MEMORY/slow has two numbers, a timer of so many ms that starts takes so many times
+ * as long, so a test can tell what waits for it from what a busy machine does late. While
+ * $MONITOR_MEMORY/no-second is there, the scene draws into no buffer but the next of the monitor.
+ */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>
@@ -15,6 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <wayland-server-core.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_scene.h>
@@ -83,6 +86,23 @@ bool wlr_output_commit_state(struct wlr_output *output, const struct wlr_output_
 	}
 	write_row(directory, output->name, &shm);
 	return true;
+}
+
+int wl_event_source_timer_update(struct wl_event_source *source, int ms) {
+	int (*update)(struct wl_event_source *, int);
+	*(void **)&update = dlsym(RTLD_NEXT, "wl_event_source_timer_update");
+	const char *directory = getenv("MONITOR_MEMORY");
+	char path[512];
+	int slow = 0, times = 1;
+	snprintf(path, sizeof(path), "%s/slow", directory != NULL ? directory : "");
+	FILE *f = ms > 0 ? fopen(path, "r") : NULL;
+	if (f != NULL) {
+		if (fscanf(f, "%d %d", &slow, &times) != 2 || slow != ms) {
+			times = 1;
+		}
+		fclose(f);
+	}
+	return update(source, ms * times);
 }
 
 bool wlr_scene_output_build_state(struct wlr_scene_output *output, struct wlr_output_state *state,
