@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """Each frame of a change of size. The windows of a layout change together, once the slowest one has drawn
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
-What is one picture, as a film, covers its box while that gets smaller, and no frame shows it twice.
+What is one picture, as a film, covers its box while that gets smaller, and no frame shows it twice, or larger than it has to be.
 
 resize_frames.py together|limit|drag|ends|fills|again"""
 import itertools
@@ -26,12 +26,15 @@ MINIMUM = 640  # of the window m
 CONFIG = '''config{["corner.radius"] = 0, ["tabs.enabled"] = true, ["tabs.new_window"] = "beside"}
 animation("glide", {open = {duration_ms = 0}, close = {duration_ms = 0},
                   geometry = {tracks = {"scale"}, duration_ms = 240, curve = "linear"}})
+animation("slow", {geometry = {tracks = {"scale"}, duration_ms = 960, curve = "linear"}})
 animation("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000, curve = "linear"}})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"})
 '''
 
 
 class Frames(Stage):
+    at_rest = {}  # what prepare() left there, by letter
+
     def __init__(self):
         super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='1')
         self.watch_glass()
@@ -96,7 +99,7 @@ class Frames(Stage):
                 continue
             x, windows, wrong, ground, old = 0, {}, [], [], {}
             parts = [(int(color, 16), int(width)) for color, width in (run.split(':') for run in runs)]
-            names = [chr(value >> 16) if value >> 16 else None for value, _ in parts]
+            names = [chr(96 + ((value >> 16) + 1 >> 3)) if value >> 16 else None for value, _ in parts]
             for (value, width), before, name, after in zip(parts, [None, *names], names, [*names[1:], None]):
                 if name is None:
                     ground.append((x, width))
@@ -114,7 +117,13 @@ class Frames(Stage):
                     if width > 8 or before == name == after and width < 8 and x + width < left + drawn:
                         wrong.append(f'{name} is stretched: a stripe of {width}')
                 x += width
-            wrong += [f'{name} shows twice' for name in old]
+            # A run of one or two is where two stripes meet in a scaled picture.
+            fades = {name for (value, _), name in zip(parts, names) if name and value >> 8 & 255 not in (0, 0x80)}
+            wrong = [fault for fault in wrong if fault[0] not in fades]  # the old picture over the new one: the colors are of both
+            wrong += [f'{name} shows twice' for name in old if name not in fades]
+            wrong += [f'{name} fades over itself' for (value, width), name in zip(parts, names) if name in fades and name in self.at_rest and width > 2
+                      and (value & 255) * 8 == self.at_rest[name][2] and 8 < value >> 8 & 127 < 120]
+            wrong += [f'{name} has a color of no picture: {value:06x}' for (value, width), name in zip(parts, names) if name and width > 2 and 1 < value >> 16 & 7 < 7]
             found.append((int(ms) - since, windows, ground, wrong))
         return found
 
@@ -171,6 +180,20 @@ CHANGES = {
     'a film gets smaller': ('open a; open b; b: film b; b: draw b', 'node a -r 0.7', '', COVERS),
 }
 
+# As browsers do, it has a new geometry and still the picture of the last size, or a part of it. Nobody sees that drawn larger.
+BROWSERS = {
+    f'{what}, {name}': (f'open a; open b{kind}; b: late b {how}; node b -t {state}', 'node b -t tiled', '', COVERS)
+    for what, state in (('it leaves fullscreen', 'fullscreen'), ('it leaves maximized', 'maximized'))
+    for name, kind, how in (('its geometry is first', '', 'first'), ('its geometry comes with an old picture', '', 'with'),
+                            ('its page has no new layout', '', 'page'), ('nor in a subsurface', ' gtk', 'page'),
+                            ('its picture in a subsurface is late', ' gtk', 'first'), ('only its shadow has the new size', ' gtk', 'with'),
+                            ('a viewport is late', '', 'with view'), ('a viewport in a subsurface is late', ' gtk', 'with view'),
+                            ('a dark surface is below its picture', ' dark', 'page'))}
+BROWSERS |= {
+    f'{what}, {name}': (f'open a; open b{kind}; node b -t {state}', 'node b -t tiled', late, COVERS)
+    for what, state in (('it leaves fullscreen', 'fullscreen'), ('it leaves maximized', 'maximized'))
+    for name, kind, late in (('its shadow is wider at the right', ' uneven', ''), ('it answers in the middle of the way', '', 'b'))}
+
 
 def faults(frames, is_open=False, covers=False):
     """What is wrong in the pictures, each fault once with its first frame."""
@@ -193,12 +216,23 @@ def faults(frames, is_open=False, covers=False):
 def together(stage):
     wrong = []
     (stage.path/'slow').write_text(f'{LIMIT} {AT_ONCE}')  # all answers come before the limit
-    for profile, (what, (before, step, late, *how)) in share(itertools.product(('glide', 'none'), CHANGES.items())):
+    for profile, (what, (before, step, late, *how)) in share([*itertools.product(('glide', 'none'), CHANGES.items()), *itertools.product(('slow',), BROWSERS.items())]):
         stage.prepare(before, profile)
-        frames = stage.change(step, *late)
+        frames = stage.change(step, *late, after=LIMIT + 480 if late and what in BROWSERS else LATE)
         print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
         found = faults(frames, OPEN in how, COVERS in how)
         end = frames[-1][1]
+        if not late:  # a part of the last page is another picture
+            found = [fault for fault in found if 'fades over itself' not in fault]
+        if what in BROWSERS:
+            before_it, stripes = stage.at_rest['b'][2], []
+            for ms, windows, _, wrong_there in frames:
+                if 'b' in windows and windows['b'][2] == before_it:
+                    stripes += [(int(fault.split()[-1]), ms) for fault in wrong_there if fault.startswith('b is stretched')]
+            if any(width > 9 for width, _ in stripes):
+                found.append(f'the picture of the last size is drawn larger: (stripe, ms) {max(stripes)}')
+            if 'b' in end and end['b'][2] != end['b'][1]:
+                found.append(f'the picture of the last size stays: {end["b"]}')
         changes = {name for name in end if name in stage.at_rest and stage.at_rest[name] != end[name]}
         for name in changes:
             places = [windows[name][0] for _, windows, _, _ in frames if name in windows]

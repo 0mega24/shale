@@ -27,6 +27,8 @@ struct window {
 	bool cursor;	    /* blink drew it */
 	bool no_alpha, bar; /* the pixels have a color and alpha 0 */
 	bool wall;
+	bool dark;		       /* the surface below its content is black */
+	int uneven;		       /* its shadow has so much more at the right */
 	struct wl_buffer *pictures[2]; /* of play */
 	int plays, rate, missed;       /* plays: the frames that are left */
 	double played_at;	       /* ms */
@@ -40,6 +42,11 @@ struct window {
 	bool frozen;	 /* answers no configure until it thaws */
 	uint32_t serial; /* of the configure that waits */
 	uint32_t answered;
+	char late[8];	 /* or empty */
+	int late_frames; /* until it draws its new size */
+	int page_width;	 /* of the picture that it draws a part of, or 0 */
+	struct wl_callback *late_frame;
+	struct wp_viewport *view;
 	struct wl_callback *size_frame; /* with pace: of its last size, until it is shown */
 };
 

@@ -124,6 +124,7 @@ struct shale_animation_state {
 	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
 	struct shale_isize full; /* the box of a window that comes or goes; else empty: no zoom */
 	bool covers;		 /* the content at box_to is drawn larger, and covers the box */
+	struct shale_isize last; /* the picture that the window had before, if it covers */
 
 	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
 	void *on_complete_data;
@@ -515,6 +516,10 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 /* A window has one old picture at most, to the end of the change of its box. */
 void shale_toplevel_leave_picture(struct shale_toplevel *toplevel);
 void shale_toplevel_drop_picture(struct shale_toplevel *toplevel);
+void shale_toplevel_leave_cover(struct shale_toplevel *toplevel);
+void shale_toplevel_drop_cover(struct shale_toplevel *toplevel);
+void shale_toplevel_place_cover(struct shale_toplevel *toplevel, struct shale_isize box, bool fades,
+				const struct wlr_box *limits, int radius);
 void shale_toplevel_place_picture(struct shale_toplevel *toplevel, struct shale_isize box,
 				  struct shale_isize content, const struct wlr_box *limits,
 				  int radius);

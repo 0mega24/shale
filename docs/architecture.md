@@ -178,7 +178,12 @@ until it has answered, and a client that goes on to commit while it is held is n
 content, so text stands still. A window whose box gets smaller has its new content from the start, so a video in it plays on, and its
 old picture fills what is free on the right and below (`old_picture`). That is a part of the scene of the window, so it is hidden,
 closed and private with it. Beside its old picture a film would show twice, so what is one picture covers the box instead
-(`anim.covers`): its new content is drawn larger, by one factor and from the middle, until the box has its size. That is a window that leaves
+(`anim.covers`): its new content is drawn larger, by one factor and from the middle, until the box has its size. The factor comes from the
+picture that is there: browsers have their new geometry some frames before it, and until then the box cuts the old one. Their first pictures
+in the new size can also be a part of the old page, and nothing tells that. So the last picture lies over the new ones, drawn by the same rule:
+all of it for a third of the animation, then it fades until two thirds, but not while the client still has the picture that it was made of. It
+is never quite opaque, or the client below it would get no frame. A surface that others hide is not in it, as it would show through them. A
+window that is see-through has none. What covers its box is a window that leaves
 fullscreen or maximized, and one whose client says that it shows a photo, a video or a game (`wp_content_type_v1`). Only a window that
 comes or goes is drawn smaller as a whole. Nothing waits for a move, for a window
 that opens, or under the pointer: a dragged edge is where the pointer is, and it cuts what the client has. IPC, focus and

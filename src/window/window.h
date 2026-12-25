@@ -157,7 +157,7 @@ struct shale_toplevel {
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_tree *content_tree;
-	struct shale_close_snapshot *old_picture[2]; /* right of the content, and below it */
+	struct shale_close_snapshot *old_picture[2]; /* right of it and below; one: over it */
 
 	/* A compositor-decoration-free scene used exclusively for portal window
 	 * capture. Keeping it separate from scene_tree prevents overlapping

@@ -3,6 +3,7 @@
  * smaller leaves beside its new content. */
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "base/geometry.h"
 #include "shale.h"
@@ -25,6 +26,7 @@ struct shale_close_snapshot {
 	struct shale_close_snapshot_buffer buffers[SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS];
 	struct shale_animation_state anim;
 	struct shale_private_mark private_mark;
+	double cover; /* how much of it is left over the new content, from 1 to 0 */
 };
 
 struct close_snapshot_capture_ctx {
@@ -161,6 +163,85 @@ void shale_toplevel_leave_picture(struct shale_toplevel *toplevel) {
 	}
 }
 
+/* Finds the box of what it shows, and leaves out each buffer that others hide: when the picture
+ * fades, a dark one would show through them. False: it is see-through, and the new content would
+ * show below it. */
+static bool make_cover(struct shale_close_snapshot *snap, int radius) {
+	struct wlr_box *whole = &snap->orig_box;
+	*whole = snap->buffers[0].orig;
+	for (int i = 1; i < snap->buffer_count; i++) {
+		const struct wlr_box *at = &snap->buffers[i].orig;
+		const int right = max_int(whole->x + whole->width, at->x + at->width);
+		const int lower = max_int(whole->y + whole->height, at->y + at->height);
+		whole->x = min_int(whole->x, at->x);
+		whole->y = min_int(whole->y, at->y);
+		whole->width = right - whole->x;
+		whole->height = lower - whole->y;
+	}
+	const int right = whole->x + whole->width, lower = whole->y + whole->height;
+	pixman_region32_t hidden, opaque;
+	pixman_region32_init(&opaque);
+	pixman_region32_init(&hidden);
+	for (int i = 0; radius > 0 && i < 4; i++) { /* no round corner is opaque */
+		pixman_region32_union_rect(&hidden, &hidden, i % 2 == 0 ? whole->x : right - radius,
+					   i < 2 ? whole->y : lower - radius, (unsigned)radius,
+					   (unsigned)radius);
+	}
+	for (int i = snap->buffer_count - 1; i >= 0; i--) { /* from the top */
+		struct shale_close_snapshot_buffer *rec = &snap->buffers[i];
+		pixman_box32_t box = {rec->orig.x, rec->orig.y, rec->orig.x + rec->orig.width,
+				      rec->orig.y + rec->orig.height};
+		if (pixman_region32_contains_rectangle(&hidden, &box) == PIXMAN_REGION_IN) {
+			wlr_scene_node_destroy(&rec->node->node);
+			snap->buffer_count--;
+			memmove(rec, rec + 1, (size_t)(snap->buffer_count - i) * sizeof(*rec));
+			continue;
+		}
+		fx_node_opaque(&rec->node->node, rec->orig.x, rec->orig.y, &opaque);
+		pixman_region32_union(&hidden, &hidden, &opaque);
+	}
+	pixman_box32_t box = {whole->x, whole->y, right, lower};
+	const bool hides = snap->buffer_count > 0 &&
+			   pixman_region32_contains_rectangle(&hidden, &box) == PIXMAN_REGION_IN;
+	pixman_region32_fini(&hidden);
+	pixman_region32_fini(&opaque);
+	return hides;
+}
+
+static bool has_cover(const struct shale_toplevel *toplevel) {
+	return toplevel->old_picture[0] != NULL && toplevel->old_picture[1] == NULL;
+}
+
+void shale_toplevel_drop_cover(struct shale_toplevel *toplevel) {
+	if (has_cover(toplevel)) {
+		shale_toplevel_drop_picture(toplevel);
+	}
+}
+
+/* The first pictures of a browser in a new size can be a part of the last page, and nothing tells
+ * that. So the last picture of a window that covers its box is over the new ones at first. */
+void shale_toplevel_leave_cover(struct shale_toplevel *toplevel) {
+	if (has_cover(toplevel)) {
+		return; /* the one of the last change goes on */
+	}
+	shale_toplevel_drop_picture(toplevel);
+	if (toplevel->content_tree == NULL) {
+		return;
+	}
+	struct shale_close_snapshot *cover = capture_snapshot(
+	    toplevel->scene_tree, &toplevel->content_tree->node, (struct shale_ipoint){0});
+	if (cover == NULL) {
+		return;
+	}
+	toplevel->old_picture[0] = cover;
+	cover->cover = 1;
+	if (!make_cover(cover, shale_toplevel_effective_corner_radius(toplevel))) {
+		shale_toplevel_drop_picture(toplevel);
+		return;
+	}
+	wlr_scene_node_place_above(&cover->tree->node, &toplevel->content_tree->node);
+}
+
 void shale_toplevel_drop_picture(struct shale_toplevel *toplevel) {
 	for (int i = 0; i < 2; i++) {
 		if (toplevel->old_picture[i] != NULL) {
@@ -209,6 +290,56 @@ void shale_toplevel_place_picture(struct shale_toplevel *toplevel, struct shale_
 	place_picture(toplevel->old_picture[1],
 		      (struct wlr_box){0, lower, box.width, box.height - lower}, limits,
 		      corner_radii_new(0, 0, radius, radius));
+}
+
+/* By the rule of the new content: one factor, from the middle. It fades once there is new content:
+ * over the picture that it was made of it would show twice. */
+void shale_toplevel_place_cover(struct shale_toplevel *toplevel, struct shale_isize box, bool fades,
+				const struct wlr_box *limits, int radius) {
+	struct shale_close_snapshot *cover = toplevel->old_picture[0];
+	if (!has_cover(toplevel)) {
+		return;
+	}
+	const double progress = shale_animation_progress(&toplevel->anim, shale_now_msec());
+	/* All of it for a third of the way, and nothing after two. Another change brings none back.
+	 */
+	if (fades) {
+		cover->cover = fmin(cover->cover, clamp_double(2 - 3 * progress, 0, 1));
+	}
+	if (cover->cover <= 0) {
+		shale_toplevel_drop_picture(toplevel);
+		return;
+	}
+	const struct wlr_box *whole = &cover->orig_box;
+	const double scale =
+	    fmax((double)box.width / whole->width, (double)box.height / whole->height);
+	const double left = (box.width - whole->width * scale) / 2 - whole->x * scale;
+	const double top = (box.height - whole->height * scale) / 2 - whole->y * scale;
+	pixman_region32_t opaque;
+	pixman_region32_init(&opaque);
+	for (int i = 0; i < cover->buffer_count; i++) {
+		const struct shale_close_snapshot_buffer *rec = &cover->buffers[i];
+		const int x = (int)lround(left + rec->orig.x * scale);
+		const int y = (int)lround(top + rec->orig.y * scale);
+		const int right = (int)lround(left + (rec->orig.x + rec->orig.width) * scale);
+		const int lower = (int)lround(top + (rec->orig.y + rec->orig.height) * scale);
+		const struct wlr_box clip = {-x, -y, box.width, box.height};
+		struct wlr_box limit = {0};
+		if (limits != NULL) {
+			limit = (struct wlr_box){limits->x - x, limits->y - y, limits->width,
+						 limits->height};
+		}
+		shale_scene_buffer_place(
+		    rec->node,
+		    &(struct shale_whole_buffer){
+			.box = {x, y, max_int(right - x, 1), max_int(lower - y, 1)},
+			.source = rec->source,
+			.corners = shale_toplevel_content_corners(toplevel, radius)},
+		    &opaque, &clip, limits != NULL ? &limit : NULL);
+		/* Never opaque: the client below it would get no frame, and draw nothing new. */
+		wlr_scene_buffer_set_opacity(rec->node, (float)(0.999 * cover->cover));
+	}
+	pixman_region32_fini(&opaque);
 }
 
 static void close_snapshot_destroy(struct shale_close_snapshot *snap) {
