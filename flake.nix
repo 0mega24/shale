@@ -80,6 +80,8 @@
       packages = forAllSystems (pkgs: rec {
         shale = shaleFor pkgs;
         default = shale;
+        # The docs and demos site: make site.
+        site = pkgs.callPackage ./site { };
       });
 
       nixosModules.default = import ./nix/module.nix self;
@@ -123,6 +125,9 @@
       );
 
       devShells = forAllSystems (pkgs: {
+        # Node for the site (make site-dev), apart from the C tools.
+        site = pkgs.mkShell { packages = [ pkgs.nodejs ]; };
+
         default = pkgs.mkShell {
           # The package's build inputs, so the shell and the package cannot drift. Those of wlroots
           # are for the release build, which compiles it from the wrap.

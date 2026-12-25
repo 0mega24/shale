@@ -1,0 +1,82 @@
+---
+title: "Animation and zoom"
+description: "Clips of custom animations and zoom."
+sidebar:
+  order: 10
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Give an animation a name, then use it for all windows, for one application, or for a bar.
+
+## An animation of your own
+
+<Clip src="bouncy.mp4" alt="Windows rise from below with a small bounce." />
+
+Windows rise from below with a small bounce.
+
+## The same steps, calm
+
+<Clip src="slow.mp4" alt="The same window changes with a slower, calmer animation." />
+
+Another animation. A rule can give one application its own.
+
+## Smooth zoom
+
+<Clip src="zoom.mp4" alt="The monitor zooms in, and the view glides after the pointer." />
+
+The view glides after the pointer and keeps it near the middle.
+
+## Zoom without smoothing
+
+<Clip src="zoom_plain.mp4" alt="The monitor zooms in, and the view jumps with the pointer." />
+
+The zoomed view follows the pointer directly.
+
+#### A named animation, used for all windows
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+animation("rise", {
+    open = {duration_ms = 260, offset_dy = 60,
+            curve = "cubic-bezier(0.2,1.3,0.4,1)"},
+    close = {duration_ms = 120},
+})
+config("animation.profile", "rise")
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  animations.rise = {
+    open = {
+      duration_ms = 260;
+      offset_dy = 60;
+      curve = "cubic-bezier(0.2,1.3,0.4,1)";
+    };
+    close.duration_ms = 120;
+  };
+  settings.animation.profile = "rise";
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec config animation.profile rise
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- Opening, showing, hiding, closing and moving each have their own duration, curve, scale and offset.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

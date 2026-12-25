@@ -1,0 +1,92 @@
+---
+title: "Workspaces and touchpad"
+description: "Clips of workspace changes and touchpad swipes."
+sidebar:
+  order: 6
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Switch workspaces by key, by command, or with three fingers.
+
+## Switch, and take a window along
+
+<Clip src="works.mp4" alt="The workspace changes with the default animation, and a window moves along to the next one." />
+
+The default animation fades and scales the windows.
+
+## Slide
+
+<Clip src="work_slide.mp4" alt="Both workspaces slide as one image." />
+
+Both workspaces move as one image. Quick key presses do not wait for the slide.
+
+## Fade
+
+<Clip src="work_fade.mp4" alt="One workspace fades into the next." />
+
+One workspace fades into the other.
+
+## Three fingers switch the workspace
+
+<Clip src="f_works.mp4" alt="A three-finger swipe moves the workspaces with the fingers, and a short swipe springs back." />
+
+The workspace follows the fingers. Let go too early, and it springs back.
+
+## Three fingers scroll the columns
+
+<Clip src="f_row.mp4" alt="A three-finger swipe scrolls the strip of columns, which stops at a column and focuses it." />
+
+The strip stops at a column and focuses it.
+
+## Three fingers pan the canvas
+
+<Clip src="f_canvas.mp4" alt="A three-finger swipe pans the canvas in every direction." />
+
+In every direction. The view stays where you let go.
+
+#### Touchpad settings, swipes that follow the fingers, and a gesture of your own
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+input("type:touchpad", {
+    natural_scroll = true,
+    disable_while_typing = true,
+})
+config("gestures.follow_fingers", true)
+gesture("swipe:4:up", "shalec overview open")
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  inputs."type:touchpad" = {
+    natural_scroll = true;
+    disable_while_typing = true;
+  };
+  settings.gestures.follow_fingers = true;
+  gestures."swipe:4:up" = "shalec overview open";
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec config -i type:touchpad input.natural_scroll true
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- Any swipe with 3 to 5 fingers and any pinch with 2 to 5 can run a command.
+- Speed, tap, scroll method, natural scrolling and more, for each touchpad.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

@@ -1,0 +1,224 @@
+---
+title: "Lua and scripts"
+description: "Clips of the included Lua plugins, hooks, commands and the event stream."
+sidebar:
+  order: 12
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A Lua plugin is a folder of Lua. Seven come with shale, all off until your config names one. The same calls work in your config and in a plugin. [Lua](../../docs/lua/) has the details.
+
+## swallow
+
+<Clip src="swallow.mp4" alt="An application started from a terminal takes the terminal's place, and the terminal returns when the application closes." />
+
+An application started from a terminal takes the terminal's place until it closes. Options: `terminals`, `skip`.
+
+## smart_gaps
+
+<Clip src="smart_gaps.mp4" alt="A window alone on its workspace loses its gaps, and gets them back when a second window opens." />
+
+A window alone on its subspace gets no gaps.
+
+## quiet
+
+<Clip src="focus_time.mp4" alt="During a focus timer, all windows but the focused one dim, and new windows wait on another workspace." />
+
+A focus timer: every window but the focused one dims, and new windows wait on another workspace until it ends.
+
+## React to a window
+
+<Clip src="hook.mp4" alt="A hook in the config reacts each time a window changes." />
+
+A hook receives each change, with the state before and after.
+
+## Your own commands
+
+<Clip src="command_lua.mp4" alt="A command written in Lua runs from a key and from a terminal." />
+
+Written in Lua, and called from a key, a script or a button of a bar.
+
+## A mistake costs one line
+
+<Clip src="reload.mp4" alt="A config with a typo reloads. The typo is reported and skipped, and the next line applies." />
+
+The mistake is reported and skipped, and the line after it still works.
+
+## The event stream
+
+<Clip src="stream.mp4" alt="A terminal prints the full state once, then one line for each change." />
+
+The full state once, then each change as one line.
+
+#### Enable a plugin
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+-- the folder is ~/.config/shale/plugins/swallow
+plugin("swallow", {skip = {"wev"}})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  plugins.swallow = {
+    src = "${config.programs.shale.package}/share/shale/plugins/swallow";
+    options.skip = [ "wev" ];
+  };
+};
+```
+
+</TabItem>
+</Tabs>
+
+#### A hook: pause the music when the session locks
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+on("session", function(new, old)
+    if new.locked and not old.locked then
+        shale.spawn("playerctl pause")
+    end
+end)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  hooks = [
+    {
+      on = "session";
+      lua = ''
+        if new.locked and not old.locked then
+          shale.spawn("playerctl pause")
+        end
+      '';
+    }
+  ];
+};
+```
+
+</TabItem>
+</Tabs>
+
+#### A command for shalec lua
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+command("gap", function(args)
+    shale.run("config", "outer_gap", args[1])
+    return "the gap is " .. args[1]
+end)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  commands.gap = ''
+    shale.run("config", "outer_gap", args[1])
+    return "the gap is " .. args[1]
+  '';
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec lua gap 12
+```
+
+</TabItem>
+</Tabs>
+
+#### A layout of your own
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+layout("rows", function(area, windows)
+    local boxes = {}
+    local h = area.height / #windows
+    for i in ipairs(windows) do
+        boxes[i] = {x = 0, y = (i - 1) * h,
+                    width = area.width, height = h}
+    end
+    return boxes
+end)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  layouts.rows = ''
+    local boxes = {}
+    local h = area.height / #windows
+    for i in ipairs(windows) do
+      boxes[i] = {x = 0, y = (i - 1) * h,
+                  width = area.width, height = h}
+    end
+    return boxes
+  '';
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec subspace -l rows
+```
+
+</TabItem>
+</Tabs>
+
+#### A key that runs a Lua function
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+bind("super+g", function()
+    local gap = tonumber(shale.run("config", "outer_gap"))
+    shale.run("config", "outer_gap", gap == 0 and 8 or 0)
+end)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  binds."super+g".lua = ''
+    local gap = tonumber(shale.run("config", "outer_gap"))
+    shale.run("config", "outer_gap", gap == 0 and 8 or 0)
+  '';
+};
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- `restore` starts the applications of the last session again and puts their windows back.
+- `even_columns`, `master_stack` and `centered_master` are layouts.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

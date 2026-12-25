@@ -1,0 +1,151 @@
+---
+title: "Keyboards, touchpad and pen"
+description: "Clips of per-device keyboard layouts, a laptop pen on another monitor, and laptop switches."
+sidebar:
+  order: 7
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Each input device can have its own settings. Shale recognizes a device by its vendor, product, name and serial number.
+
+## A layout for one keyboard
+
+<Clip src="n_layout.mp4" alt="One keyboard types Russian while the other one stays English." />
+
+One keyboard types Russian while the other one stays English. This also works with QMK and ZMK keyboards.
+
+## A laptop's pen on another monitor
+
+<Clip src="n_pen.webp" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." />
+
+A circle stays a circle, also on a monitor of another shape. Or the pen covers one part of the monitor at its actual size, and a key moves that part to where you draw.
+
+## The touchpad pauses while a mouse is connected
+
+<Clip src="n_touchpad.mp4" alt="The touchpad stops working when a mouse is plugged in, and works again when the mouse is unplugged." />
+
+It works again when you unplug the mouse. A key can turn it off too.
+
+## Lid, tablet mode and battery
+
+<Clip src="n_power.webp" alt="A translucent window over a video loses its blur on battery, and a laptop window moves to the desk monitor when the lid closes." />
+
+The event stream tells a bar about them, and idle steps can differ on battery.
+
+#### Key bindings: a program, a chain of two keys, and a key that repeats while held
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+bind("super+Return", "foot")
+bind("super+w;s", "shalec subspace -l columns")
+bind("super+Right", "shalec node -f east",
+     {repeat_delay_ms = 300})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  binds = {
+    "super+Return" = "foot";
+    "super+w;s" = "shalec subspace -l columns";
+    "super+Right" = {
+      command = "shalec node -f east";
+      repeat_delay_ms = 300;
+    };
+  };
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec wm --bind super+Return -- foot
+```
+
+</TabItem>
+</Tabs>
+
+#### A second keyboard with its own layout
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config("keyboard.layout", "us")
+input("Corne", {layout = "de"})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  settings.keyboard.layout = "us";
+  inputs."Corne".layout = "de";
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec wm --keyboard-layout next
+```
+
+</TabItem>
+</Tabs>
+
+#### A laptop pen on the monitor next to it
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+input("Wacom HID 5256 Pen", {
+    monitor = "desk",
+    map_size = "actual",
+})
+bind("super+p", "shalec wm --map-position pointer",
+     {label = "Pen to the pointer"})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  inputs."Wacom HID 5256 Pen" = {
+    monitor = "desk";
+    map_size = "actual";
+  };
+  binds."super+p" = {
+    command = "shalec wm --map-position pointer";
+    label = "Pen to the pointer";
+  };
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec config -i type:tablet input.map_keep_shape true
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- One command switches to the next keyboard layout, and the event stream reports its name and caps lock to a bar.
+- A touchscreen belongs to its own monitor.
+- A device that is not plugged in can already have its settings.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

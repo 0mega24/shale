@@ -1,0 +1,114 @@
+---
+title: "Monitors"
+description: "Clips of unplugging, spanning workspaces, mirrors, underscan and tilt."
+sidebar:
+  order: 4
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Most of these clips show two monitors side by side. [Monitors and workspaces](../../docs/monitors/) has the details.
+
+## Unplug a monitor and reconnect it
+
+<Clip src="m_unplug.mp4" alt="The right monitor is unplugged and its workspace moves to the left one. When it is reconnected, the workspace returns." />
+
+Its workspace moves to the other monitor, and returns when you reconnect the monitor.
+
+## One workspace across two monitors
+
+<Clip src="m_span.mp4" alt="A spanning workspace covers two monitors. A new window fills the empty monitor first, and the focus crosses the edge between them." />
+
+A new window fills the empty monitor first, and the focus moves across the edge between them.
+
+## Columns across two monitors
+
+<Clip src="m_row.mp4" alt="One strip of columns continues across the edge between two monitors." />
+
+One strip of columns continues across the edge between the monitors.
+
+## One canvas across two monitors
+
+<Clip src="m_canvas.mp4" alt="Two monitors show parts of the same canvas and pan together." />
+
+Both monitors show part of the same canvas, and both views pan together.
+
+## Move a window to another monitor
+
+<Clip src="m_move.mp4" alt="A window moves to the other monitor, by direction and by name." />
+
+By direction, or directly to a named monitor.
+
+## Mirror
+
+<Clip src="m_mirror.mp4" alt="The right monitor shows the same image as the left one." />
+
+One monitor shows the image of another, for a projector.
+
+## Keep the edges free
+
+<Clip src="m_edges.mp4" alt="The windows move inward from each edge of the monitor by a different amount." />
+
+For a screen that hides the edges of its image, such as a CRT. Each side has its own value.
+
+## Straighten a crooked image
+
+<Clip src="tilt.mp4" alt="The image of a monitor rotates by a few degrees, and the pointer follows." />
+
+From -5 to 5 degrees, in steps as small as 0.1. Clicks reach what the pointer shows.
+
+#### Name each monitor once, and say where each workspace goes
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+monitor("DEL:U2720Q:ABC123", {
+    name = "desk", mode = "2560x1440@144",
+    scale = 1.25, position = {0, 0},
+})
+monitor("BOE:0x0BCA:eDP-1", {name = "laptop"})
+workspace("web", {"desk", "laptop"})
+workspace("code", {"laptop"}, {"desk", "laptop"})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  monitors."DEL:U2720Q:ABC123" = {
+    name = "desk";
+    mode = "2560x1440@144";
+    scale = 1.25;
+    position = [ 0 0 ];
+  };
+  monitors."BOE:0x0BCA:eDP-1".name = "laptop";
+  workspaces = [
+    { name = "web"; subspaces = [ [ "desk" "laptop" ] ]; }
+    { name = "code"; subspaces = [ [ "laptop" ] [ "desk" "laptop" ] ]; }
+  ];
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec monitor desk --scale 1.25
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- Fractional scale, any mode and refresh rate, and four rotations, each also flipped.
+- Variable refresh rate: off, on, or only for a fullscreen window.
+- HDR, with the brightness of the desktop white as a setting. It has not yet been tested on a real HDR monitor.
+- Tearing for a fullscreen game that asks for it.
+- A primary monitor for the shell and the lock screen.
+- Shale recognizes a monitor by its make, model and serial number, so it can move to another port.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

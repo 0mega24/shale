@@ -1,0 +1,63 @@
+---
+title: "Session and mistakes"
+description: "Clips of staying awake, key bindings under the lock, config mistakes and labeled bindings."
+sidebar:
+  order: 8
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+What happens while you are away, and when the config has a mistake.
+
+## Keep the computer awake
+
+<Clip src="n_awake.mp4" alt="One command holds off every idle step until it is turned off, and another one puts one monitor to sleep." />
+
+One command holds off every idle step until you turn it off, for a long build or a talk. Another one puts a single monitor to sleep.
+
+## A key that works under the lock
+
+<Clip src="n_lock.webp" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." />
+
+Play and pause while the session is locked. All other keys wait for the unlock.
+
+## A mistake in the config
+
+<Clip src="n_error.mp4" alt="A config with a typo reloads. The rest of the config applies, and the error names the line." />
+
+The rest of the config keeps working, and a desktop shell can show what is wrong and on which line.
+
+## Key bindings that say what they do
+
+<Clip src="n_labels.webp" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." />
+
+Each binding can have a label, for a panel that shows what a key does.
+
+#### Volume and media keys under the lock
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+bind("XF86AudioMute",
+     "wpctl set-mute @DEFAULT_SINK@ toggle",
+     {while_locked = true})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  binds."XF86AudioMute" = {
+    command = "wpctl set-mute @DEFAULT_SINK@ toggle";
+    while_locked = true;
+  };
+};
+```
+
+</TabItem>
+</Tabs>
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

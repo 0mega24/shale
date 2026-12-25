@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+/* The shale colors for Starlight: a cool gray like the stone, and one teal accent. Dark is the main mode; light uses the
+   same hues on a pale ground. System fonts only. */
+
+/* Dark. Starlight's gray-1 is the brightest text and gray-6 the dimmest surface. */
+:root,
+:root[data-theme='dark'] {
+	--sl-color-white: #e6e9ec;
+	--sl-color-gray-1: #dde1e5;
+	--sl-color-gray-2: #bcc2c8;
+	--sl-color-gray-3: #9aa2aa;
+	--sl-color-gray-4: #6f7780;
+	--sl-color-gray-5: #3f454c;
+	--sl-color-gray-6: #2a2f34;
+	--sl-color-gray-7: #1f2327;
+	--sl-color-black: #171a1d;
+
+	--sl-color-accent-low: #1e3834;
+	--sl-color-accent: #5fb3a5;
+	--sl-color-accent-high: #a6dcd2;
+	--sl-color-text-accent: #8fd0c4;
+	--sl-color-text-invert: #171a1d;
+
+	--sl-color-bg-nav: #1c2023;
+	--sl-color-bg-sidebar: #1c2023;
+	--sl-color-hairline: #343a40;
+	--sl-color-hairline-light: #3f454c;
+	--sl-color-hairline-shade: #2a2f34;
+}
+
+/* Light: dark text on a pale gray. Links #23675c on #f6f7f8 are about 6:1. */
+:root[data-theme='light'] {
+	--sl-color-white: #15181b;
+	--sl-color-gray-1: #22272b;
+	--sl-color-gray-2: #3a4147;
+	--sl-color-gray-3: #535b63;
+	--sl-color-gray-4: #69717a;
+	--sl-color-gray-5: #c9ced3;
+	--sl-color-gray-6: #e4e7ea;
+	--sl-color-gray-7: #eef0f2;
+	--sl-color-black: #f6f7f8;
+
+	--sl-color-accent-low: #d3ebe6;
+	--sl-color-accent: #2f8576;
+	--sl-color-accent-high: #1d5149;
+	--sl-color-text-accent: #23675c;
+	--sl-color-text-invert: #f6f7f8;
+
+	--sl-color-bg-nav: #eef0f2;
+	--sl-color-bg-sidebar: #eef0f2;
+	--sl-color-hairline: #d5d9dd;
+	--sl-color-hairline-light: #e0e3e6;
+	--sl-color-hairline-shade: #c9ced3;
+}
+
+/* The start page: no glow behind the hero, and the layout clips in a grid. */
+[data-has-hero] .page {
+	background: none;
+}
+.layouts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 1.5rem;
+}
+.layouts > * {
+	margin-top: 0 !important;
+}
+@media (max-width: 40rem) {
+	.layouts {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* The comparison on a phone: each row becomes a block, each cell names its column. */
+@media (max-width: 40rem) {
+	.compare table,
+	.compare tbody,
+	.compare tr,
+	.compare td {
+		display: block;
+		width: auto;
+	}
+	.compare thead {
+		display: none;
+	}
+	.compare tr {
+		padding-block: 0.5rem;
+		border-bottom: 1px solid var(--sl-color-hairline);
+	}
+	.compare td {
+		border: 0;
+		padding: 0.1rem 0;
+		margin: 0 !important;
+	}
+	.compare td:first-child {
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.compare td:nth-child(2)::before {
+		content: 'shale: ';
+	}
+	.compare td:nth-child(3)::before {
+		content: 'sway: ';
+	}
+	.compare td:nth-child(4)::before {
+		content: 'Hyprland: ';
+	}
+	.compare td:nth-child(5)::before {
+		content: 'niri: ';
+	}
+	.compare td::before {
+		color: var(--sl-color-gray-3);
+	}
+}

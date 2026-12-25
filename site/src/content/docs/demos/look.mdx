@@ -1,0 +1,121 @@
+---
+title: "Look"
+description: "Clips of gaps, borders, rounded corners, shadows, blur, opacity and dimming."
+sidebar:
+  order: 9
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Each effect can be tuned or turned off. These clips change settings live, without a restart.
+
+## Gaps and borders
+
+<Clip src="look_gaps.mp4" alt="The gaps between the windows and their borders grow and shrink." />
+
+Gaps around and between the windows, and the width of the border.
+
+## Rounded corners
+
+<Clip src="look_corners.mp4" alt="The corners of the windows grow rounder." />
+
+The border keeps the same width all the way around, at any radius.
+
+## Shadows
+
+<Clip src="look_shadow.mp4" alt="The shadows of the windows change size, offset and color." />
+
+Size, offset and color.
+
+## Blur
+
+<Clip src="look_blur.mp4" alt="A translucent window blurs what moves behind it." />
+
+The blur follows what moves behind it.
+
+## Glass for the bar and the launcher
+
+<Clip src="glass.mp4" alt="The bar and the launcher get a blurred background and an animation." />
+
+A rule gives blur and an animation to anything a desktop shell draws.
+
+## Translucent windows
+
+<Clip src="look_opacity.mp4" alt="All windows become translucent, except the ones that a rule excludes." />
+
+For all windows, with exceptions by rule.
+
+## Dim unfocused windows
+
+<Clip src="look_dim.mp4" alt="The windows without focus turn darker, and the dimming follows the focus." />
+
+In any color, and it fades with the focus.
+
+## Rules for one application
+
+<Clip src="look_rules.mp4" alt="One application gets its own border, corners, blur and opacity." />
+
+Its own border, corners, blur and opacity.
+
+## Gradient borders that turn
+
+<Clip src="borders.mp4" alt="The focused window's border shows a gradient of several colors that turns around the window." />
+
+Up to eight colors. A change of focus fades.
+
+## Borders that show a state
+
+<Clip src="border_states.mp4" alt="Marked, protected, urgent, floating and sticky windows each get a border color of their own." />
+
+Marked, protected, urgent, floating and sticky windows each show a color of their own, besides the focus.
+
+## Seven more states in the border
+
+<Clip src="m_states.mp4" alt="Border colors for a window that is recorded, private, next on the other monitor, maximized, holding all keys, keeping the computer awake, or not responding." />
+
+A window that is being recorded, private, next in line on the other monitor, maximized, holding the keyboard, keeping the computer awake, or not responding. Each has its own color, unset until you set one.
+
+#### Gaps, a gradient border, rounded corners and shadows
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config({
+    outer_gap = 8,
+    inner_gap = 8,
+    border_width = 2,
+    focused_border_color = "#5CC4C4,#C678DD,45deg",
+    ["corner.radius"] = 10,
+    ["shadow.enabled"] = true,
+})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  settings = {
+    outer_gap = 8;
+    inner_gap = 8;
+    border_width = 2;
+    focused_border_color = "#5CC4C4,#C678DD,45deg";
+    corner.radius = 10;
+    shadow.enabled = true;
+  };
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec config corner.radius 10
+```
+
+</TabItem>
+</Tabs>
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

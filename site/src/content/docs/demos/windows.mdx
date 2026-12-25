@@ -1,0 +1,124 @@
+---
+title: "Windows"
+description: "Clips of window states, snapping, sticky windows and the scratchpad."
+sidebar:
+  order: 3
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+States, flags and rules for single windows. [Windows and layouts](../../docs/windows/) has the details.
+
+## Maximized
+
+<Clip src="maximize.mp4" alt="A window grows to fill the monitor below the bar and returns to its tile with the same key." />
+
+A maximized window fills the monitor below the bar and keeps its tile. The same key returns it.
+
+## Snap to half of the monitor
+
+<Clip src="snap.mp4" alt="A floating window dragged to an edge fills that half of the monitor, and gets its old size back when dragged away." />
+
+Drag a floating window to an edge, and it fills that half of the monitor. Drag it away, and it gets its old size back. A setting turns this on.
+
+## Floating, fullscreen and monocle
+
+<Clip src="modes.mp4" alt="A window leaves its tile to float, goes fullscreen, and returns to its old place." />
+
+A window leaves the tiles and later returns to its old place.
+
+## A sticky window
+
+<Clip src="sticky.mp4" alt="A sticky window stays in view while the workspaces change behind it." />
+
+A sticky window is on every workspace.
+
+## The scratchpad
+
+<Clip src="scratch.mp4" alt="One key shows a terminal above all other windows, and the same key hides it." />
+
+One key shows a window above all others, and the same key hides it again.
+
+#### Rules: where a window opens, how it looks, and what a capture shows
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+rule("firefox", {workspace = "web"})
+rule("mpv", {
+    state = "floating",
+    size = "640x50%", position = "-20,100%",
+})
+rule("org.keepassxc.KeePassXC", {private = "black"})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  rules = [
+    { pattern = "firefox"; workspace = "web"; }
+    {
+      pattern = "mpv";
+      state = "floating";
+      size = "640x50%";
+      position = "-20,100%";
+    }
+    { pattern = "org.keepassxc.KeePassXC"; private = "black"; }
+  ];
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec rule -a mpv state=floating size=640x50%
+```
+
+</TabItem>
+</Tabs>
+
+#### A notes scratchpad on one key
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config("scratchpad.command.notes", "foot -e nvim notes.md")
+bind("super+n", "shalec scratchpad toggle notes")
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  scratchpads.notes = "foot -e nvim notes.md";
+  binds."super+n" = "shalec scratchpad toggle notes";
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec scratchpad toggle notes
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- Flags: sticky, protected (no command closes it), marked, urgent and minimized.
+- Three levels: below, normal and above the other windows.
+- Rules match the app ID, the instance and the title, and set where a window opens, in which state, and how it looks.
+- A setting decides what an application gets when it asks for focus: the focus, the urgent flag, or nothing.
+- X11 applications run through Xwayland, and shale ends an Xwayland that hangs.
+- When a window closes, the focus returns to the window used before it.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

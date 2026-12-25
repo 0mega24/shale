@@ -1,0 +1,109 @@
+---
+title: "Layouts"
+description: "Clips of the tree, columns and canvas layouts, tabs, and placing windows by key or mouse."
+sidebar:
+  order: 2
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Each workspace has its own layout. Change it with a key, a setting or a command. [Windows and layouts](../../docs/windows/#layouts) has the details.
+
+## Tree layout
+
+<Clip src="tiles.mp4" alt="New windows split the focused tile in two. When a window closes, its neighbor takes back the space." />
+
+A new window splits the focused tile in two. When a window closes, its neighbor takes back the space.
+
+## Columns layout
+
+<Clip src="columns.mp4" alt="Windows open as columns in a strip wider than the monitor. The strip scrolls to show the focused column." />
+
+Windows sit side by side in a strip that extends past the monitor. A new column does not shrink the others, and the strip scrolls until the focused column is fully visible.
+
+## Canvas
+
+<Clip src="canvas.mp4" alt="Windows sit on a surface larger than the monitor, and the view pans across it in every direction." />
+
+Windows sit on a surface larger than the monitor, and the monitor shows one part of it, the view. You pan the view sideways, up and down.
+
+## Several windows in one split
+
+<Clip src="multi.mp4" alt="A split holds three tiles of equal size. Moving one edge resizes only the two tiles next to it." />
+
+A split can hold more than two windows. Moving an edge resizes only the two windows next to it.
+
+## Layouts from plugins, and your own
+
+<Clip src="layouts.mp4" alt="The windows of one workspace change between layouts from Lua plugins and a layout written in the config." />
+
+Three layouts come as Lua plugins, and a layout is a Lua function of your own. See [Lua and scripts](../lua/) for one.
+
+## Tabs
+
+<Clip src="tabs.mp4" alt="Windows are dragged into a thin tab row above a tile, along it, and out of it again." />
+
+Several windows share one tile, with a thin row of tabs above it. Drag a window into the row, along it and out again. A setting turns tabs on, and a desktop shell can draw the row itself, with titles.
+
+## Choose the place first
+
+<Clip src="presel.mp4" alt="A side and a share of the focused tile are marked, and the next window opens there." />
+
+Mark a side and a share of a tile, and the next window opens there. An empty tile can also wait for a later window.
+
+## Swap, resize and flip
+
+<Clip src="move.mp4" alt="Tiles swap places, change size and reverse their order, one command at a time." />
+
+Each step is one `shalec` command, so a key binding can run it.
+
+## With the mouse
+
+<Clip src="mouse.mp4" alt="A window is dragged with Super held, and a colored area shows where it will land." />
+
+Hold Super and drag a window. A colored area shows where it will land.
+
+## Place a window with two keys
+
+<Clip src="chord.mp4" alt="Letters appear on the windows. The first key picks a window, the second the side where the moved window goes." />
+
+The first key picks the window to place yours next to, the second picks the side.
+
+#### Columns on one workspace, and wider gaps on one monitor
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config_for("web", "layout.default", "columns")
+config_for("desk", "outer_gap", 16)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  scopes.web.layout.default = "columns";
+  scopes.desk.outer_gap = 16;
+};
+```
+
+</TabItem>
+<TabItem label="Live">
+
+```sh
+shalec config -w web layout.default columns
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- Monocle shows one window at a time.
+- Tiles can have a minimum size; a new window that does not fit opens floating.
+- A pseudo-tiled window keeps its floating size in the middle of its tile.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

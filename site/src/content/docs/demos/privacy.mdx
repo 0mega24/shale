@@ -1,0 +1,61 @@
+---
+title: "Private windows and idle"
+description: "Clips of a private window in a recording, and the idle steps."
+sidebar:
+  order: 11
+---
+
+import Clip from '../../../components/Clip.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+What your monitor shows, what a capture shows, and what happens when nobody is there.
+
+## What you see, and what a recording sees
+
+<Clip src="private.mp4" alt="On the left, the monitor with a private window. On the right, a recording of the same moments, where the window is missing or black." />
+
+Left is your monitor, right is a recording of it at the same moments. A capture shows what is behind a private window, or black. See the [limits](../../docs/windows/#limits-of-private-windows).
+
+## Dim when nobody is there
+
+<Clip src="idle.mp4" alt="After a time without input, the monitors dim and then turn off." />
+
+Then the monitors turn off, the session locks, or a command of your own runs.
+
+#### What starts after login, and what happens while you are away
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+autostart({"waybar", "swaybg -i ~/wallpaper.png"})
+idle({
+    {timeout_ms = 300000, action = "dim"},
+    {timeout_ms = 600000, action = "swaylock -f"},
+    {timeout_ms = 900000, action = "off"},
+})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  autostart = [ "waybar" "swaybg -i ~/wallpaper.png" ];
+  idle = [
+    { timeout_ms = 300000; action = "dim"; }
+    { timeout_ms = 600000; action = "swaylock -f"; }
+    { timeout_ms = 900000; action = "off"; }
+  ];
+};
+```
+
+</TabItem>
+</Tabs>
+
+## Also
+
+- The lock covers every monitor, and the session stays locked when the lock program crashes.
+- A window can hold off the idle steps while you watch a video.
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

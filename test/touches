@@ -139,6 +139,7 @@ docs/                        -
 *.md                         -
 .github/                     -
 .githooks/                   -
+site/                        -
 scripts/run-session.sh       run_session_nested
 scripts/                     -
 test/unit/                   -
