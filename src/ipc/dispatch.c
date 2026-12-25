@@ -492,9 +492,6 @@ struct config_scope {
 static struct ipc_response set_scoped_config(struct shale_server *server,
 					     const struct ipc_config_command *cmd,
 					     struct config_scope scope) {
-	if (strcmp(cmd->key, "xwayland.enabled") == 0) {
-		return resp_err("xwayland.enabled cannot be scoped");
-	}
 	struct shale_config_kv kv = {cmd->key, cmd->value};
 	bool set = scope.m != 0 ? shale_config_set_for_monitor(server, scope.m, kv, false)
 				: shale_config_set_for_subspace(server, scope.d, kv, false);
@@ -523,8 +520,13 @@ static struct ipc_response set_scoped_config(struct shale_server *server,
 static struct ipc_response set_config(struct shale_server *server,
 				      const struct ipc_config_command *cmd,
 				      struct config_scope scope) {
-	char err[128];
-	if (!shale_config_check((struct shale_config_kv){cmd->key, cmd->value}, err, sizeof(err))) {
+	char err[128], key[SHALE_SCOPED_KEY_SIZE];
+	snprintf(key, sizeof(key), "%s%s",
+		 scope.m != 0	? "monitor:0:"
+		 : scope.d != 0 ? "workspace:0:"
+				: "",
+		 cmd->key);
+	if (!shale_config_check((struct shale_config_kv){key, cmd->value}, err, sizeof(err))) {
 		return resp_err("%s", err);
 	}
 	int built_in;

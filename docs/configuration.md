@@ -22,7 +22,7 @@ name of an input device -> its type -> global
 
 `config()` sets the global value and `config_for()` one for a monitor or a workspace, also for a monitor that is
 unplugged, by its identity. `shalec config` changes a running session, and the change ends with it.
-`xwayland.enabled` is only global.
+Which keys a monitor or a workspace can have is in the column "Also for" of the [settings](settings.md); any other one is an error.
 
 ## Load and reload
 
@@ -170,7 +170,7 @@ runs in a Nix build. libxkbcommon can add its own lines about a keyboard layout.
 `io.popen` returns an empty stream. `os.exit` is an error, as in a session, which it would end. All other Lua code runs as usual, also code that writes files.
 
 It cannot find an error that needs a real monitor: a mode that the monitor refuses, or a `config_for`
-name that is no monitor or workspace. A monitor in `workspace()` that no `monitor()` names is only a warning, because it can be
+name that is no monitor or workspace, or a key only for monitors with the name of a workspace. A monitor in `workspace()` that no `monitor()` names is only a warning, because it can be
 the connector of a monitor that is not there. `shale.monitors()` returns an empty list.
 
 ## The calls
@@ -209,7 +209,6 @@ config error that names the line and skips the item; no value is cut. The
 | `rule` options, joined as `key=value key=value ...` | 511 |
 | `autostart` command | 511 |
 | `config` key, `config_for` scope | 127 |
-| `config_for` key | 55 |
 | `input` device and option, together | 113 |
 | `monitor` identity, a monitor in `workspace` | 255 |
 | animation `curve` | 127 |

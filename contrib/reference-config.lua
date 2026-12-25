@@ -340,7 +340,7 @@ config({
     ["underscan.top"] = "0",
 
     -- xwayland
-    -- boolean: X11 programs can run. Only for all of shale
+    -- boolean: X11 programs can run
     ["xwayland.enabled"] = true,
 
     -- zoom

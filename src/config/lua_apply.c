@@ -441,6 +441,14 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m, c->key);
 	} else if (shale_placement_has_line(pending->server, scope)) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "workspace:%s:%s", scope, c->key);
+		char why[256], err[768];
+		if (!shale_config_check((struct shale_config_kv){out, c->value}, why,
+					sizeof(why))) {
+			snprintf(err, sizeof(err), "%sconfig_for('%s', ...): %s", c->where,
+				 c->scope_name, why);
+			shale_lua_report_error(pending, err);
+			out[0] = '\0';
+		}
 	} else if (c->where[0] != '\0' && !focused && !shale_string_is_monitor_identity(scope)) {
 		/* a kept value has no line: the error that kept it is reported */
 		char err[512];

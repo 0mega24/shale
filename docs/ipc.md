@@ -234,7 +234,8 @@ shalec config -w <SEL> <KEY> [VALUE]  # for one workspace
 shalec config -i <DEVICE> <KEY> [VALUE] # an input.* key for an input device: its name, or type:TYPE
 ```
 
-The keys are in the [configuration reference](settings.md). A value for a
+The keys are in the [configuration reference](settings.md). Its column **Also for** says which of them `-m` and `-w` take; any
+other is refused there. A value for a
 workspace wins over one for the monitor, then the global one. One for the name of an input device wins over
 one for its type, then the global one; the device does not have to be connected.
 

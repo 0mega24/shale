@@ -251,15 +251,16 @@ pointer.left_drag move focus pointer.middle_drag resize_side focus pointer.right
 border.fade_ms 0 150 border.turn_ms 0 6000 sticky_border_color - #E5C07B focused_border_color #5CC4C4 #5CC4C4,#C678DD,45deg
 opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5""".split()
-LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a subspace
 CONFIG = [
     ] + [(key, f'says {default} config {key}; ipc config {key} {other}; says {other} config {key}; '
           f'ipc config {key} {default if default != "-" else ""}; says {default} config {key}')
          for key, default, other in zip(KEYS[::3], KEYS[1::3], KEYS[2::3])] + [
     ('for a monitor or a subspace', 'ipc config border_width 7; says 7 config -m focused border_width; ipc config -m focused border_width 9; '
      'says 9 config -m focused border_width; says 7 config border_width; says 9 config -w focused border_width; '
-     'ipc config -w focused border_width 11; says 11 config -w focused border_width; says 9 config -m focused border_width; '
-     'refused cannot_be_scoped config -m focused xwayland.enabled false'),
+     'ipc config -w focused border_width 11; says 11 config -w focused border_width; says 9 config -m focused border_width; ' +
+     '; '.join(f'refused {key}_is_only_for_all_of_shale config {scope} focused {key} {value}' for scope in ('-m', '-w') for key, value in (
+         ('xwayland.enabled', 'false'), ('zoom.max', '2'), ('animation.layer.bar', 'none'))) +
+     '; refused hdr_is_for_a_monitor_and_not_for_a_workspace config -w focused hdr false; ipc config -m focused hdr false'),
     ('the cursor of a program', 'says 24 config cursor.size; refused invalid_value config cursor.size 7; ipc config cursor.theme Adwaita; '
      'ipc config cursor.size 48; says 48 config cursor.size; prints Adwaita_48 echo $XCURSOR_THEME $XCURSOR_SIZE'),
     ('a mistake', 'ipc config border_width 7; ' + '; '.join(
@@ -268,7 +269,6 @@ CONFIG = [
         [f"refused invalid_value_'{value}'_for_{key} config {scope}{key} {value}" for scope, key, value in (
             ('', 'border_width', 'banana'), ('', 'border_width', '5px'), ('', 'split_ratio', 'nan'), ('', 'split_ratio', '0.5x'),
             ('', 'blur.enabled', 'maybe'), ('', 'focused_border_color', '#12345'), ('-m focused ', 'border_width', 'wide'))] +
-        [f'refused invalid_input_configuration config {scope} focused {LONG} none' for scope in ('-m', '-w')] +
         [f"refused no_animation_'no' {command}" for command in (
             'config overview.animation no', 'config -m focused animation.profile no', 'rule -a a opacity=0.5 animation=no')]) +
      '; says - rule -l; says 7 config border_width; says 7 config -m focused border_width')]

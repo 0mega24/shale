@@ -53,19 +53,21 @@ let
     .${s.type};
 
   # `blur.enabled` is `settings.blur.enabled`.
-  settingOptions = lib.foldl' lib.recursiveUpdate { } (
-    map (
-      s:
-      lib.setAttrByPath (lib.splitString "." s.key) (
-        optional (typeOf s) s.help
-        // {
-          defaultText = lib.literalMD "not set; shale uses `${
-            if s.default == "" then "\"\"" else s.default
-          }`";
-        }
-      )
-    ) schema.settings
-  );
+  optionsOf =
+    keys:
+    lib.foldl' lib.recursiveUpdate { } (
+      map (
+        s:
+        lib.setAttrByPath (lib.splitString "." s.key) (
+          optional (typeOf s) s.help
+          // {
+            defaultText = lib.literalMD "not set; shale uses `${
+              if s.default == "" then "\"\"" else s.default
+            }`";
+          }
+        )
+      ) keys
+    );
   # A group of settings is a submodule, so an unknown name in it is refused too.
   nested =
     options:
@@ -80,9 +82,15 @@ let
           description = "Settings of this group.";
         }
     ) options;
-  settings = types.submodule { options = nested settingOptions; };
+  settings = types.submodule { options = nested (optionsOf schema.settings); };
+  # Shale takes these for one monitor or workspace. Which of the two a name is, only shale knows.
+  scoped = types.submodule {
+    options = nested (optionsOf (lib.filter (s: s ? scope) schema.settings));
+  };
   # What input() takes: shale refuses the monitor of the tablets for one device.
-  input = types.submodule { options = removeAttrs settingOptions.input [ "tablet_monitor" ]; };
+  input = types.submodule {
+    options = removeAttrs (optionsOf schema.settings).input [ "tablet_monitor" ];
+  };
 
   fields = options: types.submodule { inherit options; };
 
@@ -260,7 +268,7 @@ in
       };
       description = "`config()`: the settings of docs/settings.md. One that is left out keeps shale's default.";
     };
-    scopes = set settings {
+    scopes = set scoped {
       desk.outer_gap = 12;
     } "`config_for()`: settings for one monitor or workspace.";
     inputs = set input {

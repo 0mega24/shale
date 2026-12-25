@@ -218,6 +218,33 @@ static const struct number_range {
     {"zoom.smoothing", 0, 10000},
 };
 
+/* The keys that one monitor can have for itself, and those that one monitor or one workspace can.
+ * Shale reads every other key only for all of it. scripts/gen-reference.py compares them with the
+ * calls that read them, and with docs/settings.md. */
+static const char monitor_keys[] =
+    "underscan.top underscan.right underscan.bottom underscan.left tilt hdr "
+    "sdr_brightness";
+
+static const char workspace_keys[] =
+    "border_width outer_gap inner_gap borderless_monocle gapless_monocle "
+    "focused_border_color unfocused_border_color urgent_border_color "
+    "marked_border_color protected_border_color sticky_border_color "
+    "floating_border_color border.fade_ms border.turn_ms preselect.color "
+    "preselect.fill_alpha render.allow_tearing opacity.enabled opacity.default "
+    "blur.enabled blur.strength blur.xray blur.ignore_transparent shadow.enabled "
+    "shadow.blur_sigma shadow.offset_x shadow.offset_y shadow.color "
+    "dim_unfocused.strength dim_unfocused.fade_ms dim_unfocused.color "
+    "dim_unfocused.urgent_color corner.radius floating.width_ratio "
+    "floating.height_ratio floating.snap tabs.enabled tabs.new_window tabs.height "
+    "tabs.drawn_by tabs.focused_color tabs.shown_color tabs.hidden_color "
+    "tabs.urgent_color animation.profile scratchpad.width_ratio scratchpad.height_ratio "
+    "navigation.cross_monitor layout.default layout.span layout.min_window_width "
+    "layout.min_window_height layout.min_window_width_ratio "
+    "layout.min_window_height_ratio columns.width columns.widths canvas.width "
+    "canvas.height drop_preview.color drop_preview.fill_alpha "
+    "drop_preview.empty_fill_alpha drop_preview.empty_scale "
+    "drop_preview.fade_duration_ms drop_preview.duration_ms move_step";
+
 /* The words of the settings and rule options that take one of a few, also for the Nix enums. */
 static const struct choice {
 	const char *key;
@@ -466,6 +493,19 @@ static bool value_fits(enum config_type type, const char *value) {
 	return false;
 }
 
+/* Whether word is one of the words, which have a space between them. */
+static bool has_word(const char *words, const char *word) {
+	size_t len = strlen(word);
+	for (; *words != '\0'; words += strspn(words, " ")) {
+		size_t word_len = strcspn(words, " ");
+		if (word_len == len && strncmp(words, word, len) == 0) {
+			return true;
+		}
+		words += word_len;
+	}
+	return false;
+}
+
 static bool check_choice(struct shale_config_kv kv, char *err, size_t errlen) {
 	const char *words = "";
 	for (size_t i = 0; i < sizeof(choices) / sizeof(choices[0]); i++) {
@@ -473,17 +513,12 @@ static bool check_choice(struct shale_config_kv kv, char *err, size_t errlen) {
 			words = choices[i].words;
 		}
 	}
-	size_t len = strlen(kv.value);
 	const char *fallback = shale_config_default(kv.key);
-	if (len == 0 && fallback != NULL && fallback[0] == '\0') {
+	if (kv.value[0] == '\0' && fallback != NULL && fallback[0] == '\0') {
 		return true; /* not set */
 	}
-	for (const char *word = words; *word != '\0'; word += strspn(word, " ")) {
-		size_t word_len = strcspn(word, " ");
-		if (word_len == len && strncmp(word, kv.value, len) == 0) {
-			return true;
-		}
-		word += word_len;
+	if (has_word(words, kv.value)) {
+		return true;
 	}
 	snprintf(err, errlen, "invalid value '%s' for %s, not one of: %s%s", kv.value, kv.key,
 		 words, ipc_renamed(kv.key, kv.value));
@@ -544,6 +579,20 @@ static const char *device_base(const char *key, char *err, size_t errlen) {
 	return base;
 }
 
+/* Whether a workspace, or else a monitor, can have the key for itself. */
+static bool check_scope(const char *key, bool workspace, char *err, size_t errlen) {
+	if (has_word(workspace_keys, key)) {
+		return true;
+	}
+	bool monitor = has_word(monitor_keys, key);
+	if (monitor && !workspace) {
+		return true;
+	}
+	snprintf(err, errlen, "%s is %s", key,
+		 monitor ? "for a monitor and not for a workspace" : "only for all of shale");
+	return false;
+}
+
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	const char *key = kv.key;
 	const char *value = kv.value;
@@ -557,13 +606,14 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	/* A scoped key is "workspace:<workspace>:key" or "monitor:<id>:key". The key
 	 * itself may hold ':' (mirror.MAKE:MODEL:SERIAL), so strip only these prefixes. */
 	static const char *const scopes[] = {"workspace:", "monitor:"};
-	const char *base = key;
+	const char *base = key, *scope = NULL;
 	for (size_t i = 0; i < sizeof(scopes) / sizeof(scopes[0]); i++) {
 		size_t len = strlen(scopes[i]);
 		const char *rest =
 		    strncmp(key, scopes[i], len) == 0 ? strchr(key + len, ':') : NULL;
 		if (rest != NULL) {
 			base = rest + 1;
+			scope = scopes[i];
 			break;
 		}
 	}
@@ -577,6 +627,9 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	if (!lookup_type(base, &type)) {
 		snprintf(err, errlen, "unknown config key '%s'%s", base,
 			 ipc_renamed("setting", base));
+		return false;
+	}
+	if (scope != NULL && !check_scope(base, scope == scopes[0], err, errlen)) {
 		return false;
 	}
 	return check_value((struct shale_config_kv){base, value}, type, err, errlen);
