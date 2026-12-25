@@ -2151,6 +2151,30 @@ static const struct test_case SPAN_CASES[] = {
      "show 4; span; open a; open b; open c; open d; fullscreen d; focus a; open e",
      "primary 4: a 0,0 500x600, *e 500,0 500x600; secondary 4: ~b 1000,0 500x600, ~c 1500,0 "
      "500x600, d 1000,0 1000x600"},
+    {"a window that leaves fullscreen comes back where it was, not below another one", "pair",
+     "show 4; span; open c; width c 1; open n; width n 1; open f; width f 1; fullscreen "
+     "f; focus n; fullscreen n; focus c; focus n; fullscreen n off",
+     "primary 4: *n 0,0 1000x600; secondary 4: f 1000,0 1000x600; hidden c"},
+    {"also with another mode", "pair",
+     "show 4; span; open c; width c 1; open n; width n 1; open f; width f 1; fullscreen "
+     "f; focus n; fullscreen n; focus c; focus n; pseudo n",
+     "primary 4: *n 0,0 1000x600; secondary 4: f 1000,0 1000x600; hidden c"},
+    {"without the focus it moves nothing", "pair",
+     "show 4; span; open c; width c 1; open n; width n 1; open f; width f 1; fullscreen "
+     "f; focus n; fullscreen n; focus c; focus n; focus c; fullscreen n off",
+     "primary 4: *c 0,0 1000x600; secondary 4: ~n 1000,0 1000x600, f 1000,0 1000x600"},
+    {"nor when nothing is in front of it", "pair",
+     "show 4; span; open c; width c 1; open n; width n 1; open f; width f 1; focus n; "
+     "fullscreen n; focus c; focus n; fullscreen n off",
+     "primary 4: c 0,0 1000x600; secondary 4: *n 1000,0 1000x600; hidden f"},
+    {"at the end of the row it cannot, and the one in front gets the focus", "pair",
+     "show 4; span; open n; width n 1; open c; width c 1; open f 4/secondary; float f; "
+     "fullscreen f; focus n; fullscreen n; focus c; move-toward c west; focus n; "
+     "fullscreen n off",
+     "primary 4: c 0,0 1000x600; secondary 4: ~n 1000,0 1000x600, *f 1000,0 1000x600"},
+    {"nor when both were fullscreen on one monitor", "pair",
+     "show 4; span; open a; open b; fullscreen a; fullscreen b; fullscreen b off",
+     "primary 4: *a 0,0 1000x600, ~b 500,0 500x600; secondary 4"},
     {"also when another monitor is in the place of its own", "other",
      "show 4; unplug reference; span; open a; open b; open c; open d; fullscreen c; unplug "
      "secondary; plug reference DP-3 600; focus a; width a 1; width b 1",
@@ -2339,6 +2363,10 @@ static const struct test_case PLANE_CASES[] = {
      "show 4; plane; open a; open b; open c; open d; fullscreen d; focus a; view 250 0",
      "primary 4: *a -250,0 500x600, b 250,0 500x600, c 750,0 500x600; secondary 4: d 1000,0 "
      "1000x600"},
+    {"and it comes back from fullscreen where it was, not below another one", "pair",
+     "show 4; plane; open c; width c 1; open n; width n 1; open f; width f 1; fullscreen"
+     " f; focus n; fullscreen n; focus c; focus n; fullscreen n off",
+     "primary 4: *n 0,0 1000x600; secondary 4: f 1000,0 1000x600; hidden c"},
     {"a window floats where it was", "pair",
      "show 4; plane; open a; open b; open c; open d; float c",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1250,120 500x360, *d 1500,0 "

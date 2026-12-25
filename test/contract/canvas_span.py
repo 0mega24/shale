@@ -88,6 +88,8 @@ if __name__ == '__main__':
         part = sys.argv[1]
         if part in ('edge', 'private'):
             getattr(scroll_span, part)(stage)
+        elif part == 'told':
+            scroll_span.told(stage, scroll_span.TOLD)
         elif part == 'stream':
             scroll_span.stream(stage, 'a')
         else:

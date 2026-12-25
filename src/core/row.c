@@ -588,3 +588,36 @@ bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, i
 	shale_model_update(model);
 	return true;
 }
+
+void shale_span_uncover(struct shale_model *model, const struct shale_window *window,
+			shale_id monitor) {
+	const struct shale_arrangement *now = &model->now;
+	struct shale_subspace *holds =
+	    shale_subspace_find(model, shale_span_member_on(model, now, window->subspace, monitor));
+	const struct shale_subspace_place *to = &now->subspaces[shale_id_row(holds->id)];
+	const struct shale_span_place *span = &to->span;
+	if (!now->windows[shale_id_row(window->id)].covered || !to->visible ||
+	    span->monitor != monitor || now->monitors[shale_id_row(monitor)].cover != 0) {
+		return;
+	}
+	const int view = shale_subspace_view(holds, to->area).width;
+	if (holds->layout == SHALE_LAYOUT_CANVAS) {
+		const struct shale_node_place *place = &now->nodes[shale_id_row(window->node)];
+		shale_canvas_move_plane(
+		    model, holds->id,
+		    -follow_side(0, place->along, place->content.width, span->from, view), 0);
+	} else {
+		const struct shale_node *column = shale_node_find_column(model, window->node);
+		const struct shale_node_place *place = &now->nodes[shale_id_row(column->id)];
+		const int by = follow_side(0, place->along, place->box.width, span->from, view);
+		const int start = span->all.x - span->view.x + by;
+		if (start > 0 || (start < 0 && start + span->all.width < span->view.width)) {
+			return;
+		}
+		holds->scroll.cell = window->node;
+		holds->scroll.x = now_at(model, holds, column) + (double)by / span->unit;
+		holds->scroll.kept = SHALE_KEPT_HELD;
+	}
+	shale_span_set_rest(model, holds->id, window);
+	shale_model_update(model);
+}

@@ -96,6 +96,22 @@ OVERVIEW = [
     ('fullscreen', f'{FOUR}; node d -t fullscreen; ipc overview open; cards {LEFT} a 0 500, b 500 500; ipc overview close; node d -t tiled'),
 ]
 
+TOLD = [
+    ('cnqf', ('node f -f; node f -t fullscreen; node n -f; node n -t fullscreen; node c -f; node n -f', 'n1:0F* c1:0 f2:1280F q2:2560-'),
+     ('node n -t tiled', 'c1:-1280- n1:0* q2:1280 f2:1280F')),
+    ('abc', ('ipc subspace -f side', 'a1:0 b1:1280- c1:2560-'), ('ipc subspace -f pair', 'a1:0 b2:1280* c2:2560-'),
+     ('node c -f', 'a1:-1280- b1:0 c2:1280*'), ('ipc subspace -f one', 'a2:-1280- b2:0- c2:1280'), ('ipc subspace -f pair', 'a1:-1280- b1:0* c2:1280'),
+     ('monitors SIGHUP 1', 'a1:-1280- b1:0* c1:1280-'), ('monitors SIGUSR2 2; ipc subspace -f pair', 'a1:-1280- b1:0* c2:1280')),
+]
+# The end of the row, and a focus that takes the row to another monitor.
+ROW_TOLD = [
+    *TOLD,
+    ('cnx', (f'ipc monitor -f {RIGHT}; open f; node f -t floating; node f -t fullscreen; node x -f; node n -f; node n -t fullscreen; close x; node n -f', 'n1:0F* c1:0 f2:1280F'),
+     ('node n -t tiled', 'c1:0 n2:1280 f2:1280F*')),
+    ('qnc', ('ipc config scroll.width 1; node q -r 0.6; open x; node x -w side; node c -f; node n -f; node q -f; node x -f; node x -w pair; ipc workspace -a pair', 'q1:-3328- n1:-2560- c1:-1280- x1:0'),
+     ('node x -t floating', 'q1:-768- n1:0* x1:322 c2:1280')),
+]
+
 
 class Span(Row):
     def __enter__(self):
@@ -179,6 +195,25 @@ def stream(stage, focus='e'):
     assert client.sent.count('windows') == 1, f'the end of the swipe sends {client.sent}'
     assert sorted(monitors().split()) == ['a1', 'b1', 'c1', 'd2', 'e2'], monitors()
     assert all(s['shown'] for s in client.subspaces.values() if s['name'] == 'pair'), client.subspaces
+
+
+def told(stage, cases):
+    """The stream has the monitor, the place and the focus of each window, also when shale itself passes the focus. Behind a name:
+    the monitor, x, then F for fullscreen, - for not visible and * for the focus."""
+    wide = lambda names: '; '.join(f'open {n}; node {n} -r 1' for n in names)  # noqa: E731
+    for first, *turns in cases:
+        stage.reset()
+        stage.do(f'{wide(first)}; node {first[0]} -f')
+        client = Stream(stage)
+        client.until(lambda windows: windows)
+        for steps, want in turns:
+            stage.do(steps)
+            stage.still()
+            client.do('query', '-T')
+            got = [f"{w['app_id']}{(w['monitor'] or {'connector': '0'})['connector'][-1]}:{w['box']['x']}{'F' * w['fullscreen']}"
+                   f"{'' if w['visible'] else '-'}{'*' * w['focused']}" for w in client.listed()]
+            assert sorted(got) == sorted(want.split()), f'{first}, {steps}: the stream has {sorted(got)}, not {want}'
+        client.close()
 
 
 def scale(stage):
@@ -270,4 +305,4 @@ if __name__ == '__main__':
         {'commands': lambda: scroll_layout.table(stage, COMMANDS), 'pointer': lambda: scroll_layout.table(stage, POINTER),
          'swipe': lambda: scroll_layout.table(stage, SWIPE), 'overview': lambda: scroll_layout.table(stage, OVERVIEW),
          'change': lambda: scroll_layout.table(stage, CHANGE),
-         'stream': lambda: stream(stage), 'scale': lambda: scale(stage), 'edge': lambda: edge(stage), 'private': lambda: private(stage)}[sys.argv[1]]()
+         'stream': lambda: stream(stage), 'told': lambda: told(stage, ROW_TOLD), 'scale': lambda: scale(stage), 'edge': lambda: edge(stage), 'private': lambda: private(stage)}[sys.argv[1]]()

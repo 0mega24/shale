@@ -424,6 +424,8 @@ bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_wi
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return false;
 	}
+	const bool comes_back = window->fullscreen != 0 && shale_window_has_space(window) &&
+				mode != SHALE_WINDOW_FLOATING && model->now.focus == id;
 	window->fullscreen = 0;
 	if (mode == SHALE_WINDOW_SCRATCH) {
 		enter_scratch(model, window);
@@ -452,6 +454,9 @@ bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_wi
 	}
 	window->mode = mode;
 	shale_model_update(model);
+	if (comes_back) {
+		shale_span_uncover(model, window, window->fullscreen_monitor);
+	}
 	return true;
 }
 
@@ -462,11 +467,15 @@ bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fu
 		return false;
 	}
 	if (!fullscreen) {
+		const bool had_focus = model->now.focus == id;
 		window->fullscreen = 0;
 		if (shale_window_is_tiled(window)) {
 			shale_subspace_find(model, window->subspace)->cell = window->node;
 		}
 		shale_model_update(model);
+		if (had_focus && shale_window_is_tiled(window)) {
+			shale_span_uncover(model, window, window->fullscreen_monitor);
+		}
 		return true;
 	}
 	struct shale_node *node = shale_node_find(model, window->node);

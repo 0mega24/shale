@@ -1051,8 +1051,7 @@ static struct shale_window *find_middle(const struct shale_model *model, shale_i
 	return best;
 }
 
-/* On each monitor that shows it. */
-static void move_plane(struct shale_model *model, shale_id id, int right, int down) {
+void shale_canvas_move_plane(struct shale_model *model, shale_id id, int right, int down) {
 	const shale_id lead = lead_of(model, id);
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		const struct shale_subspace_place *place = place_of(model, subspace->id);
@@ -1081,7 +1080,7 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
 		shale_model_store_focus(model);
 	}
 	shale_subspace_limit_view(model, id, &right, &down);
-	move_plane(model, id, right, down);
+	shale_canvas_move_plane(model, id, right, down);
 	shale_span_set_rest(model, id, shale_span_newest(model, &model->now, was.span.lead));
 	const struct shale_window *focus = shale_window_find(model, model->focus);
 	shale_model_update(model);
