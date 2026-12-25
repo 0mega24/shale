@@ -1,6 +1,7 @@
 # Wayland protocols
 
-Shale has these globals. A client in a sandbox does not see [some of them](#hidden-from-a-sandbox).
+This page lists the Wayland protocols that shale offers to clients, for application and tool authors. A client in a sandbox
+does not see [some of them](#hidden-from-a-sandbox).
 
 | Area | Protocols |
 | --- | --- |
@@ -10,23 +11,24 @@ Shale has these globals. A client in a sandbox does not see [some of them](#hidd
 | Input | `wl_seat`, `cursor-shape-v1`, `tablet-v2`, `pointer-gestures-v1`, `pointer-constraints-v1`, `relative-pointer-v1`, `text-input-v3`, `input-method-v2`, `virtual-keyboard-v1`, `wlr-virtual-pointer-v1`, `keyboard-shortcuts-inhibit-v1`, `ext-transient-seat-v1` |
 | Clipboard | `wl_data_device_manager`, `primary-selection-v1`, `wlr-data-control-v1`, `ext-data-control-v1` |
 | Outputs | `wl_output`, `xdg-output`, `wlr-output-management-v1`, `wlr-output-power-management-v1` |
-| Capture | `wlr-screencopy-v1`, `ext-image-copy-capture-v1` with outputs and windows as its source |
+| Capture | `wlr-screencopy-v1`, `ext-image-copy-capture-v1` with outputs and windows as sources |
 
-These depend on the hardware or do only a part:
+These protocols depend on the hardware or are only partly supported:
 
 | Protocol | Limit |
 | --- | --- |
-| `linux-drm-syncobj-v1` | Only with timelines in the DRM driver |
+| `linux-drm-syncobj-v1` | Only when the DRM driver supports timelines |
 | `wl_drm` | Only when the renderer has a DRM device. For old clients |
-| `wlr-gamma-control-v1` | Needs a gamma table in the output |
-| `drm-lease-v1` | Only on the DRM backend, for outputs that are no desktop, such as a headset. A lock ends the lease |
-| `color-management-v1` | SDR descriptions. With `hdr` in `init.lua` also PQ and BT.2020. No ICC |
+| `wlr-gamma-control-v1` | Only when the output has a gamma table |
+| `drm-lease-v1` | Only on the DRM backend, for outputs that are not part of the desktop, such as a headset. Locking the session ends the lease |
+| `color-management-v1` | SDR descriptions. With `hdr` in `init.lua`, also PQ and BT.2020. No ICC profiles |
 | `tearing-control-v1` | Only for a fullscreen window, with `render.allow_tearing` |
 
 ## Hidden from a sandbox
 
-A client that came through `security-context-v1`, as a Flatpak does, sees none of these globals and cannot bind them. It captures through
-the portal. `protocols.py` reads this list and compares it with what such a client gets.
+A client that connects through `security-context-v1`, as Flatpak applications do, does not see these globals and cannot bind
+them. It captures the screen through the portal instead. `test/contract/protocols.py` reads this list and compares it with what
+such a client receives.
 
 - `zwlr_screencopy_manager_v1`
 - `ext_image_copy_capture_manager_v1`
@@ -48,4 +50,4 @@ the portal. `protocols.py` reads this list and compares it with what such a clie
 - `zwlr_gamma_control_manager_v1`
 - `wp_security_context_manager_v1`
 
-`wp_drm_lease_device_v1` is hidden too. No test sees it, since it is only there on the DRM backend.
+`wp_drm_lease_device_v1` is hidden as well. No test checks it, because it exists only on the DRM backend.

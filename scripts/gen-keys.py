@@ -107,7 +107,7 @@ def main():
             bad += errors
         everything, errors = load(shale, folder, [FIRST, *EXAMPLES])
         bad += errors + list(clashes(everything))
-    head = '## The first config: init.lua'  # what stands above it is written by hand
+    head = '## Default keys: init.lua'  # what stands above it is written by hand
     parts = [PAGE.read_text().split(head)[0].rstrip(), head, table(own[FIRST])]
     for file in EXAMPLES:
         parts += [f'## [{file.name}](../contrib/examples/{file.name})', file.read_text().splitlines()[1].removeprefix('-- ')] + ([table(own[file])] if own[file] else [])

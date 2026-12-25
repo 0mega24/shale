@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- The glass look: the wallpaper shows through the windows, blurred, and the border has two colors.
--- The blur costs the most of all effects, so for a laptop on battery take another one. Take one look-*.lua, not several.
+-- The glass look: the wallpaper shows blurred through the windows, and the border has a two-color gradient.
+-- Blur is the most expensive effect, so on a laptop on battery choose another look. Load only one look-*.lua file.
 
 config({
     outer_gap = 10,
@@ -18,10 +18,10 @@ config({
     ["animation.workspace_change"] = "fade",
 })
 
--- For a rule the first match wins, so films and pictures stand above the line for all.
+-- The first matching rule wins, so the rule for videos and images comes before the rule for all windows.
 rule("mpv", {opacity = 1, blur = false})
 rule("*", {blur = true})
 
--- For the window in front of you only: `shalec node --override opacity=1`, until `shalec node --clear-override`.
--- A bar, a menu and a launcher have a rule by their namespace, and `shalec query --layer-surfaces` has the namespace of each:
+-- For the focused window only: `shalec node --override opacity=1`, until `shalec node --clear-override`.
+-- Bars, menus and launchers match a rule by their namespace; `shalec query --layer-surfaces` lists the namespace of each:
 -- rule("waybar", {blur_strength = 3})

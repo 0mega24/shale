@@ -1,31 +1,32 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- A laptop: the touchpad, gestures, the lid, the battery, and a layout for each keyboard.
--- It needs swaylock, or another locker in its place.
+-- A laptop: the touchpad, gestures, the lid, the battery, and a keyboard layout for each keyboard.
+-- It needs swaylock, or another screen locker in its place.
 
-local lock = "pidof swaylock || swaylock -f" -- one is enough, when the lid closes on a locked session
+local lock = "pidof swaylock || swaylock -f" -- one locker is enough when the lid closes on a locked session
 
--- `shalec query --devices` has the names, for one device alone.
+-- `shalec query --devices` lists the names, to configure one device only.
 input("type:touchpad", {
-    natural_scroll = true, -- the page follows the fingers
+    natural_scroll = true, -- the content follows the fingers
     disable_while_typing = true,
-    click_method = "clickfinger", -- two fingers: the right button
+    click_method = "clickfinger", -- a two-finger click is a right click
     -- disable_with_mouse = true,
 })
 bind("XF86TouchpadToggle", function()
     local off = shale.run("config", "-i", "type:touchpad", "input.enabled") == "false"
     shale.run("config", "-i", "type:touchpad", "input.enabled", tostring(off))
-end, {label = "Touchpad off, and on"})
+end, {label = "Toggle the touchpad"})
 
--- Three fingers to the side pull the next workspace in, four up open the Overview.
+-- A three-finger swipe to the side brings in the next workspace; a four-finger swipe up opens the Overview.
 config("gestures.follow_fingers", true)
-gesture("swipe:4:up", "shalec overview open", {label = "Overview"})
+gesture("swipe:4:up", "shalec overview open", {label = "Open the Overview"})
 gesture("swipe:4:down", "shalec overview close", {label = "Close the Overview"})
 
--- The lid locks. The sleep is the job of logind, which leaves it out while another monitor is plugged in.
-bind("lid_close", lock, {label = "Lock"})
-bind("super+Escape", lock, {label = "Lock"})
+-- Closing the lid locks the session. Suspend is logind's job, and logind skips it while an external monitor is connected.
+bind("lid_close", lock, {label = "Lock the session"})
+bind("super+Escape", lock, {label = "Lock the session"})
 
--- On battery all comes sooner, and only there the laptop sleeps. idle() is one list: the last one in the config counts.
+-- On battery every stage comes sooner, and only on battery does the laptop suspend. idle() sets one list: the last call in
+-- the config wins.
 idle({
     {timeout_ms = 120000, action = "dim", power = "battery"},
     {timeout_ms = 180000, action = lock, power = "battery"},
@@ -36,5 +37,5 @@ idle({
     {timeout_ms = 660000, action = "off", power = "plugged_in"},
 })
 
--- The keyboard of the laptop has the layout of `keyboard.layout`, and another one its own. Put your keyboard in this place.
+-- The built-in keyboard uses `keyboard.layout`, and this external keyboard its own layout. Put your keyboard's name here.
 input("Keychron Keychron Q1", {layout = "us", options = "caps:escape"})

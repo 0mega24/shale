@@ -1,44 +1,77 @@
 # shale
 
-Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for blur, corners and shadows. You configure it in Lua
-and control it with `shalec`, whose commands follow bspwm.
+Shale is a tiling Wayland compositor for Linux: it draws your windows and arranges them side by side without overlap, so you
+can move, resize and switch between them mostly from the keyboard. Shale is built on wlroots 0.20, draws its own effects
+(blur, rounded corners and shadows), and reads its config from a Lua file.
 
-![Programs open as tiles, two of them become tabs, a build runs in a drop-down terminal, and in the Overview a film is dragged from workspace 1 to workspace 2](https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true)
+![A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2.](https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true)
 
-- Tiles in a tree that you shape yourself, columns side by side that are wider than the monitor, a plane without an end, or a layout that you write in Lua.
-- An Overview of all windows, live, to drag them from one workspace to another.
-- Blur, shadows, rounded corners, borders with a gradient, and animations, each as you like it or off.
-- Xwayland, session lock, screen sharing, HDR, VRR, zoom, touch, tablets and input methods.
+## Layouts
 
-The same three windows as columns, on a canvas, as tiles, and one of them floating:
+Each workspace has its own layout, and you can switch it while windows are open:
 
-![Three windows stand in columns, then on a canvas, then as tiles; one is dragged below another, floats, and snaps to a half of the screen](https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.webp?raw=true)
+- **Tree layout** (the default). Each new window splits the space of an existing tile, horizontally or vertically. You can
+  resize the tiles by hand.
+- **Columns layout** (scrolling columns). Each window gets a column in a strip that can extend past the edges of the monitor.
+  A new column does not shrink the others, and the strip scrolls to bring the focused column into view.
+- **Canvas.** Windows sit on a surface larger than the monitor. The monitor shows one part of it, the view, which you pan in
+  any direction.
+- **Monocle** shows one window at a time, and a **Lua layout** is a function you write that places the windows.
 
-Several monitors: each keeps its settings on any connector, a workspace can be on several, and windows come home after a replug.
+In every layout, several windows can share one tile as tabs, and a floating window can snap to either half of the monitor.
+Both are settings that you turn on.
 
-`init.lua` has the keys, rules, hooks, plugins, programs at the start, and what happens when you are away. A reload changes only what
-changed. A private window stays out of what you share. One socket has the full state, each change, and the commands, for a bar or a script.
+![The same three windows shown as scrolling columns, then on a canvas, then in the tree layout. One window is dragged below another, made floating, and snapped to half of the monitor.](https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.webp?raw=true)
 
-Here the editor tells shale to load the config at each save:
+## Coming from another compositor
 
-![A config in Lua is edited, and at each save the gaps, the corners, the borders and the layout of the screen change](https://github.com/0mega24/shale/blob/media/readme-config-1080p.webp?raw=true)
+| If you use | What is different in shale |
+|---|---|
+| sway | The tree layout splits windows by hand, as in sway. Each workspace can also switch to columns, a canvas or a Lua layout. The config is a Lua file. |
+| Hyprland | Blur, rounded corners, shadows and animations are built in, as in Hyprland. Extensions are Lua plugins and programs on the event stream; there is no interface for compiled plugins. |
+| niri | The columns layout scrolls as in niri. It is one layout among several, chosen per workspace, and a workspace can span several monitors. |
+| bspwm | The `shalec` commands and selectors are modeled on `bspc`. Shale runs on Wayland and draws its own effects, so there is no separate program for them such as picom. |
 
-The bar, the clock and the notifications in the clips are Lattice, a shell of its own; shale works with
-others too. [Credits](#credits) names the pictures and the film.
+## Features
 
-## State
+- **Monitors.** Shale recognizes each monitor by its make, model and serial number, so it keeps its settings on any port. A
+  spanning workspace covers several monitors. When you unplug a monitor, its workspaces move to another monitor and return
+  when you reconnect it.
+- **Overview.** Live previews of every workspace. Search for a window, select it, or drag it to another workspace.
+- **Private windows.** You see them as usual. In supported screenshots, recordings and screen sharing, shale hides them or
+  blacks them out. X11 applications and separate dialogs are exceptions; see [Windows](docs/windows.md).
+- **Effects.** Blur, shadows, rounded corners, gradient borders and animations. Each can be tuned or turned off.
+- **Lua config.** A reload applies only the settings that changed. Hooks react to changes in the session, and Lua plugins add
+  features.
+- **Event stream.** One socket sends the full state, then every change, and accepts every command, for bars and scripts.
 
-The newest release, 0.1.0-rc.2, is one to try. Expect breaking changes before 1.0; the [changelog](CHANGELOG.md) has them, and the
-known bugs. Since 25 December 2026 its maintainer works in it on two machines: a laptop with Intel Iris Xe graphics, and a desktop with a
-card of NVIDIA and its driver. That is a first day, not a proof. It has never run on AMD graphics. Also not checked: a pen, a touch
-panel, and a monitor that shows HDR.
+Shale also supports Xwayland, session lock, screen sharing, HDR, VRR, zoom, touchscreens, drawing tablets and input methods.
+
+The bar, clock and notifications in these clips come from Lattice, the desktop shell that the maintainer uses with shale.
+Shale works with other shells and bars too. Image and video sources are listed under [Credits](#credits).
+
+## Status
+
+The current release is 0.1.0-rc.2, a release candidate. Expect breaking changes before 1.0. The [changelog](CHANGELOG.md)
+lists them, along with known bugs.
+
+Testing on real hardware has only begun. Since 25 December 2026 the maintainer has used shale on two machines: a laptop with
+Intel Iris Xe graphics, and a desktop with an NVIDIA GPU on the NVIDIA driver. Shale has never run on AMD graphics, and it has
+not been tested with a pen, a touchscreen or an HDR monitor. [Known issues](docs/known-issues.md) lists the details.
 
 ## Install
 
-Take a [release](https://github.com/0mega24/shale/releases), a tag `vX.Y.Z`. The branch `main` is the development version: it can be broken
-at any time.
+Install a [release](https://github.com/0mega24/shale/releases) (tags `vX.Y.Z`). The `main` branch is under development and can
+break at any time.
 
-On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.2` to your inputs, and to the configuration:
+**Arch Linux:** in an empty folder,
+
+```sh
+curl -O https://raw.githubusercontent.com/0mega24/shale/main/contrib/arch/PKGBUILD
+makepkg -si
+```
+
+**NixOS:** add the flake `github:0mega24/shale/v0.1.0-rc.2` to your inputs, then enable the module:
 
 ```nix
 {
@@ -47,9 +80,10 @@ On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.2` to your inputs, and to
 }
 ```
 
-[NixOS](docs/building.md#nixos) has the rest: where `inputs` comes from, a terminal, and the config in Nix.
+The [NixOS section](docs/building.md#nixos) explains where `inputs` comes from, how to add a terminal, and how to write the
+config in Nix.
 
-On Arch and Debian testing:
+**From source** on Arch and Debian testing:
 
 ```sh
 git clone --branch v0.1.0-rc.2 https://github.com/0mega24/shale
@@ -60,40 +94,51 @@ meson compile -C build
 sudo meson install -C build --skip-subprojects
 ```
 
-[Build and install](docs/building.md) has the other ways, also one that you can roll back.
+[Build and install](docs/building.md) covers the other options, including a per-user install that you can roll back.
 
-## Start
+## First run
 
-Install a terminal such as `foot` and a launcher such as `fuzzel`. Then choose **Shale** in the login manager, or run `shale-session`
-on a text console. Without a config of your own you have these keys. The [key map](docs/keys.md) has all of them, and those of the
-examples in [contrib/examples](contrib/examples), one short file for each feature that you can add:
+Install a terminal such as `foot` and a launcher such as `fuzzel`. Then choose **Shale** in your login manager, or run
+`shale-session` from a text console (TTY).
 
-| Key | |
+Without a config of your own, shale opens a terminal that lists these default key bindings:
+
+| Key | Action |
 |---|---|
-| Super+Enter | a terminal |
-| Super+D | the launcher |
-| Super+Q | close the window |
-| Super+H, J, K, L or an arrow | focus the window on that side; with Shift, move the window there |
-| Super+1 to 9, and 0 | go to a workspace; with Shift, move the window there |
-| Super+O | the Overview |
-| Super+Shift+E, twice | quit |
+| Super+Enter | Open a terminal |
+| Super+D | Open the launcher |
+| Super+Q | Close the window |
+| Super+H, J, K, L or an arrow key | Focus the window in that direction; add Shift to move the window there |
+| Super+1 to Super+9, Super+0 | Go to that workspace; add Shift to move the window there |
+| Super+O | Open the Overview |
+| Super+Shift+E, twice | Quit |
 
-To try it first, `make run` in the clone opens shale as a window inside your present session. It needs a GPU, and the packages of
-`scripts/install-deps.sh`. On NixOS `nix run` in the clone does it.
+The [key reference](docs/keys.md) lists every default binding. It also covers the [examples](contrib/examples): short files
+that each add one feature and its keys.
+
+To try shale without logging out, run `make run` in the clone. Shale then opens as a window inside your current session. This
+needs a GPU and the packages that `scripts/install-deps.sh` installs. On NixOS, run `nix run` in the clone instead.
 
 ## Configure
 
-The config is `~/.config/shale/init.lua`. Copy the first one and change it:
+The config is `~/.config/shale/init.lua`. Start from a copy of the default config:
 
 ```sh
 mkdir -p ~/.config/shale
 cp /usr/local/share/shale/init.lua ~/.config/shale/
-shale --check-config       # finds mistakes; Super+Shift+R loads the file
+shale --check-config       # reports mistakes; Super+Shift+R reloads the file
 ```
 
-With Nix the first config is in [another place](docs/first-steps.md#your-own-config).
+If you installed with Nix, the default config is elsewhere: see [First steps](docs/first-steps.md#your-own-config).
 
-[Configuration](docs/configuration.md) is the reference: every setting, rule and hook. `shalec` does the same from a terminal or a script:
+Here an editor tells shale to reload the config on every save:
+
+![An editor changes init.lua. On each save, the gaps, rounded corners, borders and layout change in the running session.](https://github.com/0mega24/shale/blob/media/readme-config-1080p.webp?raw=true)
+
+[Configuration](docs/configuration.md) documents every setting, rule and hook. It also explains what a mistake does: most
+mistakes skip only the item they are in, and a syntax error on reload keeps the running config.
+
+`shalec` changes settings and controls windows from a terminal or a script:
 
 ```sh
 shalec node -f west          # focus the window to the west
@@ -103,21 +148,25 @@ shalec watch                 # the full state, then each change
 
 ## Out of scope
 
-Bars, widgets and labels over windows belong in a shell, on top of `shalec` and the standard protocols. Shale has no
-native plugins and no Wayland protocols of its own.
+Shale manages and draws windows. Bars, widgets and labels over windows belong in a desktop shell, which can build on `shalec`,
+the event stream and the standard Wayland protocols. Shale has no interface for compiled plugins and defines no Wayland
+protocols of its own.
 
-## More
+## Documentation and contributing
 
-All pages are in the [index](docs/README.md). To help, read [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem
-as [SECURITY.md](SECURITY.md) says. The [code of conduct](CODE_OF_CONDUCT.md) holds for everyone.
+All pages are listed in the [documentation index](docs/README.md). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security problems as described in [SECURITY.md](SECURITY.md). The [code of conduct](CODE_OF_CONDUCT.md) applies to
+everyone.
 
-BSD-2-Clause, see [LICENSE](LICENSE). picom inspired the design; shale has no code of it.
+## License
+
+BSD-2-Clause; see [LICENSE](LICENSE). The design was inspired by picom; shale contains none of its code.
 
 ## Credits
 
-The wallpapers and the film in the clips are from NASA and are not part of shale. NASA does not endorse shale.
+The wallpapers and the video in the clips are from NASA and are not part of shale. NASA does not endorse shale.
 
 - Wallpapers: the Cosmic Cliffs (NASA, ESA, CSA, STScI, 2022); Saturn (NASA/JPL/Space Science Institute, 2008); the Blue Marble
   (Suomi NPP, 2012).
-- Film: [GOLD Resources: ISS Airglow](https://images.nasa.gov/details/GSFC_20180124_m12825_ISS_Airglow) (NASA's Goddard Space Flight
-  Center, 2018), a time lapse from the International Space Station, slowed down and smoothed here.
+- Video: [GOLD Resources: ISS Airglow](https://images.nasa.gov/details/GSFC_20180124_m12825_ISS_Airglow) (NASA's Goddard Space
+  Flight Center, 2018), a time-lapse from the International Space Station, slowed down and smoothed for these clips.

@@ -24,7 +24,7 @@ echo "open ${0##*/}$(ls -d "$XDG_RUNTIME_DIR"/words.* | wc -l)" >&3
 exec "$WAYLAND_CLIENT_BIN" <&3 >/dev/null
 '''
 # What the first terminal says of the keys, which it has from the binds.
-SAID = {'Terminal': 'Super+Enter', 'Launcher': 'Super+D', 'Close the window': 'Super+Q', 'Load the config again': 'Super+Shift+R',
+SAID = {'Terminal': 'Super+Enter', 'Launcher': 'Super+D', 'Close the window': 'Super+Q', 'Reload the config': 'Super+Shift+R',
         'Quit': 'Super+Shift+E, twice within a second'}
 MORE = 'config("border_width", 7) bind("super+x", "true")\n'
 
