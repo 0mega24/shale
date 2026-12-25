@@ -90,13 +90,13 @@ static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, 
 
 static void print_usage(FILE *out, const char *argv0) {
 	fprintf(out,
-		"Usage: %s [options]\n"
+		"usage: %s [options]\n"
 		"       %s --check-config [<directory or init.lua>]\n"
 		"  -d                 enable debug logging\n"
 		"  -s <command>       run a command once the session starts\n"
 		"  -l <file>          also log to <file> (rotated at 5 MiB)\n"
-		"      --check-config print the errors of a config and exit (1 if there are any)\n"
-		"      --no-hooks     call no function of on() and shale.after() in the config\n"
+		"      --check-config print the errors in a config and exit (status 1 if any)\n"
+		"      --no-hooks     do not run the on() and shale.after() functions of the config\n"
 		"  -h, --help         show this help\n"
 		"  -v, --version      show the version\n",
 		argv0, argv0);
