@@ -39,7 +39,10 @@ BAD = [
     ('no such command', 'shale.run("fly")', "unknown subject 'fly'"),
     ('a command that fails', 'shale.run("node", "-f", "west")', 'init.lua:LINE: '),
     ('a word that is no text', 'shale.run("node", "\\255")', 'word 2 is not UTF-8 text'),
-    ('no words', 'shale.run()', '1 to 64 words'),
+    ('no words', 'shale.run()', 'shale.run takes 1 to 64 words'),
+    ('no words of a query', 'shale.query()', 'shale.query takes 1 to 63 words'),
+    ('a word of a query that is no text', 'shale.query("-T", "\\255")', 'word 2 is not UTF-8 text'),
+    ('a query that fails', 'shale.query("--forest")', "init.lua:LINE: unknown query flag '--forest'"),
     ('a stream', 'shale.run("stream")', 'init.lua:LINE: '),
 ]
 COMMANDS = '''
@@ -55,6 +58,11 @@ command("inside", function() return coroutine.wrap(function() return shale.run("
 command("again", function() return shale.run("lua", "again") end)
 command("slow", function() pcall(shale.run, "lua", "loop") return "late" end)
 command("busy", function() while true do shale.run("lua", "nothing") end end)
+command("query", function(args)
+    local list = shale.query("--layer-surfaces")
+    local tree = shale.query("-T")
+    return type(list) .. #list .. " " .. tree.type .. " " .. tree.version .. " " .. tostring(tree.root)
+end)
 command("loop", function() while true do end end)
 '''
 # The words after shalec lua, and the answer. An error starts with a !.
@@ -77,7 +85,8 @@ ANSWERS = [
     (['again'], '!commands call each other more than 8 deep'),
     (['slow'], '!exceeded 100 ms'),
     (['busy'], '!exceeded 100 ms'),
-    (['Add'], "!no command 'Add', there are: add, words, nothing, table, zero, big, outer, caught, inside, again, slow, busy, loop"),
+    (['query'], 'table0 tree 6 nil'),
+    (['Add'], "!no command 'Add', there are: add, words, nothing, table, zero, big, outer, caught, inside, again, slow, busy, query, loop"),
     ([], '!lua needs the NAME of a command'),
 ]
 # What the load refuses, and what the error says.

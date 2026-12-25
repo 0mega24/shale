@@ -121,6 +121,16 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   a monitor or a mirror that a new monitor refuses. Before, they were only in the log.
 - `shalec monitor --awake false` turns a monitor off now, and `shalec monitor all --awake false` all of them. The next input wakes them,
   but not the release of the key that did it.
+- For shells and plugins: the event stream has the `mode` of a monitor with its `refresh_rate`, its `window_area` (what the bars leave
+  free), the `instance` of an X11 window, and `scratchpad` and `scratchpad_monitor` of a window. `shalec query --layer-surfaces` lists
+  the bars and other layer surfaces, `shale.query` gives Lua the answer of `shalec query` as a table, and
+  `shalec node --place X,Y,WIDTHxHEIGHT` puts a floating window at an exact box.
+- `shalec workspace -f next`, `prev` and `last` change the workspace on all its monitors. `shalec workspace --close` and `--minimize`
+  do it for all windows of a workspace; protected and sticky ones stay.
+- `shalec node ID` takes a scratchpad window too: show it, close it, protect it, send it to a workspace, or give it a place of its own
+  with `--place`. What it cannot do says why. Without an ID the one in front is meant, and no longer the tile behind it.
+- `shalec node --override OPTION=VALUE` sets a rule option for one window alone, such as `opacity=0.8` or `private=hide`. It wins over the
+  rules until `--clear-override`, and the event stream has it in `overrides`.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed

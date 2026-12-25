@@ -150,6 +150,9 @@ void shale_battery_finish(struct shale_server *server);
 void shale_layer_shell_init(struct shale_server *server);
 void shale_layer_shell_finish(struct shale_server *server);
 void shale_layer_configure_all(struct shale_server *server);
+struct wlr_box shale_layer_box(struct shale_layer_surface *surface); /* where it rests */
+/* The monitor that shows it, 0 for none. */
+shale_id shale_layer_monitor(const struct shale_layer_surface *surface);
 bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value);
 void shale_layer_forget_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_layer_effects_apply_all(struct shale_server *server);

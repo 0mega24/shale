@@ -124,6 +124,12 @@ enum shale_shown_state {
 	SHALE_SHOWN_UNRESPONSIVE = 1 << 6,
 };
 
+/* A number of px, or a part of the room there is. */
+struct shale_length {
+	int value;
+	bool percent;
+};
+
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
@@ -133,6 +139,7 @@ struct shale_toplevel {
 	struct wlr_box box; /* what is drawn, with the border. Core has the one it should have */
 	struct wl_list scratchpad_link; /* server->scratchpad.windows, while it is in there */
 	shale_id scratchpad_focus;	/* in there: which of its family had the keyboard last */
+	shale_id scratchpad_monitor;	/* where it shows, or did last */
 	shale_id hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
 
 	/* The last xdg parent, and the count of user_actions when the client took it away. */
@@ -193,8 +200,13 @@ struct shale_toplevel {
 	struct shale_rule_effects rule_effects;
 	int demand; /* who asks for frames while it is hidden: recordings, Overview cards */
 
+	char *overrides; /* KEY=VALUE with a space between them, NULL for none */
+
 	/* The profile stays outside of the scratchpad, so the window keeps its key. */
 	char scratchpad_profile[64];
+
+	struct shale_length scratchpad_place[4]; /* node --place in there, once it is set */
+	bool scratchpad_placed;
 
 	pid_t launch; /* the program of a scratchpad whose token it brought; 0 = none */
 
@@ -305,12 +317,6 @@ struct shale_toplevel {
 #define SHALE_PROTOCOL_STRING_MAX 2048
 
 #define BORDER_WIDTH 2
-
-/* A number of px, or a part of the room there is. */
-struct shale_length {
-	int value;
-	bool percent;
-};
 
 /* What a window gets that asks for the focus. */
 enum shale_activation { SHALE_ACTIVATION_OFF, SHALE_ACTIVATION_URGENT, SHALE_ACTIVATION_FOCUS };
@@ -455,6 +461,9 @@ void shale_placement_relayout(struct shale_server *server);
 bool shale_placement_show_workspace(struct shale_server *server, const char *name);
 /* The subspace of the workspace on the focused monitor, else on another one, else a parked one. */
 shale_id shale_placement_find(struct shale_server *server, const char *name);
+/* The workspace after or before the focused one in the order of the config, round the end. NULL:
+ * there is no other one. */
+const char *shale_workspace_name_beside(struct shale_server *server, bool forward);
 /* Nobody used it so far, so it is on no monitor, and opens on the focused one. */
 bool shale_placement_is_unopened(const struct shale_server *server, shale_id d);
 /* Before a window goes to d: an unopened one opens, but no monitor shows it yet. */
@@ -515,6 +524,10 @@ bool shale_rule_has_option(struct shale_server *server,
 			   const char *key); /* true: some rule has it */
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,
 			     const char *key, char *out, size_t out_len);
+/* KEY=VALUE for this window alone. It wins over the rules. False: no room for one more. */
+bool shale_rule_set_override(struct shale_toplevel *toplevel, const char *option);
+/* key NULL: all of them. False: there is none. */
+bool shale_rule_clear_override(struct shale_toplevel *toplevel, const char *key);
 bool shale_rule_match_layer_option(struct shale_server *server, const char *namespace,
 				   const char *key, char *out, size_t out_len);
 
@@ -531,6 +544,13 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
 void shale_scratchpad_toggle_last(struct shale_server *server);
 void shale_scratchpad_hide_all(struct shale_server *server, const char *profile);
 void shale_scratchpad_cycle(struct shale_server *server);
+/* False: the session is locked. */
+bool shale_scratchpad_show(struct shale_toplevel *toplevel);
+/* It becomes a window of the subspace. The focus stays where it is, if it is not in this window. */
+void shale_scratchpad_take_out(struct shale_toplevel *toplevel, shale_id d);
+/* It keeps this place in the scratchpad, on each monitor. */
+void shale_scratchpad_set_place(struct shale_toplevel *toplevel,
+				const struct shale_length place[4]);
 /* After each change of the focus: a scratchpad window is drawn exactly while core shows it. */
 void shale_scratchpad_update(struct shale_server *server);
 /* After each change of the layout: one that is drawn is where it belongs on the focused monitor. */
@@ -765,6 +785,12 @@ struct wlr_box shale_box_resize(struct wlr_box box, const struct shale_length si
 				struct wlr_box bounds);
 struct wlr_box shale_box_move(struct wlr_box box, const struct shale_length position[2],
 			      struct wlr_box bounds);
+/* X,Y,WIDTHxHEIGHT: the position and then the size. */
+bool shale_place_parse(const char *text, struct shale_length place[4]);
+/* As the options size and position of a rule, but it can reach over the edge of the room. */
+struct wlr_box shale_floating_resolve_place(struct shale_toplevel *toplevel,
+					    const struct shale_length place[4],
+					    struct wlr_box room);
 bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]);
 bool shale_rule_get_position(struct shale_toplevel *toplevel, struct shale_length position[2]);
 /* The box of a window that floats or is a scratchpad, after its rules. No rule: as it is. */

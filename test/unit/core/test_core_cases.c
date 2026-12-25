@@ -862,6 +862,19 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"fullscreen pauses it", "one", "open a; sticky a; fullscreen a; seen a 1/primary; show 2",
      "primary 2; hidden a"},
+    {"it leaves for a workspace, and the focus stays", "one",
+     "open a; open b; focus a; open s - scratchpad; leave s 1",
+     "primary 1: *a 0,0 500x300, b 500,0 500x600, s 0,300 500x300"},
+    {"for a hidden one too", "one", "open a; open s - scratchpad; leave s 2",
+     "primary 1: *a 0,0 1000x600; hidden s"},
+    {"with the focus", "one", "open a; open s - scratchpad; focus s; leave s 2",
+     "primary 1: *a 0,0 1000x600; hidden s"},
+    {"on a canvas the view stays", "one",
+     "canvas; open a; open b; open c; open s - scratchpad; focus a; view -250 0; "
+     "leave s 1",
+     "primary 1: *a 250,0 500x600, b 750,0 500x600; hidden c s"},
+    {"only one that is in the scratchpad leaves it", "one", "open a; refused leave a 2",
+     "primary 1: *a 0,0 1000x600"},
     {"after the scratchpad it is a tile that stays", "one",
      "open a; sticky a; scratchpad a; tile a; show 2; seen a 1/primary", "primary 2; hidden a"},
     {"it stays a tile when the user ends sticky there", "one",
@@ -1806,14 +1819,15 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "move-toward") == 0) {
 		return shale_window_move_toward(model, window, direction_of(words[2]));
 	}
-	if (strcmp(verb, "send") == 0) {
+	if (strcmp(verb, "send") == 0 || strcmp(verb, "leave") == 0) {
 		shale_id target = subspace_named(model, words[2]);
 		if (target == 0) {
 			target = shale_subspace_find_for(model, &model->now,
 							 workspace_named(model, words[2]),
 							 model->now.focus_monitor);
 		}
-		return shale_window_move_to_subspace(model, window, target);
+		return verb[0] == 's' ? shale_window_move_to_subspace(model, window, target)
+				      : shale_window_leave_scratchpad(model, window, target);
 	}
 	if (strcmp(verb, "show") == 0) {
 		return shale_workspace_show(model, workspace_named(model, words[1]));

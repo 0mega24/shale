@@ -60,13 +60,35 @@ static bool is_plain_focus(const struct ipc_selector *sel) {
 	return sel->ref == SEL_FOCUSED && sel->filter_count == 0 && sel->parents == 0;
 }
 
-/* A scratchpad window in front is in no tree, so no selector finds it. A bind that closes the
- * focused window means it, and not the tile behind it. */
-static struct shale_toplevel *front_window(const struct shale_server *server,
-					   const struct ipc_selector *sel) {
+/* A scratchpad window is in no tree, so a selector finds it only by its id. NULL: another one. */
+static struct shale_toplevel *named_scratchpad(struct shale_server *server,
+					       const struct ipc_selector *sel) {
+	uint32_t id;
+	if (sel->ref != SEL_NAME || sel->filter_count != 0 || sel->parents != 0 ||
+	    !ipc_parse_id(sel->name, 0, &id)) {
+		return NULL;
+	}
+	struct shale_toplevel *window = shale_placement_window(server, id);
+	return window != NULL && shale_placement_is_scratchpad(window) ? window : NULL;
+}
+
+/* These are for the tiles, also behind a scratchpad window that has the focus. */
+static bool is_for_tiles(int kind) {
+	return kind == NACT_FOCUS || kind == NACT_PRESEL_DIR || kind == NACT_PRESEL_RATIO ||
+	       kind == NACT_RATIO || kind == NACT_WIDTH || kind == NACT_FLIP ||
+	       kind == NACT_EQUALIZE || kind == NACT_BALANCE || kind == NACT_CIRCULATE ||
+	       kind == NACT_INSERT_SLOT || kind == NACT_SPLIT;
+}
+
+/* A key for the focused window means the one in front, and not the tile behind it. */
+static struct shale_toplevel *scratchpad_target(struct shale_server *server,
+						const struct ipc_selector *sel, int kind) {
 	struct shale_toplevel *front = server->focused_toplevel;
-	return is_plain_focus(sel) && front != NULL && shale_placement_is_scratchpad(front) ? front
-											    : NULL;
+	if (is_plain_focus(sel) && !is_for_tiles(kind) && front != NULL &&
+	    shale_placement_is_scratchpad(front)) {
+		return front;
+	}
+	return named_scratchpad(server, sel);
 }
 
 /* The split of the node, or each part of a workspace that spans its monitors. */
@@ -91,6 +113,10 @@ static const char no_node[] = "no matching node", no_monitor[] = "the monitor is
 static const char *focus_node(struct node_run *run) {
 	struct shale_server *server = run->server;
 	shale_workspace_change_finish(server); /* its end would undo this */
+	struct shale_toplevel *scratchpad = named_scratchpad(server, &run->act->sel);
+	if (scratchpad != NULL) {
+		return shale_scratchpad_show(scratchpad) ? NULL : "the session is locked";
+	}
 	struct shale_node_ref part = ipc_selector_resolve_node(server, &run->act->sel);
 	if (part.id == 0) {
 		return "no matching node to focus";
@@ -375,6 +401,22 @@ static const char *nudge_node(struct node_run *run) {
 	return NULL;
 }
 
+static const char *place_node(struct node_run *run) {
+	struct shale_length place[4];
+	if (run->target.id == 0) {
+		return no_node;
+	}
+	if (run->window == NULL || !shale_toplevel_is_floating(run->window)) {
+		return "--place only applies to floating nodes";
+	}
+	(void)shale_place_parse(run->act->str, place); /* parse.c did it before */
+	const struct wlr_box room =
+	    shale_subspace_layout_rect(run->server, shale_toplevel_subspace(run->window));
+	place_floating(run->window, shale_floating_resolve_place(run->window, place, room));
+	run->moved_any = true;
+	return NULL;
+}
+
 static const char *move_node_dir(struct node_run *run) {
 	struct shale_toplevel *window = run->window;
 	if (window == NULL) {
@@ -528,10 +570,7 @@ static const char *close_node(struct node_run *run) {
 	if (shale_toplevel_close(run->window)) {
 		return NULL;
 	}
-	return shale_placement_is_scratchpad(run->window)
-		   ? "the window is protected: scratchpad move takes it out, then node -g "
-		     "protected=off; node -k kills it"
-		   : "the window is protected: node -g protected=off ends that, node -k kills it";
+	return "the window is protected: node -g protected=off ends that, node -k kills it";
 }
 
 static const char *kill_node(struct node_run *run) {
@@ -564,6 +603,35 @@ static const char *split_node(struct node_run *run) {
 		   : "cannot split node";
 }
 
+static const char *set_override(struct node_run *run) {
+	if (run->window == NULL) {
+		return run->target.id == 0 ? no_node : no_window;
+	}
+	if (run->act->kind == NACT_CLEAR_OVERRIDE) {
+		const char *key = run->act->option;
+		if (!shale_rule_clear_override(run->window, key[0] != '\0' ? key : NULL)) {
+			snprintf(run->error, sizeof(run->error), "the window has no override%s%s",
+				 key[0] != '\0' ? " of " : "", key);
+			return run->error;
+		}
+	} else {
+		char animation[64];
+		if (shale_rule_option_value(run->act->option, animation, sizeof(animation),
+					    "animation") &&
+		    !ipc_has_animation(run->server, animation)) {
+			snprintf(run->error, sizeof(run->error), "no animation '%s'%s", animation,
+				 ipc_renamed("animation", animation));
+			return run->error;
+		}
+		if (!shale_rule_set_override(run->window, run->act->option)) {
+			return "the window has too many overrides: --clear-override takes them "
+			       "back";
+		}
+	}
+	shale_rule_effects_apply_all(run->server);
+	return NULL;
+}
+
 static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_FOCUS] = focus_node,
     [NACT_TO_WORKSPACE] = send_to_workspace,
@@ -583,6 +651,7 @@ static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_WIDTH] = step_width,
     [NACT_MOVE] = nudge_node,
     [NACT_MOVE_DIR] = move_node_dir,
+    [NACT_PLACE] = place_node,
     [NACT_DROP] = drop_node,
     [NACT_PICK_PLACE] = begin_pick_place,
     [NACT_RESIZE] = resize_node,
@@ -594,17 +663,78 @@ static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_KILL] = kill_node,
     [NACT_INSERT_SLOT] = insert_slot,
     [NACT_SPLIT] = split_node,
+    [NACT_OVERRIDE] = set_override,
+    [NACT_CLEAR_OVERRIDE] = set_override,
 };
+
+static const char *take_out(struct node_run *run, shale_id d) {
+	shale_scratchpad_take_out(run->window, d);
+	run->target = shale_toplevel_part(run->window);
+	run->moved_any = true;
+	return NULL;
+}
+
+static const char *act_on_scratchpad(struct node_run *run) {
+	const struct ipc_action *act = run->act;
+	struct shale_server *server = run->server;
+	switch (act->kind) {
+	case NACT_FOCUS:
+	case NACT_CLOSE:
+	case NACT_KILL:
+	case NACT_OVERRIDE:
+	case NACT_CLEAR_OVERRIDE:
+		return node_actions[act->kind](run);
+	case NACT_FLAG: {
+		int flag = 0;
+		ipc_value_of(ipc_node_flags, act->str, &flag);
+		if (flag == SHALE_WINDOW_FLAG_MINIMIZED) {
+			return "a scratchpad window is not minimized: scratchpad hide hides it";
+		}
+		if (flag == SHALE_WINDOW_FLAG_STICKY) {
+			return "a scratchpad window is on no workspace: it shows on each one";
+		}
+		run->target.id = run->window->id;
+		return set_flag(run);
+	}
+	case NACT_PLACE: {
+		struct shale_length place[4];
+		(void)shale_place_parse(act->str, place);
+		shale_scratchpad_set_place(run->window, place);
+		return NULL;
+	}
+	case NACT_TO_WORKSPACE: {
+		shale_id d = ipc_selector_resolve_subspace(server, &act->sel);
+		return d != 0 ? take_out(run, d) : "no such workspace";
+	}
+	case NACT_TO_MONITOR: {
+		shale_id m = ipc_selector_resolve_monitor(server, &act->sel);
+		shale_id d = m != 0 ? shale_placement_open_blank(server, m) : 0;
+		return d != 0	? take_out(run, d)
+		       : m != 0 ? "monitor has no subspace"
+				: "no such monitor";
+	}
+	case NACT_MOVE:
+	case NACT_MOVE_DIR:
+	case NACT_RESIZE:
+		return "a scratchpad window has a place of its own: --place sets it";
+	default:
+		return "this needs a window of a workspace, and it is in the scratchpad: -w takes "
+		       "it out";
+	}
+}
 
 /* What moves or resizes a window: it goes back to its place first, where the user sees it. */
 static bool ends_maximized(int kind) {
 	return kind == NACT_SWAP || kind == NACT_RATIO || kind == NACT_WIDTH || kind == NACT_MOVE ||
 	       kind == NACT_MOVE_DIR || kind == NACT_DROP || kind == NACT_PICK_PLACE ||
-	       kind == NACT_RESIZE;
+	       kind == NACT_RESIZE || kind == NACT_PLACE;
 }
 
 static const char *run_actions(struct node_run *run, const struct ipc_action_command *cmd) {
 	run->target = ipc_selector_resolve_part(run->server, &cmd->target);
+	const struct shale_toplevel *front =
+	    scratchpad_target(run->server, &cmd->target, cmd->actions[0].kind);
+	const shale_id scratchpad = front != NULL ? front->id : 0;
 	run->plain = is_plain_focus(&cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
 		if (i > 0) { /* the last action can end it */
@@ -612,9 +742,18 @@ static const char *run_actions(struct node_run *run, const struct ipc_action_com
 		}
 		run->window = shale_placement_window(run->server, run->target.window);
 		run->act = &cmd->actions[i];
-		if (i == 0 && (run->act->kind == NACT_CLOSE || run->act->kind == NACT_KILL)) {
-			struct shale_toplevel *front = front_window(run->server, &cmd->target);
-			run->window = front != NULL ? front : run->window;
+		struct shale_toplevel *held = shale_placement_window(run->server, scratchpad);
+		if (scratchpad != 0 && held == NULL) {
+			return no_node; /* the last action ended it, and the tile behind is not
+					   meant */
+		}
+		if (held != NULL && shale_placement_is_scratchpad(held)) {
+			run->window = held;
+			const char *refusal = act_on_scratchpad(run);
+			if (refusal != NULL) {
+				return refusal;
+			}
+			continue;
 		}
 		if (run->target.kind == SHALE_NODE_REF_SPLIT && !acts_on_split(run->act->kind)) {
 			return "only -r, -F, -E and -B act on a split";

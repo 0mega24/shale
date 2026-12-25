@@ -1558,7 +1558,9 @@ static void change_window(struct shale_model *model, shale_id window) {
 		shale_window_set_sticky(model, window, below(2) == 0);
 		break;
 	case 0:
-		shale_window_move_to_subspace(model, window, pick(&model->subspaces));
+		if (!shale_window_leave_scratchpad(model, window, pick(&model->subspaces))) {
+			shale_window_move_to_subspace(model, window, pick(&model->subspaces));
+		}
 		break;
 	case 1:
 		shale_window_move_beside(model, window, pick(&model->windows), direction);

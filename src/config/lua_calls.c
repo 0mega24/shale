@@ -109,19 +109,20 @@ struct shale_lua_pending *shale_lua_need_call(lua_State *L, const char *name) {
 	return config;
 }
 
-/* shale.run("node", "-f", "west"): the words of shalec. Returns the answer, or raises the error. */
-int shale_lua_call_run(lua_State *L) {
-	struct shale_lua_pending *config = shale_lua_need_call(L, "shale.run");
+/* The words of shalec are on the stack, the first `own` ones not from the caller. Pushes the
+ * answer, or raises the error. */
+static int run_words(lua_State *L, const char *name, int own) {
+	struct shale_lua_pending *config = shale_lua_need_call(L, name);
 	int argc = lua_gettop(L);
-	if (argc < 1 || argc > IPC_MAX_ARGV) {
-		return luaL_error(L, "shale.run takes 1 to %d words", IPC_MAX_ARGV);
+	if (argc <= own || argc > IPC_MAX_ARGV) {
+		return luaL_error(L, "%s takes 1 to %d words", name, IPC_MAX_ARGV - own);
 	}
 	char *argv[IPC_MAX_ARGV];
 	for (int i = 0; i < argc; i++) {
 		size_t len;
 		argv[i] = (char *)luaL_checklstring(L, i + 1, &len);
 		if (strlen(argv[i]) != len || !shale_is_text(argv[i])) {
-			return luaL_error(L, "word %d is not UTF-8 text", i + 1);
+			return luaL_error(L, "word %d is not UTF-8 text", i + 1 - own);
 		}
 	}
 	lua_State *outer = config->caller;
@@ -140,6 +141,21 @@ int shale_lua_call_run(lua_State *L) {
 		lua_concat(L, 2);
 		return lua_error(L);
 	}
+	return 1;
+}
+
+/* shale.run("node", "-f", "west") */
+int shale_lua_call_run(lua_State *L) { return run_words(L, "shale.run", 0); }
+
+/* shale.query("-T"): the answer of shalec query as a table. */
+int shale_lua_call_query(lua_State *L) {
+	luaL_checkstack(L, 1, "query");
+	lua_pushliteral(L, "query");
+	lua_insert(L, 1);
+	run_words(L, "shale.query", 1);
+	size_t length;
+	const char *text = lua_tolstring(L, -1, &length);
+	shale_lua_push_json(L, text, length);
 	return 1;
 }
 

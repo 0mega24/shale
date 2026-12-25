@@ -127,6 +127,19 @@ static yyjson_mut_val *vrr_value(yyjson_mut_doc *doc, const struct shale_vrr_sta
 	return object;
 }
 
+static yyjson_mut_val *mode_value(yyjson_mut_doc *doc, const struct shale_mode *mode) {
+	if (mode->width == 0) {
+		return yyjson_mut_null(doc);
+	}
+	yyjson_mut_val *object = yyjson_mut_obj(doc);
+	yyjson_mut_obj_add_int(doc, object, "width", mode->width);
+	yyjson_mut_obj_add_int(doc, object, "height", mode->height);
+	yyjson_mut_obj_add_val(doc, object, "refresh_rate",
+			       mode->refresh > 0 ? yyjson_mut_real(doc, mode->refresh / 1000.0)
+						 : yyjson_mut_null(doc));
+	return object;
+}
+
 static yyjson_mut_val *flags_value(yyjson_mut_doc *doc, const struct ipc_name *words,
 				   unsigned int flags) {
 	yyjson_mut_val *list = yyjson_mut_arr(doc);
@@ -162,11 +175,29 @@ static yyjson_mut_val *next_value(yyjson_mut_doc *doc, const struct ipc_name *ke
 	return list;
 }
 
+/* KEY=VALUE KEY=VALUE */
+static yyjson_mut_val *options_value(yyjson_mut_doc *doc, const char *options) {
+	yyjson_mut_val *object = yyjson_mut_obj(doc);
+	for (const char *at = options; at != NULL && *at != '\0';) {
+		const size_t key = strcspn(at, "="), length = strcspn(at, " ");
+		yyjson_mut_obj_add(object, yyjson_mut_strncpy(doc, at, key),
+				   yyjson_mut_strncpy(doc, at + key + 1, length - key - 1));
+		at += length + (at[length] == ' ');
+	}
+	return object;
+}
+
 static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_events *events,
 				   const struct shale_record_field *field, const void *at) {
 	switch (field->kind) {
 	case SHALE_FIELD_TEXT:
 		return shale_text_value(doc, *(const char *const *)at);
+	case SHALE_FIELD_NAME:
+		return *(const char *const *)at != NULL
+			   ? shale_text_value(doc, *(const char *const *)at)
+			   : yyjson_mut_null(doc);
+	case SHALE_FIELD_OPTIONS:
+		return options_value(doc, *(const char *const *)at);
 	case SHALE_FIELD_IDS:
 		return ids_value(doc, *(const char *const *)at);
 	case SHALE_FIELD_ID:
@@ -189,6 +220,8 @@ static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_event
 		    doc, shale_output_transform_name(*(const enum wl_output_transform *)at));
 	case SHALE_FIELD_VRR:
 		return vrr_value(doc, at);
+	case SHALE_FIELD_MODE:
+		return mode_value(doc, at);
 	case SHALE_FIELD_WORD:
 		return yyjson_mut_str(doc, ipc_name_of(field->words, *(const int *)at, ""));
 	case SHALE_FIELD_FLAGS:

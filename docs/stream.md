@@ -27,6 +27,7 @@ client: {"type":"watch"}
 shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "window_area":{"x":0,"y":0,"width":1280,"height":720},"mode":{"width":1280,"height":720,"refresh_rate":null},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "workspaces":{"65536":{"id":65536,"name":"1","order":0},"65537":{"id":65537,"name":"2","order":1}},
@@ -40,19 +41,22 @@ shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"
 shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[65536],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "window_area":{"x":0,"y":0,"width":1280,"height":720},"mode":{"width":1280,"height":720,"refresh_rate":null},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
+         "windows":{"65536":{"id":65536,"title":"","app_id":"editor","instance":"",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"scratchpad":null,"scratchpad_monitor":null,
+         "state":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"overrides":{},"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
          "monitor_focused":false,"unresponsive":false,"pid":4242}},
          "focus":{"window":65536,"monitor":65536,"subspace":65546},"stack":{"windows":[65536]}}
 client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
-shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
-         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
+shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor","instance":"",
+         "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"scratchpad":null,"scratchpad_monitor":null,
+         "state":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"overrides":{},"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
          "monitor_focused":false,"unresponsive":false,"pid":4242}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
@@ -61,6 +65,7 @@ shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","
 shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "window_area":{"x":0,"y":0,"width":1280,"height":720},"mode":{"width":1280,"height":720,"refresh_rate":null},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
          "windows":{"65536":null},"focus":{"window":null,"monitor":65536,"subspace":65546},"stack":{"windows":[]}}
@@ -82,8 +87,8 @@ shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":
 ([ipc](ipc.md)). A client that sends no `watch` gets the answers and no state.
 
 - A number names a window by its `id`, or an empty cell by the one from `query -T`. A split is `.parent` of a window in
-  it ([selectors](ipc.md#4-selectors)). A command for `node` does not reach a window in the scratchpad, `scratchpad` does.
-  Only `-c` and `-k` without a window act on the one in front.
+  it ([selectors](ipc.md#4-selectors)). A window in the [scratchpad](ipc.md#scratchpad--windows-on-call) takes a part of the commands
+  for `node`, and the others give a reason.
 - `id` is any JSON value of the client, and comes back. It is `null` when it was missing.
 - `revision` is the state after the command, and the patches up to it come before the answer. For a client that
   reads slowly it can be a newer state, the one of the last patch. It never goes back. What an app does
@@ -108,6 +113,8 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, bars and the menus of X11 are not in it |
 | `primary` | the first one in use of the list in `monitor.primary`, or else the top-left one. A monitor that sleeps stays the primary |
 | `box`, `area` | the whole monitor, and the part without the underscan |
+| `window_area` | the part of `area` that the bars leave free, before the gaps |
+| `mode` | what the monitor shows: `width` and `height` in its real pixels, before `scale` and `transform`, and `refresh_rate` in Hz, such as `59.951`, or `null` when it is not known. `vrr` can be active below that rate |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 | `vrr` | the variable refresh rate: `supported`, the `setting` (`off`, `on`, `fullscreen`) and whether it is `active` now |
 | `zoom` | how much larger the monitor shows a part of itself, `1.0` for not. While it moves, the level that it goes to. The boxes do not change with it |
@@ -129,15 +136,19 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
+| `instance` | of an X11 window: the first part of `WM_CLASS`, as a program names one of its windows. Empty for a Wayland window |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
-| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while no monitor is there for it. With [columns over several monitors](#columns-over-several-monitors) the monitor can be another one than that of the subspace |
+| `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows: `scratchpad_monitor` says where. `monitor` is `null` while no monitor is there for it. With [columns over several monitors](#columns-over-several-monitors) the monitor can be another one than that of the subspace |
 | `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |
 | `state` | `tiled`, `pseudo_tiled`, `floating` or `scratchpad`. A fullscreen or maximized window has the state that it returns to |
+| `scratchpad` | the name of the scratchpad that has the window, or `null` |
+| `scratchpad_monitor` | the monitor that this scratchpad shows on now, or `null` while it is hidden |
 | `fullscreen`, `maximized` | Both can be `true`: then the window is maximized again after fullscreen |
 | `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. A tile on a monitor that a maximized one fills is not visible. In the layouts `columns` and `canvas` a window that is out of view is not visible, and its box is then beside the subspace |
 | `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |
 | `level` | `below`, `normal` or `above` |
 | `flags` | a list with any of `minimized`, `sticky`, `protected`, `marked`, `urgent`, `borderless` |
+| `overrides` | the options that `node --override` set for this window alone, such as `{"opacity": "0.8"}`, with the words of the command as text. Empty for none |
 | `private` | `true` while no picture of the monitor shows the window, by the rule option `private`: `"hide"` and `"black"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
 | `recording` | `true` while a program [records](windows.md#states-in-the-border) the window, itself or with its monitor. It is the window that is being recorded, not the program that records |
 | `keyboard_grabbed` | `true` while the window gets the keys of the bindings too, because its program asked for them |

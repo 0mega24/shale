@@ -78,6 +78,7 @@ enum ipc_node_action_kind {
 	NACT_WIDTH, /* ivalue: the next step, else the one before */
 	NACT_MOVE,
 	NACT_MOVE_DIR,
+	NACT_PLACE, /* str: as shale_place_parse */
 	NACT_DROP,
 	NACT_PICK_PLACE,
 	NACT_RESIZE,
@@ -89,6 +90,8 @@ enum ipc_node_action_kind {
 	NACT_KILL,
 	NACT_INSERT_SLOT,
 	NACT_SPLIT,
+	NACT_OVERRIDE,	     /* option: KEY=VALUE */
+	NACT_CLEAR_OVERRIDE, /* option: KEY, or empty for all */
 };
 
 /* What one flag asks for. */
@@ -96,6 +99,7 @@ struct ipc_action {
 	int kind; /* an ipc_*_action_kind */
 	struct ipc_selector sel;
 	char str[64];
+	char option[160];
 	int ivalue;    /* the value of a word, or yes and no */
 	double d1, d2; /* numbers; X and Y */
 };
@@ -121,6 +125,8 @@ enum ipc_subspace_action_kind {
 enum ipc_workspace_action_kind {
 	WACT_SHOW,  /* on its monitors; the focus stays */
 	WACT_FOCUS, /* as subspace -f */
+	WACT_CLOSE, /* its windows, or those of the focused one without a name */
+	WACT_MINIMIZE,
 };
 
 enum ipc_monitor_action_kind {
@@ -142,7 +148,7 @@ enum ipc_monitor_action_kind {
 enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCHPAD + 1, IPC_MAXIMIZED };
 
 struct ipc_query_command {
-	bool tree, effects, perf, blur, devices;
+	bool tree, effects, perf, blur, devices, layer_surfaces;
 	bool has_m_sel, has_w_sel, has_n_sel;
 	struct ipc_selector m_sel, w_sel, n_sel;
 };
@@ -264,11 +270,13 @@ struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_comma
 
 char *ipc_json_tree(struct shale_server *server, struct shale_node_ref root);
 char *ipc_json_devices(struct shale_server *server);
+char *ipc_json_layer_surfaces(struct shale_server *server, shale_id m); /* 0: of all monitors */
 char *ipc_json_blur(struct shale_server *server);
 char *ipc_json_effects(struct shale_server *server, shale_id d);
 char *ipc_json_perf(struct shale_server *server);
 
 /* node.c */
+bool ipc_has_animation(struct shale_server *server, const char *name);
 bool ipc_exec_node(struct shale_server *server, const struct ipc_action_command *cmd, char *err,
 		   size_t errlen);
 

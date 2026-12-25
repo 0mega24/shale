@@ -96,6 +96,7 @@ the same on another connector. A monitor without a usable EDID is `unknown:unkno
 | `-o`, `--preselect-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
 | `-r`, `--ratio` | `RATIO\|next\|prev` | set the share of the node in its split (0.0-1.0). In the layout `columns` the share of a column is its width, and no other column changes. On a `canvas` it is the width of the window; `next` and `prev` take the next larger or smaller one of `columns.widths`, and are refused in the other layouts. A layout of the config shows no split and refuses both. The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves the node as a drag with the mouse does: a tiled node goes to the near edge of its neighbor, changes places with it when it is there already, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole). In the layout `columns`, `west` and `east` move it from column to column: alone in its column it passes the next one, else it gets a column of its own. On a `canvas` the node goes to the next free place on that side, and to another monitor only on [one canvas over both](windows.md#one-canvas-over-several-monitors); a floating node moves `move_step` pixels |
+| `--place` | `X,Y,WIDTHxHEIGHT` | put a floating window at an exact box, with its borders, in one step. Each part is in pixels or `%`, as in the rules `size` and `position`: from the top left of the subspace without the bars, and a negative `X` or `Y` from the right or bottom. `0,0,50%x100%` is the left half and `100%,0,50%x100%` the right one. It can lie partly outside |
 | `-D`, `--drop` | `SEL north\|south\|east\|west` | drop a tiled node on that edge of a tiled target exactly as a drag does, and it goes beside the target. Refused when it is there already, no split fits, or a layout of the config has the target. For a drop on the middle use `-s` |
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `columns` only the left one does, on a `canvas` only this window does and it pushes what is in its way, and in a [layout of the config](lua.md#layouts) all windows at that edge do. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | turn around the order of the children of a split, and of all splits below it. Each keeps its share |
@@ -107,6 +108,8 @@ the same on another connector. A monitor without a usable EDID is `unknown:unkno
 | `-i`, `--insert-slot` | | put a slot beside the node, or at the selected place; refused without room for two |
 | `--pick-place` | `[DIR]` | move a tiled node to another place with two keys. The first (`h/j/k/l` or an arrow) takes the target: the nearest tiled window on that side, else the next monitor. The preview of a drag shows its middle. The second takes the place there: a direction for that edge, `Space` or `Enter` to change places with it. `BackSpace` goes back to the first key, `Escape` ends it. With `DIR` the target is taken and one key is left. The letters of the keys come from a shell, by [`pick_place`](stream.md#objects) of the event stream |
 | `--split` | `DIR COUNT` | divide the selected cell into `COUNT` equal ones along `DIR`. The window stays in one, and the others are slots. In a split of that direction they are more children of it. Otherwise they get a split of their own |
+| `--override` | `OPTION=VALUE` | set an option of [`rule()`](windows.md#rules) for this window alone, at once: `opacity`, `corner`, the `blur` options, `dim_unfocused`, `border` and its colors, `private`, `idle_inhibit`, `activation` and `animation`. It wins over all rules, stays until the window closes, and is in the `overrides` of the window in the event stream. For the other options another flag of `node` does it, and the error names it |
+| `--clear-override` | `[OPTION]` | take one back, or all without an `OPTION`: the rules count again |
 
 A window has one id from the moment that it opens until it closes: `query` and the [event stream](stream.md) give the same,
 one in hex and one in decimal, and `node` takes both. An empty cell and a preselected space have an id too, in
@@ -194,6 +197,9 @@ A command is for the subspace named before the flags, or for the focused one; af
 |---|---|---|
 | `-a`, `--show` | `NAME` | show the workspace on each monitor that has a subspace of it. The focus stays on its monitor, also when that has none |
 | `-f`, `--focus` | `NAME` | go to the workspace: show it and give it the focus. The same as `subspace -f NAME` |
+| `-f`, `--focus` | `next\|prev\|last` | go to the next or previous workspace in the order of the config, or back to the last one, and show it on all its monitors. `subspace -f next` changes one monitor. `-a` takes these words too |
+| `--close` | `[NAME]` | ask the programs of all windows of the workspace to close them, on all its monitors, the minimized ones too. Without a name: of the focused workspace. Protected and sticky windows stay. Refused when no window can close |
+| `--minimize` | `[NAME]` | minimize all windows of the workspace, with the same exceptions |
 
 `workspace()` in the [configuration](monitors.md#workspaces-and-monitors) says which workspaces there are
 and on which monitors. No command changes that.
@@ -207,6 +213,7 @@ uses `shalec watch --once`.
 |---|---|---|
 | `-T`, `--tree` | | the selected part of the tree as JSON |
 | `--devices` | | the input devices as JSON: `name`, `identity`, `type`, the `settings` in effect without their `input.` or `keyboard.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks. A touch screen and a tablet have `map` too: the `{"x","y","width","height"}` in the layout that the next stroke gets with `input.map_size`, else `null` |
+| `--layer-surfaces` | | the bars, wallpapers, menus and other layer surfaces as JSON, the oldest first: `namespace`, `layer` (`background`, `bottom`, `top`, `overlay`), `monitor` and `box`. `-m` takes only those of one monitor. [`animation.layer.<namespace>`](settings.md) uses the namespace |
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
 | `--effects` | | the settings of the effects as JSON |
 | `--perf` | | the times of the frames as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each monitor by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that monitor changes, how many frames were refused (`commits_refused`, see [known issues](known-issues.md)) and how often the next one came a refresh late (`refreshes_missed`). A mirror has there the connector of its source (`mirror_of`), whether it shows the picture (`mirror_showing`), its own frames (`mirror_frames`) and the part of the source that it shows (`mirror_region`, `null` for all). `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
@@ -363,8 +370,10 @@ shalec scratchpad move [NAME]
   shows neither gets the oldest launch of the last 10 seconds.
 - `move` makes the one in front a normal window of this subspace, and `toggle` then focuses it. With another window in
   front, `move` puts that one in, under the name that it had, else its app id.
-- `node -c` and `node -k` without a selector close and kill the one in front, as any focused window. They do so only as the
-  first action: after another one they act on the tile behind it, as all other actions do.
+- `node` takes such a window by its `id` from the event stream, and without a selector the one in front, as any focused window: `-f` shows
+  it, `-c` and `-k` close it, `-g` sets `protected`, `marked` and `urgent`, `-w` and `-m` take it out to a workspace or a monitor, and
+  `--place` gives it a place that it keeps in the scratchpad. The others say why they do nothing.
+- Without a selector `-p`, `-o`, `-r`, `-F`, `-E`, `-B`, `-C`, `-i` and `--split` are for the tile behind it.
 
 ### `overview` — all windows at a glance
 

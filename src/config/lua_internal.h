@@ -288,6 +288,9 @@ int shale_lua_call_layout(lua_State *L);
 /* lua_hooks.c */
 int shale_lua_call_on(lua_State *L);
 int shale_lua_call_get(lua_State *L);
+/* As a table; a null is no key. */
+void shale_lua_push_json(lua_State *L, const char *text, size_t length);
+int shale_lua_call_query(lua_State *L);
 
 /* lua_errors.c */
 struct shale_lua_pending *shale_lua_pending_from_registry(lua_State *L);

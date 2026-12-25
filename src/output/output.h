@@ -285,6 +285,8 @@ void shale_monitor_press(struct shale_server *server, double lx, double ly);
  * Empty: on none. */
 struct wlr_box shale_monitor_visible_part(struct shale_server *server, shale_id home,
 					  struct wlr_box box);
+/* A box with no part on m moves onto it. */
+void shale_monitor_keep_on(struct shale_server *server, shale_id m, struct wlr_box *box);
 /* A box with no part on a monitor moves onto home. */
 void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box);
 shale_id shale_toplevel_monitor(const struct shale_server *server,

@@ -111,6 +111,10 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 		if (output != NULL) {
 			r->box = shale_monitor_box(server, m);
 			r->area = shale_monitor_content_rect(server, m);
+			r->window_area = shale_monitor_free_rect(server, m);
+			r->mode = (struct shale_mode){output->wlr_output->width,
+						      output->wlr_output->height,
+						      output->wlr_output->refresh};
 			r->scale = output->wlr_output->scale;
 			r->transform = output->wlr_output->transform;
 			r->vrr = shale_vrr_get_state(output);
@@ -122,6 +126,8 @@ static void collect_monitors(struct shale_server *server, const struct shale_rec
 			if (old[i].head.id == m) {
 				r->box = old[i].box;
 				r->area = old[i].area;
+				r->window_area = old[i].window_area;
+				r->mode = old[i].mode;
 				r->scale = old[i].scale;
 				r->transform = old[i].transform;
 			}
@@ -191,6 +197,8 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->head.id = toplevel->id;
 	r->title = text_or_empty(shale_toplevel_title(toplevel));
 	r->app_id = text_or_empty(shale_toplevel_app_id(toplevel));
+	r->overrides = toplevel->overrides;
+	r->instance = text_or_empty(shale_toplevel_instance(toplevel));
 	if (toplevel->ext_foreign_handle != NULL) {
 		r->identifier = toplevel->ext_foreign_handle->identifier;
 	}
@@ -211,6 +219,11 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->parent = window->parent;
 	r->fullscreen = window->fullscreen != 0;
 	r->box = toplevel->box;
+	if (shale_placement_is_scratchpad(toplevel)) {
+		r->scratchpad = toplevel->scratchpad_profile;
+		r->scratchpad_monitor =
+		    r->visible ? shale_monitor_showing(toplevel->server, toplevel) : 0;
+	}
 	if (d == 0) {
 		return true;
 	}
@@ -396,13 +409,14 @@ static const struct ipc_name pick_place_keys[] = {
 	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
 
 static const struct shale_record_field monitor_fields[] = {
-    FIELD(monitor, identity, TEXT), FIELD(monitor, connector, TEXT),
-    FIELD(monitor, name, TEXT),	    FIELD(monitor, stack, IDS),
-    FIELD(monitor, in_use, BOOL),   FIELD(monitor, mirror_of, ID),
-    FIELD(monitor, awake, BOOL),    FIELD(monitor, primary, BOOL),
-    FIELD(monitor, box, BOX),	    FIELD(monitor, area, BOX),
-    FIELD(monitor, scale, SCALE),   FIELD(monitor, transform, TRANSFORM),
-    FIELD(monitor, vrr, VRR),	    FIELD(monitor, zoom, SCALE),
+    FIELD(monitor, identity, TEXT),   FIELD(monitor, connector, TEXT),
+    FIELD(monitor, name, TEXT),	      FIELD(monitor, stack, IDS),
+    FIELD(monitor, in_use, BOOL),     FIELD(monitor, mirror_of, ID),
+    FIELD(monitor, awake, BOOL),      FIELD(monitor, primary, BOOL),
+    FIELD(monitor, box, BOX),	      FIELD(monitor, area, BOX),
+    FIELD(monitor, window_area, BOX), FIELD(monitor, mode, MODE),
+    FIELD(monitor, scale, SCALE),     FIELD(monitor, transform, TRANSFORM),
+    FIELD(monitor, vrr, VRR),	      FIELD(monitor, zoom, SCALE),
 };
 static const struct shale_record_field workspace_fields[] = {
     FIELD(workspace, name, TEXT),
@@ -416,6 +430,10 @@ static const struct shale_record_field window_fields[] = {
     FIELD(window, title, TEXT),
     FIELD(window, app_id, TEXT),
     FIELD(window, identifier, TEXT),
+    FIELD(window, instance, TEXT),
+    FIELD(window, scratchpad, NAME),
+    FIELD(window, overrides, OPTIONS),
+    FIELD(window, scratchpad_monitor, ID),
     FIELD(window, subspace, ID),
     FIELD(window, monitor, ID),
     FIELD(window, parent, ID),

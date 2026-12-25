@@ -509,6 +509,8 @@ void shale_lua_register_api(lua_State *L) {
 	lua_setfield(L, -2, "monitors");
 	lua_pushcfunction(L, shale_lua_call_get);
 	lua_setfield(L, -2, "get");
+	lua_pushcfunction(L, shale_lua_call_query);
+	lua_setfield(L, -2, "query");
 	lua_pushcfunction(L, shale_lua_call_run);
 	lua_setfield(L, -2, "run");
 	lua_pushcfunction(L, shale_lua_call_spawn);

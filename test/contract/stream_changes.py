@@ -18,14 +18,18 @@ monitor("unknown:unknown:HEADLESS-2", {scale = 1.25})
 # monitors are left and right, and a window and a subspace go by their name. The workspaces do not change here.
 OPENS = {'title': '', 'state': 'tiled', 'fullscreen': False, 'maximized': False, 'level': 'normal', 'flags': [],
          'private': False, 'recording': False, 'keyboard_grabbed': False, 'keeps_awake': False, 'monitor_focused': False,
-         'unresponsive': False, 'parent': None, 'visible': True, 'monitor': 'left', 'subspace': 'one'}
-SCRATCH = {'state': 'scratchpad', 'subspace': None, 'monitor': None, 'visible': False}
+         'unresponsive': False, 'parent': None, 'visible': True, 'monitor': 'left', 'subspace': 'one', 'instance': '',
+         'scratchpad': None, 'scratchpad_monitor': None, 'overrides': {}}
+SCRATCH = {'state': 'scratchpad', 'subspace': None, 'monitor': None, 'visible': False, 'scratchpad': 'b'}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
     # A rule makes a window private at once, and a title in the same patch. Here no other window can
     # change on its own between the two.
     ('rule -a a private=hide', {'a': {'private': True}}),
     ('rule -r all', {'a': {'private': False}}),
+    ('node {a} --override opacity=0.5', {'a': {'overrides': {'opacity': '0.5'}}}),
+    ('node {a} --override private=hide', {'a': {'overrides': {'opacity': '0.5', 'private': 'hide'}, 'private': True}}),
+    ('node {a} --clear-override', {'a': {'overrides': {}, 'private': False}}),
     ('rule -a *:*:secret* private=hide', {}),
     ('client title a secret', {'a': {'title': 'secret', 'private': True}}),
     ('client title a plain', {'a': {'title': 'plain', 'private': False}}),
@@ -104,15 +108,15 @@ ROWS = [
     ('rule -a e private=hide', {}),
     ('client open e', {'e': {'app_id': 'e', **OPENS, 'subspace': 'two', 'private': True}, 'focus': {'window': 'e'}}),
     ('client close a', {'a': None}),
-    ('scratchpad toggle', {'b': {'visible': True}, 'focus': {'window': 'b'}}),
+    ('scratchpad toggle', {'b': {'visible': True, 'scratchpad_monitor': 'left'}, 'focus': {'window': 'b'}}),
     # No monitor is there, so no window is visible.
     ('signal SIGHUP', {'left': {'in_use': False, 'awake': False, 'primary': False}, 'one': {'monitor': None},
-                       'two': {'monitor': None, 'shown': False}, 'b': {'visible': False},
+                       'two': {'monitor': None, 'shown': False}, 'b': {'visible': False, 'scratchpad_monitor': None},
                        'e': {'monitor': None, 'visible': False}, 'focus': {'window': None, 'monitor': None, 'subspace': None}}),
     ('signal SIGUSR2', {'left': {'in_use': True, 'awake': True, 'primary': True}, 'one': {'monitor': 'left'},
-                        'two': {'monitor': 'left', 'shown': True}, 'b': {'visible': True},
+                        'two': {'monitor': 'left', 'shown': True}, 'b': {'visible': True, 'scratchpad_monitor': 'left'},
                         'e': {'monitor': 'left', 'visible': True}, 'focus': {'window': 'b', 'monitor': 'left', 'subspace': 'two'}}),
-    ('client open f', {'f': {'app_id': 'f', **OPENS, 'subspace': 'two'}, 'b': {'visible': False}, 'focus': {'window': 'f'}}),
+    ('client open f', {'f': {'app_id': 'f', **OPENS, 'subspace': 'two'}, 'b': {'visible': False, 'scratchpad_monitor': None}, 'focus': {'window': 'f'}}),
     ('client open g dialog f', {'g': {'app_id': 'g', **OPENS, 'state': 'floating', 'subspace': 'two', 'parent': 'f'}, 'focus': {'window': 'g'}}),
     ('client open h dialog g', {'h': {'app_id': 'h', **OPENS, 'state': 'floating', 'subspace': 'two', 'parent': 'g'}, 'focus': {'window': 'h'}}),
     ('client close g', {'g': None, 'h': {'parent': 'f'}}),
@@ -151,7 +155,11 @@ def box(x, y, width, height):
 
 
 def place(*whole, area=None, **more):
-    return {'box': box(*whole), 'area': box(*(area or whole)), **more}
+    return {'box': box(*whole), 'area': box(*(area or whole)), 'window_area': box(*(area or whole)), **more}
+
+
+def mode(width, height, rate=None):
+    return {'mode': {'width': width, 'height': height, 'refresh_rate': rate}}
 
 
 def loads(count):
@@ -164,21 +172,23 @@ config_for("unknown:unknown:HEADLESS-1", "underscan.left", 20)''',
          'more': f'{CONFIG}config("border_width", 0) workspace("four", {{"HEADLESS-1"}})'}
 SECOND = {'identity': 'unknown:unknown:HEADLESS-2', 'connector': 'HEADLESS-2', 'name': 'HEADLESS-2',
           'in_use': True, 'mirror_of': None, 'awake': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
-          'vrr': {'supported': False, 'setting': 'off', 'active': False}}
+          'vrr': {'supported': False, 'setting': 'off', 'active': False}, **mode(1280, 720)}
 MONITORS = [  # one monitor, no window
-    ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480)}),
+    ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480, **mode(640, 480))}),
     ('monitor HEADLESS-1 --mode 640x480', {}),
     ('monitor HEADLESS-1 --scale 2 --transform 90', {'left': place(0, 0, 240, 320, scale=2.0, transform='90')}),
-    ('monitor HEADLESS-1 --mode 1280x960 --scale 4', {'left': {'scale': 4.0}}),  # it is as large as before
+    ('monitor HEADLESS-1 --mode 1280x960 --scale 4', {'left': {'scale': 4.0, **mode(1280, 960)}}),  # it is as large as before
     ('monitor HEADLESS-1 --mode 1280x720 --scale 1 --transform normal',
-     {'left': place(0, 0, 1280, 720, scale=1.0, transform='normal')}),
-    ('config underscan.top 17', {'left': {'area': box(0, 17, 1280, 703)}}),
+     {'left': place(0, 0, 1280, 720, scale=1.0, transform='normal', **mode(1280, 720))}),
+    ('monitor HEADLESS-1 --mode 1280x720@59.951', {'left': mode(1280, 720, 59.951)}),
+    ('monitor HEADLESS-1 --mode 1280x720', {'left': mode(1280, 720)}),
+    ('config underscan.top 17', {'left': {'area': box(0, 17, 1280, 703), 'window_area': box(0, 17, 1280, 703)}}),
     ('config underscan.top 17', {}),
     ('config border_width 5', {}),
-    ('config underscan.top 0', {'left': {'area': box(0, 0, 1280, 720)}}),
+    ('config underscan.top 0', {'left': {'area': box(0, 0, 1280, 720), 'window_area': box(0, 0, 1280, 720)}}),
     # The automatic place of a new monitor follows the one on its left.
     ('signal SIGUSR2', {'right': place(1280, 0, 1280, 720, **SECOND)}),
-    ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480), 'right': place(640, 0, 1280, 720)}),
+    ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480, **mode(640, 480)), 'right': place(640, 0, 1280, 720)}),
     ('reload scaled', {'left': place(0, 0, 320, 240, area=(20, 0, 300, 240), scale=2.0), 'right': place(320, 0, 1280, 720),
                        **loads(2)}),
     ('reload scaled', loads(3)),
@@ -186,6 +196,8 @@ MONITORS = [  # one monitor, no window
     # No workspace waits for it, so it leaves.
     ('signal SIGHUP', {'right': None}),
     ('signal SIGUSR2', {'right': place(320, 0, 1280, 720, **SECOND)}),
+    ('client layer bar top 30', {'left': {'window_area': box(20, 30, 300, 210)}}),
+    ('client close bar', {'left': {'window_area': box(20, 0, 300, 240)}}),
 ]
 # What a command does to a window that the focus is not on: b, on a hidden workspace and on the other monitor.
 SHOW_ONE = {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
@@ -247,11 +259,11 @@ def state(stream, boxes):
     windows = {w['id']: w['app_id'] for w in stream.windows.values()}
     workspaces = {w['id']: w['name'] for w in stream.workspaces.values()}
     objects |= {f"tab {windows[t['id']]}": t for t in stream.tabs.values()}
-    names = {'monitor': monitors, 'workspace': workspaces, 'subspace': subspaces, 'window': windows, 'parent': windows}
+    names = {'monitor': monitors, 'scratchpad_monitor': monitors, 'workspace': workspaces, 'subspace': subspaces, 'window': windows, 'parent': windows}
 
     def named(value):
         return {key: names[key].get(field) if key in names else field for key, field in value.items()
-                if key not in LEFT_OUT and (boxes or key not in ('box', 'area'))}
+                if key not in LEFT_OUT and (boxes or key not in ('box', 'area', 'window_area'))}
     return {name: named(value) for name, value in (objects | {'focus': stream.focus, 'session': stream.session}).items()}
 
 

@@ -299,6 +299,16 @@ static bool read_move(struct words *in, const char *word, struct ipc_action *act
 	return take_pair(in, "-v", PIXEL_ARG_MAX, act);
 }
 
+static const char place_usage[] = "--place requires X,Y,WIDTHxHEIGHT, each in pixels or %";
+
+static bool read_place_box(struct words *in, const char *word, struct ipc_action *act) {
+	struct shale_length place[4];
+	if (strlen(word) >= sizeof(act->str) || !shale_place_parse(word, place)) {
+		return fail(in, "%s, got '%.64s'", place_usage, word);
+	}
+	return copy_word(in, word, act->str, sizeof(act->str));
+}
+
 /* [DIR] */
 static bool read_pick_place(struct words *in, const char *word, struct ipc_action *act) {
 	(void)word;
@@ -437,6 +447,38 @@ static bool read_zoom(struct words *in, const char *word, struct ipc_action *act
 	return true;
 }
 
+/* KEY=VALUE, checked as an option of rule() in Lua. */
+static bool check_option(struct words *in, const char *word) {
+	const char *value = strchr(word, '=');
+	char key[64], why[384];
+	snprintf(key, sizeof(key), "%.*s", (int)strcspn(word, "="), word);
+	struct shale_config_kv option = {key, value != NULL ? value + 1 : ""};
+	if (!shale_rule_option_check(option, why, sizeof(why))) {
+		return fail(in, "%s", why);
+	}
+	return value != NULL || fail(in, "option '%s' has no value", key);
+}
+
+/* Without a word it means all. */
+static bool read_clear_override(struct words *in, const char *word, struct ipc_action *act) {
+	(void)word;
+	if (count_left(in) == 0 || in->argv[in->next][0] == '-') {
+		return true;
+	}
+	return copy_word(in, in->argv[in->next++], act->option, sizeof(act->option));
+}
+
+static bool read_override(struct words *in, const char *word, struct ipc_action *act) {
+	if (!check_option(in, word) || !copy_word(in, word, act->option, sizeof(act->option))) {
+		return false;
+	}
+	char key[64];
+	snprintf(key, sizeof(key), "%.*s", (int)strcspn(word, "="), word);
+	const char *instead = shale_rule_option_instead(key);
+	return instead == NULL ||
+	       fail(in, "--override cannot change '%s' of an open window: %s", key, instead);
+}
+
 static const struct ipc_name axes[] = {
     {SHALE_TOP_BOTTOM, "horizontal"}, {SHALE_LEFT_RIGHT, "vertical"}, {0, NULL}};
 static const struct ipc_name turns[] = {{1, "forward"}, {0, "backward"}, {0, NULL}};
@@ -469,6 +511,7 @@ static const struct flag node_flags[] = {
     {"-r", "--ratio", NACT_RATIO, .takes = OWN, .missing = "-r requires a ratio, next or prev",
      .read = read_ratio},
     {"-v", "--move", NACT_MOVE, .takes = OWN, .read = read_move},
+    {NULL, "--place", NACT_PLACE, .takes = OWN, .missing = place_usage, .read = read_place_box},
     {NULL, "--pick-place", NACT_PICK_PLACE, .takes = OWN, .read = read_pick_place},
     {"-D", "--drop", NACT_DROP, .takes = OWN, .missing = drop_usage, .read = read_drop},
     {"-z", "--resize", NACT_RESIZE, .takes = OWN, .read = read_resize},
@@ -482,6 +525,9 @@ static const struct flag node_flags[] = {
     {"-k", "--kill", NACT_KILL, .takes = NOTHING},
     {"-i", "--insert-slot", NACT_INSERT_SLOT, .takes = NOTHING},
     {NULL, "--split", NACT_SPLIT, .takes = OWN, .read = read_split},
+    {NULL, "--override", NACT_OVERRIDE, .takes = OWN, .missing = "--override requires OPTION=VALUE",
+     .read = read_override},
+    {NULL, "--clear-override", NACT_CLEAR_OVERRIDE, .takes = OWN, .read = read_clear_override},
     {.long_name = NULL},
 };
 
@@ -593,13 +639,26 @@ static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
 	struct ipc_action_command *out = &cmd->u.workspace;
 	while (count_left(in) > 0) {
 		const char *a = in->argv[in->next++];
-		bool focus = flag_is(a, "-f", "--focus");
-		if (!focus && !flag_is(a, "-a", "--show")) {
+		int kind;
+		const char *missing = NULL;
+		if (flag_is(a, "-f", "--focus")) {
+			kind = WACT_FOCUS;
+			missing = "-f requires a workspace NAME, next, prev or last";
+		} else if (flag_is(a, "-a", "--show")) {
+			kind = WACT_SHOW;
+			missing = "-a requires a workspace NAME, next, prev or last";
+		} else if (strcmp(a, "--close") == 0) {
+			kind = WACT_CLOSE;
+		} else if (strcmp(a, "--minimize") == 0) {
+			kind = WACT_MINIMIZE;
+		} else {
 			return fail(in, "unknown workspace flag '%s'%s", a,
 				    ipc_renamed("workspace", a));
 		}
-		const char *name = take_word(in, focus ? "-f requires a workspace NAME"
-						       : "-a requires a workspace NAME");
+		const char *name = "";
+		if (missing != NULL || (count_left(in) > 0 && in->argv[in->next][0] != '-')) {
+			name = take_word(in, missing);
+		}
 		if (name == NULL) {
 			return false;
 		}
@@ -607,7 +666,7 @@ static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
 			return fail(in, "too many workspace actions");
 		}
 		struct ipc_action *act = &out->actions[out->action_count++];
-		act->kind = focus ? WACT_FOCUS : WACT_SHOW;
+		act->kind = kind;
 		if (!copy_word(in, name, act->str, sizeof(act->str))) {
 			return false;
 		}
@@ -635,6 +694,8 @@ static bool parse_query(struct words *in, struct ipc_command *cmd) {
 			out->blur = true;
 		} else if (strcmp(a, "--devices") == 0) {
 			out->devices = true;
+		} else if (strcmp(a, "--layer-surfaces") == 0) {
+			out->layer_surfaces = true;
 		} else if (strcmp(a, "-m") == 0) {
 			out->has_m_sel = true;
 			ok = take_selector(in, "-m requires a monitor selector", &out->m_sel);
@@ -651,8 +712,10 @@ static bool parse_query(struct words *in, struct ipc_command *cmd) {
 			return false;
 		}
 	}
-	if (!out->tree && !out->effects && !out->perf && !out->blur && !out->devices) {
-		return fail(in, "query requires one of -T/--devices/--effects/--perf/--blur");
+	if (!out->tree && !out->effects && !out->perf && !out->blur && !out->devices &&
+	    !out->layer_surfaces) {
+		return fail(in, "query requires one of "
+				"-T/--devices/--layer-surfaces/--effects/--perf/--blur");
 	}
 	return true;
 }
@@ -675,18 +738,10 @@ static bool join_options(struct words *in, char *dst, size_t dstlen) {
 	return true;
 }
 
-/* Each word is KEY=VALUE, checked as an option of rule() in Lua. */
 static bool check_options(struct words *in) {
 	for (int i = in->next; i < in->argc; i++) {
-		const char *value = strchr(in->argv[i], '=');
-		char key[64], why[384];
-		snprintf(key, sizeof(key), "%.*s", (int)strcspn(in->argv[i], "="), in->argv[i]);
-		struct shale_config_kv option = {key, value != NULL ? value + 1 : ""};
-		if (!shale_rule_option_check(option, why, sizeof(why))) {
-			return fail(in, "%s", why);
-		}
-		if (value == NULL) {
-			return fail(in, "option '%s' has no value", key);
+		if (!check_option(in, in->argv[i])) {
+			return false;
 		}
 	}
 	return true;

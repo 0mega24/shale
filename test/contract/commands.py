@@ -17,6 +17,9 @@ from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
 LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"}) animation("x\\"\\\\\\1y", {})'
+# Each one goes far past its end, and back.
+LINES += ' animation("past", {%s})' % ', '.join(
+    f'{kind} = {{tracks = {{"scale"}}, duration_ms = 250, curve = "cubic-bezier(0.1, 9, 0.9, 9)"}}' for kind in ('show', 'hide', 'geometry'))
 SIDE = ' workspace("side", {"HEADLESS-2"})'
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
@@ -108,12 +111,31 @@ NODE = [
     ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
      'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_there node -i; '
      'refused no_room_for_an_empty_cell_beside_that_node subspace --add-spacer a; tree a|b'),
+    ('an option for one window alone', 'ipc rule -a a opacity=0.9; open a; open b; effects a 0.9 0 False; effects b 1.0 0 False; '
+     'node a --override opacity=0.5 --override corner=7; effects a 0.5 7 False; effects b 1.0 0 False; overrides a corner=7 opacity=0.5; '
+     'overrides b; ipc rule -a a opacity=0.7; effects a 0.5 7 False; node a --override opacity=0.6; effects a 0.6 7 False; '
+     'node a --clear-override opacity; effects a 0.9 7 False; overrides a corner=7; refused has_no_override_of_opacity node a --clear-override opacity; '
+     'node a --clear-override; effects a 0.9 0 False; overrides a; refused has_no_override node a --clear-override'),
+    ('a scratchpad window and a private one', 'ipc rule -a s state=scratchpad; scratch s; node @s --override opacity=0.4 -f; overrides s opacity=0.4; '
+     'open a; is a private False; node a --override private=hide; is a private True; node a --clear-override private; is a private False; '
+     'ipc rule -a a private=black; is a private True; node a --override private=false; is a private False'),
+    ('an override that can not be', 'open a; refused --override_requires node a --override; refused no_option_\'nope\' node a --override nope=1; '
+     'refused has_no_value node a --override opacity; refused invalid_value_\'loud\' node a --override opacity=loud; '
+     'refused node_--place_does_that node a --override size=20x20; refused node_-g_does_that node a --override protected=on; refused only_a_layer_surface_has_it node a --override blur_strength=2; '
+     'refused no_animation node a --override animation=nope; overrides a'),
+    ('the focused window is minimized', f'{AB}; node b -f; node b -g minimized=on; focus a; node b -f; focus b; node -g minimized=toggle; focus a'),
     ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
      'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
      'node a -z right 9000 0; box a 0 0 1152 720; box b 1152 0 128 720'),
     # the place of a floating window
     ('move and resize', 'ipc config border_width 0; open a; node -t floating; box a 320 144 640 432; '
      'refused a_number_from_-1000000_to_1000000,_got node -v 2000000 0; node -v 15 20; box a 335 164 640 432; node -z left 16 0; box a 351 164 624 432; node -z bottom 0 12; box a 351 164 624 444'),
+    ('--place', 'ipc config border_width 0; start bar; tell bar layer bar top 20; open a; node -t floating; node --place 100,50,640x400; box a 100 70 640 400; '
+     'node a --place -20,-40,640x400; box a 620 280 640 400; node a --place 50%,100%,50%x50%; box a 320 370 640 350; '
+     'node a --place 9000,0,640x400; box a 640 20 640 400; '
+     'refused --place_requires_X,Y,WIDTHxHEIGHT,_each_in_pixels_or_%,_got_\'1,2\' node a --place 1,2; refused _got_ node a --place 1,2,0x5; '
+     'refused _got_ node a --place 1,2,3x4x5; refused _got_ node a --place 1,2,300%x5; refused --place_requires_X,Y,WIDTHxHEIGHT node a --place; '
+     'node a -t tiled; refused --place_only_applies_to_floating_nodes node a --place 0,0,640x400; box a 0 20 1280 700'),
     # flags and layers
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),
@@ -185,6 +207,10 @@ QUERY = [
      'ipc config blur.enabled true; ipc config blur.strength 5; ipc config animation.profile slide-up; '
      'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; '
      'has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
+    ('layer surfaces', 'says [] query --layer-surfaces; start bar; tell bar layer bar top 32; get query --layer-surfaces; has 0.namespace bar; has 0.layer top; '
+     'has 0.monitor HEADLESS-1; has 0.box.width 1280; has 0.box.height 32; has 0.box.y 0; '
+     'tell bar layer wall background 0 wall; get query --layer-surfaces; has 0.namespace bar; has 1.namespace wall; has 1.layer background; '
+     'has 1.box.height 688; tell bar close bar; tell bar close wall; says [] query --layer-surfaces'),
     ('text in JSON', 'ipc config animation.profile x"\\\x01y; get query --effects; has animation.profile x"\\\x01y; get query -T')]
 
 RULES = [
@@ -236,6 +262,34 @@ SCRATCHPAD = [
      'ipc scratchpad toggle b; ipc node focused -c; heard b closed b; '
      'ipc scratchpad toggle d; refused no_matching_node node focused.floating -c; ipc scratchpad hide; '
      'windows_are c; ipc node -c; heard c closed c'),
+    ('a command takes one by its id', f'open c; {SCRATCH_AB}; scratch a; scratch b; node @a -f; seen a; focus -; node @b -f; seen b; '
+     'ipc scratchpad hide; focus c; node @a -g protected; refused the_window_is_protected node @a -c; node @a -g protected=off; '
+     'node @b -g marked; node @a -c; heard a closed a; node @b -w far; seen -; focus c; on far b; windows_are b,c; ipc subspace -f far; '
+     'focus b; flags b marked; refused no_such_workspace node b -w none'),
+    ('or by the keyboard', f'open c; {SCRATCH_AB}; scratch a; node @a -f; node -g protected; refused is_protected node -c; focus -; '
+     'node -g protected=off; node -m HEADLESS-1; windows_are a,c; tree c|a; focus a'),
+    ('a place of its own', f'open c; {SCRATCH_AB}; scratch a; node @a --place 0,0,50%x100%; seen -; node @a -f; seen a; '
+     'placed a 0 0 640 720; ipc scratchpad hide; ipc scratchpad toggle a; placed a 0 0 640 720; node -g marked --place 100,50,320x200; '
+     'placed a 100 50 320 200'),
+    ('a place off the monitor', f'open c; {SCRATCH_AB}; scratch a; node @a --place 3000,0,320x200; node @a -f; placed a 960 0 320 200; '
+     'node @a --place 900,0,320x200; ipc monitor HEADLESS-1 --mode 640x480; placed a 320 0 320 200; ipc monitor HEADLESS-1 --mode 1280x720; '
+     'placed a 900 0 320 200; seen a'),
+    ('a small place while it comes in', f'ipc config animation.profile past; {SCRATCH_AB}; scratch a; node @a --place 0,0,100%x100%; node @a -f; '
+     'node @a --place 0,0,1x1; still; ipc scratchpad hide; still; node @a --place 0,0,1x1; node @a -f; node @a --place -900,-900,5000x5000; still; '
+     'node @a --place 0,0,1x1; still; seen a'),
+    ('a floating window and a tile on the way to a small box', 'ipc config animation.profile past; open a; node a -t floating; still; '
+     'node a --place 0,0,100%x100%; still; node a --place 0,0,1x1; still; node a --place 0,0,100%x100%; node a -t tiled; open b; '
+     'node b -r 0.95; still; node b -r 0.05; still; node a -t maximized; still; node a -t tiled; still; windows_are a,b'),
+    ('nothing is left for a command after the kill', f'open c; {SCRATCH_AB}; scratch a; refused no_matching_node node @a --kill --focus; '
+     'windows_are c; focus c'),
+    ('out of it without the focus, the view of a canvas stays', f'{SCRATCH_AB}; ipc subspace -l canvas; open c; open d; scratch a; node c -f; '
+     'ipc subspace -v 0.25 0; box c -320 0 640 720; node @a -w home; focus c; box c -320 0 640 720'),
+    ('a sticky one comes out of it and floats', 'open c; open a; node a -g sticky -t floating; ipc scratchpad move; '
+     'node @a -w far -t floating; is a visible True; node a -f; focus a'),
+    ('what it can not do has a reason', f'open c; {SCRATCH_AB}; scratch a; node @a -f; '
+     'refused scratchpad_hide_hides_it node -g minimized; refused shows_on_each_one node @a -g sticky; refused --place_sets_it node -v 5 5; '
+     'refused --place_sets_it node @a -v west; refused --place_sets_it node @a -z left 5 5; refused -w_takes_it_out node -t floating; '
+     'refused -w_takes_it_out node @a -s c; refused -w_takes_it_out node -l above; refused -w_takes_it_out node @a -n c; seen a'),
     ('kill the one in front', 'open c; open k; ipc scratchpad move; ipc scratchpad toggle last; seen k; ipc node -k; seen -; focus c; '
      'ipc scratchpad cycle; seen -; windows_are c'),
     ('to the tree and back', 'ipc rule -a a state=scratchpad; scratch a; windows_are -; ipc scratchpad toggle; ipc scratchpad move; tree a; flags a; '
@@ -344,6 +398,13 @@ MONITORS = [
     ('the monitor of a scratchpad window goes', 'open a; ipc monitor -f HEADLESS-2; open p; ipc scratchpad move S; ipc scratchpad toggle S; '
      'middle p HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; middle p HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; '
      'middle p HEADLESS-1'),
+    ('a scratchpad window over the edge belongs to the monitor with the focus', 'ipc rule -a p state=scratchpad; scratch p; pad_on -; '
+     'node @p --place 1200,0,600x200; node @p -f; placed p 1200 0 600 200; pad_on HEADLESS-1; ipc scratchpad hide; pad_on -; '
+     'ipc monitor -f HEADLESS-2; node @p -f; placed p 2480 0 600 200; pad_on HEADLESS-2; ipc monitor HEADLESS-2 --enabled false; '
+     'pad_on HEADLESS-1; ipc monitor HEADLESS-2 --enabled true; pad_on HEADLESS-1'),
+    ('the monitor of a scratchpad window goes, and its dialogs come along', 'ipc monitor -f HEADLESS-2; open p; ipc scratchpad move S; ipc scratchpad toggle S; '
+     'tell p open d child p; tell p open e child d; lies d side 1820,285; move 1620 200; press; release; ipc monitor HEADLESS-2 --enabled false; '
+     'middle p HEADLESS-1; lies d home 540,285; lies e home 540,285; ipc monitor HEADLESS-2 --enabled true; middle p HEADLESS-1; lies d home 540,285'),
     ('the monitor of a scratchpad window changes', 'open p; ipc scratchpad move S; ipc scratchpad toggle S; ipc monitor HEADLESS-1 --position 5000,0; '
      'middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1920x1080; middle p HEADLESS-1; ipc monitor HEADLESS-1 --mode 1280x720; '
      'ipc monitor HEADLESS-1 --position 0,0; middle p HEADLESS-1'),
@@ -372,6 +433,7 @@ class Commands(Stage):
             known = {'last': line.split(':')[0] for line in self.ipc('rule', '-l').splitlines()}  # noqa: B035
         else:
             known = {name: str(w['id']) for name, w in self.windows().items()}
+            known |= {'@' + w['app_id']: str(w['id']) for w in self.state().windows.values() if w['state'] == 'scratchpad'}
         known |= {f'{name}+wide': str(int(node) + 2**32) for name, node in known.items()} | {
             f'{name}+x': node + 'x' for name, node in known.items()}
         parts = [arg.partition('.') for arg in args]
@@ -452,6 +514,10 @@ class Commands(Stage):
         got = [name + ('' if w['visible'] else ' (hidden)') for name, w in self.windows().items() if w['focused']]
         assert got == ([] if want == '-' else [want]), f'the focus is on {got}, not {want}'
 
+    def overrides(self, name, *want):
+        got = [f'{key}={value}' for key, value in sorted(self.record(name)['overrides'].items())]
+        assert got == [*want], f'the overrides of {name} are {got}, not {want}'
+
     def effects(self, name, *want):
         effects = self.root(self.windows()[name]['id'])['effects']
         assert [str(effects[k]) for k in ('opacity', 'corner', 'blur')] == [*want], f'{effects}, not {want}'
@@ -511,6 +577,20 @@ class Commands(Stage):
         def got():
             return ','.join(w['app_id'] for w in self.state().windows.values() if w['state'] == 'scratchpad' and w['visible']) or '-'
         self.wait(lambda: got() == want, lambda: f'{want} to show, not {got()}')
+
+    def placed(self, name, *want):
+        """The box of a scratchpad window."""
+        def got():
+            return [str(self.record(name)['box'][k]) for k in ('x', 'y', 'width', 'height')]
+        self.until(lambda: got() == [*want], lambda: f'{name} to be at {want}, not {got()}')
+
+    def pad_on(self, want):
+        """The monitor of the scratchpad window, for a client that had each patch."""
+        def got():
+            state = self.state()
+            on = next(w['scratchpad_monitor'] for w in state.windows.values() if w['state'] == 'scratchpad')
+            return state.monitors[str(on)]['connector'] if on else '-'
+        self.until(lambda: got() == want, lambda: f'{want} to have it, not {got()}')
 
     def unseen(self, name):
         self.wait(lambda: not self.record(name)['visible'], f'{name} to hide')
