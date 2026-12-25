@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """The input devices as a shell and a user see them: in the event stream, by command and by the settings of input()."""
-import os
+import json
 import sys
 from pathlib import Path
 
@@ -21,9 +21,6 @@ class Devices(Stage):
         self.stream.apply()
         self.watch(self.stream.socket, self.stream.catch_up)
         return self
-
-    def fake(self, *lines):
-        os.write(self.pipe, ''.join(f'{line}\n' for line in lines).encode())
 
     def session_is(self, what, **want):
         def now():
@@ -72,6 +69,54 @@ def keyboard():
         assert 'one layout' in stage.refused('wm', '--keyboard-layout', 'next')
         stage.fake('keys unplug')
         stage.session_is('unplugged', keyboard=None)
+
+
+def monitor():
+    """A touch screen and a pen belong to the monitor that input() names, each device to its own."""
+    with Devices() as stage:
+        stage.ipc('monitor', 'HEADLESS-2', '-n', 'desk')
+        for name, output in ('left', 'HEADLESS-1'), ('right', 'desk'):
+            stage.ipc('monitor', output, '-f')
+            stage.open(name, 'touch', 'pen')
+
+        def tap(what, **want):
+            stage.forget()
+            stage.do('fake touch down 7 .5 .5; fake touch up 7')
+            stage.expect(f'a tap: {what}', **{'left': '', 'right': ''} | {name: 'down 7 640 360; up 7' for name in want})
+
+        def draw(what, name):
+            stage.forget()
+            stage.do('fake pen in .5 .5; fake pen out .5 .5')
+            stage.expect(f'a pen: {what}', **{'left': '', 'right': ''} | {name: 'pen-in; pen-motion 640 360; pen-out'})
+
+        def set_monitor(device, value):
+            stage.ipc('config', '-i', device, 'input.monitor', value)
+
+        for _ in range(2):
+            tap('nobody knows the monitor')
+        told = [line for line in stage.log.read_text().splitlines() if "'fake panel'" in line and 'several monitors' in line]
+        assert len(told) == 1 and 'input.monitor' in told[0], told
+        for value in 'HEADLESS-2', 'desk', 'unknown:unknown:HEADLESS-2':
+            set_monitor('fake panel', value)
+            tap(value, right=1)
+        set_monitor('type:touch', 'HEADLESS-1')
+        tap('the name wins over the type', right=1)
+        stage.do('fake panel HEADLESS-1')
+        tap('and over what the device says', right=1)
+        set_monitor('fake panel', 'gone')
+        tap('a monitor that is not there')
+        set_monitor('fake panel', '')
+        tap('what the device says', left=1)
+
+        stage.ipc('config', 'input.tablet_monitor', 'HEADLESS-1')
+        draw('the setting for all of them', 'left')
+        set_monitor('fake tablet', 'desk')
+        draw('its own monitor', 'right')
+        devices = {d['name']: d for d in json.loads(stage.ipc('query', '--devices'))}
+        assert devices['fake tablet']['settings']['monitor'] == 'desk', devices['fake tablet']
+        set_monitor('fake touchpad', 'desk')
+        devices = {d['name']: d for d in json.loads(stage.ipc('query', '--devices'))}
+        assert devices['fake touchpad']['unsupported'] == ['monitor'], devices['fake touchpad']
 
 
 globals()[sys.argv[1]]()

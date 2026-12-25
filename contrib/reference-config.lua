@@ -186,6 +186,8 @@ config({
     ["input.left_handed"] = "",
     -- boolean: The left and the right button together are the middle button
     ["input.middle_emulation"] = "",
+    -- monitor name: The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet
+    ["input.monitor"] = "",
     -- boolean: The content follows the fingers or the wheel
     ["input.natural_scroll"] = "",
     -- enum: What scrolls: `none`, `two_finger`, `edge` or `on_button_down`

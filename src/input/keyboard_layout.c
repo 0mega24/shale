@@ -147,10 +147,11 @@ bool shale_keyboard_choose_layout(struct shale_server *server, const char *name,
 	bool next = strcmp(name, "next") == 0;
 	if (next || strcmp(name, "prev") == 0) {
 		if (count < 2) {
-			snprintf(err, errlen,
-				 "the keyboard has one layout, '%s'; keyboard.layout can name more, "
-				 "as in 'us,de'",
-				 layout_name(keymap, 0));
+			snprintf(
+			    err, errlen,
+			    "the keyboard has one layout, '%s'; keyboard.layout can name more, "
+			    "as in 'us,de'",
+			    layout_name(keymap, 0));
 			return false;
 		}
 		layout = (user->wlr_keyboard->modifiers.group + (next ? 1 : count - 1)) % count;

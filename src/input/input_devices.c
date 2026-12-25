@@ -22,6 +22,7 @@ enum device_option {
 	OPTION_CLICK_METHOD,
 	OPTION_MIDDLE_EMULATION,
 	OPTION_TYPING,
+	OPTION_MONITOR,
 	OPTION_COUNT,
 };
 
@@ -55,12 +56,17 @@ static const struct {
 			      {"clickfinger", LIBINPUT_CONFIG_CLICK_METHOD_CLICKFINGER}}},
     [OPTION_MIDDLE_EMULATION] = {.key = "input.middle_emulation"},
     [OPTION_TYPING] = {.key = "input.disable_while_typing"},
+    [OPTION_MONITOR] = {.key = "input.monitor"},
 };
 
 #define WORD_COUNT (sizeof(options[0].words) / sizeof(options[0].words[0]))
 
 static bool is_pointer(const struct wlr_input_device *device) {
 	return device->type == WLR_INPUT_DEVICE_POINTER;
+}
+
+static bool can_have_monitor(const struct wlr_input_device *device) {
+	return device->type == WLR_INPUT_DEVICE_TOUCH || device->type == WLR_INPUT_DEVICE_TABLET;
 }
 
 static struct libinput_device *libinput_of(struct wlr_input_device *device) {
@@ -122,7 +128,8 @@ static bool device_has(struct libinput_device *device, enum device_option option
 		return libinput_device_config_middle_emulation_is_available(device) != 0;
 	case OPTION_TYPING:
 		return libinput_device_config_dwt_is_available(device) != 0;
-	case OPTION_SCROLL_SPEED: /* of shale, not of libinput */
+	case OPTION_SCROLL_SPEED: /* these are of shale, not of libinput */
+	case OPTION_MONITOR:
 	case OPTION_COUNT:
 		break;
 	}
@@ -239,6 +246,11 @@ static bool apply_option(struct input_record *record, enum device_option option,
 		}
 		return is_pointer(record->device);
 	}
+	if (option == OPTION_MONITOR) {
+		snprintf(record->monitor, sizeof(record->monitor), "%s", text);
+		record->lost_touch = false;
+		return can_have_monitor(record->device);
+	}
 	struct libinput_device *device = libinput_of(record->device);
 	if (device == NULL || !device_has(device, option)) {
 		return false;
@@ -295,6 +307,12 @@ bool shale_input_device_setting(struct input_record *record, size_t index,
 		snprintf(out->text, sizeof(out->text), "%g", record->scroll_speed);
 		return true;
 	}
+	if (option == OPTION_MONITOR) {
+		out->has = can_have_monitor(record->device);
+		out->is_word = true;
+		snprintf(out->text, sizeof(out->text), "%s", record->monitor);
+		return true;
+	}
 	struct libinput_device *device = libinput_of(record->device);
 	out->has = device != NULL && device_has(device, option);
 	if (!out->has) {
@@ -322,12 +340,34 @@ bool shale_input_device_setting(struct input_record *record, size_t index,
 	return true;
 }
 
-double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer) {
+static struct input_record *record_of(struct shale_server *server,
+				      const struct wlr_input_device *device) {
 	struct input_record *record;
 	wl_list_for_each(record, &server->input_state->devices, link) {
-		if (record->device == &pointer->base) {
-			return record->scroll_speed;
+		if (record->device == device) {
+			return record;
 		}
 	}
-	return 1;
+	return NULL;
+}
+
+double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer) {
+	const struct input_record *record = record_of(server, &pointer->base);
+	return record != NULL ? record->scroll_speed : 1;
+}
+
+const char *shale_input_monitor(struct shale_server *server,
+				const struct wlr_input_device *device) {
+	const struct input_record *record = record_of(server, device);
+	return record != NULL ? record->monitor : "";
+}
+
+void shale_input_touch_is_lost(struct shale_server *server, const struct wlr_input_device *device) {
+	struct input_record *record = record_of(server, device);
+	if (record != NULL && !record->lost_touch) {
+		record->lost_touch = true;
+		shale_log_warn("input: '%s' is dead: there are several monitors, and none is known "
+			       "for it; input.monitor of the device names it",
+			       device->name != NULL ? device->name : "");
+	}
 }

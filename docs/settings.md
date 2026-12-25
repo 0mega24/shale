@@ -31,12 +31,14 @@ one stays. Virtual keyboards keep their own keymap. `keyboard.repeat_*` is the r
 `bindings.repeat_*`. A name in `input.tablet_monitor` that is not there means the whole layout.
 
 An `input.*` setting counts only where the device has the option. An empty value is the default of the device.
-`input()` sets them for one device or one type, except `input.tablet_monitor`:
+`input()` sets them for one device or one type, except `input.tablet_monitor`. With several touch screens or tablets each
+one can have its monitor. While that monitor is not there, its touch screen does nothing and its tablet has the whole layout:
 
 ```lua
 config("input.natural_scroll", true)
 input("type:touchpad", {disable_while_typing = true, scroll_speed = 0.6})
 input("Logitech G Pro", {accel_profile = "flat", natural_scroll = false})
+input("ELAN Touchscreen", {monitor = "eDP-1"})
 ```
 
 The types are `keyboard`, `pointer`, `touchpad`, `touch`, `tablet`, `tablet_pad` and `switch`; a pointer that knows taps
@@ -67,6 +69,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `input.click_method` | enum | empty | - | Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none` |
 | `input.middle_emulation` | boolean | empty | - | The left and the right button together are the middle button |
 | `input.disable_while_typing` | boolean | empty | - | The touchpad does nothing while you type |
+| `input.monitor` | monitor name | empty | - | The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet |
 | `gestures.follow_fingers` | boolean | `false` | - | Three fingers to the side pull the next workspace in, or move the [columns](windows.md#the-columns) or the view of a [canvas](windows.md#the-canvas); see [gestures](ipc.md) |
 | `input.tablet_monitor` | monitor name | empty | - | The monitor that a tablet draws on, by its name, its connector or its identity; empty: all of them |
 | `cursor.theme` | XCursor theme | empty | - | The theme of the cursor. Programs that start later get it as `XCURSOR_THEME`. Empty: the default of libxcursor |

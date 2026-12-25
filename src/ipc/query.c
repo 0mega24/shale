@@ -178,12 +178,12 @@ static void append_device(struct strbuf *sb, struct input_record *record) {
 	const char *comma = "";
 	for (size_t i = 0; shale_input_device_setting(record, i, &setting); i++) {
 		if (setting.has) {
-			const char *quote = "";
+			sb_appendf(sb, "%s\"%s\":", comma, setting.name);
 			if (setting.is_word) {
-				quote = "\"";
+				json_escape_append(sb, setting.text);
+			} else {
+				sb_append(sb, setting.text);
 			}
-			sb_appendf(sb, "%s\"%s\":%s%s%s", comma, setting.name, quote, setting.text,
-				   quote);
 			comma = ",";
 		}
 	}

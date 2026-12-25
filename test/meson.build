@@ -391,7 +391,7 @@ if wayland_client.found() and wlr_protocols.found()
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
     if not bundled
-      foreach part : ['keyboard']
+      foreach part : ['keyboard', 'monitor']
         contract_tests += {'name': 'devices_' + part, 'prog': 'contract/devices.py', 'args': [part], 'bins': devices}
       endforeach
     endif

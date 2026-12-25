@@ -99,6 +99,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   have it, so a panel says `Terminal` and not the command.
 - `while_locked` for `bind()` and `--while-locked` for `wm --bind`: a key such as the volume runs its bind while the session is locked.
   No other bind does, and the lock program gets every other key.
+- `input.monitor`, for `input()`: the monitor that a touch screen or a tablet belongs to. With several monitors a touch screen that
+  names none did nothing; the log says so now.
 - `wm --keyboard-layout next|prev|NAME` changes the layout of the keyboards. `keyboard` in the session of the event stream has the
   layout, the ones to choose from, Caps Lock and Num Lock.
 - `wm --stay-awake on|off|toggle` holds the session awake until it is let go. `held_awake` and `stay_awake` in the session of the event

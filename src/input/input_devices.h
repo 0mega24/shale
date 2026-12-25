@@ -11,6 +11,8 @@ struct input_record {
 	struct wl_listener destroy;
 	struct wl_list link;
 	double scroll_speed;
+	char monitor[SHALE_MONITOR_IDENTITY_SIZE]; /* of a touch screen or a tablet, or empty */
+	bool lost_touch;			   /* the log says that no monitor is known */
 	uint32_t
 	    lacks;     /* the options that input() asks for and the device does not have, as bits */
 	uint32_t told; /* those of them that the log has */
@@ -29,7 +31,7 @@ struct shale_input_setting {
 	bool has;	  /* the device has it, and text is its value */
 	bool lacks;
 	bool is_word; /* text is a string, not a number or a boolean */
-	char text[32];
+	char text[SHALE_MONITOR_IDENTITY_SIZE];
 };
 
 /* A word of the type: of input(). */

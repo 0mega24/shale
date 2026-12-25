@@ -277,6 +277,10 @@ bool shale_keyboard_choose_layout(struct shale_server *server, const char *name,
 
 /* input_devices.c */
 /* The factor for what this pointer scrolls (input.scroll_speed). */
+/* The monitor that input() names for a touch screen or a tablet, or empty. */
+const char *shale_input_monitor(struct shale_server *server, const struct wlr_input_device *device);
+/* The log says it once. */
+void shale_input_touch_is_lost(struct shale_server *server, const struct wlr_input_device *device);
 double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer);
 
 /* input_method.c */
