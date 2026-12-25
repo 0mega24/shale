@@ -14,6 +14,7 @@ This index lists every page of shale's documentation: first for people who use s
   - [Monitors and workspaces](monitors.md): which workspace appears on which monitor, mirrors, zoom, tilt, HDR
   - [Windows](windows.md): rules, borders, tabs, private windows, and the columns and canvas layouts
   - [Lua](lua.md): functions, commands, layouts, hooks and Lua plugins
+  - [Colors](colors.md): the palette of the site and the clips, and how to use it in your config
 - [IPC](ipc.md): `shalec`, selectors, queries, and the names of keys and gestures
 - [Event stream](stream.md): the full state, then every change
 - [Wayland protocols](wayland-protocols.md)

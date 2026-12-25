@@ -44,7 +44,7 @@ shalec config -m desk outer_gap 16
 
 This home-manager config uses every option of `programs.shale`. Below it is the `init.lua` that the module writes from it, built when the outputs were recorded. On NixOS, `extraSessionCommands` and `extraPackages` add to the session.
 
-<Example shows={['nix:*']}>
+<Example shows={['nix:programs.shale.extendFirstConfig', 'nix:programs.shale.settings', 'nix:programs.shale.scopes', 'nix:programs.shale.inputs', 'nix:programs.shale.mirrors', 'nix:programs.shale.scratchpads', 'nix:programs.shale.layerAnimations', 'nix:programs.shale.animations', 'nix:programs.shale.monitors', 'nix:programs.shale.workspaces', 'nix:programs.shale.rules', 'nix:programs.shale.binds', 'nix:programs.shale.gestures', 'nix:programs.shale.hooks', 'nix:programs.shale.commands', 'nix:programs.shale.layouts', 'nix:programs.shale.autostart', 'nix:programs.shale.idle', 'nix:programs.shale.extraLua', 'nix:programs.shale.plugins', 'nix:programs.shale.luaModules', 'nix:programs.shale.enable', 'nix:programs.shale.extraSessionCommands', 'nix:programs.shale.extraPackages', 'nix:programs.shale.package']}>
 
 <FileCode path="site/nix/example.nix" lang="nix" title="site/nix/example.nix" />
 
@@ -57,6 +57,30 @@ programs.shale = {
   extraSessionCommands = "export WLR_DRM_DEVICES=/dev/dri/card1";
   extraPackages = [ pkgs.foot pkgs.fuzzel ];
 };
+```
+
+</Example>
+
+## Host this site
+
+`nixosModules.site` serves these pages with nginx, apart from the compositor's module. With `media`, the clips come from
+your server instead of GitHub. [Build and install](../../docs/building/#host-this-site) has every option and TLS.
+
+<Example shows={['nix:services.shale-site.enable', 'nix:services.shale-site.package', 'nix:services.shale-site.media', 'nix:services.shale-site.hostName', 'nix:services.shale-site.listenAddress', 'nix:services.shale-site.port', 'nix:services.shale-site.openFirewall']}>
+
+```nix
+{
+  imports = [ inputs.shale.nixosModules.site ];
+  services.shale-site = {
+    enable = true;
+    package = inputs.shale.packages.x86_64-linux.docs;
+    media = ./shale-media;
+    hostName = "docs.example.org";
+    listenAddress = "0.0.0.0";
+    port = 80;
+    openFirewall = true;
+  };
+}
 ```
 
 </Example>

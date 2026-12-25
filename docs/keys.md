@@ -130,6 +130,10 @@ The glass look: the wallpaper shows blurred through the windows, and the border 
 
 The soft look: gaps between the windows, rounded corners, a shadow and short animations.
 
+## [look-sunset.lua](../contrib/examples/look-sunset.lua)
+
+The sunset look: the palette of the site (docs/colors.md) on borders, tabs, the preselection, the drop preview and the Overview.
+
 ## [media.lua](../contrib/examples/media.lua)
 
 Media keys for volume, playback and screen brightness.

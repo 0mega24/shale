@@ -42,13 +42,13 @@ One monitor shows the image of another, for a projector.
 
 ## Monitor settings
 
-<Clip name="m_settings" alt="Commands change the scale, rotation, position, name, mode and power of the right monitor, and make it primary." shows={['monitor:*', 'lua:monitor', 'lua:each', 'nix:programs.shale.monitors', 'shalec:monitor --scale', 'shalec:monitor --transform', 'shalec:monitor --position', 'shalec:monitor --rename', 'shalec:monitor --enabled', 'shalec:monitor --primary', 'shalec:monitor --awake', 'shalec:monitor --mode', 'shalec:monitor --vrr', 'setting:monitor.primary', 'example:monitors.lua']} />
+<Clip name="m_settings" alt="Commands change the scale, rotation, position, name, mode and power of the right monitor, and make it primary." shows={['monitor:position', 'monitor:mode', 'monitor:scale', 'monitor:vrr', 'monitor:transform', 'monitor:enabled', 'monitor:name', 'lua:monitor', 'lua:each', 'nix:programs.shale.monitors', 'shalec:monitor --scale', 'shalec:monitor --transform', 'shalec:monitor --position', 'shalec:monitor --rename', 'shalec:monitor --enabled', 'shalec:monitor --primary', 'shalec:monitor --awake', 'shalec:monitor --mode', 'shalec:monitor --vrr', 'setting:monitor.primary', 'example:monitors.lua']} />
 
 Each `monitor()` option can also change at runtime with `shalec monitor`.
 
 ## Keep the edges free
 
-<Clip name="m_edges" alt="The windows move inward from each edge of the monitor by a different amount." shows={['setting:underscan.*']} />
+<Clip name="m_edges" alt="The windows move inward from each edge of the monitor by a different amount." shows={['setting:underscan.bottom', 'setting:underscan.left', 'setting:underscan.right', 'setting:underscan.top']} />
 
 For a screen that hides the edges of its image, such as a CRT.
 
@@ -60,7 +60,7 @@ From -5 to 5 degrees, in steps as small as 0.1. Clicks reach what the pointer sh
 
 ## Zoom
 
-<Clip name="zoom" alt="The monitor zooms in steps and the view glides after the pointer; with smoothing off it follows at once." shows={['setting:zoom.*', 'shalec:monitor --zoom', 'example:zoom.lua']} />
+<Clip name="zoom" alt="The monitor zooms in steps and the view glides after the pointer; with smoothing off it follows at once." shows={['setting:zoom.curve', 'setting:zoom.duration_ms', 'setting:zoom.follow', 'setting:zoom.max', 'setting:zoom.smoothing', 'shalec:monitor --zoom', 'example:zoom.lua']} />
 
 ## HDR
 

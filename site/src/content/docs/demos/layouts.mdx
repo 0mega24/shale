@@ -19,19 +19,19 @@ Each new window splits the focused tile along its longer side. One `shalec node`
 
 ## Choose the place first
 
-<Clip name="presel" alt="A colored area marks where the next window goes. A slot and a spacer keep empty places, and a cell splits into three." shows={['setting:preselect.*', 'shalec:node --preselect', 'shalec:node --preselect-ratio', 'shalec:node --insert-slot', 'shalec:node --split', 'shalec:subspace --add-spacer']} />
+<Clip name="presel" alt="A colored area marks where the next window goes. A slot and a spacer keep empty places, and a cell splits into three." shows={['setting:preselect.color', 'setting:preselect.fill_alpha', 'shalec:node --preselect', 'shalec:node --preselect-ratio', 'shalec:node --insert-slot', 'shalec:node --split', 'shalec:subspace --add-spacer']} />
 
 Preselect a side and a share, and the next window opens there. A slot is an empty place that the next window fills, a spacer stays empty, and a split divides a cell into equal parts.
 
 ## Columns layout
 
-<Clip name="columns" alt="Windows open as columns in a strip wider than the monitor. A key cycles the width of the focused column, and the strip scrolls to it." shows={['setting:columns.*', 'setting:layout.default', 'shalec:subspace --layout']} />
+<Clip name="columns" alt="Windows open as columns in a strip wider than the monitor. A key cycles the width of the focused column, and the strip scrolls to it." shows={['setting:columns.width', 'setting:columns.widths', 'setting:layout.default', 'shalec:subspace --layout']} />
 
 Each window gets a column; a new one does not shrink the others. The strip scrolls until the focused column is fully visible.
 
 ## Canvas
 
-<Clip name="canvas" alt="New windows open on a canvas, each at a set share of the view. Keys pan the view, and one window is placed at an exact box." shows={['setting:canvas.*', 'shalec:subspace --pan', 'shalec:node --place']} />
+<Clip name="canvas" alt="New windows open on a canvas, each at a set share of the view. Keys pan the view, and one window is placed at an exact box." shows={['setting:canvas.free_placement', 'setting:canvas.height', 'setting:canvas.width', 'shalec:subspace --pan', 'shalec:node --place']} />
 
 Windows sit on a surface larger than the monitor, and the monitor shows one part of it, the view. `canvas.width` and `canvas.height` set the size of a new window as a share of the view.
 
@@ -43,13 +43,13 @@ Monocle shows one window at a time. Three more layouts come as Lua plugins, and 
 
 ## Tabs
 
-<Clip name="tabs" alt="A window is dragged into the tab row of another, moved along the row and taken out. An urgent tab shows its own color." shows={['setting:tabs.*', 'shalec:node --tab', 'shalec:node --untab', 'shalec:node --tab-show', 'shalec:node --tab-order']} />
+<Clip name="tabs" alt="A window is dragged into the tab row of another, moved along the row and taken out. An urgent tab shows its own color." shows={['setting:tabs.drawn_by', 'setting:tabs.enabled', 'setting:tabs.focused_color', 'setting:tabs.height', 'setting:tabs.hidden_color', 'setting:tabs.new_window', 'setting:tabs.shown_color', 'setting:tabs.urgent_color', 'shalec:node --tab', 'shalec:node --untab', 'shalec:node --tab-show', 'shalec:node --tab-order']} />
 
 Several windows share one tile, below a thin row of tabs. A desktop shell can draw the row itself, with titles (`tabs.drawn_by`).
 
 ## With the mouse
 
-<Clip name="mouse" alt="A tile is dragged onto each edge of another, and a colored area shows where it will land. Corners and sides resize." shows={['setting:pointer.*', 'setting:drop_preview.*', 'shalec:node --drop']} />
+<Clip name="mouse" alt="A tile is dragged onto each edge of another, and a colored area shows where it will land. Corners and sides resize." shows={['setting:pointer.left_drag', 'setting:pointer.middle_drag', 'setting:pointer.modifier', 'setting:pointer.right_drag', 'setting:drop_preview.color', 'setting:drop_preview.duration_ms', 'setting:drop_preview.empty_fill_alpha', 'setting:drop_preview.empty_scale', 'setting:drop_preview.fade_duration_ms', 'setting:drop_preview.fill_alpha', 'shalec:node --drop']} />
 
 Hold the modifier and drag: the left button moves, the right one resizes at a corner, the middle one at a side.
 
@@ -61,7 +61,7 @@ The first key picks the window to place yours next to, the second picks the side
 
 ## Minimum size of a tile
 
-<Clip name="min_size" alt="Windows open until a new tile would be too small. The next window opens floating." shows={['setting:layout.min_window_*']} />
+<Clip name="min_size" alt="Windows open until a new tile would be too small. The next window opens floating." shows={['setting:layout.min_window_height', 'setting:layout.min_window_height_ratio', 'setting:layout.min_window_width', 'setting:layout.min_window_width_ratio']} />
 
 A new window that would make a tile smaller than the minimum opens floating instead.
 

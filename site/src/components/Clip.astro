@@ -3,7 +3,7 @@
 // One clip from the media folder: NAME-web.av1.mp4, or NAME-web.mp4 (H.264) where AV1 does not play, with NAME-still.jpg
 // as its poster. The box has the clip's shape before anything loads, so the page never jumps. A clip loads and plays
 // only while it is near the view and pauses when it leaves; with reduced motion it waits for a click. A click or Enter
-// stops it and starts it. Below it, the items it shows.
+// stops it and starts it. Below it the children (a short config that gives this result), then the items it shows.
 import { media } from '../media';
 import Shows from './Shows.astro';
 
@@ -31,6 +31,7 @@ const { name, alt, shows = [], ratio = '16 / 9', still = false } = Astro.props;
 			)
 		}
 	</div>
+	<slot />
 	<Shows shows={shows} />
 </figure>
 
@@ -72,14 +73,18 @@ const { name, alt, shows = [], ratio = '16 / 9', still = false } = Astro.props;
 
 <style>
 	.clip {
-		margin: 1rem 0;
+		margin: 1.25rem 0;
 	}
 	.frame {
 		width: 100%;
 		background: var(--sl-color-gray-6);
 		border: 1px solid var(--sl-color-hairline);
-		border-radius: 0.5rem;
+		border-radius: var(--shale-radius);
 		overflow: hidden;
+		transition: border-color 0.15s;
+	}
+	.frame:hover {
+		border-color: var(--shale-coral);
 	}
 	.clip video,
 	.clip img {

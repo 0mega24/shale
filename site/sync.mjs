@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
 import { shown, slugOf } from './coverage.mjs';
+import { write as writePalette } from './palette.mjs';
 
 const root = join(import.meta.dirname, '..');
 const out = join(import.meta.dirname, 'src/content/docs/docs');
@@ -83,6 +84,13 @@ const settingRows = (text) =>
 		return `| <span id="setting-${key}"></span>\`${key}\` |${rest}${links ? ` Demo: ${links}.` : ''} |`;
 	});
 
+// docs/colors.md: a swatch before each color in a table row. The palette itself becomes the site's CSS (palette.mjs).
+const swatches = (text) =>
+	text.replace(/^\|.*\|$/gm, (row) =>
+		row.replace(/`(#[0-9a-fA-F]{6})`/g, (code, hex) => `<span class="swatch" style="background:${hex}"></span>${code}`),
+	);
+writePalette();
+
 rmSync(out, { recursive: true, force: true });
 for (const [src, slug] of pages) {
 	const { title, body } = parsed.get(src);
@@ -90,6 +98,7 @@ for (const [src, slug] of pages) {
 		part.replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${link(src, target)})`),
 	);
 	if (src === 'docs/settings.md') text = outsideCode(text, settingRows);
+	if (src === 'docs/colors.md') text = outsideCode(text, swatches);
 	const file = join(out, `${slug.replace(/^docs\/?/, '') || 'index'}.md`);
 	mkdirSync(dirname(file), { recursive: true });
 	writeFileSync(file, `---\ntitle: ${JSON.stringify(title)}\n---\n\n${text.trimStart()}`);

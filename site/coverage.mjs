@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Everything a user can use, read from the sources, and where the site shows it. A page names what it shows with
-// shows={['setting:blur.*', 'shalec:node --swap']} on a component; * matches any rest. `node coverage.mjs` fails and
-// prints each item that no page shows; `--list` prints the inventory. sync.mjs uses the same data for its links.
+// shows={['setting:blur.enabled', 'shalec:node --swap']} on a component, each item by its full id: no patterns, so a
+// new setting is shown nowhere until a page names it. `node coverage.mjs` fails and prints each item that no page shows; `--list` prints the inventory. sync.mjs uses the same data for its links.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -99,6 +99,10 @@ export function inventory() {
 		const names = [...block.matchAll(/^ {4}(\w+) =/gm), ...text.matchAll(/^\s*options\.programs\.shale\.(\w+) =/gm)];
 		for (const [, name] of names) add('nix', `programs.shale.${name}`, '', 'docs/building/#the-configuration-in-nix');
 	}
+	// The options of the site module.
+	const site = read('nix/site-module.nix');
+	const siteBlock = site.slice(site.indexOf('options.services.shale-site = {'), site.indexOf('\n  };', site.indexOf('options.services.shale-site')));
+	for (const [, name] of siteBlock.matchAll(/^ {4}(\w+) =/gm)) add('nix', `services.shale-site.${name}`, '', 'docs/building/#host-this-site');
 
 	// The key bindings of the default config.
 	for (const m of read('contrib/init.lua').matchAll(/^\s*bind\("([^"]+)"(?:\s*\.\.\s*(\w+))?.*?label = "([^"]+)"/gm)) {
@@ -120,23 +124,23 @@ export function shown() {
 			for (const [, p] of list.matchAll(/'([^']+)'/g)) patterns.push({ p, page });
 		}
 	}
-	const result = new Map();
-	for (const item of inventory()) {
-		const pages = patterns.filter(({ p }) => matches(p, item.id));
-		result.set(item.id, [...new Set(pages.map((x) => x.page))]);
-	}
+	const ids = new Set(inventory().map((i) => i.id));
+	for (const { p, page } of patterns) check(p, ids, page);
+	const result = new Map([...ids].map((id) => [id, []]));
+	for (const { p, page } of patterns) if (!result.get(p).includes(page)) result.get(p).push(page);
 	return result;
 }
 
-// A pattern: an item id, where * stands for any text.
-const matches = (pattern, id) =>
-	new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(id);
+const check = (id, ids, page) => {
+	if (id.includes('*')) throw new Error(`shows on ${page}: ${id}: name each item, no *`);
+	if (!ids.has(id)) throw new Error(`shows on ${page}: ${id} is no item (node coverage.mjs --list)`);
+};
 
-// The items of a list of patterns, in inventory order; a pattern that matches nothing is an error.
-export function resolve(patterns) {
-	const all = inventory();
-	for (const p of patterns) if (!all.some((i) => matches(p, i.id))) throw new Error(`shows: ${p} matches nothing`);
-	return all.filter((i) => patterns.some((p) => matches(p, i.id)));
+// The items of a shows list, in its order; an id that is no item is an error.
+export function resolve(list) {
+	const all = new Map(inventory().map((i) => [i.id, i]));
+	for (const id of list) check(id, all, 'a page');
+	return list.map((id) => all.get(id));
 }
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {

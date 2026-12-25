@@ -14,7 +14,7 @@ States, flags and rules for single windows. [Windows and layouts](../../docs/win
 
 ## Window states
 
-<Clip name="modes" alt="An editor floats, moves by steps, is placed at an exact box, becomes pseudo-tiled, maximized and fullscreen, and returns to its tile." shows={['state:*', 'setting:move_step', 'setting:floating.width_ratio', 'setting:floating.height_ratio', 'shalec:node --state', 'shalec:node --move', 'shalec:node --level', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t']} />
+<Clip name="modes" alt="An editor floats, moves by steps, is placed at an exact box, becomes pseudo-tiled, maximized and fullscreen, and returns to its tile." shows={['state:tiled', 'state:floating', 'state:pseudo-tiled', 'state:fullscreen', 'state:maximized', 'setting:move_step', 'setting:floating.width_ratio', 'setting:floating.height_ratio', 'shalec:node --state', 'shalec:node --move', 'shalec:node --level', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t']} />
 
 A window is tiled, floating or pseudo-tiled; maximized and fullscreen apply on top and keep that state. Floating windows have levels among themselves.
 
@@ -26,13 +26,13 @@ A setting turns this on.
 
 ## Flags and their borders
 
-<Clip name="border_states" alt="Windows get the marked, protected, urgent, sticky and minimized flags in turn, each with its own border color. A protected window refuses to close." shows={['shalec:node --flag', 'shalec:node --close', 'shalec:node --kill', 'setting:floating_border_color', 'setting:marked_border_color', 'setting:protected_border_color', 'setting:sticky_border_color', 'setting:urgent_border_color', 'setting:unfocused_border_color', 'rule:sticky', 'rule:protected', 'rule:marked', 'rule:*_border_color', 'key:super+q', 'key:super+ctrl+q']} />
+<Clip name="border_states" alt="Windows get the marked, protected, urgent, sticky and minimized flags in turn, each with its own border color. A protected window refuses to close." shows={['shalec:node --flag', 'shalec:node --close', 'shalec:node --kill', 'setting:floating_border_color', 'setting:marked_border_color', 'setting:protected_border_color', 'setting:sticky_border_color', 'setting:urgent_border_color', 'setting:unfocused_border_color', 'rule:sticky', 'rule:protected', 'rule:marked', 'rule:focused_border_color', 'rule:unfocused_border_color', 'rule:urgent_border_color', 'rule:marked_border_color', 'rule:protected_border_color', 'rule:sticky_border_color', 'rule:floating_border_color', 'rule:recording_border_color', 'rule:private_border_color', 'rule:keyboard_grabbed_border_color', 'rule:maximized_border_color', 'rule:keeps_awake_border_color', 'rule:monitor_focused_border_color', 'rule:unresponsive_border_color', 'key:super+q', 'key:super+ctrl+q']} />
 
 A protected window refuses `node -c` and Super+Q; `node -k` still ends it. A sticky window stays on every workspace.
 
 ## The scratchpad
 
-<Clip name="scratch" alt="One key shows a notes window above all others and hides it; a second scratchpad cycles in; a window moves in and out of the scratchpad." shows={['shalec:scratchpad *', 'setting:scratchpad.*', 'rule:state']} />
+<Clip name="scratch" alt="One key shows a notes window above all others and hides it; a second scratchpad cycles in; a window moves in and out of the scratchpad." shows={['shalec:scratchpad toggle [NAME|last]', 'shalec:scratchpad hide [NAME]', 'shalec:scratchpad cycle', 'shalec:scratchpad move [NAME]', 'setting:scratchpad.default', 'setting:scratchpad.height_ratio', 'setting:scratchpad.width_ratio', 'setting:scratchpad.command.<name>', 'rule:state']} />
 
 The first press starts the application of `scratchpad.command.NAME`.
 

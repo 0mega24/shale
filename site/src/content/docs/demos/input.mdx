@@ -18,7 +18,7 @@ Each input device can have its own settings. Shale recognizes a device by its ve
 
 ## A laptop's pen on another monitor
 
-<Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.tablet_monitor', 'setting:input.map_*', 'shalec:wm --map-position', 'shalec:wm -i']} />
+<Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.tablet_monitor', 'setting:input.map_keep_shape', 'setting:input.map_position', 'setting:input.map_size', 'shalec:wm --map-position', 'shalec:wm -i']} />
 
 A circle stays a circle on a monitor of another shape. Or the pen covers one part of the monitor at its actual size, and a key moves that part.
 
@@ -34,13 +34,13 @@ The event stream tells a bar about them, and idle steps can differ on battery.
 
 ## The cursor
 
-<Clip name="cursor" alt="The cursor grows, changes theme and returns." shows={['setting:cursor.*']} />
+<Clip name="cursor" alt="The cursor grows, changes theme and returns." shows={['setting:cursor.size', 'setting:cursor.theme']} />
 
 ## Pointer feel and keymap details
 
 These settings change how the pointer and the keys feel, which a clip cannot show. `shalec query --devices` lists each device and the settings that apply to it:
 
-<Example shows={['setting:input.*', 'setting:keyboard.*', 'shalec:query --devices']}>
+<Example shows={['setting:input.accel_profile', 'setting:input.accel_speed', 'setting:input.click_method', 'setting:input.disable_while_typing', 'setting:input.disable_with_mouse', 'setting:input.drag_lock', 'setting:input.enabled', 'setting:input.left_handed', 'setting:input.map_keep_shape', 'setting:input.map_position', 'setting:input.map_size', 'setting:input.middle_emulation', 'setting:input.monitor', 'setting:input.natural_scroll', 'setting:input.scroll_method', 'setting:input.scroll_speed', 'setting:input.tablet_monitor', 'setting:input.tap_to_click', 'setting:keyboard.layout', 'setting:keyboard.model', 'setting:keyboard.numlock', 'setting:keyboard.options', 'setting:keyboard.repeat_delay_ms', 'setting:keyboard.repeat_rate', 'setting:keyboard.rules', 'setting:keyboard.variant', 'shalec:query --devices']}>
 
 ```lua
 input("type:pointer", {accel_profile = "flat", accel_speed = 0.2, left_handed = false, middle_emulation = true})

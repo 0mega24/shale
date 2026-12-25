@@ -344,8 +344,8 @@ MEDIA ?=
 MEDIA_DIR = $(abspath $(patsubst ~/%,$(HOME)/%,$(MEDIA)))
 site: ## The docs and demos site into result-site/ (MEDIA=<dir>: these clips at /media/)
 	$(if $(MEDIA),nix build --impure -L -o result-site --expr \
-	  '((builtins.getFlake "git+file://$(CURDIR)").packages.$${builtins.currentSystem}.site.override { media = /. + "$(MEDIA_DIR)"; })', \
-	  nix build .#site -L -o result-site)
+	  '((builtins.getFlake "git+file://$(CURDIR)").packages.$${builtins.currentSystem}.docs.override { media = /. + "$(MEDIA_DIR)"; })', \
+	  nix build .#docs -L -o result-site)
 
 site-dev: ## Live preview of the site at localhost:4321 (MEDIA=<dir> as for site)
 	nix develop .#site -c bash -euc 'cd site; [ -d node_modules ] || npm ci --no-audit --no-fund; node coverage.mjs; node sync.mjs; \

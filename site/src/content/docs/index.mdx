@@ -3,13 +3,14 @@ title: shale
 description: A tiling Wayland compositor for Linux. It arranges your windows in tiles, draws its own effects and reads its config from a Lua file.
 template: splash
 hero:
-  tagline: A tiling Wayland compositor for Linux. It draws your windows and arranges them in tiles, so you can move, resize and switch between them mostly from the keyboard.
+  title: Your windows in tiles, columns or on a <em>canvas</em>
+  tagline: Shale is a tiling Wayland compositor for Linux. It arranges your windows, draws its own effects, and reads its config from a Lua file.
   actions:
     - text: Install
       link: docs/building/
       icon: right-arrow
     - text: See the demos
-      link: demos/use/
+      link: demos/
       variant: secondary
     - text: GitHub
       link: https://github.com/0mega24/shale
@@ -18,49 +19,48 @@ hero:
 ---
 
 import Clip from '../../components/Clip.astro';
-
-<Clip
-	name="readme-work-1080p"
-	alt="A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2."
-/>
-
-Shale is built on wlroots 0.20, draws its own effects (blur, rounded corners and shadows), and reads its config from a Lua
-file.
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## Layouts
 
 Each workspace has its own layout, on each monitor it covers, and you can switch it while windows are open.
 
 <div class="layouts">
-<div>
+<div class="card">
 
 <Clip name="tiles" alt="New windows split the focused tile in two. When a window closes, its neighbor takes back the space." />
 
-**Tree layout**, the default. Each new window splits a tile in two, by default the focused tile along its longer side. You
-can choose the side and resize the tiles by hand.
+**Tree**
+
+The default. Each new window splits a tile in two, by default the focused tile along its longer side. You choose the side
+and resize the tiles by hand.
 
 </div>
-<div>
+<div class="card">
 
 <Clip name="columns" alt="Windows open as columns in a strip wider than the monitor. The strip scrolls to show the focused column." />
 
-**Columns layout** (scrolling columns). Each window gets a column in a strip that can extend past the edges of the monitor.
-A new column does not shrink the others.
+**Columns**
+
+Each window gets a column in a strip that can extend past the edges of the monitor. A new column does not shrink the others.
 
 </div>
-<div>
+<div class="card">
 
 <Clip name="canvas" alt="Windows sit on a surface larger than the monitor, and the view pans across it in every direction." />
 
-**Canvas.** Windows sit on a surface larger than the monitor. The monitor shows one part of it, the view, which you pan in
-any direction.
+**Canvas**
+
+Windows sit on a surface larger than the monitor. The monitor shows one part of it, the view, which you pan in any direction.
 
 </div>
-<div>
+<div class="card">
 
 <Clip name="layouts" alt="The windows of one workspace change between layouts from Lua plugins and a layout written in the config." />
 
-**Monocle** shows one window at a time, and a **Lua layout** is a function you write that places the windows.
+**Monocle and your own**
+
+Monocle shows one window at a time. A Lua layout is a function you write that places the windows.
 
 </div>
 </div>
@@ -70,20 +70,77 @@ half of the monitor. Both are settings that you turn on.
 
 ## Features
 
-- **Monitors.** Shale recognizes each monitor by its make, model and serial number, so a monitor with a serial number keeps
-  its settings on any port. A spanning workspace covers several monitors. When you unplug a monitor, its windows move to the
-  next monitor in the workspace's list, or wait until you reconnect it.
-- **Overview.** Live previews of your workspaces and windows. Search for a window, switch to it, or drag it to another
-  workspace.
-- **Private windows.** You see them as usual. Supported screenshots, recordings and screen sharing leave them out or show
-  black in their place; see the [limits](docs/windows/#limits-of-private-windows).
-- **Effects.** Blur, shadows, rounded corners, gradient borders and animations. Each can be tuned or turned off.
-- **Lua config.** A reload applies only the settings that changed. Hooks react to changes in the session, and Lua plugins add
-  features.
-- **Event stream.** One socket sends the full state, then every change, and accepts every command, for bars and scripts.
+<div class="cards">
+<div class="card">
+
+**Monitors**
+
+Each monitor is known by its make, model and serial number, so it keeps its settings on any port. A workspace can span
+several monitors. Unplug one, and its windows move on, or wait until you reconnect it.
+
+</div>
+<div class="card">
+
+**Overview**
+
+Live previews of your workspaces and windows. Search for a window, switch to it, or drag it to another workspace.
+
+</div>
+<div class="card">
+
+**Private windows**
+
+You see them as usual. Supported screenshots, recordings and screen sharing leave them out or show black in their place;
+see the [limits](docs/windows/#limits-of-private-windows).
+
+</div>
+<div class="card">
+
+**Effects**
+
+Blur, shadows, rounded corners, gradient borders and animations. Each can be tuned or turned off.
+
+</div>
+<div class="card">
+
+**Lua config**
+
+A reload applies only the settings that changed. Hooks react to changes in the session, and Lua plugins add features.
+
+</div>
+<div class="card">
+
+**Event stream**
+
+One socket sends the full state, then every change, and accepts every command, for bars and scripts.
+
+</div>
+</div>
 
 Shale also supports Xwayland, session lock, screen sharing, HDR, VRR, zoom, touchscreens, drawing tablets and input methods.
-The [demos](demos/use/) show each feature in a short clip.
+The [demos](demos/) show each feature in a short clip.
+
+## Install
+
+<Tabs syncKey="install">
+<TabItem label="Arch Linux">
+
+```sh
+curl -O https://raw.githubusercontent.com/0mega24/shale/main/contrib/arch/PKGBUILD && makepkg -si
+```
+
+</TabItem>
+<TabItem label="NixOS">
+
+```sh
+nix run github:0mega24/shale/v0.1.0-rc.2   # try it in a window first
+```
+
+</TabItem>
+</Tabs>
+
+[Build and install](docs/building/) has the NixOS module, the build from source and a per-user install that you can roll
+back.
 
 ## Coming from another compositor
 

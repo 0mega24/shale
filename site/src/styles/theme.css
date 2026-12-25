@@ -1,69 +1,197 @@
 /* SPDX-License-Identifier: BSD-2-Clause */
-/* The shale colors for Starlight: a cool gray like the stone, and the sky blue of the clips' palette (#7DD3FC, the
-   focused border). Dark is the main mode; light uses a darker blue of the same hue, for contrast. System fonts only. */
+/* The shale look for Starlight. Every color is a --shale-NAME variable that site/palette.mjs writes from the palette table
+   of docs/colors.md (src/generated/palette.css): this file names no color value. Teal is where you can go, coral what
+   matters, gold the small lights. */
 
-/* Dark. Starlight's gray-1 is the brightest text and gray-6 the dimmest surface. */
 :root,
-:root[data-theme='dark'] {
-	--sl-color-white: #e6e9ec;
-	--sl-color-gray-1: #dde1e5;
-	--sl-color-gray-2: #bcc2c8;
-	--sl-color-gray-3: #9aa2aa;
-	--sl-color-gray-4: #6f7780;
-	--sl-color-gray-5: #3f454c;
-	--sl-color-gray-6: #2a2f34;
-	--sl-color-gray-7: #1f2327;
-	--sl-color-black: #171a1d;
-
-	--sl-color-accent-low: #0c3448;
-	--sl-color-accent: #7dd3fc;
-	--sl-color-accent-high: #bae6fd;
-	--sl-color-text-accent: #7dd3fc;
-	--sl-color-text-invert: #171a1d;
-
-	--sl-color-bg-nav: #1c2023;
-	--sl-color-bg-sidebar: #1c2023;
-	--sl-color-hairline: #343a40;
-	--sl-color-hairline-light: #3f454c;
-	--sl-color-hairline-shade: #2a2f34;
-}
-
-/* Light: dark text on a pale gray. Links #0369a1 on #f6f7f8 are about 5.6:1. */
 :root[data-theme='light'] {
-	--sl-color-white: #15181b;
-	--sl-color-gray-1: #22272b;
-	--sl-color-gray-2: #3a4147;
-	--sl-color-gray-3: #535b63;
-	--sl-color-gray-4: #69717a;
-	--sl-color-gray-5: #c9ced3;
-	--sl-color-gray-6: #e4e7ea;
-	--sl-color-gray-7: #eef0f2;
-	--sl-color-black: #f6f7f8;
+	--sl-color-white: var(--shale-text);
+	--sl-color-gray-1: var(--shale-text);
+	--sl-color-gray-2: var(--shale-text);
+	--sl-color-gray-3: var(--shale-muted);
+	--sl-color-gray-4: var(--shale-muted);
+	/* Borders of controls: at least 3:1 on the page. */
+	--sl-color-gray-5: color-mix(in srgb, var(--shale-muted) 60%, var(--shale-line));
+	--sl-color-gray-6: var(--shale-panel);
+	--sl-color-gray-7: var(--shale-panel);
+	--sl-color-black: var(--shale-page);
 
-	--sl-color-accent-low: #e0f2fe;
-	--sl-color-accent: #0369a1;
-	--sl-color-accent-high: #075985;
-	--sl-color-text-accent: #0369a1;
-	--sl-color-text-invert: #f6f7f8;
+	--sl-color-accent-low: color-mix(in srgb, var(--shale-teal) 18%, var(--shale-page));
+	--sl-color-accent: var(--shale-teal);
+	--sl-color-accent-high: var(--shale-teal);
+	--sl-color-text-accent: var(--shale-teal);
+	--sl-color-text-invert: var(--shale-page);
 
-	--sl-color-bg-nav: #eef0f2;
-	--sl-color-bg-sidebar: #eef0f2;
-	--sl-color-hairline: #d5d9dd;
-	--sl-color-hairline-light: #e0e3e6;
-	--sl-color-hairline-shade: #c9ced3;
+	/* The asides: note teal, tip gold, caution coral. */
+	--sl-color-blue-low: color-mix(in srgb, var(--shale-teal) 14%, var(--shale-page));
+	--sl-color-blue: var(--shale-teal);
+	--sl-color-blue-high: var(--shale-teal);
+	--sl-color-purple-low: color-mix(in srgb, var(--shale-gold) 14%, var(--shale-page));
+	--sl-color-purple: var(--shale-gold);
+	--sl-color-purple-high: var(--shale-gold);
+	--sl-color-orange-low: color-mix(in srgb, var(--shale-coral) 14%, var(--shale-page));
+	--sl-color-orange: var(--shale-coral);
+	--sl-color-orange-high: var(--shale-coral);
+	--sl-color-green-low: color-mix(in srgb, var(--shale-green) 14%, var(--shale-page));
+	--sl-color-green: var(--shale-green);
+	--sl-color-green-high: var(--shale-green);
+
+	--sl-color-bg-inline-code: var(--shale-panel);
+	--sl-color-bg-nav: var(--shale-deep);
+	--sl-color-bg-sidebar: var(--shale-deep);
+	--sl-color-hairline: var(--shale-line);
+	--sl-color-hairline-light: var(--shale-line);
+	--sl-color-hairline-shade: var(--shale-deep);
 }
 
-/* The start page: no glow behind the hero, and the layout clips in a grid. */
-[data-has-hero] .page {
-	background: none;
+:root {
+	/* Named fonts before system-ui: on a Linux without a UI font, system-ui can fall back to a serif. */
+	--sl-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Ubuntu, Cantarell, 'DejaVu Sans', system-ui,
+		sans-serif;
+	--sl-font-mono: 'JetBrains Mono', 'JetBrainsMono Nerd Font', Hack, ui-monospace, 'SF Mono', Menlo, Consolas,
+		'Cascadia Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;
+	--shale-radius: 0.6rem;
 }
+body {
+	/* The first screen's drawing reaches the window edges; nothing else may scroll sideways. */
+	overflow-x: clip;
+}
+
+/* Teal is where you can go; coral is what matters. */
+
+/* The wordmark, with a thin coral mark beside it. */
+.site-title {
+	font-weight: 800;
+	font-size: 1.35rem;
+	color: var(--sl-color-white);
+	gap: 0.6rem;
+}
+.site-title::before {
+	content: '';
+	width: 0.3rem;
+	height: 1.25rem;
+	border-radius: 2px;
+	background: var(--shale-coral);
+}
+
+/* Headings: one bold sans; a short coral line under each section heading, coral anchors. */
+.sl-markdown-content :is(h1, h2, h3, h4),
+h1#_top {
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+	margin-top: 2.75rem;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2::after {
+	content: '';
+	display: block;
+	width: 2.75rem;
+	height: 4px;
+	margin-top: 0.5rem;
+	border-radius: 2px;
+	background: var(--shale-coral);
+}
+.sl-markdown-content .sl-anchor-link {
+	color: var(--shale-coral);
+}
+
+/* Coral: inline code, table heads, the tab underline. Teal: the current item in "On this page". */
+.sl-markdown-content :not(pre) > code {
+	color: var(--shale-coral);
+	border-radius: 0.3rem;
+}
+.sl-markdown-content th {
+	color: var(--shale-coral);
+	border-bottom: 2px solid var(--shale-coral);
+}
+starlight-toc a[aria-current='true'],
+mobile-starlight-toc a[aria-current='true'] {
+	color: var(--shale-teal);
+}
+starlight-tabs [role='tab'][aria-selected='true'] {
+	color: var(--sl-color-white);
+	border-color: var(--shale-coral);
+}
+
+/* Buttons: coral for the main one, a teal outline for the second. */
+.sl-link-button {
+	border-radius: var(--shale-radius);
+	font-weight: 600;
+}
+.sl-link-button.primary {
+	background: var(--shale-coral);
+	border-color: var(--shale-coral);
+	color: var(--shale-page);
+}
+.sl-link-button.secondary {
+	border: 1.5px solid var(--shale-teal);
+	color: var(--shale-teal);
+	background: transparent;
+}
+.sl-link-button.secondary:hover {
+	background: color-mix(in srgb, var(--shale-teal) 12%, transparent);
+	color: var(--shale-teal);
+}
+
+/* Code blocks: a panel with a thin line, round corners as in shale. */
+.expressive-code .frame {
+	border-radius: var(--shale-radius);
+}
+
+/* Cards: a panel with a coral edge on the left. */
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+	gap: 1rem;
+	margin-top: 1.25rem;
+}
+.sl-markdown-content .cards > * {
+	margin: 0;
+}
+.card {
+	background: var(--sl-color-gray-6);
+	border: 1px solid var(--sl-color-hairline);
+	border-inline-start: 4px solid var(--shale-coral);
+	border-radius: var(--shale-radius);
+	padding: 1rem 1.25rem;
+	color: var(--sl-color-gray-3);
+}
+.sl-markdown-content .card :is(h3, strong, b):first-child {
+	display: block;
+	margin: 0 0 0.25rem;
+	font-size: var(--sl-text-lg);
+	color: var(--sl-color-white);
+}
+.sl-markdown-content .card p {
+	margin: 0;
+}
+
+/* The start page: the layouts as cards with their clip on top, two by two. */
 .layouts {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 0 1.5rem;
+	gap: 1.25rem;
+	margin-top: 1.5rem;
 }
-.layouts > * {
-	margin-top: 0 !important;
+.sl-markdown-content .layouts > * {
+	margin: 0;
+}
+.layouts .card {
+	border-inline-start: 1px solid var(--sl-color-hairline);
+	border-top: 4px solid var(--shale-coral);
+	padding: 0 0 1.25rem;
+	overflow: hidden;
+}
+.layouts .card > :not(.clip) {
+	padding-inline: 1.25rem;
+}
+.layouts .card .clip {
+	margin: 0 0 1rem;
+}
+.layouts .card .frame {
+	border: 0;
+	border-radius: 0;
 }
 @media (max-width: 40rem) {
 	.layouts {
@@ -111,4 +239,23 @@
 	.compare td::before {
 		color: var(--sl-color-gray-3);
 	}
+}
+
+/* Demo pages use a wider column, so the clips are larger at wide windows. */
+[data-has-sidebar] main:has(.clip) {
+	--sl-content-width: 60rem;
+}
+
+/* docs/colors.md: a swatch before each color value. */
+.swatch {
+	display: inline-block;
+	width: 0.95em;
+	height: 0.95em;
+	margin-inline-end: 0.4em;
+	vertical-align: -0.12em;
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.2rem;
+}
+.sl-markdown-content td:has(> .swatch) {
+	white-space: nowrap;
 }

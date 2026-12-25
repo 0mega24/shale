@@ -23,11 +23,11 @@ The border keeps the same width all the way around, at any radius.
 
 ## Shadows
 
-<Clip name="look_shadow" alt="The shadows of the windows appear and change size, offset and color." shows={['setting:shadow.*']} />
+<Clip name="look_shadow" alt="The shadows of the windows appear and change size, offset and color." shows={['setting:shadow.blur_sigma', 'setting:shadow.color', 'setting:shadow.enabled', 'setting:shadow.offset_x', 'setting:shadow.offset_y']} />
 
 ## Blur
 
-<Clip name="look_blur" alt="A translucent terminal over the video: the blur turns on and each blur setting changes in turn." shows={['setting:blur.*', 'rule:blur', 'rule:blur_xray', 'rule:blur_strength', 'rule:blur_ignore_transparent']} />
+<Clip name="look_blur" alt="A translucent terminal over the video: the blur turns on and each blur setting changes in turn." shows={['setting:blur.brightness', 'setting:blur.contrast', 'setting:blur.enabled', 'setting:blur.ignore_transparent', 'setting:blur.noise', 'setting:blur.passes', 'setting:blur.radius', 'setting:blur.saturation', 'setting:blur.strength', 'setting:blur.tiled_backdrop', 'setting:blur.xray', 'rule:blur', 'rule:blur_xray', 'rule:blur_strength', 'rule:blur_ignore_transparent']} />
 
 The blur follows what moves behind it. A window also needs the `blur` rule option.
 
@@ -39,15 +39,15 @@ A rule gives blur and an animation to anything a desktop shell draws.
 
 ## Translucent windows
 
-<Clip name="look_opacity" alt="All windows become translucent, except the video, which a rule excludes." shows={['setting:opacity.*', 'rule:opacity']} />
+<Clip name="look_opacity" alt="All windows become translucent, except the video, which a rule excludes." shows={['setting:opacity.default', 'setting:opacity.enabled', 'rule:opacity']} />
 
 ## Dim unfocused windows
 
-<Clip name="look_dim" alt="The windows without focus turn darker, and the dimming follows the focus." shows={['setting:dim_unfocused.*', 'rule:dim_unfocused']} />
+<Clip name="look_dim" alt="The windows without focus turn darker, and the dimming follows the focus." shows={['setting:dim_unfocused.color', 'setting:dim_unfocused.fade_ms', 'setting:dim_unfocused.strength', 'setting:dim_unfocused.urgent_color', 'rule:dim_unfocused']} />
 
 ## Gradient borders
 
-<Clip name="borders" alt="The focused border shows a sky blue to pink gradient that turns around the window, and fades when the focus moves." shows={['setting:border.*', 'setting:focused_border_color', 'example:borders.lua']} />
+<Clip name="borders" alt="The focused border shows a sky blue to pink gradient that turns around the window, and fades when the focus moves." shows={['setting:border.fade_ms', 'setting:border.turn_ms', 'setting:focused_border_color', 'example:borders.lua']} />
 
 Up to eight colors.
 

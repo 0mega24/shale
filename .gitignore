@@ -27,9 +27,12 @@ subprojects/*
 /prd-*.md
 /plan-*.md
 
-# The site: npm packages, Astro's cache and output, the pages that sync.mjs copies from docs/, a linked media folder.
+# The site: npm packages, Astro's cache and output, the pages that sync.mjs copies from docs/, a linked media folder, and
+# what palette.mjs writes from docs/colors.md.
 /site/node_modules/
 /site/.astro/
 /site/dist/
 /site/src/content/docs/docs/
 /site/public/media
+/site/src/generated/
+/site/public/favicon.svg

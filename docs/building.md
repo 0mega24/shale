@@ -98,6 +98,51 @@ including the ones that open a terminal, close a window and quit. Only Super+Tab
 An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the result. A reload
 (`SIGUSR1`) reads only the user's file, so a change to the NixOS config takes effect at the next login.
 
+### Host this site
+
+The flake also has the docs and demos site, the one built from these pages: `nix build .#docs` writes it as static files,
+and the module `nixosModules.site` serves it with nginx. The module is separate from the compositor's, so a server gets no
+compositor:
+
+```nix
+{
+  imports = [ inputs.shale.nixosModules.site ];
+  services.shale-site = {
+    enable = true;
+    hostName = "docs.example.org";
+    listenAddress = "0.0.0.0";
+    port = 80;
+    openFirewall = true;
+  };
+}
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `enable` | `false` | Serve the site |
+| `package` | the site of this flake | The site to serve |
+| `media` | `null` | A folder with the clips, served at `/media/`; with `null` the pages load them from GitHub |
+| `hostName` | `localhost` | The name of the nginx virtual host |
+| `listenAddress` | `127.0.0.1` | The address that nginx listens on |
+| `port` | `8080` | The port that nginx listens on |
+| `openFirewall` | `false` | Open `port` in the firewall |
+
+The site's own files keep their names until they change, so nginx lets browsers keep them for a year; the clips for a week.
+For TLS, use the usual nginx options of the same host. They replace the module's `listen` list:
+
+```nix
+services.nginx.virtualHosts."docs.example.org" = {
+  enableACME = true;
+  forceSSL = true;
+  listen = [
+    { addr = "0.0.0.0"; port = 80; }
+    { addr = "0.0.0.0"; port = 443; ssl = true; }
+  ];
+};
+security.acme.acceptTerms = true;
+networking.firewall.allowedTCPPorts = [ 443 ];
+```
+
 ## From source
 
 On Arch and Debian testing:

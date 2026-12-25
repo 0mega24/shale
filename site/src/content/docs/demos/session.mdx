@@ -14,7 +14,7 @@ The default key bindings, what you bind yourself, and what happens when the conf
 
 ## The default keys
 
-<Clip name="keys" alt="The default config: a terminal, the launcher, focus and move by direction, workspaces, the Overview, reload and quit." shows={['key:*', 'shalec:wm --quit']} />
+<Clip name="keys" alt="The default config: a terminal, the launcher, focus and move by direction, workspaces, the Overview, reload and quit." shows={['key:super+Return', 'key:super+d', 'key:super+q', 'key:super+ctrl+q', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t', 'key:super+o', 'key:super+<key>', 'key:super+shift+<key>', 'key:super+<i>', 'key:super+shift+<i>', 'key:super+shift+r', 'key:super+shift+e;super+shift+e', 'shalec:wm --quit']} />
 
 Without a config of your own these keys apply; [Keys](../../docs/keys/) lists them all.
 
@@ -52,7 +52,7 @@ Bindings from `shalec wm` last until the next reload. `--binds` lists all of the
 
 A chain is two keys in a row, `super+w;s`; a key table stays active until Escape, `super+w:h`. They and held keys use these settings:
 
-<Example shows={['setting:bindings.*']}>
+<Example shows={['setting:bindings.chain_timeout_ms', 'setting:bindings.repeat_delay_ms', 'setting:bindings.repeat_interval_ms']}>
 
 ```lua
 config{["bindings.chain_timeout_ms"] = 1000, ["bindings.repeat_delay_ms"] = 300, ["bindings.repeat_interval_ms"] = 40}

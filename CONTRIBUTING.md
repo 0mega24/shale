@@ -21,6 +21,7 @@ Thank you for your interest in shale. This page explains how to propose a change
 - `make check` must pass. A bug fix includes a test that fails without the fix.
 - A change to the IPC or the config also updates its documentation page and its tests.
 - The [code review guide](docs/review.md) describes what a reviewer looks for.
+- The colors of the site, the clips and the icon come from one table in [Colors](docs/colors.md); change them there.
 
 ## Commits
 

@@ -80,11 +80,13 @@
       packages = forAllSystems (pkgs: rec {
         shale = shaleFor pkgs;
         default = shale;
-        # The docs and demos site: make site.
-        site = pkgs.callPackage ./site { };
+        # The docs and demos site: make site. `docs` as in the other repos, whose docs host builds <flake>#docs.
+        docs = pkgs.callPackage ./site { };
       });
 
       nixosModules.default = import ./nix/module.nix self;
+      # A web server for the docs site, apart from the compositor.
+      nixosModules.site = import ./nix/site-module.nix self;
       homeManagerModules.default = import ./nix/home-module.nix self;
 
       apps = forAllSystems (pkgs: {
@@ -121,6 +123,7 @@
           config = import ./nix/config-test.nix { inherit pkgs self; };
 
           nixos = pkgs.testers.runNixOSTest (import ./nix/login-test.nix self.nixosModules.default);
+          site = pkgs.testers.runNixOSTest (import ./nix/site-test.nix self.nixosModules.site);
         }
       );
 

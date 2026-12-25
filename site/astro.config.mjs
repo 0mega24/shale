@@ -4,6 +4,7 @@
 // comparison are in src/content/docs. The sidebar order is here. SITE_URL and SITE_BASE come from GitHub Pages.
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { themes } from './src/code-themes.mjs';
 
 const docs = (...items) => items.map(([label, slug]) => ({ label, slug: slug ? `docs/${slug}` : 'docs' }));
 
@@ -22,7 +23,9 @@ export default defineConfig({
 			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/0mega24/shale' }],
 			lastUpdated: false,
-			customCss: ['./src/styles/theme.css'],
+			customCss: ['./src/generated/palette.css', './src/styles/theme.css'],
+			components: { Hero: './src/components/Hero.astro' },
+			expressiveCode: { themes, styleOverrides: { borderRadius: '0.5rem', frames: { frameBoxShadowCssValue: 'none' } } },
 			pagination: true,
 			sidebar: [
 				{
@@ -41,6 +44,7 @@ export default defineConfig({
 						['Monitors and workspaces', 'monitors'],
 						['Windows and layouts', 'windows'],
 						['Lua', 'lua'],
+						['Colors', 'colors'],
 						['Session setup', 'session-integration'],
 					),
 				},
