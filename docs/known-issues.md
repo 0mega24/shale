@@ -23,6 +23,9 @@ one, an issue that says how it went helps, also when all is well.
 - **A program that records into shared memory costs shale much CPU time.** For each frame wlroots waits for the GPU and
   reads the whole picture (`copy_shm` in `types/wlr_ext_image_copy_capture_v1.c`): about 30 ms at 3840x2160 on an RTX 5060, and
   340 ms while other work kept that card busy. A recorder with dmabufs does not go this way.
+- **A slow recorder does not slow down what is behind a private window** (`capture = false`). With ext-image-copy-capture wlroots
+  does not tell when a recorder waits for a picture, only that it records, so what moves there makes frames at the rate of the
+  monitor also for a recorder that takes one picture a second.
 - **X11 windows that do not appear.** Before 0.20.3 the xwm of wlroots loses a window now and then. 0.20.3 still leaves
   events in the queue of xcb until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`), so shale wakes the xwm
   (`wake_xwm` in `src/window/xwayland.c`). Remove that when wlroots reads the queue itself.

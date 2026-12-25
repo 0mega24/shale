@@ -120,6 +120,7 @@ static void surface_commit(struct wl_listener *listener, void *data) {
 	struct shale_uploads *uploads = &entry->server->uploads;
 	struct wlr_shm_attributes shm;
 	surface_alpha_update(entry, surface);
+	shale_private_surface_committed(entry->server);
 	if (!(surface->current.committed & WLR_SURFACE_STATE_BUFFER) || surface->buffer == NULL) {
 		return;
 	}

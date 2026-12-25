@@ -85,8 +85,8 @@ A mirror is black as a whole in a recording while its source shows such a window
 - A dialog is a window of its own and needs a rule that matches it too.
 - A title counts from the moment the program sets it, which can be after its first picture. The class has no such gap.
 - X11 programs can read each other's windows through Xwayland. Shale does not see that.
-- With `capture = false`, a window that is all behind the private one can stand still in a recording: programs do not draw
-  while nobody sees them on the monitor.
+- With `capture = false`, a recording shows what moves behind the private window, so programs there draw while it runs. A single
+  picture shows what they drew last.
 - `shalec rule -a` takes any value, and one that is no boolean makes the window black. In Lua it is an error and the
   option is skipped, so run `shale --check-config` after an edit.
 - The title and the app ID stay in the window list. A window of the event stream says `private`, so that a bar can leave
