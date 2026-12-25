@@ -13,6 +13,10 @@ one, an issue that says how it went helps, also when all is well.
 - **A linear dmabuf of a program can show old pixels on NVIDIA**, when the CPU wrote it (udmabuf) and the data is still in the
   cache of the CPU: the card reads the RAM (RTX 5060, driver 620.73.04). A small EGL program without shale shows it too, 40 of
   40 times, and never when the program flushes the cache first. `DMA_BUF_IOCTL_SYNC` does not help. The test client flushes.
+- **Without a GPU shale can crash, about once in some thousand starts**, at its end or when a monitor goes. A thread of llvmpipe,
+  the software renderer of Mesa, still uses a fence that the other thread has freed (`lp_fence_signalled` in
+  `src/gallium/drivers/llvmpipe/lp_fence.c` reads without the mutex, Mesa 26.3.2), and writes into memory that shale has by then.
+  `LP_NUM_THREADS=0` in the environment of shale helps: it then draws without these threads. A GPU does not have this.
 - **HDR has not been seen on a real HDR monitor.** On an RTX 5060 the kernel gets the right mode, colors and brightness for the
   desktop and for a film, and nothing is refused. Whether the picture is right on the glass is open. With the driver of
   NVIDIA shale also cannot read back how many bits the link has.

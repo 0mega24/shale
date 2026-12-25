@@ -108,6 +108,7 @@ NODE = [
     ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
      'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_there node -i; '
      'refused no_room_for_an_empty_cell_beside_that_node subspace --add-spacer a; tree a|b'),
+    ('the focused window is minimized', f'{AB}; node b -f; node b -g minimized=on; focus a; node b -f; focus b; node -g minimized=toggle; focus a'),
     ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
      'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
      'node a -z right 9000 0; box a 0 0 1152 720; box b 1152 0 128 720'),
