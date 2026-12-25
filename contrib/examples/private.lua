@@ -4,14 +4,19 @@
 
 -- A password manager has an app id of its own, so each of its windows is private from the first picture on.
 -- For yours: `shalec watch --once | python3 -m json.tool | grep app_id` while it is open.
-rule("org.keepassxc.KeePassXC", {private = "black"})
-rule("org.gnome.World.Secrets", {private = "black"})
+for _, app in ipairs({
+    "org.keepassxc.KeePassXC", "bitwarden", "com.onepassword.OnePassword", "proton-pass",
+    "org.gnome.World.Secrets", "org.gnome.seahorse.Application",
+}) do
+    rule(app, {private = "black"})
+end
 
--- Firefox writes it into the title of a private window. Two things to know:
+-- Firefox and Zen write it into the title of a private window. Two things to know:
 -- - Only in English. In another language put your words here, as they stand in the title.
 -- - The title comes after the window, so a recording can have its first pictures.
-rule("firefox:*:*Private Browsing", {private = "hide"})
-rule("org.mozilla.firefox:*:*Private Browsing", {private = "hide"}) -- the one of Flatpak
+for _, app in ipairs({"firefox", "org.mozilla.firefox", "zen*"}) do -- the second one is that of Flatpak
+    rule(app .. ":*:*Private Browsing*", {private = "hide"})
+end
 
 -- What no rule can tell:
 -- - An incognito window of Chromium or Chrome: its app id and its title are those of any other window.
