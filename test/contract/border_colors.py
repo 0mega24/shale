@@ -168,7 +168,8 @@ def way(stage, key, look, most, rows):
             high = (time.monotonic() - began) * 1000 / length + .03
             for a, b, seen in zip(rgb(before), rgb(after), got):
                 part = (seen - a) / (b - a) if a != b else max(low, 0)
-                if not low <= part <= high:
+                level = 1 / abs(b - a) if a != b else 0  # a channel is a whole number, so it can be one level off
+                if not low - level <= part <= high + level:
                     wrong.append(f'{what}: {got} is {part:.2f} of the way, and not from {low:.2f} to {high:.2f}')
         stage.until(lambda: near(look(stage), rgb(after)), f'{what}: the end')
         stage.still()
