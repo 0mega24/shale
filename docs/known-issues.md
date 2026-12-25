@@ -1,12 +1,20 @@
 # Known issues of drivers and programs
 
-What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues.
+What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues, but for [three](#bugs-of-shale) that this version has.
 
 ## Not checked on real hardware
 
 This version of shale is tested on the software renderer and on one RTX 5060. Nobody has run it on Intel or AMD graphics, with a real
 touchpad, pen or touch panel, for a full day of work, or on a monitor that shows HDR. The tests pretend these devices. If you try
 one, an issue that says how it went helps, also when all is well.
+
+## Bugs of shale
+
+All three are of a workspace that is on several monitors as one canvas (`layout.span`):
+
+- When you change the scale of one of them, a window can be on the wrong monitor until the next change, and then it jumps.
+- When both monitors are unplugged and a third one of another height is connected, windows can stay out of sight until the next command.
+- A floating window is out of sight while its own monitor is away and the other one is here.
 
 ## wlroots and drivers
 
@@ -71,6 +79,8 @@ one, an issue that says how it went helps, also when all is well.
   shale can end without any recording: 1280x720 and 1920x1080 are fine, 1366x768 and 1680x1050 are not. With a GPU nothing of
   this happens. Repairs are open in [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/5619) and in
   [Mesa](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46267).
+- **Without a GPU shale does not open as a window** inside another session: the log says `Failed to pick primary buffer format`, and no
+  window comes. Without a monitor (`WLR_BACKENDS=headless`) it runs.
 - **Drags.** Something dragged out of an X11 program does not arrive in a Wayland window: the support is a draft
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button

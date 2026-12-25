@@ -17,10 +17,10 @@ and control it with `shalec`, whose commands follow bspwm.
 
 ## State
 
-Shale is before its 0.1 release, so expect breaking changes; the [changelog](CHANGELOG.md) has them. An older version, with
-another renderer, is in daily use. This one is tested on the software renderer and on one RTX 5060 with the driver of NVIDIA. It has
-never run on Intel or AMD graphics. Also not checked: a real touchpad, pen and touch panel, a full day of work, and a
-monitor that shows HDR.
+The first release, 0.1.0-rc.1, is one to try. Expect breaking changes before 1.0; the [changelog](CHANGELOG.md) has them, and the
+known bugs. An older version, with another renderer, is in daily use. This one is tested on the software renderer and on one RTX 5060
+with the driver of NVIDIA. It has never run on Intel or AMD graphics. Also not checked: a real touchpad, pen and touch panel, a full day
+of work, and a monitor that shows HDR.
 
 ## Install
 
@@ -35,6 +35,8 @@ On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.1` to your inputs, and to
   programs.shale.enable = true;
 }
 ```
+
+[NixOS](docs/building.md#nixos) has the rest: where `inputs` comes from, a terminal, and the config in Nix.
 
 On Arch and Debian testing:
 
@@ -57,7 +59,7 @@ examples in [contrib/examples](contrib/examples), one short file for each featur
 
 | Key | |
 |---|---|
-| Super+Return | a terminal |
+| Super+Enter | a terminal |
 | Super+D | the launcher |
 | Super+Q | close the window |
 | Super+H, J, K, L or an arrow | focus the window on that side; with Shift, move the window there |
@@ -65,7 +67,8 @@ examples in [contrib/examples](contrib/examples), one short file for each featur
 | Super+O | the Overview |
 | Super+Shift+E, twice | quit |
 
-`make run` in a clone opens shale as a window inside your present session, to try it first.
+To try it first, `make run` in the clone opens shale as a window inside your present session. It needs a GPU, and the packages of
+`scripts/install-deps.sh`. On NixOS `nix run` in the clone does it.
 
 ## Configure
 
@@ -76,6 +79,8 @@ mkdir -p ~/.config/shale
 cp /usr/local/share/shale/init.lua ~/.config/shale/
 shale --check-config       # finds mistakes; Super+Shift+R loads the file
 ```
+
+With Nix the first config is in [another place](docs/first-steps.md#your-own-config).
 
 [Configuration](docs/configuration.md) is the reference: every setting, rule and hook. `shalec` does the same from a terminal or a script:
 

@@ -28,7 +28,8 @@ version and goes into the binary, so an update of the system does not change an 
 | `bin/shale`, `bin/shalec` | The compositor and its command line |
 | `bin/shale-session`, `share/wayland-sessions/shale.desktop` | The start from a console and from a login manager |
 | `bin/shale-doctor` | Says what a session misses |
-| `share/shale/` | The first config, a file with every setting, and the plugins |
+| `share/shale/` | The first config, the examples, a file with every setting, and the plugins |
+| `share/man/man1/` | The manual pages `shale` and `shalec` |
 | `share/xdg-desktop-portal/`, `lib/systemd/user/` | Which portals the session uses, and its target for systemd |
 
 ## With Nix
@@ -39,7 +40,8 @@ version and goes into the binary, so an update of the system does not change an 
 
 Use `make`: it enters `nix develop` by itself, and that shell has every tool and library. `make help` lists the commands. Without Nix,
 `meson setup build` and `meson compile -C build` make a debug build, and `make check DEV=` runs the make targets on the
-host tools. They need `clang-format` and `clang-tidy` too.
+host tools. That one also needs `clang-format`, `clang-tidy`, `typos`, `shellcheck`, `ruff`, `actionlint`, `zizmor` and `lizard`
+(from PyPI). The code has the format of `clang-format` 21, as in `nix develop`: a newer one asks for other lines.
 
 | Distribution | wlroots of a debug build | For the tests |
 | --- | --- | --- |
@@ -67,7 +69,8 @@ Builds with Nix are in `build-nix*/` and builds of the host in `build*/`, so the
    `shale-session.log` in `$XDG_RUNTIME_DIR`. Ctrl+Alt+F1 goes back.
 4. `make promote`, then log out and in.
 
-`make run` uses the host tools, because a real session needs the GPU drivers of the host. `ARGS="--timeout 60"` ends it
+`make run` and `make promote` use the host tools, because a real session needs the GPU drivers of the host. NixOS has no such tools:
+there `nix run` opens the window, with your whole config, also its `autostart()` and `idle()`. `ARGS="--timeout 60"` ends it
 after a minute, and `make run-release` takes the release build.
 
 ## Install for your own login
@@ -99,6 +102,8 @@ Add the flake to your inputs:
 inputs.shale.url = "github:0mega24/shale/v0.1.0-rc.1";   # for a newer release change the tag
 ```
 
+A module gets `inputs` as an argument only when `nixosSystem` has the line `specialArgs = { inherit inputs; };`.
+
 The module adds the login entry, `shale-session.target`, the portals with their routes, PipeWire, Xwayland, polkit, dconf
 and gnome-keyring. A terminal and a launcher are yours to choose:
 
@@ -118,7 +123,8 @@ Each part is the default of its usual NixOS option, so `services.gnome.gnome-key
 ### The configuration in Nix
 
 This module and `homeManagerModules.default` write `init.lua` from the same options: NixOS into `/etc/xdg/shale`, for users
-without a config of their own, and home-manager into `~/.config/shale`.
+without a config of their own, and home-manager into `~/.config/shale`. For home-manager import
+`inputs.shale.homeManagerModules.default` there, with `programs.shale.enable = true` too, and give it `inputs` with `extraSpecialArgs`.
 
 ```nix
 programs.shale = {
@@ -147,6 +153,20 @@ programs.shale = {
 | `hooks`, `commands` | `on()` and `command()` |
 | `plugins` | `plugin()`: folders of Lua by name |
 | `extraLua`, `luaModules` | Lua at the end of `init.lua`, and files beside it |
+
+**The keys:** with one bind of your own, also one from an example, only your binds are there, and none of the first config: no key for a
+terminal, to close a window or to quit. To keep them, load the first config in `extraLua`. It runs after the other options and wins over
+them, so what you want in another way comes after it, as Lua:
+
+```nix
+{ config, ... }: {
+  programs.shale.extraLua = ''
+    dofile("${config.programs.shale.package}/share/shale/init.lua")
+    config("outer_gap", 12)
+    bind("super+Return", "ghostty")
+  '';
+}
+```
 
 An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the result. A reload
 (`SIGUSR1`) reads only the file of the user, so a change of the NixOS one needs a new login.

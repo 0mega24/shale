@@ -1,0 +1,91 @@
+.\" SPDX-License-Identifier: BSD-2-Clause
+.Dd December 25, 2026
+.Dt SHALEC 1
+.Os
+.Sh NAME
+.Nm shalec
+.Nd control a running shale
+.Sh SYNOPSIS
+.Nm
+.Ar subject
+.Op Ar argument ...
+.Nm
+.Cm watch
+.Op Fl -once
+.Sh DESCRIPTION
+.Nm
+sends one command to
+.Xr shale 1
+and prints the answer.
+The commands follow bspwm.
+.Bl -tag -width scratchpad
+.It Cm node
+A window or a cell: focus, move, resize, close, float, fullscreen.
+.It Cm subspace
+The tiles of a workspace on one monitor, and their layout.
+.It Cm workspace
+Go to a workspace.
+.It Cm monitor
+Focus or set up a monitor.
+.It Cm query
+Print the state as JSON.
+.It Cm config
+Read a setting, or change it until shale ends or its line in
+.Pa init.lua
+changes.
+.It Cm rule
+Add, list or remove a rule for windows.
+.It Cm wm
+Shale itself: binds, keyboard layout, quit.
+.It Cm overview
+Open, close or search the Overview.
+.It Cm scratchpad
+Show or hide a scratchpad.
+.It Cm lua
+Run a function that
+.Pa init.lua
+has made with
+.Fn command .
+.It Cm watch
+Print the full state, then each change, one JSON object on a line.
+With
+.Fl -once
+end after the state.
+.El
+.Bl -tag -width Ds
+.It Fl h , Fl -help
+Show the subjects.
+.It Fl v , Fl -version
+Show the version.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SHALE_STREAM
+The socket of shale.
+Without it, the one in
+.Ev XDG_RUNTIME_DIR .
+.El
+.Sh EXIT STATUS
+.Bl -tag -width 1
+.It 0
+Done.
+.It 1
+Refused, with the reason on standard error, or shale does not run.
+.It 2
+Wrong use of
+.Nm
+itself.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+shalec node -f west
+shalec workspace -f 2
+shalec config border_width 4
+shalec watch --once
+.Ed
+.Sh SEE ALSO
+.Xr shale 1
+.Pp
+Every subject and flag:
+.br
+.Lk https://github.com/0mega24/shale/blob/main/docs/ipc.md

@@ -37,6 +37,8 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     assert (first.parent / 'reference-config.lua').is_file()
     assert (first.parent / 'plugins/even_columns/init.lua').is_file()
     assert (first.parent / 'examples/zoom.lua').is_file()
+    for page in ('shale.1', 'shalec.1'):
+        assert next(p for p in paths if p.name == page).is_file()
     # Only the disposable staged binary is replaced; never run/install over the
     # desktop currently used by the person running this test.
     binary = launcher.with_name('shale')

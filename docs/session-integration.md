@@ -1,7 +1,7 @@
 # The session
 
 Install shale ([build and install](building.md)), then choose **Shale** in the login manager, or run `shale-session`
-on a TTY. After the login, Super+Return opens a [terminal](first-steps.md#the-keys). Run this in it:
+on a TTY. After the login, Super+Enter opens a [terminal](first-steps.md#the-keys). Run this in it:
 
 ```sh
 shale-doctor
@@ -9,7 +9,8 @@ shale-doctor
 
 It names each part that is missing or wrong and asks only D-Bus, through `busctl`. `missing:` is a part that a normal
 day needs, and the exit status is then 1. `warning:` is a locked or missing keyring, no tray, or a portal of another
-desktop. It cannot check the polkit agent, because polkit does not list agents.
+desktop. In a new session `missing: notifications` is normal: it goes when a program such as `mako` runs
+([first steps](first-steps.md#a-bar-a-wallpaper-notifications)). It cannot check the polkit agent, because polkit does not list agents.
 
 ## What it needs
 
@@ -17,6 +18,9 @@ D-Bus with `dbus-update-activation-environment` and `dbus-run-session`, `xdg-des
 backends, PipeWire with WirePlumber, Xwayland and polkit. `gnome-keyring` stores secrets, and `slurp` or another chooser
 of xdg-desktop-portal-wlr asks which monitor to share. `scripts/install-deps.sh` installs them on Arch, Artix and Debian,
 and the [NixOS module](building.md#nixos) switches them on.
+
+Without systemd, as on Artix, a session also needs elogind, or seatd with something that sets `XDG_RUNTIME_DIR`. Nothing starts
+PipeWire there, so put it in `init.lua`: `autostart({"pipewire", "wireplumber"})`, with `"pipewire-pulse"` for most programs with sound.
 
 Some login managers look only in `/usr/share/wayland-sessions`, not in `/usr/local`. For them, and with a prefix other than those two,
 link these files to where their readers look:

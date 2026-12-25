@@ -2,7 +2,7 @@
 project(
   'shale',
   'c',
-  version: '0.1.0',
+  version: '0.1.0-rc.1',
   license: 'BSD-2-Clause',
   meson_version: '>=1.3',
   default_options: [
@@ -107,3 +107,4 @@ install_subdir('contrib/plugins', install_dir: get_option('datadir') / 'shale')
 install_data('contrib/xdg-desktop-portal/shale-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
 install_data('contrib/systemd/shale-session.target', install_dir: 'lib/systemd/user')
+install_man('contrib/man/shale.1', 'contrib/man/shalec.1')

@@ -166,8 +166,10 @@ def new_locker(stage):
 
 
 def lock(stage):
+    """The lock counts as soon as no monitor shows a window, which can be before the lock program has the keyboard."""
     locker = new_locker(stage)
     stage.wait(lambda: locker.take('locked'), 'the lock')
+    stage.wait(lambda: locker.take('focus HEADLESS-1'), 'the keyboard of the lock program')
     stage.forget()
     return locker
 
