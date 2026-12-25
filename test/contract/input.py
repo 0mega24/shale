@@ -370,7 +370,8 @@ COVERS = [
      {'a': 'locked-pointer; press; release', 'bar': 'mapped'}),
     ('it lets go', f'a: free; {CLICK}', {'a': 'leave', 'bar': ON_BAR}),
     ('the game holds it again', 'bar: close bar; settle; a: lock-pointer a', {'a': 'enter 100 100; locked-pointer', 'bar': 'closed'}),
-    ('a launcher takes the keyboard, and with it the pointer', f'bar: layer bar overlay 0 exclusive; still; {CLICK}',
+    # a draws again without the focus, and that looks for the pointer: in an animation it would find a bar on its way
+    ('a launcher takes the keyboard, and with it the pointer', f'ipc config animation.profile none; bar: layer bar overlay 0 exclusive; still; {CLICK}',
      {'a': 'unlocked-pointer; leave', 'bar': f'mapped; {ON_BAR}'}),
     ('the game gets both back', f'bar: close bar; {CLICK}; pointer_by 5 0',
      {'a': 'enter 100 100; locked-pointer; press; release', 'bar': 'closed'}),
@@ -561,9 +562,9 @@ TOUCH = [
      {'a': 'down 7 25 50; up 7; enter 60 60; at 350 144', 'b': 'leave'}),
     ('a back in its tile', 'node a -t tiled; to b 50 50', None),
     # A window that has still to draw its size is in the middle of its box
-    ('a tap beside the picture',
-     'a: freeze a; node a -r .8; settle; finger down 7 a 5 50; finger up 7; stylus in a 5 50; stylus out a 5 50',
-     {'a': 'enter 498 50; down 7 5 50; up 7; pen-in; pen-motion 5 50; pen-out', 'b': 'leave'}),
+    ('a comes below the pointer once b has drawn', 'a: freeze a; node a -r .8', {'a': 'enter 498 50', 'b': 'leave'}),
+    ('a tap beside the picture', 'finger down 7 a 5 50; finger up 7; stylus in a 5 50; stylus out a 5 50',
+     {'a': 'down 7 5 50; up 7; pen-in; pen-motion 5 50; pen-out'}),
     ('a draws', 'a: thaw a; rest; to b 200 50', None),
     ('b too', 'b: freeze b; node a -r .2; settle; finger down 7 b 5 50; finger up 7',
      {'b': 'motion 5 50; press; release; leave'}),

@@ -233,7 +233,8 @@ def turn(stage, battery=False):
         return int(Path(f'/proc/{stage.server.pid}/status').read_text().split('\nvoluntary_ctxt_switches:')[1].split()[0])
 
     def frames(seconds=.6):
-        old, start, wakeups = perf(stage), time.monotonic(), woken()
+        start = time.monotonic()  # before the first count: a frame that comes in between has its time too
+        old, wakeups = perf(stage), woken()
         time.sleep(seconds)
         wakeups = woken() - wakeups
         new = perf(stage)

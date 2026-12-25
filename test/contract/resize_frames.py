@@ -14,8 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import RIGHT, Stage  # noqa: E402
 
 LIMIT, LATE = 150, 40  # ms
-# limit() makes the limit so many times slower, and divides what it measures: a busy machine is late by some ms, and not by a part of
-# the limit. What waits for the limit costs the test all of it, and what does not wait starts at once.
+# A limit so many times slower: a busy machine is late by some ms, and not by a part of the limit. limit() divides what it measures. What
+# waits for the limit costs the test all of it, and what does not wait starts at once.
 WAITS, AT_ONCE = 20, 100
 OPEN = 'open'
 W, H, ROW = 1280, 720, 360
@@ -129,7 +129,7 @@ class Frames(Stage):
         if after is not None:
             time.sleep(after / 1000)
             self.thaw(*late)
-            self.thawed = self.now() - since
+            self.settle()  # shale has the answers
         while until and until() is None and self.now() < since + most:
             time.sleep(.05)
         time.sleep(.5)
@@ -174,14 +174,12 @@ def faults(frames, is_open):
 
 def together(stage):
     wrong = []
+    (stage.path/'slow').write_text(f'{LIMIT} {AT_ONCE}')  # all answers come before the limit
     for profile in 'glide', 'none':
         for what, (before, step, late, *is_open) in CHANGES.items():
-            for _ in range(12):
-                stage.prepare(before, profile)
-                frames = stage.change(step, *late)
-                print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
-                if stage.thawed < LIMIT - 40:  # else the machine was too busy, and the limit came first
-                    break
+            stage.prepare(before, profile)
+            frames = stage.change(step, *late)
+            print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
             found = faults(frames, is_open)
             end = frames[-1][1]
             changes = {name for name in end if name in stage.at_rest and stage.at_rest[name] != end[name]}
