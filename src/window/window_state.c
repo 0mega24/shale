@@ -88,16 +88,17 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	}
 	answer_maximized(top);
 }
-void shale_toplevel_end_maximized(struct shale_toplevel *top) {
+struct shale_toplevel *shale_toplevel_end_maximized(struct shale_toplevel *top) {
 	struct shale_toplevel *other;
 	wl_list_for_each(other, &top->server->capture_toplevels, capture_link) {
 		bool hides = shale_toplevel_is_behind(top) && shale_toplevel_is_tiled(other) &&
 			     shale_toplevel_place(other) == shale_toplevel_place(top);
 		if ((other == top || hides) && shale_toplevel_is_maximized(other)) {
 			shale_toplevel_set_maximized(other, false);
-			return;
+			return other;
 		}
 	}
+	return NULL;
 }
 /* Firefox asks for it before it opens, as it closed. A refused request is answered too. */
 void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {

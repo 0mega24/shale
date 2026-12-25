@@ -894,8 +894,9 @@ bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_t
 
 /* window_state.c */
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
-/* Before the user moves or resizes the window: also one that hides it goes back to its place. */
-void shale_toplevel_end_maximized(struct shale_toplevel *toplevel);
+/* Before the user moves or resizes the window: also one that hides it goes back to its place.
+ * Returns the window that was maximized, or NULL. */
+struct shale_toplevel *shale_toplevel_end_maximized(struct shale_toplevel *toplevel);
 /* The client asks. A tile gets it only when the user pressed something in the window. */
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 /* Before its new size, so that its client hears both at once. False: it knows. */
