@@ -1,6 +1,7 @@
 ---
 title: "Overview"
 description: "The Overview: workspaces, search, dragging, the window list and the switcher."
+tableOfContents: false
 sidebar:
   order: 5
 ---
@@ -11,38 +12,101 @@ The Overview shows all workspaces and windows at once, as live previews. Window 
 
 ## Workspaces, keys and search
 
-<Clip name="ov_keys" alt="Each workspace shows as a thumbnail of its monitor. The selection moves with the arrows and the pointer, and while a name is typed, the windows that do not match turn dark." shows={['shalec:overview [toggle|open|close]', 'shalec:overview search TEXT', 'shalec:overview select NODE', 'shalec:overview --style workspaces', 'setting:overview.style', 'setting:overview.select_on_hover', 'setting:overview.selection_color', 'setting:overview.selection_width', 'setting:overview.dim_color', 'key:super+o', 'hook:overview']} />
+Each workspace shows as a thumbnail; arrows and the pointer move the selection, and typing darkens the windows that do not match. Good for finding one window among many.
+
+<Clip name="ov_keys" alt="Each workspace shows as a thumbnail of its monitor. The selection moves with the arrows and the pointer, and while a name is typed, the windows that do not match turn dark." shows={['shalec:overview [toggle|open|close]', 'shalec:overview search TEXT', 'shalec:overview select NODE', 'shalec:overview --style workspaces', 'setting:overview.style', 'setting:overview.select_on_hover', 'setting:overview.selection_color', 'setting:overview.selection_width', 'setting:overview.dim_color', 'key:super+o', 'hook:overview']}>
+
+```lua
+config({["overview.select_on_hover"] = true, ["overview.selection_width"] = 3})
+bind("super+o", "shalec overview toggle")
+```
+
+</Clip>
 
 ## Drag, scroll and click
 
-<Clip name="ov_drag" alt="A window is dragged from one thumbnail to workspace 3, the wheel scrolls, a middle click closes a card. Empty workspaces have thumbnails too." shows={['setting:overview.empty_workspaces', 'setting:overview.workspace_gap', 'hook:card', 'hook:thumbnail']} />
+Drag a window to another workspace, scroll the row with the wheel, and close a card with a middle click. Good for sorting windows after a long day.
+
+<Clip name="ov_drag" alt="A window is dragged from one thumbnail to workspace 3, the wheel scrolls, a middle click closes a card. Empty workspaces have thumbnails too." shows={['setting:overview.empty_workspaces', 'setting:overview.workspace_gap', 'hook:card', 'hook:thumbnail']}>
+
+```lua
+config({["overview.empty_workspaces"] = true, ["overview.workspace_gap"] = 24})
+```
+
+</Clip>
 
 ## All windows in rows
 
-<Clip name="ov_rows" alt="The windows of all workspaces in rows, first only those of one application, then all." shows={['shalec:overview --style windows', 'setting:overview.filter', 'setting:overview.max_card_scale', 'setting:overview.min_scale', 'setting:overview.inner_gap', 'setting:overview.outer_gap']} />
+The windows of all workspaces in rows, or only those of one application. Good for finding every terminal at once.
+
+<Clip name="ov_rows" alt="The windows of all workspaces in rows, first only those of one application, then all." shows={['shalec:overview --style windows', 'setting:overview.filter', 'setting:overview.max_card_scale', 'setting:overview.min_scale', 'setting:overview.inner_gap', 'setting:overview.outer_gap']}>
+
+```lua
+bind("super+a", "shalec overview --style windows")
+config("overview.filter", "current-app")
+```
+
+</Clip>
 
 ## The switcher
 
-<Clip name="ov_switch" alt="One row of windows in the order of last use, while the key is held. A quick press returns to the previous window." shows={['shalec:overview --style switcher', 'setting:overview.switcher_release_key']} />
+One row of windows in the order of last use while the key is held; a quick press returns to the previous window. Good for going back and forth between two windows.
+
+<Clip name="ov_switch" alt="One row of windows in the order of last use, while the key is held. A quick press returns to the previous window." shows={['shalec:overview --style switcher', 'setting:overview.switcher_release_key']}>
+
+```lua
+bind("super+Tab", "shalec overview open --style switcher")
+config("overview.switcher_release_key", "Super_L")
+```
+
+</Clip>
 
 ## Across two monitors
+
+Drag a window from a workspace on one monitor to a workspace on the other. Good for moving work between a laptop and its desk monitor.
 
 <Clip name="m_overview" alt="A window is dragged from a workspace on one monitor to a workspace on the other." />
 
 ## From top to bottom
 
-<Clip name="ov_vertical" alt="The workspace thumbnails stacked from top to bottom." shows={['setting:overview.direction', 'setting:overview.workspace_label_height']} />
+The thumbnails stack from top to bottom. Good on an upright monitor.
+
+<Clip name="ov_vertical" alt="The workspace thumbnails stacked from top to bottom." shows={['setting:overview.direction', 'setting:overview.workspace_label_height']}>
+
+```lua
+config({["overview.direction"] = "vertical", ["overview.workspace_label_height"] = 24})
+```
+
+</Clip>
 
 ## With columns
+
+The thumbnail of a columns workspace shows its whole strip, also the part outside the monitor.
 
 <Clip name="ov_scroll" alt="A thumbnail of a columns workspace shows its whole strip, including the part outside the monitor." />
 
 ## Minimized windows
 
-<Clip name="ov_hidden" alt="All windows of a workspace are minimized. One is found by its name in the Overview and comes back." shows={['shalec:workspace --minimize', 'rule:minimized']} />
+All windows of a workspace are minimized, and the Overview finds one by its name and brings it back. Good for clearing the desk without closing anything.
+
+<Clip name="ov_hidden" alt="All windows of a workspace are minimized. One is found by its name in the Overview and comes back." shows={['shalec:workspace --minimize', 'rule:minimized']}>
+
+```lua
+bind("super+shift+m", "shalec workspace --minimize")
+```
+
+</Clip>
 
 ## The look of the Overview
 
-<Clip name="ov_look" alt="The Overview opens with blur behind it and its own animation, and the previews update at a lower rate." shows={['setting:overview.blur', 'setting:overview.animation', 'setting:overview.card_fps']} />
+The Overview opens over a blur with its own animation, and the previews update at a lower rate to save power.
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+<Clip name="ov_look" alt="The Overview opens with blur behind it and its own animation, and the previews update at a lower rate." shows={['setting:overview.blur', 'setting:overview.animation', 'setting:overview.card_fps']}>
+
+```lua
+config({["overview.blur"] = true, ["overview.card_fps"] = 15})
+```
+
+</Clip>
+
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

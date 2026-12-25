@@ -1,6 +1,7 @@
 ---
 title: "Keyboards, touchpad and pen"
 description: "Keyboard layouts, touchpad and pointer settings, a laptop pen, the cursor, and laptop switches."
+tableOfContents: false
 sidebar:
   order: 7
 ---
@@ -14,27 +15,59 @@ Each input device can have its own settings. Shale recognizes a device by its ve
 
 ## A layout for each keyboard
 
-<Clip name="n_layout" alt="One keyboard types Russian while the other one stays English, and a command switches the layout." shows={['setting:keyboard.layout', 'setting:keyboard.variant', 'setting:keyboard.options', 'shalec:wm --keyboard-layout', 'lua:input']} />
+One keyboard types Russian while the other stays English, and a command switches the layout. Good for a second keyboard in another language.
+
+<Clip name="n_layout" alt="One keyboard types Russian while the other one stays English, and a command switches the layout." shows={['setting:keyboard.layout', 'setting:keyboard.variant', 'setting:keyboard.options', 'shalec:wm --keyboard-layout', 'lua:input']}>
+
+```lua
+config({["keyboard.layout"] = "us,ru", ["keyboard.options"] = "grp:alt_shift_toggle"})
+bind("super+space", "shalec wm --keyboard-layout next")
+```
+
+</Clip>
 
 ## A laptop's pen on another monitor
 
-<Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.tablet_monitor', 'setting:input.map_keep_shape', 'setting:input.map_position', 'setting:input.map_size', 'shalec:wm --map-position', 'shalec:wm -i']} />
+A circle drawn with a laptop's pen stays round on a monitor of another shape, or covers one part of the monitor at its actual size. Good for drawing on the large monitor with the laptop's pen.
 
-A circle stays a circle on a monitor of another shape. Or the pen covers one part of the monitor at its actual size, and a key moves that part.
+<Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.tablet_monitor', 'setting:input.map_keep_shape', 'setting:input.map_position', 'setting:input.map_size', 'shalec:wm --map-position', 'shalec:wm -i']}>
+
+```lua
+config({["input.tablet_monitor"] = "desk", ["input.map_keep_shape"] = true})
+bind("super+shift+p", "shalec wm --map-position pointer")
+```
+
+</Clip>
 
 ## The touchpad pauses while a mouse is connected
 
-<Clip name="n_touchpad" alt="The touchpad stops working when a mouse is plugged in, and works again when the mouse is unplugged." shows={['setting:input.disable_with_mouse', 'setting:input.enabled', 'setting:input.tap_to_click', 'setting:input.natural_scroll', 'setting:input.scroll_speed', 'shalec:config -i <DEVICE> <KEY> [VALUE]', 'hook:device']} />
+The touchpad stops while a mouse is plugged in and works again without it. Good against a palm on the touchpad while you use the mouse.
+
+<Clip name="n_touchpad" alt="The touchpad stops working when a mouse is plugged in, and works again when the mouse is unplugged." shows={['setting:input.disable_with_mouse', 'setting:input.enabled', 'setting:input.tap_to_click', 'setting:input.natural_scroll', 'setting:input.scroll_speed', 'shalec:config -i <DEVICE> <KEY> [VALUE]', 'hook:device']}>
+
+```lua
+input("type:touchpad", {disable_with_mouse = true, tap_to_click = true, natural_scroll = true})
+```
+
+</Clip>
 
 ## Lid, tablet mode and battery
 
-<Clip name="n_power" alt="A translucent window over a video loses its blur on battery, and a laptop window moves to the desk monitor when the lid closes." />
+On battery a window loses its blur, and when the lid closes the laptop's windows move to the desk monitor. The event stream tells a bar about both.
 
-The event stream tells a bar about them, and idle steps can differ on battery.
+<Clip name="n_power" alt="A translucent window over a video loses its blur on battery, and a laptop window moves to the desk monitor when the lid closes." />
 
 ## The cursor
 
-<Clip name="cursor" alt="The cursor grows, changes theme and returns." shows={['setting:cursor.size', 'setting:cursor.theme']} />
+The cursor changes its size and theme. Good on a large monitor far away.
+
+<Clip name="cursor" alt="The cursor grows, changes theme and returns." shows={['setting:cursor.size', 'setting:cursor.theme']}>
+
+```lua
+config({["cursor.size"] = 32, ["cursor.theme"] = "Adwaita"})
+```
+
+</Clip>
 
 ## Pointer feel and keymap details
 
@@ -131,4 +164,4 @@ shalec config -i type:tablet input.map_keep_shape true
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

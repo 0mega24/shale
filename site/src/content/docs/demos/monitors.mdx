@@ -1,6 +1,7 @@
 ---
 title: "Monitors"
 description: "Unplugging, spanning workspaces, mirrors, monitor settings, underscan, tilt, zoom and HDR."
+tableOfContents: false
 sidebar:
   order: 4
 ---
@@ -14,65 +15,145 @@ Most of these clips show two monitors side by side. [Monitors and workspaces](..
 
 ## Unplug a monitor and reconnect it
 
-<Clip name="m_unplug" alt="The right monitor is unplugged and its workspace moves to the left one. When it is reconnected, the workspace returns." shows={['lua:workspace', 'nix:programs.shale.workspaces', 'hook:monitor']} />
+Unplug a monitor and its workspace moves to the next monitor in its list; reconnect it and the workspace returns. Good for a laptop that you dock and undock.
 
-Its workspace moves to the next monitor in its list, and returns when you reconnect the monitor.
+<Clip name="m_unplug" alt="The right monitor is unplugged and its workspace moves to the left one. When it is reconnected, the workspace returns." shows={['lua:workspace', 'nix:programs.shale.workspaces', 'hook:monitor']}>
+
+```lua
+monitor("DEL:U2720Q:ABC123", {name = "desk"})
+workspace("3", {"desk", "eDP-1"})  -- on desk, and on the laptop while desk is away
+```
+
+</Clip>
 
 ## One workspace across two monitors
 
-<Clip name="m_span" alt="A spanning workspace covers two monitors. A new window fills the empty monitor first, and the focus crosses the edge between them." shows={['setting:layout.span']} />
+A spanning workspace covers two monitors as one area: a new window fills the empty monitor first. Good for one task that needs both monitors.
+
+<Clip name="m_span" alt="A spanning workspace covers two monitors. A new window fills the empty monitor first, and the focus crosses the edge between them." shows={['setting:layout.span']}>
+
+```lua
+config_for("2", "layout.span", true)
+```
+
+</Clip>
 
 ## Columns across two monitors
+
+With the columns layout, one strip continues across the edge between two monitors. Good for a long row of windows over a desk of monitors.
 
 <Clip name="m_row" alt="One strip of columns continues across the edge between two monitors." />
 
 ## One canvas across two monitors
 
+Two monitors show parts of the same canvas and pan together. Good for a large canvas that both monitors look into.
+
 <Clip name="m_canvas" alt="Two monitors show parts of the same canvas and pan together." />
 
 ## Move a window to another monitor
 
-<Clip name="m_move" alt="A window moves to the other monitor, by direction and by name." shows={['shalec:node --to-monitor', 'shalec:node --to-workspace', 'shalec:monitor --focus']} />
+A window moves to the other monitor, by direction or by name. Good to send a video to the second monitor in one key.
+
+<Clip name="m_move" alt="A window moves to the other monitor, by direction and by name." shows={['shalec:node --to-monitor', 'shalec:node --to-workspace', 'shalec:monitor --focus']}>
+
+```lua
+bind("super+shift+period", "shalec node -m east")
+bind("super+ctrl+3", "shalec node -w 3")
+```
+
+</Clip>
 
 ## Mirror
 
-<Clip name="m_mirror" alt="The right monitor shows the same image as the left one." shows={['shalec:monitor --mirror', 'setting:mirror.<name>', 'nix:programs.shale.mirrors']} />
+One monitor shows the image of another. Good for a projector in a meeting room.
 
-One monitor shows the image of another, for a projector.
+<Clip name="m_mirror" alt="The right monitor shows the same image as the left one." shows={['shalec:monitor --mirror', 'setting:mirror.<name>', 'nix:programs.shale.mirrors']}>
+
+```sh
+shalec monitor HDMI-A-1 --mirror eDP-1
+shalec monitor HDMI-A-1 --mirror off
+```
+
+</Clip>
 
 ## Monitor settings
 
-<Clip name="m_settings" alt="Commands change the scale, rotation, position, name, mode and power of the right monitor, and make it primary." shows={['monitor:position', 'monitor:mode', 'monitor:scale', 'monitor:vrr', 'monitor:transform', 'monitor:enabled', 'monitor:name', 'lua:monitor', 'lua:each', 'nix:programs.shale.monitors', 'shalec:monitor --scale', 'shalec:monitor --transform', 'shalec:monitor --position', 'shalec:monitor --rename', 'shalec:monitor --enabled', 'shalec:monitor --primary', 'shalec:monitor --awake', 'shalec:monitor --mode', 'shalec:monitor --vrr', 'setting:monitor.primary', 'example:monitors.lua']} />
+Commands change the scale, rotation, position, name and mode of a monitor while it runs; `monitor()` sets the same at login. Good to try a setting before you write it down.
 
-Each `monitor()` option can also change at runtime with `shalec monitor`.
+<Clip name="m_settings" alt="Commands change the scale, rotation, position, name, mode and power of the right monitor, and make it primary." shows={['monitor:position', 'monitor:mode', 'monitor:scale', 'monitor:vrr', 'monitor:transform', 'monitor:enabled', 'monitor:name', 'lua:monitor', 'lua:each', 'nix:programs.shale.monitors', 'shalec:monitor --scale', 'shalec:monitor --transform', 'shalec:monitor --position', 'shalec:monitor --rename', 'shalec:monitor --enabled', 'shalec:monitor --primary', 'shalec:monitor --awake', 'shalec:monitor --mode', 'shalec:monitor --vrr', 'setting:monitor.primary', 'example:monitors.lua']}>
+
+```lua
+monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
+workspace("9", each("external"))
+```
+
+</Clip>
 
 ## Keep the edges free
 
-<Clip name="m_edges" alt="The windows move inward from each edge of the monitor by a different amount." shows={['setting:underscan.bottom', 'setting:underscan.left', 'setting:underscan.right', 'setting:underscan.top']} />
+Windows keep away from each edge of the monitor by an amount of their own. Good for a screen that hides the edges of its image, such as a CRT or a television.
 
-For a screen that hides the edges of its image, such as a CRT.
+<Clip name="m_edges" alt="The windows move inward from each edge of the monitor by a different amount." shows={['setting:underscan.bottom', 'setting:underscan.left', 'setting:underscan.right', 'setting:underscan.top']}>
+
+```lua
+config_for("HDMI-A-1", "underscan.left", 24)
+config_for("HDMI-A-1", "underscan.bottom", 32)
+```
+
+</Clip>
 
 ## Straighten a crooked image
 
-<Clip name="tilt" alt="The image of a monitor rotates by a few degrees, and the pointer follows." shows={['setting:tilt']} />
+The image of a monitor turns by a few degrees, from -5 to 5 in steps as small as 0.1, and clicks reach what the pointer shows. Good for a projector that does not stand straight.
 
-From -5 to 5 degrees, in steps as small as 0.1. Clicks reach what the pointer shows.
+<Clip name="tilt" alt="The image of a monitor rotates by a few degrees, and the pointer follows." shows={['setting:tilt']}>
+
+```lua
+config_for("HDMI-A-1", "tilt", -1.5)
+```
+
+</Clip>
+
+A screen recording shows the image without the tilt, so this clip was made another way than the others.
 
 ## Zoom
 
-<Clip name="zoom" alt="The monitor zooms in steps and the view glides after the pointer; with smoothing off it follows at once." shows={['setting:zoom.curve', 'setting:zoom.duration_ms', 'setting:zoom.follow', 'setting:zoom.max', 'setting:zoom.smoothing', 'shalec:monitor --zoom', 'example:zoom.lua']} />
+The monitor zooms in steps and the view follows the pointer. Good for reading small text, or showing a detail to others.
+
+<Clip name="zoom" alt="The monitor zooms in steps and the view glides after the pointer; with smoothing off it follows at once." shows={['setting:zoom.curve', 'setting:zoom.duration_ms', 'setting:zoom.follow', 'setting:zoom.max', 'setting:zoom.smoothing', 'shalec:monitor --zoom', 'example:zoom.lua']}>
+
+```lua
+config({["zoom.max"] = 8, ["zoom.follow"] = "center"})
+bind("super+equal", "shalec monitor --zoom +")
+bind("super+minus", "shalec monitor --zoom -")
+```
+
+</Clip>
 
 ## HDR
 
-<Clip name="hdr" alt="The same desktop twice. Without HDR the video is clipped at white; with HDR it is brighter while the desktop stays the same." still shows={['setting:hdr', 'setting:sdr_brightness']} />
+Shale can send HDR to a monitor that supports it, and SDR windows keep their brightness. Screenshots and recordings show the desktop without HDR, so there is no clip. HDR has not yet been tested on a real HDR monitor.
 
-HDR has not yet been tested on a real HDR monitor; this picture is drawn darker than such a monitor shows it.
+<Example shows={['setting:hdr', 'setting:sdr_brightness']}>
+
+```lua
+config_for("desk", "hdr", true)
+config_for("desk", "sdr_brightness", 203)
+```
+
+</Example>
 
 ## Border states of the monitors
 
-<Clip name="m_states" alt="Border colors for a window that is recorded, private, next on the other monitor, maximized, holding all keys, keeping the computer awake, or not responding." shows={['setting:recording_border_color', 'setting:private_border_color', 'setting:monitor_focused_border_color', 'setting:maximized_border_color', 'setting:keyboard_grabbed_border_color', 'setting:keeps_awake_border_color', 'setting:unresponsive_border_color']} />
+A window that is recorded, private, maximized, holding all keys, keeping the computer awake or not responding gets a border color of its own. Each is unset until you set it.
 
-Each has its own color, unset until you set one.
+<Clip name="m_states" alt="Border colors for a window that is recorded, private, next on the other monitor, maximized, holding all keys, keeping the computer awake, or not responding." shows={['setting:recording_border_color', 'setting:private_border_color', 'setting:monitor_focused_border_color', 'setting:maximized_border_color', 'setting:keyboard_grabbed_border_color', 'setting:keeps_awake_border_color', 'setting:unresponsive_border_color']}>
+
+```lua
+config({recording_border_color = "#F43F5E", private_border_color = "#A78BFA"})
+```
+
+</Clip>
 
 ## Tearing and variable refresh rate
 
@@ -137,4 +218,4 @@ shalec monitor desk --scale 1.25
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

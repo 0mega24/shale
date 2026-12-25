@@ -6,16 +6,18 @@ import { resolve } from '../../coverage.mjs';
 
 interface Props {
 	shows: string[];
+	label?: string;
 }
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 // The first sentence only: the link leads to the whole text.
-const first = (text: string) => text.replace(/^(.+?[.;])\s+(?=[A-Z`]).*$/s, '$1');
+const first = (text: string) => text.replace(/^(.+?)[.;]\s+(?=[A-Z`]).*$/s, '$1.');
 const html = (text: string) =>
 	first(text)
 		.replace(/&/g, '&amp;')
 		.replace(/</g, '&lt;')
 		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.replace(/`([^`]+)`/g, '<code>$1</code>');
+const { label = 'Settings and commands in this clip' } = Astro.props;
 const items = resolve(Astro.props.shows);
 const Wrap = items.length > 6 ? 'details' : 'div';
 ---
@@ -23,7 +25,16 @@ const Wrap = items.length > 6 ? 'details' : 'div';
 {
 	items.length > 0 && (
 		<Wrap class="shows-all">
-			{items.length > 6 && <summary>{items.map((i) => i.name).join(', ')}</summary>}
+			{
+				items.length > 6 ? (
+					<summary>
+						<span class="label">{label}</span>
+						<span class="names">{items.map((i) => i.name).join(', ')}</span>
+					</summary>
+				) : (
+					<p class="label">{label}</p>
+				)
+			}
 			<dl class="shows">
 				{items.map((i) => (
 					<>
@@ -60,12 +71,27 @@ const Wrap = items.length > 6 ? 'details' : 'div';
 		color: var(--shale-coral);
 	}
 	.shows-all {
-		margin-top: 0.75rem;
 		font-size: var(--sl-text-sm);
+		margin-top: 1.25rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--sl-color-hairline);
 	}
-	.shows-all summary {
+	.label {
+		margin: 0;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	summary {
 		cursor: pointer;
-		color: var(--sl-color-gray-2);
+	}
+	summary .label {
+		display: inline;
+	}
+	.names {
+		display: block;
+		margin: 0.2rem 0 0 1.1rem;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
 	}
 	@media (max-width: 40rem) {
 		.shows {

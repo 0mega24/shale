@@ -1,6 +1,7 @@
 ---
 title: "Lua and scripts"
 description: "Hooks, commands, layouts, timers and the event stream."
+tableOfContents: false
 sidebar:
   order: 12
 ---
@@ -14,21 +15,54 @@ The same Lua calls work in your config and in a Lua plugin. [Lua](../../docs/lua
 
 ## React to a window
 
-<Clip name="hook" alt="A hook makes the video fullscreen when it opens, and another pauses it when the session locks." shows={['lua:on', 'hook:window', 'lua:shale.run', 'lua:shale.spawn', 'nix:programs.shale.hooks']} />
+A hook makes the video fullscreen when it opens, and another pauses it when the session locks. Each hook gets the state before and after the change.
 
-A hook receives each change, with the state before and after.
+<Clip name="hook" alt="A hook makes the video fullscreen when it opens, and another pauses it when the session locks." shows={['lua:on', 'hook:window', 'lua:shale.run', 'lua:shale.spawn', 'nix:programs.shale.hooks']}>
+
+```lua
+on("window", function(new, old)
+    if new and not old and new.app_id == "mpv" then
+        shale.run("node", new.id, "-t", "fullscreen")
+    end
+end)
+```
+
+</Clip>
 
 ## Your own commands
 
-<Clip name="command_lua" alt="A command written in Lua runs from a key and from a terminal, and prints its answer." shows={['lua:command', 'shalec:lua NAME [ARGS...]', 'nix:programs.shale.commands']} />
+A command written in Lua runs from a key and from a terminal, and prints its answer. Good for a small tool that knows the session.
+
+<Clip name="command_lua" alt="A command written in Lua runs from a key and from a terminal, and prints its answer." shows={['lua:command', 'shalec:lua NAME [ARGS...]', 'nix:programs.shale.commands']}>
+
+```lua
+command("count", function()
+    local n = 0
+    for _ in pairs(shale.get("window")) do n = n + 1 end
+    return n .. " windows"
+end)
+bind("super+c", "shalec lua count")
+```
+
+</Clip>
 
 ## A mistake costs one line
+
+A config with a typo reloads: the line with the typo is reported and skipped, and the next line applies.
 
 <Clip name="reload" alt="A config with a typo reloads. The typo is reported and skipped, and the next line applies." shows={['key:super+shift+r']} />
 
 ## The event stream
 
-<Clip name="stream" alt="A terminal prints the full state once, then one line for each change while windows open, move and close." shows={['shalec:watch', 'stream:full', 'stream:patch']} />
+A terminal prints the full state once, then one line for each change. Good for a bar or a script that reacts to the session.
+
+<Clip name="stream" alt="A terminal prints the full state once, then one line for each change while windows open, move and close." shows={['shalec:watch', 'stream:full', 'stream:patch']}>
+
+```sh
+shalec watch
+```
+
+</Clip>
 
 ## Read the state from Lua
 
@@ -144,4 +178,4 @@ programs.shale.extraLua = ''require("keys")'';
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

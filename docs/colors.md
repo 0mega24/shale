@@ -1,6 +1,6 @@
 # Colors
 
-Shale's site, its clips, the README and the icon share one palette: a sunset over a river, with dark slate, teal, coral and
+Shale's site, its clips and the icon share one palette: a sunset over a river, with dark slate, teal, coral and
 gold. This page is its only source. The site reads the tables below when it is built (`site/sync.mjs`) and makes its colors
 and its code colors from them, so a new palette is an edit of one table.
 
@@ -32,12 +32,12 @@ least 3:1. The site build checks the text colors and fails below 4.5:1, or when 
 
 ## Window states in the clips
 
-The clips use the default bar and these border colors. Each is a setting of shale; [Settings](settings.md#tree-layout-navigation-and-pointer) lists them.
+The clips use these border colors. Each is a setting of shale; [Settings](settings.md#tree-layout-navigation-and-pointer) lists them.
 
 | State | Color | Setting |
 |---|---|---|
 | Focused | `#74B9D3,#F89F7D,45deg`, teal to coral | `focused_border_color` |
-| Not focused | `#2A394C` | `unfocused_border_color` |
+| Not focused | `#33445A` | `unfocused_border_color` |
 | Urgent | `#FACC15` | `urgent_border_color` |
 | Recorded | `#F43F5E` | `recording_border_color` |
 | Private | `#A78BFA` | `private_border_color` |
@@ -46,8 +46,14 @@ The clips use the default bar and these border colors. Each is a setting of shal
 
 ## Wallpapers and video
 
-The clips show only NASA's wallpapers and a NASA film; the [start page](https://github.com/0mega24/shale#credits) credits
-each one. The site has no wallpaper of anyone else: an image goes in only with its license.
+The clips show only NASA's wallpapers and a NASA film. They are not part of shale, and NASA does not endorse shale. The site
+has no wallpaper of anyone else: an image goes in only with its license.
+
+- Wallpapers: the Cosmic Cliffs (NASA, ESA, CSA, STScI, 2022); Saturn (NASA/JPL/Space Science Institute, 2008); the Blue
+  Marble (Suomi NPP, 2012); Jupiter (NASA/JPL-Caltech/SwRI/MSSS/Björn Jónsson); Curiosity (NASA/JPL-Caltech/MSSS); Earthrise
+  (Apollo 8).
+- Video: [GOLD Resources: ISS Airglow](https://images.nasa.gov/details/GSFC_20180124_m12825_ISS_Airglow) (NASA's Goddard
+  Space Flight Center, 2018), a time-lapse from the International Space Station, slowed down and smoothed for these clips.
 
 ## Use the palette in your config
 
@@ -57,10 +63,10 @@ tabs, the preselection, the drop preview and the Overview. Load it next to your 
 ```lua
 config({
     focused_border_color = "#74B9D3,#F89F7D,45deg",
-    unfocused_border_color = "#2A394C",
+    unfocused_border_color = "#33445A",
     urgent_border_color = "#FACC15",
     ["tabs.focused_color"] = "#F89F7D",
-    ["preselect.color"] = "#74B9D3",
+    ["preselect.color"] = "#F89F7D",
     ["overview.selection_color"] = "#F89F7D",
 })
 ```
@@ -70,10 +76,10 @@ The same in Nix:
 ```nix
 programs.shale.settings = {
   focused_border_color = "#74B9D3,#F89F7D,45deg";
-  unfocused_border_color = "#2A394C";
+  unfocused_border_color = "#33445A";
   urgent_border_color = "#FACC15";
   tabs.focused_color = "#F89F7D";
-  preselect.color = "#74B9D3";
+  preselect.color = "#F89F7D";
   overview.selection_color = "#F89F7D";
 };
 ```

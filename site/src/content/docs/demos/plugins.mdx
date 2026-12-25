@@ -1,6 +1,7 @@
 ---
 title: "Plugins"
 description: "The seven Lua plugins that come with shale, and how to turn each on."
+tableOfContents: false
 sidebar:
   order: 13
 ---
@@ -17,52 +18,64 @@ cp -r /usr/local/share/shale/plugins ~/.config/shale/
 
 ## `swallow`
 
-<Clip name="swallow" alt="A video started from a terminal takes the terminal's tile, and the terminal returns when the video closes." shows={['plugin:swallow', 'lua:plugin']} />
+A video started from a terminal takes the terminal's tile, and the terminal returns when the video closes. Options: `terminals` replaces the list of terminals, `skip` names applications that never swallow.
 
-Options: `terminals` replaces the list of terminals, `skip` names applications that never swallow.
+<Clip name="swallow" alt="A video started from a terminal takes the terminal's tile, and the terminal returns when the video closes." shows={['plugin:swallow', 'lua:plugin']}>
 
 ```lua
 plugin("swallow", {skip = {"wev"}})
 ```
 
+</Clip>
+
 ## `smart_gaps`
 
-<Clip name="smart_gaps" alt="A window alone on its workspace loses its gaps, and gets them back when a second window opens." shows={['plugin:smart_gaps', 'lua:plugin']} />
+A window alone on its workspace loses its gaps, and gets them back when a second window opens.
+
+<Clip name="smart_gaps" alt="A window alone on its workspace loses its gaps, and gets them back when a second window opens." shows={['plugin:smart_gaps', 'lua:plugin']}>
 
 ```lua
 plugin("smart_gaps")
 ```
 
+</Clip>
+
 ## `quiet`
 
-<Clip name="quiet" alt="During a focus timer, all windows but the focused one dim, and new windows wait on another workspace." shows={['plugin:quiet', 'lua:plugin']} />
+During a focus timer all windows but the focused one dim, and new windows wait on another workspace. Start it with `shalec lua quiet MINUTES`; options `minutes`, `dim`, `workspace`, `done`.
 
-Start it with `shalec lua quiet MINUTES`; options `minutes`, `dim`, `workspace`, `done`.
+<Clip name="quiet" alt="During a focus timer, all windows but the focused one dim, and new windows wait on another workspace." shows={['plugin:quiet', 'lua:plugin']}>
 
 ```lua
 plugin("quiet", {minutes = 25})
 ```
 
+</Clip>
+
 ## `restore`
 
-<Clip name="restore" alt="After a new login the applications of the last session start again and each window returns to its workspace and state." shows={['plugin:restore', 'lua:plugin']} />
+After a new login the applications of the last session start again, and each window returns to its workspace and state; the splits do not come back. Options: `programs`, `skip`, `wait`, `give_up`.
 
-Options: `programs`, `skip`, `wait`, `give_up`. The splits do not come back.
+<Clip name="restore" alt="After a new login the applications of the last session start again and each window returns to its workspace and state." shows={['plugin:restore', 'lua:plugin']}>
 
 ```lua
 plugin("restore")
 ```
 
+</Clip>
+
 ## Layouts: `even_columns`, `master_stack`, `centered_master`
 
-<Clip name="layouts" alt="The same windows in the even_columns, master_stack and centered_master layouts." shows={['plugin:even_columns', 'plugin:master_stack', 'plugin:centered_master']} />
-
 Each adds a layout of its name; `master_stack` and `centered_master` take `ratio`.
+
+<Clip name="layouts" alt="The same windows in the even_columns, master_stack and centered_master layouts." shows={['plugin:even_columns', 'plugin:master_stack', 'plugin:centered_master']}>
 
 ```lua
 plugin("master_stack", {ratio = 0.6})
 config("layout.default", "master_stack")
 ```
+
+</Clip>
 
 ## In Nix
 
@@ -76,4 +89,4 @@ programs.shale.plugins.smart_gaps.src = "${config.programs.shale.package}/share/
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

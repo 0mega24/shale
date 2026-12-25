@@ -1,6 +1,7 @@
 ---
 title: "Keys and session"
 description: "Key bindings, staying awake, keys under the lock, config mistakes and labeled bindings."
+tableOfContents: false
 sidebar:
   order: 8
 ---
@@ -14,29 +15,58 @@ The default key bindings, what you bind yourself, and what happens when the conf
 
 ## The default keys
 
-<Clip name="keys" alt="The default config: a terminal, the launcher, focus and move by direction, workspaces, the Overview, reload and quit." shows={['key:super+Return', 'key:super+d', 'key:super+q', 'key:super+ctrl+q', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t', 'key:super+o', 'key:super+<key>', 'key:super+shift+<key>', 'key:super+<i>', 'key:super+shift+<i>', 'key:super+shift+r', 'key:super+shift+e;super+shift+e', 'shalec:wm --quit']} />
+Without a config of your own these keys open a terminal and the launcher, move the focus and windows, switch workspaces, and open the Overview; [Keys](../../docs/keys/) lists them all.
 
-Without a config of your own these keys apply; [Keys](../../docs/keys/) lists them all.
+<Clip name="keys" alt="The default config: a terminal, the launcher, focus and move by direction, workspaces, the Overview, reload and quit." shows={['key:super+Return', 'key:super+d', 'key:super+q', 'key:super+ctrl+q', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t', 'key:super+o', 'key:super+<key>', 'key:super+shift+<key>', 'key:super+<i>', 'key:super+shift+<i>', 'key:super+shift+r', 'key:super+shift+e;super+shift+e', 'shalec:wm --quit']} />
 
 ## Keep the computer awake
 
-<Clip name="n_awake" alt="One command holds off every idle step until it is turned off, and another one puts one monitor to sleep." shows={['shalec:wm --stay-awake', 'rule:idle_inhibit']} />
+One command holds off every idle step until you turn it off. Good during a talk or a long download.
+
+<Clip name="n_awake" alt="One command holds off every idle step until it is turned off, and another one puts one monitor to sleep." shows={['shalec:wm --stay-awake', 'rule:idle_inhibit']}>
+
+```lua
+bind("super+shift+a", "shalec wm --stay-awake toggle")
+rule("mpv", {idle_inhibit = "fullscreen"})
+```
+
+</Clip>
 
 ## A key that works under the lock
 
-<Clip name="n_lock" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." shows={['shalec:wm --while-locked', 'hook:session']} />
+The Play key pauses a video while the session is locked; all other keys wait for the unlock. Good for music while you are away.
 
-Play and pause while the session is locked. All other keys wait for the unlock.
+<Clip name="n_lock" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." shows={['shalec:wm --while-locked', 'hook:session']}>
+
+```lua
+bind("XF86AudioPlay", "playerctl play-pause", {while_locked = true})
+```
+
+</Clip>
 
 ## A mistake in the config
 
-<Clip name="n_error" alt="A config with a typo reloads. The rest of the config applies, and the error names the line." shows={['program:shale --check-config', 'lua:config']} />
+A config with a typo reloads: the rest applies, and the error names the line. `shale --check-config` finds the same before you reload.
+
+<Clip name="n_error" alt="A config with a typo reloads. The rest of the config applies, and the error names the line." shows={['program:shale --check-config', 'lua:config']}>
+
+```sh
+shale --check-config ~/.config/shale/init.lua
+```
+
+</Clip>
 
 ## Key bindings that say what they do
 
-<Clip name="n_labels" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." shows={['shalec:wm --label']} />
+Each binding can have a label, for a panel that shows what a key does. Good for remembering the keys you rarely use.
 
-Each binding can have a label, for a panel that shows what a key does.
+<Clip name="n_labels" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." shows={['shalec:wm --label']}>
+
+```lua
+bind("super+b", "firefox", {label = "Browser"})
+```
+
+</Clip>
 
 ## Bind keys at runtime
 
@@ -148,4 +178,4 @@ programs.shale = {
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

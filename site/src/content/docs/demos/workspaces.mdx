@@ -1,6 +1,7 @@
 ---
 title: "Workspaces and touchpad"
 description: "Workspace changes, their animation, and touchpad swipes."
+tableOfContents: false
 sidebar:
   order: 6
 ---
@@ -13,13 +14,29 @@ Switch workspaces by key, by command, or with three fingers.
 
 ## Switch, and take a window along
 
-<Clip name="works" alt="The workspace changes, a window moves along to the next one, then the change slides and fades. One workspace shows on the other monitor while the focus stays." shows={['setting:animation.workspace_change', 'shalec:workspace --focus', 'shalec:workspace --show', 'shalec:workspace --close', 'shalec:subspace --focus', 'shalec:subspace --swap', 'example:workspaces.lua', 'key:super+<i>', 'key:super+shift+<i>', 'hook:workspace', 'hook:subspace']} />
+Switch workspaces, take a window along, and choose how the change looks: at once, sliding or fading. Good for one workspace per task.
 
-`animation.workspace_change` is `none`, `slide` or `fade`.
+<Clip name="works" alt="The workspace changes, a window moves along to the next one, then the change slides and fades. One workspace shows on the other monitor while the focus stays." shows={['setting:animation.workspace_change', 'shalec:workspace --focus', 'shalec:workspace --show', 'shalec:workspace --close', 'shalec:subspace --focus', 'shalec:subspace --swap', 'example:workspaces.lua', 'key:super+<i>', 'key:super+shift+<i>', 'hook:workspace', 'hook:subspace']}>
+
+```lua
+config("animation.workspace_change", "slide")
+bind("super+bracketright", "shalec workspace -f next")
+```
+
+</Clip>
 
 ## Swipes that follow the fingers
 
-<Clip name="f_works" alt="A three-finger swipe moves the workspaces with the fingers and a short one springs back; on columns the strip scrolls, on a canvas the view pans; four fingers up open the Overview." shows={['setting:gestures.follow_fingers', 'lua:gesture', 'nix:programs.shale.gestures', 'example:laptop.lua']} />
+A three-finger swipe moves the workspaces with the fingers, scrolls a strip of columns or pans a canvas; four fingers up open the Overview. Good on a laptop without a mouse.
+
+<Clip name="f_works" alt="A three-finger swipe moves the workspaces with the fingers and a short one springs back; on columns the strip scrolls, on a canvas the view pans; four fingers up open the Overview." shows={['setting:gestures.follow_fingers', 'lua:gesture', 'nix:programs.shale.gestures', 'example:laptop.lua']}>
+
+```lua
+config("gestures.follow_fingers", true)
+gesture("swipe:4:up", "shalec overview open")
+```
+
+</Clip>
 
 ### Touchpad settings, swipes that follow the fingers, and a gesture of your own
 
@@ -63,4 +80,4 @@ shalec config -i type:touchpad input.natural_scroll true
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

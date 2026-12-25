@@ -1,6 +1,7 @@
 ---
 title: "Windows"
 description: "Window states, flags, snapping, the scratchpad, rules and focus."
+tableOfContents: false
 sidebar:
   order: 3
 ---
@@ -14,43 +15,98 @@ States, flags and rules for single windows. [Windows and layouts](../../docs/win
 
 ## Window states
 
-<Clip name="modes" alt="An editor floats, moves by steps, is placed at an exact box, becomes pseudo-tiled, maximized and fullscreen, and returns to its tile." shows={['state:tiled', 'state:floating', 'state:pseudo-tiled', 'state:fullscreen', 'state:maximized', 'setting:move_step', 'setting:floating.width_ratio', 'setting:floating.height_ratio', 'shalec:node --state', 'shalec:node --move', 'shalec:node --level', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t']} />
+A window floats, moves by steps, gets an exact box, and becomes maximized or fullscreen, and each time it returns to its tile. Good for a window that needs to be large for a moment.
 
-A window is tiled, floating or pseudo-tiled; maximized and fullscreen apply on top and keep that state. Floating windows have levels among themselves.
+<Clip name="modes" alt="An editor floats, moves by steps, is placed at an exact box, becomes pseudo-tiled, maximized and fullscreen, and returns to its tile." shows={['state:tiled', 'state:floating', 'state:pseudo-tiled', 'state:fullscreen', 'state:maximized', 'setting:move_step', 'setting:floating.width_ratio', 'setting:floating.height_ratio', 'shalec:node --state', 'shalec:node --move', 'shalec:node --level', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t']}>
+
+```sh
+shalec node -t floating
+shalec node --place 60%,10%,35%x40%
+shalec node -l above
+shalec node -t maximized
+shalec node -t tiled
+```
+
+</Clip>
 
 ## Snap to half of the monitor
 
-<Clip name="snap" alt="A floating window dragged to each edge fills that half of the monitor, and gets its old size back when dragged away." shows={['setting:floating.snap']} />
+Drag a floating window to an edge and it fills that half of the monitor; drag it away and it gets its size back. Good for two windows side by side without tiling them.
 
-A setting turns this on.
+<Clip name="snap" alt="A floating window dragged to each edge fills that half of the monitor, and gets its old size back when dragged away." shows={['setting:floating.snap']}>
+
+```lua
+config("floating.snap", true)
+```
+
+</Clip>
 
 ## Flags and their borders
 
-<Clip name="border_states" alt="Windows get the marked, protected, urgent, sticky and minimized flags in turn, each with its own border color. A protected window refuses to close." shows={['shalec:node --flag', 'shalec:node --close', 'shalec:node --kill', 'setting:floating_border_color', 'setting:marked_border_color', 'setting:protected_border_color', 'setting:sticky_border_color', 'setting:urgent_border_color', 'setting:unfocused_border_color', 'rule:sticky', 'rule:protected', 'rule:marked', 'rule:focused_border_color', 'rule:unfocused_border_color', 'rule:urgent_border_color', 'rule:marked_border_color', 'rule:protected_border_color', 'rule:sticky_border_color', 'rule:floating_border_color', 'rule:recording_border_color', 'rule:private_border_color', 'rule:keyboard_grabbed_border_color', 'rule:maximized_border_color', 'rule:keeps_awake_border_color', 'rule:monitor_focused_border_color', 'rule:unresponsive_border_color', 'key:super+q', 'key:super+ctrl+q']} />
+Each flag gives a window a border color of its own, and a protected window refuses `node -c` and Super+Q (`node -k` still ends it). Good to see at a glance which window stays on every workspace or waits for you.
 
-A protected window refuses `node -c` and Super+Q; `node -k` still ends it. A sticky window stays on every workspace.
+<Clip name="border_states" alt="Windows get the marked, protected, urgent, sticky and minimized flags in turn, each with its own border color. A protected window refuses to close." shows={['shalec:node --flag', 'shalec:node --close', 'shalec:node --kill', 'setting:floating_border_color', 'setting:marked_border_color', 'setting:protected_border_color', 'setting:sticky_border_color', 'setting:urgent_border_color', 'setting:unfocused_border_color', 'rule:sticky', 'rule:protected', 'rule:marked', 'rule:focused_border_color', 'rule:unfocused_border_color', 'rule:urgent_border_color', 'rule:marked_border_color', 'rule:protected_border_color', 'rule:sticky_border_color', 'rule:floating_border_color', 'rule:recording_border_color', 'rule:private_border_color', 'rule:keyboard_grabbed_border_color', 'rule:maximized_border_color', 'rule:keeps_awake_border_color', 'rule:monitor_focused_border_color', 'rule:unresponsive_border_color', 'key:super+q', 'key:super+ctrl+q']}>
+
+```lua
+config({sticky_border_color = "#9FD0E2", protected_border_color = "#34D399", urgent_border_color = "#FACC15"})
+rule("keepassxc", {protected = true})
+bind("super+y", "shalec node -g sticky=toggle")
+```
+
+</Clip>
 
 ## The scratchpad
 
-<Clip name="scratch" alt="One key shows a notes window above all others and hides it; a second scratchpad cycles in; a window moves in and out of the scratchpad." shows={['shalec:scratchpad toggle [NAME|last]', 'shalec:scratchpad hide [NAME]', 'shalec:scratchpad cycle', 'shalec:scratchpad move [NAME]', 'setting:scratchpad.default', 'setting:scratchpad.height_ratio', 'setting:scratchpad.width_ratio', 'setting:scratchpad.command.<name>', 'rule:state']} />
+One key shows a notes window above all others and hides it again; the first press starts it. Good for notes, a calculator or a terminal that you need for a moment.
 
-The first press starts the application of `scratchpad.command.NAME`.
+<Clip name="scratch" alt="One key shows a notes window above all others and hides it; a second scratchpad cycles in; a window moves in and out of the scratchpad." shows={['shalec:scratchpad toggle [NAME|last]', 'shalec:scratchpad hide [NAME]', 'shalec:scratchpad cycle', 'shalec:scratchpad move [NAME]', 'setting:scratchpad.default', 'setting:scratchpad.height_ratio', 'setting:scratchpad.width_ratio', 'setting:scratchpad.command.<name>', 'rule:state']}>
+
+```lua
+config({["scratchpad.command.notes"] = "foot -e nvim notes.md", ["scratchpad.width_ratio"] = 0.6})
+bind("super+n", "shalec scratchpad toggle notes")
+bind("super+shift+n", "shalec scratchpad move")
+```
+
+</Clip>
 
 ## Rules
 
-<Clip name="rules" alt="Rules typed in a terminal: the film opens floating at the bottom right, the terminal gets its own opacity, corners and border, and a browser opens on workspace 3." shows={['shalec:rule --add', 'shalec:rule --list', 'shalec:rule --remove', 'shalec:node --override', 'shalec:node --clear-override', 'rule:workspace', 'rule:monitor', 'rule:go_to_window', 'rule:size', 'rule:position', 'rule:level', 'rule:border', 'lua:rule', 'nix:programs.shale.rules']} />
+A rule matches the app ID, instance and title, and sets where a window opens, its state and its look; `--override` changes one open window. Good for applications that should always open the same way.
 
-A rule matches the app ID, instance and title, and sets where a window opens, its state and its look. `--override` sets an option for one open window.
+<Clip name="rules" alt="Rules typed in a terminal: the film opens floating at the bottom right, the terminal gets its own opacity, corners and border, and a browser opens on workspace 3." shows={['shalec:rule --add', 'shalec:rule --list', 'shalec:rule --remove', 'shalec:node --override', 'shalec:node --clear-override', 'rule:workspace', 'rule:monitor', 'rule:go_to_window', 'rule:size', 'rule:position', 'rule:level', 'rule:border', 'lua:rule', 'nix:programs.shale.rules']}>
+
+```lua
+rule("mpv", {state = "floating", size = "30%x30%", position = "-20,-20"})
+rule("foot", {opacity = 0.9, corner = 14})
+rule("firefox", {workspace = "3", go_to_window = true})
+```
+
+</Clip>
 
 ## When an application asks for focus
 
-<Clip name="activation" alt="A terminal on another workspace asks for focus three times: once it gets it, once it turns urgent, once nothing happens." shows={['rule:activation', 'rule:urgent']} />
+An application on another workspace asks for focus: it gets it, turns urgent, or nothing happens, as its rule says. Good against windows that jump in front while you type.
 
-The `activation` rule option decides.
+<Clip name="activation" alt="A terminal on another workspace asks for focus three times: once it gets it, once it turns urgent, once nothing happens." shows={['rule:activation', 'rule:urgent']}>
+
+```lua
+rule("foot", {activation = "urgent"})
+rule("firefox", {activation = "focus"})
+```
+
+</Clip>
 
 ## Focus and the pointer
 
-<Clip name="focus" alt="On two monitors the focus follows the pointer, the pointer jumps to a focused window, and focus moves across the monitor edge." shows={['setting:focus_follows_pointer', 'setting:pointer_follows_focus', 'setting:pointer_follows_monitor', 'setting:navigation.cross_monitor', 'key:super+<key>', 'key:super+shift+<key>']} />
+The focus follows the pointer, the pointer follows the focus, and focus by direction crosses to the next monitor. Good with two monitors when you switch between keys and mouse.
+
+<Clip name="focus" alt="On two monitors the focus follows the pointer, the pointer jumps to a focused window, and focus moves across the monitor edge." shows={['setting:focus_follows_pointer', 'setting:pointer_follows_focus', 'setting:pointer_follows_monitor', 'setting:navigation.cross_monitor', 'key:super+<key>', 'key:super+shift+<key>']}>
+
+```lua
+config({focus_follows_pointer = true, pointer_follows_focus = true, ["navigation.cross_monitor"] = true})
+```
+
+</Clip>
 
 ## X11 popups and the rule list
 
@@ -142,4 +198,4 @@ shalec scratchpad toggle notes
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

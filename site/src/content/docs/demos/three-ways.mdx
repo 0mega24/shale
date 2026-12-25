@@ -1,6 +1,7 @@
 ---
 title: "Lua, Nix and shalec"
-description: "How one setting is set in Lua, in Nix and at runtime, and a Nix config with every option."
+description: "How one setting is set in Lua, in Nix and at runtime, a Nix config with every option, and the site as a NixOS service."
+tableOfContents: false
 sidebar:
   order: 16
 ---
@@ -63,8 +64,7 @@ programs.shale = {
 
 ## Host this site
 
-`nixosModules.site` serves these pages with nginx, apart from the compositor's module. With `media`, the clips come from
-your server instead of GitHub. [Build and install](../../docs/building/#host-this-site) has every option and TLS.
+`nixosModules.site` serves these pages with nginx, apart from the compositor's module. With `media`, the clips come from your server instead of GitHub. [Build and install](../../docs/building/#host-this-site) has every option and TLS.
 
 <Example shows={['nix:services.shale-site.enable', 'nix:services.shale-site.package', 'nix:services.shale-site.media', 'nix:services.shale-site.hostName', 'nix:services.shale-site.listenAddress', 'nix:services.shale-site.port', 'nix:services.shale-site.openFirewall']}>
 
@@ -85,4 +85,4 @@ your server instead of GitHub. [Build and install](../../docs/building/#host-thi
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

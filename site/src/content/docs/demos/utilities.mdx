@@ -1,6 +1,7 @@
 ---
 title: "Programs"
 description: "What each installed program does: shale, shalec, shale-session, shale-doctor and shale-keys, with real output."
+tableOfContents: false
 sidebar:
   order: 15
 ---
@@ -35,15 +36,28 @@ Reads a config the way shale does and prints each mistake with its line, without
 
 ## shale-session
 
-<Clip name="session" alt="shale-session starts from a text console, and a debug log fills next to it." shows={['program:shale-session', 'program:shale -d', 'program:shale -l', 'nix:programs.shale.extraSessionCommands', 'nix:programs.shale.extraPackages', 'nix:programs.shale.enable', 'nix:programs.shale.package']} />
-
 The launcher of a login: it sets the session environment, starts shale with a log in `$XDG_STATE_HOME`, and ends the session services afterwards. `shale -d -l FILE` writes a debug log.
+
+<Clip name="session" alt="shale-session starts from a text console, and a debug log fills next to it." shows={['program:shale-session', 'program:shale -d', 'program:shale -l', 'nix:programs.shale.extraSessionCommands', 'nix:programs.shale.extraPackages', 'nix:programs.shale.enable', 'nix:programs.shale.package']}>
+
+```sh
+shale-session                # from a text console
+shale -d -l /tmp/shale.log   # a debug log of a nested session
+```
+
+</Clip>
 
 ## shale-doctor
 
-<Clip name="doctor" alt="shale-doctor prints its report on a working session, then again with the portal stopped." shows={['program:shale-doctor']} />
+Checks the parts of a session that shale does not start itself: portals, the keyring, the session bus. Good when screen sharing or a file dialog does not work.
 
-Checks the parts of a session that shale does not start itself: portals, the keyring, the session bus.
+<Clip name="doctor" alt="shale-doctor prints its report on a working session, then again with the portal stopped." shows={['program:shale-doctor']}>
+
+```sh
+shale-doctor
+```
+
+</Clip>
 
 ## shale-keys
 
@@ -75,4 +89,4 @@ Prints the first keys and how to create a config. The terminal that opens in a s
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

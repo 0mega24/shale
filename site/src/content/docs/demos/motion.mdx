@@ -1,6 +1,7 @@
 ---
 title: "Animation"
 description: "Named animations for windows, applications and bars."
+tableOfContents: false
 sidebar:
   order: 10
 ---
@@ -13,9 +14,17 @@ Give an animation a name, then use it for all windows, for one application, or f
 
 ## An animation of your own
 
-<Clip name="bouncy" alt="Windows rise from below with a small bounce, then the same steps with a calm animation, and the video with its own." shows={['lua:animation', 'setting:animation.profile', 'rule:animation', 'nix:programs.shale.animations']} />
+Windows rise from below with a small bounce, then the same steps with a calm animation; the video has its own. Opening, showing, hiding, closing and moving each have a duration, curve, scale and offset.
 
-Opening, showing, hiding, closing and moving each have their own duration, curve, scale and offset.
+<Clip name="bouncy" alt="Windows rise from below with a small bounce, then the same steps with a calm animation, and the video with its own." shows={['lua:animation', 'setting:animation.profile', 'rule:animation', 'nix:programs.shale.animations']}>
+
+```lua
+animation("rise", {open = {duration_ms = 260, offset_dy = 60, curve = "cubic-bezier(0.2,1.3,0.4,1)"}})
+config("animation.profile", "rise")
+rule("mpv", {animation = "rise"})
+```
+
+</Clip>
 
 ### A named animation, used for all windows
 
@@ -62,4 +71,4 @@ shalec config animation.profile rise
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.

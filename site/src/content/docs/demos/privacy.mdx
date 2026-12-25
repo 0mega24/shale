@@ -1,6 +1,7 @@
 ---
 title: "Private windows and idle"
 description: "A private window in a recording, and what happens when nobody is there."
+tableOfContents: false
 sidebar:
   order: 11
 ---
@@ -13,19 +14,35 @@ What your monitor shows, what a capture shows, and what happens when nobody is t
 
 ## What you see, and what a recording sees
 
-<Clip name="private" alt="On the left, the monitor with a private window. On the right, a recording of the same moments, where the window is missing or black." shows={['rule:private']} />
+On the left the monitor, on the right a recording of it: the private window is missing or black. Good for a password manager while you share your screen; see the [limits](../../docs/windows/#limits-of-private-windows).
 
-See the [limits](../../docs/windows/#limits-of-private-windows).
+<Clip name="private" alt="On the left, the monitor with a private window. On the right, a recording of the same moments, where the window is missing or black." shows={['rule:private']}>
+
+```lua
+rule("keepassxc", {private = "black"})
+rule("firefox:*:*Private Browsing*", {private = "hide"})
+```
+
+</Clip>
 
 ## The private example
+
+With the example `private.lua`, the password manager is black in a recording and a private browser window is hidden.
 
 <Clip name="private_ex" alt="With private.lua, the password manager is black in a recording and a private browser window is hidden." shows={['example:private.lua']} />
 
 ## Dim when nobody is there
 
-<Clip name="idle" alt="After a time without input the monitors dim, then turn off; a key wakes them." shows={['lua:idle', 'setting:idle.dim_color', 'setting:idle.fade_ms', 'setting:idle.power_fade_ms', 'nix:programs.shale.idle']} />
+After a time without input the monitors dim, then turn off, and a key wakes them. Then the session can lock, or a command of your own runs.
 
-Then the session can lock, or a command of your own runs.
+<Clip name="idle" alt="After a time without input the monitors dim, then turn off; a key wakes them." shows={['lua:idle', 'setting:idle.dim_color', 'setting:idle.fade_ms', 'setting:idle.power_fade_ms', 'nix:programs.shale.idle']}>
+
+```lua
+idle({{timeout_ms = 300000, action = "dim"}, {timeout_ms = 330000, action = "off"}})
+config("idle.fade_ms", 800)
+```
+
+</Clip>
 
 ### What starts after login, and what happens while you are away
 
@@ -62,4 +79,4 @@ programs.shale = {
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [credits](../../#credits).
+The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.
