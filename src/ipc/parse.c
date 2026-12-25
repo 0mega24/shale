@@ -604,13 +604,26 @@ static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
 	struct ipc_action_command *out = &cmd->u.workspace;
 	while (count_left(in) > 0) {
 		const char *a = in->argv[in->next++];
-		bool focus = flag_is(a, "-f", "--focus");
-		if (!focus && !flag_is(a, "-a", "--show")) {
+		int kind;
+		const char *missing = NULL;
+		if (flag_is(a, "-f", "--focus")) {
+			kind = WACT_FOCUS;
+			missing = "-f requires a workspace NAME, next, prev or last";
+		} else if (flag_is(a, "-a", "--show")) {
+			kind = WACT_SHOW;
+			missing = "-a requires a workspace NAME, next, prev or last";
+		} else if (strcmp(a, "--close") == 0) {
+			kind = WACT_CLOSE;
+		} else if (strcmp(a, "--minimize") == 0) {
+			kind = WACT_MINIMIZE;
+		} else {
 			return fail(in, "unknown workspace flag '%s'%s", a,
 				    ipc_renamed("workspace", a));
 		}
-		const char *name = take_word(in, focus ? "-f requires a workspace NAME"
-						       : "-a requires a workspace NAME");
+		const char *name = "";
+		if (missing != NULL || (count_left(in) > 0 && in->argv[in->next][0] != '-')) {
+			name = take_word(in, missing);
+		}
 		if (name == NULL) {
 			return false;
 		}
@@ -618,7 +631,7 @@ static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
 			return fail(in, "too many workspace actions");
 		}
 		struct ipc_action *act = &out->actions[out->action_count++];
-		act->kind = focus ? WACT_FOCUS : WACT_SHOW;
+		act->kind = kind;
 		if (!copy_word(in, name, act->str, sizeof(act->str))) {
 			return false;
 		}

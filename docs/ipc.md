@@ -195,6 +195,9 @@ A command is for the subspace named before the flags, or for the focused one; af
 |---|---|---|
 | `-a`, `--show` | `NAME` | show the workspace on each monitor that has a subspace of it. The focus stays on its monitor, also when that has none |
 | `-f`, `--focus` | `NAME` | go to the workspace: show it and give it the focus. The same as `subspace -f NAME` |
+| `-f`, `--focus` | `next\|prev\|last` | go to the next or previous workspace in the order of the config, or back to the last one, and show it on all its monitors. `subspace -f next` changes one monitor. `-a` takes these words too |
+| `--close` | `[NAME]` | ask the programs of all windows of the workspace to close them, on all its monitors, the minimized ones too. Without a name: of the focused workspace. Protected and sticky windows stay. Refused when no window can close |
+| `--minimize` | `[NAME]` | minimize all windows of the workspace, with the same exceptions |
 
 `workspace()` in the [configuration](monitors.md#workspaces-and-monitors) says which workspaces there are
 and on which monitors. No command changes that.

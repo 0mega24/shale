@@ -125,6 +125,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   free), the `instance` of an X11 window, and `scratchpad` and `scratchpad_monitor` of a window. `shalec query --layer-surfaces` lists
   the bars and other layer surfaces, `shale.query` gives Lua the answer of `shalec query` as a table, and
   `shalec node --place X,Y,WIDTHxHEIGHT` puts a floating window at an exact box.
+- `shalec workspace -f next`, `prev` and `last` change the workspace on all its monitors. `shalec workspace --close` and `--minimize`
+  do it for all windows of a workspace; protected and sticky ones stay.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed
