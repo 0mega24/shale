@@ -426,6 +426,36 @@ static const struct test_case CASES[] = {
     {"one that is outside comes back with its centre", "one",
      "open a; float a; box a 3000,-900 400x200", "primary 1: *a 799,-100 400x200"},
 
+    {"a snapped one fills half of the area", "panel", "open a; float a; snap a west",
+     "primary 1: *a 0,30 500x570"},
+    {"or the lower half", "panel", "open a; float a; snap a south", "primary 1: *a 0,315 1000x285"},
+    {"its own box comes back", "panel",
+     "open a; float a; box a 100,100 300x200; snap a east; snap a off",
+     "primary 1: *a 100,100 300x200"},
+    {"a new box ends it", "one",
+     "open a; float a; box a 100,100 300x200; snap a east; box a 200,100 300x200",
+     "primary 1: *a 200,100 300x200"},
+    {"so does a size that its client chooses", "one",
+     "open a; float a; box a 100,100 300x200; snap a east; size a 100x100",
+     "primary 1: *a 200,150 100x100"},
+    {"another state ends it", "one",
+     "open a; float a; box a 100,100 300x200; snap a east; tile a; float a",
+     "primary 1: *a 100,100 300x200"},
+    {"the state that it has too", "one",
+     "open a; float a; box a 100,100 300x200; snap a east; float a",
+     "primary 1: *a 100,100 300x200"},
+    {"and maximize", "one",
+     "open a; float a; box a 100,100 300x200; snap a east; maximize a; maximize a off",
+     "primary 1: *a 100,100 300x200"},
+    {"fullscreen lies over it", "one",
+     "open a; float a; snap a north; fullscreen a; fullscreen a off", "primary 1: *a 0,0 1000x300"},
+    {"it goes along to another monitor", "desktop",
+     "show 4; open a; float a; snap a west; send a 4/reference",
+     "primary 4; secondary 4; reference 4: *a 2000,0 250x400"},
+    {"an unplug and back leave it there", "desktop",
+     "show 4; open a 4/secondary; float a; snap a west; unplug secondary; plug secondary",
+     "primary 4; secondary 4: a 1000,0 500x600; reference 4"},
+
     {"a window can open floating", "one", "open a; preselect a west 0.3; open b - float; open c",
      "primary 1: a 300,0 700x600, b 250,120 500x360, *c 0,0 300x600"},
 
@@ -1674,6 +1704,11 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "maximize") == 0) {
 		return shale_window_set_maximized(model, window, words[2][0] == '\0');
+	}
+	if (strcmp(verb, "snap") == 0) {
+		bool snapped = strcmp(words[2], "off") != 0;
+		return shale_window_set_snapped(model, window, snapped,
+						snapped ? direction_of(words[2]) : SHALE_NORTH);
 	}
 	if (strcmp(verb, "sticky") == 0) {
 		return shale_window_set_sticky(model, window, words[2][0] == '\0');

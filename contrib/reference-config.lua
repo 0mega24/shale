@@ -140,6 +140,8 @@ config({
     -- floating
     -- number: Height of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default
     ["floating.height_ratio"] = 0.6,
+    -- boolean: A floating window that is dragged to an edge of the monitor fills that half
+    ["floating.snap"] = false,
     -- number: Width of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default
     ["floating.width_ratio"] = 0.5,
 

@@ -1942,12 +1942,108 @@ def follow(rows, change='none'):
         assert not wrong, '\n'.join(wrong)
 
 
+# --- snap: a floating window that is let go at an edge of the monitor fills that half. With these gaps a client that draws in
+# steps of 8 fills it. `a` opens at 320 144 640 432, and `grab` takes it at a quarter of its box, so at 160 108 of this one.
+WEST, EAST, NORTH, SOUTH, BESIDE = '8 8 624 704', '648 8 624 704', '8 8 1264 344', '8 368 1264 344', '1288 8 624 704'
+SNAPPED = f'grab; move 3 300; drop; box a {WEST}'
+SNAPS = [
+    *[(f'the {side} edge, and away again', f'grab; move {at}; preview {half}; drop; preview; box a {half}; grab; move 700 400; preview; drop; box a 540 292 640 432')
+      for side, at, half in (('left', '3 300', WEST), ('right', '1277 300', EAST), ('upper', '600 3', NORTH), ('lower', '600 717', SOUTH))],
+    ('off by default', 'ipc config floating.snap false; grab; move 3 300; preview; drop; box a -157 192 640 432'),
+    ('not beside the edge', 'grab; move 9 300; preview; drop; box a -151 192 640 432'),
+    ('not on the way over it', 'grab; move 3 300; move 600 300; preview; drop; box a 440 192 640 432'),
+    ('in a corner the nearer edge', f'grab; move 2 5; drop; box a {WEST}; grab; move 5 2; drop; box a {NORTH}'),
+    ('Escape leaves it where it is', 'grab; move 3 300; key 1; preview; drop; box a -157 192 640 432'),
+    ('the edge between two monitors, from the left', f'grab; move 1277 300; preview {EAST}; drop; box a {EAST}; on a one; grab; move 700 400; drop; box a 540 292 640 432'),
+    ('and from the right', f'grab; move 1283 300; preview {BESIDE}; move 1600 300; preview; move 1283 300; drop; box a {BESIDE}; on a side'),
+    ('it lies above the tiles, which stay', f'b: open b; box b 8 8 1264 704; {SNAPPED}; box b 8 8 1264 704'),
+    ('below a bar, also one that comes later', 'b: layer bar top 32; grab; move 600 3; preview 8 40 1264 328; drop; box a 8 40 1264 328; b: close bar; box a 8 8 1264 344'),
+    ('a resize goes on from the half', f'{SNAPPED}; node a -z right 104 0; box a 8 8 728 704; node a -v 8 0; box a 16 8 728 704'),
+    ('also with the pointer', f'{SNAPPED}; hand: modifiers 64; move 620 300; press 273; move 724 300; release 273; hand: modifiers 0; box a 8 8 728 704'),
+    *[(f'node -t {state} ends it, and all of its own box is on the monitor', f'{SNAPPED}; {steps}; box a 0 192 640 432')
+      for state, steps in (('floating', 'node a -t floating'), ('tiled', 'node a -t tiled; box a 8 8 1264 704; node a -t floating'),
+                           ('maximized', 'node a -t maximized; box a 8 8 1264 704; node a -t maximized'))],
+    ('below fullscreen', f'{SNAPPED}; node a -t fullscreen; box a 0 0 1280 720; node a -t fullscreen; box a {WEST}'),
+    ('minimized, and shown again', f'{SNAPPED}; node a -g minimized=on; node a -f; box a {WEST}'),
+    ('to the other monitor by command', f'{SNAPPED}; node a -m HEADLESS-2; box a {BESIDE}; node a -m HEADLESS-1; box a {WEST}'),
+    ('its monitor goes and comes back', f'grab; move 1283 300; drop; box a {BESIDE}; monitors SIGHUP 1; monitors SIGUSR2 2; box a {BESIDE}'),
+    ('its monitor goes before the button is up', 'to a 600 108; hand: modifiers 64; press; move 1283 300; monitors SIGHUP 1; drop; on a one; is_ a visible True'),
+    ('a click at the edge is no drag', 'node a -v -320 -144; box a 0 0 640 432; to a 4 100; hand: modifiers 64; press; drop; box a 0 0 640 432'),
+    ('other gaps', f'{SNAPPED}; ipc config outer_gap 16; box a 16 16 616 688; ipc config outer_gap 8; box a {WEST}'),
+    ('its client chooses another size', f'{SNAPPED}; a: size a 400 304; box a 120 208 400 304'),
+    ('its client moves it', f'to a 160 108; press; a: move a; move 3 300; preview {WEST}; release; box a {WEST}'),
+    ('one that has one size stands in the middle', 'b: open b fixed; node a -k; middle b; grab b; move 3 300; drop; middle b 8 8 624 704; grab b; move 700 400; drop; size b'),
+    ('X11', f'x11 b; node b -t floating; grab b; move 3 300; drop; box b {WEST}; grab b; move 700 400; drop; box b 540 292 640 432'),
+    ('X11: another border', f'x11 b; node b -t floating; grab b; move 3 300; drop; ipc config border_width 8; settle; box b {WEST}; grab b; move 700 400; drop; box b 540 292 640 432'),
+    ('X11: its client chooses no other place', f'x11 b; node b -t floating; grab b; move 3 300; drop; box b {WEST}; b: box b 100 100 304 304; settle; box b {WEST}'),
+] + ([('a finger', f'finger down 7 a 160 108; a: move a; fake touch motion 7 0.002 0.4; preview {WEST}; finger up 7; box a {WEST}')] if FAKES else [])
+
+
+class Snap(Stage):
+    def grab(self, name='a'):
+        box = self.windows()[name]['box']
+        self.to(name, box['width'] // 4, box['height'] // 4)
+        self.hand('modifiers', '64')
+        self.press()
+
+    def drop(self):
+        self.release()
+        self.hand('modifiers', '0')
+
+    def preview(self, *box):
+        """It reaches into each corner of this box and no further. Without a box it is in none of the halves."""
+        def colored(x, y):
+            return self.look(f'HEADLESS-{1 + x // 1280}', x % 1280, y, 4, 4) == '5cc4c4'
+
+        def corners(box, by):
+            x, y, width, height = map(int, box)
+            return [colored(left, top) for left in (x - by, x + width - 4 + by) for top in (y - by, y + height - 4 + by)]
+        if box:
+            self.until(lambda: corners(box, 0) == [True] * 4 and corners(box, 4) == [False] * 4, f'the preview at {box}')
+        else:
+            self.until(lambda: not any(sum((corners(half.split(), 0) for half in (WEST, EAST, NORTH, SOUTH, BESIDE)), [])), 'no preview')
+
+    def size(self, name):
+        """As when it opened."""
+        self.until(lambda: list(self.windows()[name]['box'].values())[2:] == self.own, lambda: f'{name} to be {self.own}: {self.windows()[name]["box"]}')
+
+    def middle(self, name, *box):
+        """In the middle of this box, in its own size. Without a box: this is its own size."""
+        if not box:
+            self.own = list(self.windows()[name]['box'].values())[2:]
+            return
+        x, y, width, height = map(int, box)
+        self.box(name, x + (width - self.own[0]) // 2, y + (height - self.own[1]) // 2, *self.own)
+
+    def on(self, name, subspace):
+        self.until(lambda: self.windows()[name]['subspace']['name'] == subspace, f'{name} on {subspace}')
+
+    def x11(self, name):
+        self.x11_display()
+        self.open(name, program='X11_TEST_CLIENT_BIN')
+
+
+def snap():
+    wrong = []
+    for what, steps in SNAPS:
+        with Snap('workspace("one", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})\nconfig{outer_gap = 8, inner_gap = 16, '
+                  '["floating.snap"] = true, ["drop_preview.fill_alpha"] = 1, ["drop_preview.fade_duration_ms"] = 0}') as stage:
+            try:
+                stage.named['hand'] = stage.hand
+                if 'x11 b' not in steps:
+                    stage.start('b')
+                stage.do(f'open a pointer touch; node a -t floating; box a 320 144 640 432; {steps}')
+            except AssertionError as error:
+                wrong.append(f'{what}: {error}')
+    assert not wrong, '\n'.join(wrong)
+
+
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'covers': covers, 'focus': focus,
           'fades': fades, 'slides': slides, 'undrawn': undrawn, 'keyboard': keyboard,
           'dialogs': lambda: dialogs('WAYLAND_CLIENT_BIN', 'child'),
           'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
           'dialogs_x11': lambda: dialogs('X11_TEST_CLIENT_BIN', 'child'), 'touch': touch_and_pen,
           'panels': panels, 'games': games, 'travels': travels, 'drags': drags, 'settings': settings, 'triggers': triggers,
-          'gestures': gestures} | {f'follow_{i}': lambda rows=rows: follow(rows) for i, rows in enumerate(FOLLOW, 1)} | {
+          'gestures': gestures, 'snap': snap} | {f'follow_{i}': lambda rows=rows: follow(rows) for i, rows in enumerate(FOLLOW, 1)} | {
               f'change_{i}': lambda rows=rows: follow(rows, 'slide') for i, rows in enumerate(CHANGE, 1)}
 TABLES[sys.argv[1]]()

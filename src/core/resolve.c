@@ -385,12 +385,27 @@ struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area) 
 	return box;
 }
 
+struct shale_box shale_box_half(struct shale_box area, enum shale_direction side) {
+	struct shale_box half = area;
+	if (side == SHALE_WEST || side == SHALE_EAST) {
+		half.width = side == SHALE_WEST ? area.width / 2 : area.width - area.width / 2;
+		half.x += side == SHALE_EAST ? area.width / 2 : 0;
+	} else {
+		half.height = side == SHALE_NORTH ? area.height / 2 : area.height - area.height / 2;
+		half.y += side == SHALE_SOUTH ? area.height / 2 : 0;
+	}
+	return half;
+}
+
 /* On the monitor size that it was set on, a floating box can lie partly outside, but its centre is
  * on the monitor. On another size the middle keeps its relative position, and the box is pulled
  * into view. The stored box stays, so that nothing adds up. */
 static struct shale_box float_window(const struct shale_window *window, struct shale_box area,
 				     struct shale_box monitor) {
 	struct shale_box box = window->box;
+	if (window->snapped) {
+		return shale_box_half(area, window->snapped_side);
+	}
 	if (box.width == 0) {
 		box.width = area.width / 2;
 		box.height = area.height * 3 / 5;

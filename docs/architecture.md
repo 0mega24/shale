@@ -269,7 +269,7 @@ it on each move. The others have the id of their node. A preselected space is no
 that it makes have ids of their own, made from the cell that keeps the space. The top two bits of an id tell its kind, so
 two parts never have the same one. The id of a split stays inside shale: a client names one from a window, with `.parent`.
 
-**State of a window.** Only core has its state, and whether it is fullscreen, maximized, minimized or sticky. Fullscreen lies over the
+**State of a window.** Only core has its state, and whether it is fullscreen, maximized, snapped to a half, minimized or sticky. Fullscreen lies over the
 state, so when it ends, the window is tiled, pseudo-tiled or floating as before. Shale reads all of them with
 `shale_toplevel_window`.
 

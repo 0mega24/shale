@@ -492,6 +492,7 @@ bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *su
 
 void shale_input_press_ended(struct shale_server *server) {
 	if (server->grabbed_toplevel != NULL && !shale_input_press_held(server)) {
+		shale_floating_drag_finish(server);
 		shale_reset_cursor_mode(server);
 	}
 	shale_pointer_schedule_lookup_if_due(server);

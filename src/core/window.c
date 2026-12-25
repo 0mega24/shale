@@ -442,13 +442,15 @@ static void float_where_shown(struct shale_model *model, struct shale_window *wi
 bool shale_window_set_state(struct shale_model *model, shale_id id, enum shale_window_state state) {
 	struct shale_window *window = shale_window_find(model, id);
 	if (window == NULL ||
-	    (window->state == state && window->fullscreen == 0 && window->maximized == 0) ||
+	    (window->state == state && window->fullscreen == 0 && window->maximized == 0 &&
+	     !window->snapped) ||
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return false;
 	}
 	const bool comes_back = window->fullscreen != 0 && shale_window_has_space(window) &&
 				state != SHALE_WINDOW_FLOATING && model->now.focus == id;
 	window->fullscreen = window->maximized = 0;
+	window->snapped = false;
 	if (state == SHALE_WINDOW_SCRATCHPAD) {
 		enter_scratchpad(model, window);
 		return true;
@@ -524,10 +526,24 @@ bool shale_window_set_maximized(struct shale_model *model, shale_id id, bool max
 	}
 	shale_model_store_focus(model);
 	window->maximized = maximized ? ++model->clock : 0;
+	window->snapped = false;
 	window->filled_monitor = place_of(model, id)->monitor;
 	shale_model_update(model);
 	shale_model_store_focus(model);
 	end_maximized(model, window->subspace);
+	return true;
+}
+
+bool shale_window_set_snapped(struct shale_model *model, shale_id id, bool snapped,
+			      enum shale_direction side) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->state != SHALE_WINDOW_FLOATING || window->fullscreen != 0 ||
+	    window->maximized != 0 || (!snapped && !window->snapped)) {
+		return false;
+	}
+	window->snapped = snapped;
+	window->snapped_side = side;
+	shale_model_update(model);
 	return true;
 }
 
@@ -579,6 +595,7 @@ bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_b
 	window->box = (struct shale_box){(int)x, (int)y, box.width, box.height};
 	window->box_monitor_width = monitor->box.width;
 	window->box_monitor_height = monitor->box.height;
+	window->snapped = false;
 	shale_model_update(model);
 	return true;
 }
@@ -591,6 +608,8 @@ bool shale_window_restore_box(struct shale_model *model, const struct shale_wind
 	window->box = was->box;
 	window->box_monitor_width = was->box_monitor_width;
 	window->box_monitor_height = was->box_monitor_height;
+	window->snapped = was->snapped;
+	window->snapped_side = was->snapped_side;
 	shale_model_update(model);
 	return true;
 }
@@ -604,6 +623,7 @@ bool shale_window_set_size(struct shale_model *model, shale_id id, int width, in
 	window->box.y += window->box.height / 2 - height / 2;
 	window->box.width = width;
 	window->box.height = height;
+	window->snapped = false;
 	shale_model_update(model);
 	return true;
 }

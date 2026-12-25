@@ -727,6 +727,7 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 		if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
 			shale_tile_drag_finish(server);
 		}
+		shale_floating_drag_finish(server);
 		shale_reset_cursor_mode(server);
 		return;
 	}

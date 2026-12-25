@@ -185,9 +185,11 @@ struct shale_window {
 	shale_id filled_monitor; /* a row can move on, and it stays there */
 	struct shale_box box;	 /* floating, relative to the monitor; width 0 = default */
 	int box_monitor_width, box_monitor_height; /* the monitor size it was set on */
-	uint64_t opened, focused;		   /* model clock */
-	double width;		/* of its column, on the way from one cell to the next one */
-	struct shale_spot spot; /* canvas; width 0 = none. It keeps it in the other layouts */
+	bool snapped; /* while it floats: it fills this half of its monitor and keeps its box */
+	enum shale_direction snapped_side;
+	uint64_t opened, focused; /* model clock */
+	double width;		  /* of its column, on the way from one cell to the next one */
+	struct shale_spot spot;	  /* canvas; width 0 = none. It keeps it in the other layouts */
 };
 
 /* A split with two or more children, a cell with one window, or an empty cell. */
@@ -542,10 +544,14 @@ bool shale_window_set_maximized(struct shale_model *model, shale_id id, bool max
 /* A tiled window floats from then on. A window that comes from the scratchpad as a tile is sticky
  * again when it floats. */
 bool shale_window_set_sticky(struct shale_model *model, shale_id id, bool sticky);
+/* A floating window. Another box, size or state ends it, but not fullscreen. */
+bool shale_window_set_snapped(struct shale_model *model, shale_id id, bool snapped,
+			      enum shale_direction side);
+struct shale_box shale_box_half(struct shale_box area, enum shale_direction side);
 /* The box of a floating window, in the coordinates of the monitors. A pseudo-tiled one takes the
  * size. While its monitor is away it is the box there. */
 bool shale_window_set_box(struct shale_model *model, shale_id id, struct shale_box box);
-/* The box that it had when `was` was copied, or none. */
+/* The box that it had when `was` was copied, or none, and the half. */
 bool shale_window_restore_box(struct shale_model *model, const struct shale_window *was);
 /* The client chose another size: the middle stays. Of a window that waits on another monitor this
  * is the size at home too. */

@@ -263,6 +263,7 @@ struct shale_server {
 	shale_id tile_drag_target_canvas;  /* a subspace: a drop there, where the pointer is */
 	uint32_t tile_drag_scrolled_ms;	   /* when the view last moved for it; 0 = it rests */
 	enum shale_tiled_drop_zone tile_drag_target_zone;
+	struct shale_half snap; /* what the floating window fills that the user moves */
 
 	struct wlr_output_layout *output_layout;
 	struct wlr_output_manager_v1 *output_manager;

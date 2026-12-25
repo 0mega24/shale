@@ -232,6 +232,9 @@ static const char *set_state(struct node_run *run) {
 	if (state != IPC_FULLSCREEN && shale_toplevel_is_maximized(window)) {
 		shale_toplevel_set_maximized(window, false);
 	}
+	if (state == SHALE_WINDOW_FLOATING) {
+		shale_floating_end_snap(window);
+	}
 	bool fullscreen = shale_toplevel_is_fullscreen(window);
 	if (fullscreen || state == IPC_FULLSCREEN) {
 		shale_tree_set_fullscreen(run->server, window, !fullscreen);

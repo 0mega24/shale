@@ -23,36 +23,58 @@ static int outer_gap(struct shale_server *server, shale_id d) {
 	return gapless ? 0 : shale_config_get_int_for_subspace(server, d, "outer_gap", 0);
 }
 
+struct gaps {
+	int left, top, right, bottom;
+};
+
+static struct wlr_box leave_gaps(struct wlr_box box, struct gaps gaps) {
+	fit_gaps(&gaps.left, &gaps.right, box.width);
+	fit_gaps(&gaps.top, &gaps.bottom, box.height);
+	return (struct wlr_box){box.x + gaps.left, box.y + gaps.top,
+				positive_or_one(box.width - gaps.left - gaps.right),
+				positive_or_one(box.height - gaps.top - gaps.bottom)};
+}
+
+static int inner_gap(struct shale_server *server, shale_id d) {
+	return shale_config_get_int_for_subspace(server, d, "inner_gap", 0) / 2;
+}
+
 struct wlr_box shale_maximized_rect(struct shale_server *server, shale_id d) {
-	struct wlr_box box = shale_subspace_layout_rect(server, d);
 	const int gap = outer_gap(server, d);
-	int left = gap, top = gap, right = gap, bottom = gap;
-	fit_gaps(&left, &right, box.width);
-	fit_gaps(&top, &bottom, box.height);
-	return (struct wlr_box){box.x + left, box.y + top,
-				positive_or_one(box.width - left - right),
-				positive_or_one(box.height - top - bottom)};
+	return leave_gaps(shale_subspace_layout_rect(server, d), (struct gaps){gap, gap, gap, gap});
+}
+
+struct wlr_box shale_snapped_rect(struct shale_server *server, struct shale_half half) {
+	const enum shale_direction side = half.side;
+	const shale_id d = shale_monitor_subspace(server, half.monitor);
+	const int outer = outer_gap(server, d), inner = inner_gap(server, d);
+	const struct wlr_box all = shale_monitor_free_rect(server, half.monitor);
+	const struct shale_box box =
+	    shale_box_half((struct shale_box){all.x, all.y, all.width, all.height}, side);
+	return leave_gaps(shale_box_from_core(box),
+			  (struct gaps){.left = side == SHALE_EAST ? inner : outer,
+					.top = side == SHALE_SOUTH ? inner : outer,
+					.right = side == SHALE_WEST ? inner : outer,
+					.bottom = side == SHALE_NORTH ? inner : outer});
 }
 
 struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct wlr_box area,
 				 struct wlr_box box) {
 	int outer = outer_gap(server, d);
-	int inner = shale_config_get_int_for_subspace(server, d, "inner_gap", 0) / 2;
+	int inner = inner_gap(server, d);
 	if (shale_subspace_is_monocle(server, d)) {
 		box = area;
 	}
 	/* Core leaves the rest of the outer gap at the ends of a row of columns, and at each side
 	 * of a canvas, so a window has one size wherever the view stands. */
 	bool row = shale_subspace_pans(server, d), canvas = shale_subspace_is_canvas(server, d);
-	int left = box.x == area.x && !row ? outer : inner;
-	int top = box.y == area.y && !canvas ? outer : inner;
-	int right = box.x + box.width == area.x + area.width && !row ? outer : inner;
-	int bottom = box.y + box.height == area.y + area.height && !canvas ? outer : inner;
-	fit_gaps(&left, &right, box.width);
-	fit_gaps(&top, &bottom, box.height);
-	return (struct wlr_box){box.x + left, box.y + top,
-				positive_or_one(box.width - left - right),
-				positive_or_one(box.height - top - bottom)};
+	return leave_gaps(
+	    box,
+	    (struct gaps){.left = box.x == area.x && !row ? outer : inner,
+			  .top = box.y == area.y && !canvas ? outer : inner,
+			  .right = box.x + box.width == area.x + area.width && !row ? outer : inner,
+			  .bottom = box.y + box.height == area.y + area.height && !canvas ? outer
+											  : inner});
 }
 
 /* A box of core in d, with its gaps. */

@@ -398,6 +398,12 @@ bool shale_toplevel_is_minimized(const struct shale_toplevel *toplevel);
 /* It fills the area of its monitor, or will after fullscreen. A tile keeps its place in the tree.
  */
 bool shale_toplevel_is_maximized(const struct shale_toplevel *toplevel);
+struct shale_half {
+	shale_id monitor; /* 0 = none */
+	enum shale_direction side;
+};
+/* It floats, and fills a half of the area of its monitor, or will after fullscreen. */
+bool shale_toplevel_is_snapped(const struct shale_toplevel *toplevel);
 /* A tile that does not show, because a maximized one fills the monitor. */
 bool shale_toplevel_is_behind(const struct shale_toplevel *toplevel);
 /* All enum shale_window_flag of it, also those of core. */
@@ -711,6 +717,9 @@ void shale_toplevel_apply_border_width(struct shale_toplevel *toplevel);
 struct wlr_box shale_floating_keep_reachable(struct shale_toplevel *toplevel, struct wlr_box box);
 /* The user gives a floating window this box, without an animation. */
 void shale_floating_set_box(struct shale_toplevel *toplevel, struct wlr_box box);
+/* It fills this half of the monitor from now on. Its own box waits until it is moved away. */
+void shale_floating_snap(struct shale_toplevel *toplevel, struct shale_half half);
+void shale_floating_end_snap(struct shale_toplevel *toplevel);
 /* It goes to the subspace under its middle. While that is on no monitor it stays, or goes to one
  * that shows a part of it. */
 void shale_floating_update_subspace(struct shale_toplevel *toplevel);
@@ -748,6 +757,8 @@ struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct
 struct wlr_box shale_toplevel_tile_box(struct shale_toplevel *toplevel);
 /* What a maximized window gets in d. */
 struct wlr_box shale_maximized_rect(struct shale_server *server, shale_id d);
+/* What a window gets that snaps there. */
+struct wlr_box shale_snapped_rect(struct shale_server *server, struct shale_half half);
 /* After a change of core: draws the feedback of the subspaces that show, and drops the rest. */
 void shale_feedback_update(struct shale_server *server);
 /* At the end of shale, when the scene is gone. */

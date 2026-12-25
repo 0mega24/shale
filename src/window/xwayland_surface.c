@@ -337,7 +337,8 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 						 event->width, event->height);
 		return;
 	}
-	if (!shale_toplevel_is_floating(toplevel) || shale_toplevel_is_maximized(toplevel)) {
+	if (!shale_toplevel_is_floating(toplevel) || shale_toplevel_is_maximized(toplevel) ||
+	    shale_toplevel_is_snapped(toplevel)) {
 		/* Shale owns this box: tell the one client that asked, with no layout pass. */
 		struct wlr_box box = toplevel->box;
 		int bw = shale_toplevel_border_width(toplevel);
@@ -471,7 +472,9 @@ void shale_xwayland_apply_decorations(struct shale_toplevel *top) {
 		box.y += old - next;
 		box.width += 2 * (next - old);
 		box.height += 2 * (next - old);
-		if (old != next) {
+		if (old != next && shale_toplevel_is_snapped(top)) {
+			shale_toplevel_apply_outer_box_immediate(top, top->given);
+		} else if (old != next) {
 			shale_placement_take_size(top, box);
 			shale_toplevel_apply_outer_box_immediate(top, box);
 		}
