@@ -3,24 +3,35 @@
 Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for blur, corners and shadows. You configure it in Lua
 and control it with `shalec`, whose commands follow bspwm.
 
-![A new window opens between two others, and each takes the same share of the monitor](https://github.com/0mega24/shale/blob/media/multi-split.gif?raw=true)
+![Programs open as tiles, two of them become tabs, a build runs in a drop-down terminal, and in the Overview a film is dragged from workspace 1 to workspace 2](https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true)
 
 - Tiles in a tree that you shape yourself, columns side by side that are wider than the monitor, a plane without an end, or a layout that you write in Lua.
-- Several monitors: each keeps its settings on any connector, a workspace can be on several, and windows come home after a replug.
 - An Overview of all windows, live, to drag them from one workspace to another.
 - Blur, shadows, rounded corners, borders with a gradient, and animations, each as you like it or off.
-- `init.lua`: keys, rules, hooks, plugins, programs at the start, what happens when you are away. A reload changes only what changed.
-- One socket with the full state, each change, and the commands, for a bar or a script.
-- Xwayland, session lock, screen sharing, private windows, HDR, VRR, zoom, touch, tablets and input methods.
+- Xwayland, session lock, screen sharing, HDR, VRR, zoom, touch, tablets and input methods.
 
-![The Overview: a window is dragged from one workspace to another](https://github.com/0mega24/shale/blob/media/overview-drag.gif?raw=true)
+The same three windows as columns, on a canvas, as tiles, and one of them floating:
+
+![Three windows stand in columns, then on a canvas, then as tiles; one is dragged below another, floats, and snaps to a half of the screen](https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.webp?raw=true)
+
+Several monitors: each keeps its settings on any connector, a workspace can be on several, and windows come home after a replug.
+
+`init.lua` has the keys, rules, hooks, plugins, programs at the start, and what happens when you are away. A reload changes only what
+changed. A private window stays out of what you share. One socket has the full state, each change, and the commands, for a bar or a script.
+
+Here the editor tells shale to load the config at each save:
+
+![A config in Lua is edited, and at each save the gaps, the corners, the borders and the layout of the screen change](https://github.com/0mega24/shale/blob/media/readme-config-1080p.webp?raw=true)
+
+The bar, the clock and the notifications in the clips are Lattice, a shell of its own; shale works with
+others too. [Credits](#credits) names the pictures and the film.
 
 ## State
 
 The newest release, 0.1.0-rc.2, is one to try. Expect breaking changes before 1.0; the [changelog](CHANGELOG.md) has them, and the
-known bugs. An older version, with another renderer, is in daily use. This one is tested on the software renderer and on one RTX 5060
-with the driver of NVIDIA. It has never run on Intel or AMD graphics. Also not checked: a real touchpad, pen and touch panel, a full day
-of work, and a monitor that shows HDR.
+known bugs. Since 25 December 2026 its maintainer works in it on two machines: a laptop with Intel Iris Xe graphics, and a desktop with a
+card of NVIDIA and its driver. That is a first day, not a proof. It has never run on AMD graphics. Also not checked: a pen, a touch
+panel, and a monitor that shows HDR.
 
 ## Install
 
@@ -101,3 +112,12 @@ All pages are in the [index](docs/README.md). To help, read [CONTRIBUTING.md](CO
 as [SECURITY.md](SECURITY.md) says. The [code of conduct](CODE_OF_CONDUCT.md) holds for everyone.
 
 BSD-2-Clause, see [LICENSE](LICENSE). picom inspired the design; shale has no code of it.
+
+## Credits
+
+The wallpapers and the film in the clips are from NASA and are not part of shale. NASA does not endorse shale.
+
+- Wallpapers: the Cosmic Cliffs (NASA, ESA, CSA, STScI, 2022); Saturn (NASA/JPL/Space Science Institute, 2008); the Blue Marble
+  (Suomi NPP, 2012).
+- Film: [GOLD Resources: ISS Airglow](https://images.nasa.gov/details/GSFC_20180124_m12825_ISS_Airglow) (NASA's Goddard Space Flight
+  Center, 2018), a time lapse from the International Space Station, slowed down and smoothed here.
