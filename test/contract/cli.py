@@ -28,7 +28,7 @@ LINES = [
     ([SHALEC], 2, '$', 'usage: '),
     ([SHALEC, 'watch', 'more'], 2, '$', '.*watch takes only --once'),
     ([SHALEC, 'watch', '--once', 'more'], 2, '$', '.*watch takes only --once'),
-    ([SHALEC, 'query', '-T'], 1, '$', 'connect: '),  # nobody listens yet
+    ([SHALEC, 'query', '-T'], 1, '$', 'shalec: shale does not run: '),  # nobody listens yet
     (['env', '-u', 'SHALE_STREAM', '-u', 'XDG_RUNTIME_DIR', SHALEC, 'query', '-T'], 1, '$', '.*XDG_RUNTIME_DIR is not set'),
     # No output: the socket would get its number, and a watch would never end
     (['sh', '-c', 'exec "$0" "$@" >&-', SHALEC, 'query', '-T'], 1, '$', '.*stdout is closed'),
@@ -42,7 +42,7 @@ def done(**fields):
 
 # The words, what the peer answers, and the status, the output and the errors of shalec. None: it sends nothing.
 ANSWERS = [
-    (['query', '-T'], done(ok=True, output='answer'), 0, 'answer', ''),
+    (['query', '-T'], done(ok=True, output='answer'), 0, 'answer\n', ''),
     (['lua', 'é"\\', ''], done(ok=True, output=''), 0, '', ''),
     (['query', '-T'], done(ok=True, output=OUTPUT), 0, OUTPUT, ''),
     (['wm', 'x' * 65505], done(ok=True, output=''), 0, '', ''),  # the longest line
