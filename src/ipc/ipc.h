@@ -90,6 +90,8 @@ enum ipc_node_action_kind {
 	NACT_KILL,
 	NACT_INSERT_SLOT,
 	NACT_SPLIT,
+	NACT_OVERRIDE,	     /* option: KEY=VALUE */
+	NACT_CLEAR_OVERRIDE, /* option: KEY, or empty for all */
 };
 
 /* What one flag asks for. */
@@ -97,6 +99,7 @@ struct ipc_action {
 	int kind; /* an ipc_*_action_kind */
 	struct ipc_selector sel;
 	char str[64];
+	char option[160];
 	int ivalue;    /* the value of a word, or yes and no */
 	double d1, d2; /* numbers; X and Y */
 };
@@ -273,6 +276,7 @@ char *ipc_json_effects(struct shale_server *server, shale_id d);
 char *ipc_json_perf(struct shale_server *server);
 
 /* node.c */
+bool ipc_has_animation(struct shale_server *server, const char *name);
 bool ipc_exec_node(struct shale_server *server, const struct ipc_action_command *cmd, char *err,
 		   size_t errlen);
 

@@ -543,6 +543,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->set_class.link);
 	wl_list_remove(&toplevel->set_parent.link);
 	shale_events_forget_window(toplevel);
+	free(toplevel->overrides);
 	free(toplevel);
 }
 

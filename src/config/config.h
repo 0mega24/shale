@@ -127,6 +127,8 @@ void shale_config_get_color_for_subspace(struct shale_server *server, shale_id d
  * Every config write calls it. */
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
+/* Why `node --override` can not take this option, or NULL when it can. */
+const char *shale_rule_option_instead(const char *key);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
 /* Sets each global key to its built-in default. */

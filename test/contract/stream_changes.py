@@ -19,7 +19,7 @@ monitor("unknown:unknown:HEADLESS-2", {scale = 1.25})
 OPENS = {'title': '', 'state': 'tiled', 'fullscreen': False, 'maximized': False, 'level': 'normal', 'flags': [],
          'private': False, 'recording': False, 'keyboard_grabbed': False, 'keeps_awake': False, 'monitor_focused': False,
          'unresponsive': False, 'parent': None, 'visible': True, 'monitor': 'left', 'subspace': 'one', 'instance': '',
-         'scratchpad': None, 'scratchpad_monitor': None}
+         'scratchpad': None, 'scratchpad_monitor': None, 'overrides': {}}
 SCRATCH = {'state': 'scratchpad', 'subspace': None, 'monitor': None, 'visible': False, 'scratchpad': 'b'}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
@@ -27,6 +27,9 @@ ROWS = [
     # change on its own between the two.
     ('rule -a a private=hide', {'a': {'private': True}}),
     ('rule -r all', {'a': {'private': False}}),
+    ('node {a} --override opacity=0.5', {'a': {'overrides': {'opacity': '0.5'}}}),
+    ('node {a} --override private=hide', {'a': {'overrides': {'opacity': '0.5', 'private': 'hide'}, 'private': True}}),
+    ('node {a} --clear-override', {'a': {'overrides': {}, 'private': False}}),
     ('rule -a *:*:secret* private=hide', {}),
     ('client title a secret', {'a': {'title': 'secret', 'private': True}}),
     ('client title a plain', {'a': {'title': 'plain', 'private': False}}),

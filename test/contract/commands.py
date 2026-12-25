@@ -108,6 +108,18 @@ NODE = [
     ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
      'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_there node -i; '
      'refused no_room_for_an_empty_cell_beside_that_node subspace --add-spacer a; tree a|b'),
+    ('an option for one window alone', 'ipc rule -a a opacity=0.9; open a; open b; effects a 0.9 0 False; effects b 1.0 0 False; '
+     'node a --override opacity=0.5 --override corner=7; effects a 0.5 7 False; effects b 1.0 0 False; overrides a corner=7 opacity=0.5; '
+     'overrides b; ipc rule -a a opacity=0.7; effects a 0.5 7 False; node a --override opacity=0.6; effects a 0.6 7 False; '
+     'node a --clear-override opacity; effects a 0.9 7 False; overrides a corner=7; refused has_no_override_of_opacity node a --clear-override opacity; '
+     'node a --clear-override; effects a 0.9 0 False; overrides a; refused has_no_override node a --clear-override'),
+    ('a scratchpad window and a private one', 'ipc rule -a s state=scratchpad; scratch s; node @s --override opacity=0.4 -f; overrides s opacity=0.4; '
+     'open a; is a private False; node a --override private=hide; is a private True; node a --clear-override private; is a private False; '
+     'ipc rule -a a private=black; is a private True; node a --override private=false; is a private False'),
+    ('an override that can not be', 'open a; refused --override_requires node a --override; refused no_option_\'nope\' node a --override nope=1; '
+     'refused has_no_value node a --override opacity; refused invalid_value_\'loud\' node a --override opacity=loud; '
+     'refused node_--place_does_that node a --override size=20x20; refused node_-g_does_that node a --override protected=on; refused only_a_layer_surface_has_it node a --override blur_strength=2; '
+     'refused no_animation node a --override animation=nope; overrides a'),
     ('the focused window is minimized', f'{AB}; node b -f; node b -g minimized=on; focus a; node b -f; focus b; node -g minimized=toggle; focus a'),
     ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
      'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
@@ -476,6 +488,10 @@ class Commands(Stage):
     def focus(self, want):
         got = [name + ('' if w['visible'] else ' (hidden)') for name, w in self.windows().items() if w['focused']]
         assert got == ([] if want == '-' else [want]), f'the focus is on {got}, not {want}'
+
+    def overrides(self, name, *want):
+        got = [f'{key}={value}' for key, value in sorted(self.record(name)['overrides'].items())]
+        assert got == [*want], f'the overrides of {name} are {got}, not {want}'
 
     def effects(self, name, *want):
         effects = self.root(self.windows()[name]['id'])['effects']

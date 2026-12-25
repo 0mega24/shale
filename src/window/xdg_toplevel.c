@@ -213,6 +213,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->request_fullscreen.link);
 
 	shale_events_forget_window(toplevel);
+	free(toplevel->overrides);
 	free(toplevel);
 }
 

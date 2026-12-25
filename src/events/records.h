@@ -60,6 +60,7 @@ struct shale_window_record {
 	uint32_t parent;   /* the window that it is a dialog of, or 0 */
 	const char *title, *app_id, *identifier, *instance;
 	const char *scratchpad;	     /* its name, NULL outside of it */
+	const char *overrides;	     /* KEY=VALUE with a space between them, NULL for none */
 	uint32_t scratchpad_monitor; /* where it shows now, 0 = it hides */
 	enum shale_window_state state;
 	bool fullscreen, maximized;
@@ -167,9 +168,10 @@ struct shale_records {
 
 enum shale_field_kind {
 	SHALE_FIELD_TEXT,
-	SHALE_FIELD_NAME, /* a text or NULL */
-	SHALE_FIELD_IDS,  /* the text of a list. Up to here the record owns a string */
-	SHALE_FIELD_ID,	  /* of another record; 0 = none */
+	SHALE_FIELD_NAME,    /* a text or NULL */
+	SHALE_FIELD_OPTIONS, /* the text of shale_toplevel.overrides */
+	SHALE_FIELD_IDS,     /* the text of a list. Up to here the record owns a string */
+	SHALE_FIELD_ID,	     /* of another record; 0 = none */
 	SHALE_FIELD_NUMBER,
 	SHALE_FIELD_SCALE,
 	SHALE_FIELD_BOOL,

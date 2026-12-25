@@ -535,7 +535,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 	return resp_err("query requires at least one flag");
 }
 
-static bool has_animation(struct shale_server *server, const char *name) {
+bool ipc_has_animation(struct shale_server *server, const char *name) {
 	struct shale_anim_profile_def def;
 	return name[0] == '\0' || shale_anim_profile_store_get(server, name, &def);
 }
@@ -547,7 +547,7 @@ static struct ipc_response exec_rule(struct shale_server *server,
 	case RULE_ADD:
 		if (shale_rule_option_value(cmd->options_raw, animation, sizeof(animation),
 					    "animation") &&
-		    !has_animation(server, animation)) {
+		    !ipc_has_animation(server, animation)) {
 			return resp_err("no animation '%s'%s", animation,
 					ipc_renamed("animation", animation));
 		}
@@ -662,7 +662,7 @@ static struct ipc_response set_config(struct shale_server *server,
 		return wrong_words(
 		    resp_err("no layout '%s'%s", cmd->value, ipc_renamed("layout", cmd->value)));
 	}
-	if (shale_config_is_animation(cmd->key) && !has_animation(server, cmd->value)) {
+	if (shale_config_is_animation(cmd->key) && !ipc_has_animation(server, cmd->value)) {
 		return wrong_words(resp_err("no animation '%s'%s", cmd->value,
 					    ipc_renamed("animation", cmd->value)));
 	}

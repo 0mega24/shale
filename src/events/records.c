@@ -197,6 +197,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->head.id = toplevel->id;
 	r->title = text_or_empty(shale_toplevel_title(toplevel));
 	r->app_id = text_or_empty(shale_toplevel_app_id(toplevel));
+	r->overrides = toplevel->overrides;
 	r->instance = text_or_empty(shale_toplevel_instance(toplevel));
 	if (toplevel->ext_foreign_handle != NULL) {
 		r->identifier = toplevel->ext_foreign_handle->identifier;
@@ -431,6 +432,7 @@ static const struct shale_record_field window_fields[] = {
     FIELD(window, identifier, TEXT),
     FIELD(window, instance, TEXT),
     FIELD(window, scratchpad, NAME),
+    FIELD(window, overrides, OPTIONS),
     FIELD(window, scratchpad_monitor, ID),
     FIELD(window, subspace, ID),
     FIELD(window, monitor, ID),

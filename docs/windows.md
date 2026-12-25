@@ -38,7 +38,7 @@ For `private` the title of a window counts as it is now; the other options look 
 
 Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
 value with a space in it. `shalec rule -a` refuses a rule with one of these. A change of a rule for effects or the
-animation holds for open windows too.
+animation holds for open windows too. For one open window alone there is [`shalec node --override`](ipc.md#node--windows-and-the-cells-of-the-tree).
 
 ## Borders
 
