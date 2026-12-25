@@ -2,7 +2,7 @@
 # Maintainer: 0mega24
 # Builds a release, not this tree. docs/release-checklist.md says how it follows a new tag.
 pkgname=shale
-_version=0.1.0-rc.1
+_version=0.1.0-rc.2
 pkgver=${_version/-rc./rc} # a version has no dash here, and 0.1.0rc1 is older than 0.1.0
 pkgrel=1
 pkgdesc='Tiling Wayland compositor with blur, animations and a config in Lua'
@@ -34,7 +34,7 @@ source=(
 	"https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/${_wlroots#*-}/downloads/$_wlroots.tar.gz"
 )
 sha256sums=(
-	ec26ba0877645d8f52d12004ccf1501c26ca7710c267244ace22ece45c4a4595
+	d7077ad9aaae1aca39b8427d90084eae3cfbe93823769a19177a726076f2b889
 	461111b1642392c274d09b661147ed53e71e557c096ff63c9ff1ee1831b9fb62
 )
 
@@ -45,8 +45,6 @@ prepare() {
 }
 
 build() {
-	# scripts/patch-wlroots.sh of v0.1.0-rc.1 applies the patch again in a git folder, as from the AUR. Later tags do not need this line.
-	export GIT_CEILING_DIRECTORIES=$srcdir
 	arch-meson $pkgname-$_version build --force-fallback-for=wlroots-0.20
 	meson compile -C build shale shalec # without the tests
 }
