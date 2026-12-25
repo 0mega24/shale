@@ -359,8 +359,8 @@ COVERS = [
     ('a menu goes', f'bar: close menu; bar: popup menu bar 80 10 60 60; {CLICK}; bar: close menu; {CLICK}',
      {'bar': f'closed menu; mapped menu; {ON_MENU}; closed menu; enter 100 40; press; release'}),
     ('it goes', f'bar: close bar; {CLICK}', {'a': ON_A['a'], 'bar': 'closed'}),
-    ('it opens from half its size', f'ipc config animation.profile grow; bar: layer bar overlay 0; still; {CLICK}',
-     {'a': 'leave', 'bar': f'mapped; {ON_BAR}'}),
+    # A frame of the bar on its way there makes shale look for the pointer, and the bar gets the point of that moment first.
+    ('it opens from half its size', f'ipc config animation.profile grow; bar: layer bar overlay 0; still; pointed bar 100 100; forget; {CLICK}', {'bar': 'press; release'}),
     ('it opens in a hold', f'bar: close bar; settle; press; bar: layer bar overlay 0; still; release; {CLICK}',
      {'a': 'enter 100 100; press; release; leave', 'bar': f'closed; mapped; {ON_BAR}'}),
     ('and goes in one', f'press; bar: close bar; release; {CLICK}', {'a': ON_A['a'], 'bar': 'press; closed'}),
