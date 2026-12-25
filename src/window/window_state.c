@@ -6,7 +6,7 @@
 #include "shale.h"
 
 void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
-	if (!top || !shale_toplevel_subspace(top) || top->minimized == minimized) {
+	if (!shale_toplevel_subspace(top) || top->minimized == minimized) {
 		return;
 	}
 	top->minimized = minimized;
@@ -73,9 +73,6 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	return changed;
 }
 void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
-	if (!top) {
-		return;
-	}
 	shale_events_mark_window(top);
 	if (!shale_toplevel_subspace(top)) {
 		top->maximized = maximized;
