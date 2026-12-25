@@ -226,8 +226,23 @@ void shale_focus_sync(struct shale_server *server) {
 		}
 		return;
 	}
-	server->mon = m;
+	const struct shale_window *focus =
+	    shale_window_find(&server->model, server->model.now.focus);
+	const shale_id d = focus != NULL ? focus->subspace : 0;
+	struct shale_box was, all, view;
+	bool scrolls = shale_subspace_find_scroll(&server->model, d, &was, &view);
 	shale_model_store_focus(&server->model);
+	/* A row or a canvas goes to the window that core gave the focus, and can take it to the
+	 * next monitor. */
+	if (shale_placement_focused(server) != m) {
+		m = shale_placement_focused(server);
+		shale_model_store_focus(&server->model);
+	}
+	server->mon = m;
+	if (scrolls && shale_subspace_find_scroll(&server->model, d, &all, &view) &&
+	    (all.x != was.x || all.y != was.y)) {
+		shale_tree_relayout_subspace(server, d);
+	}
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 }
 

@@ -138,6 +138,11 @@ int main(void) {
 	setup_server(&s);
 	wl_list_insert(&s.outputs, &out.link);
 	bind_output(&s, &out, wlr.name, (struct wlr_box){0, 0, 400, 300});
+	struct wlr_output wlr_beside = {.name = "B", .enabled = true, .scale = 1};
+	struct shale_output beside = {.server = &s, .wlr_output = &wlr_beside};
+	wl_list_insert(&s.outputs, &beside.link);
+	shale_id second =
+	    bind_output(&s, &beside, wlr_beside.name, (struct wlr_box){400, 0, 400, 300});
 	struct shale_toplevel window;
 	add_window(&s, &window, s.mon);
 	window.xdg_toplevel = &client;
@@ -162,6 +167,12 @@ int main(void) {
 			failures++;
 		}
 	}
+	/* In a row over two monitors a window is on another one than its subspace. */
+	s.model.now.windows[shale_id_row(window.id)].monitor = second;
+	shale_events_mark_window(&window);
+	wl_event_loop_dispatch(wl_display_get_event_loop(s.wl_display), 0);
+	CHECK(!turn_aborts(&s, &window, &unmarked[2], true));
+	shale_model_update(&s.model);
 	shale_events_finish(&s);
 	wl_display_destroy(s.wl_display);
 	teardown_server(&s);
