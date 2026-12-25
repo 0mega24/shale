@@ -621,5 +621,7 @@ test('make_secrets', find_program('tools/make_secrets.sh'), suite: 'unit', timeo
 test('promote', find_program('tools/promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 120,
   depends: [shale_exe, shalec_exe])
 test('release', find_program('tools/release.sh'), suite: 'unit')
-test('ci_gates', python3, args: [files('tools/ci_gates.py'), meson.project_build_root()], suite: 'unit')
+if not bundled # it checks the names in test/touches, and the release build lacks some contracts
+  test('ci_gates', python3, args: [files('tools/ci_gates.py'), meson.project_build_root()], suite: 'unit')
+endif
 test('comment_blocks_check', python3, args: [files('tools/comment_blocks_check.py')], suite: 'unit', timeout: 10)
