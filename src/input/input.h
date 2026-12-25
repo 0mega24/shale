@@ -344,6 +344,8 @@ struct shale_toplevel *shale_subspace_toplevel_at(struct shale_server *server, d
 /* The window at the point; where nothing is drawn, the one that has still to draw there. */
 struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
 				       struct wlr_surface **surface, double *sx, double *sy);
+/* The tab at this place gets the focus. False: there is none. */
+bool shale_press_tab(struct shale_server *server, struct shale_dpoint at);
 /* The focus that a press of the pointer, a finger or a pen gives: to the window, to a layer that
  * takes the keyboard on demand, or only to the monitor. */
 void shale_press_focus(struct shale_server *server, struct shale_dpoint at,
@@ -428,6 +430,7 @@ void shale_drop_preview_end(struct shale_server *server);
  * monitor becomes the focused one. */
 void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplevel *moved);
 struct wlr_box shale_tiled_empty_drop_box(struct shale_server *server, shale_id m);
+void shale_tile_drag_begin(struct shale_toplevel *toplevel);
 void shale_tile_drag_handle_motion(struct shale_server *server);
 void shale_tile_drag_finish(struct shale_server *server);
 

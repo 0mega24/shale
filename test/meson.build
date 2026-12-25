@@ -374,7 +374,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'timeout', 'prog': 'contract/timeout.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_hooks', 'prog': 'contract/lua_hooks.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
-    foreach part : ['places', 'starts', 'files', 'ends', 'early']
+    foreach part : ['places', 'tabs', 'starts', 'files', 'ends', 'early']
       contract_tests += {'name': 'restore_plugin_' + part, 'prog': 'contract/restore_plugin.py', 'args': [part],
                          'bins': ['WAYLAND_CLIENT_BIN'], 'timeout': 120}
     endforeach
@@ -451,6 +451,10 @@ if wayland_client.found() and wlr_protocols.found()
     endforeach
     foreach part : ['commands', 'hands', 'overview'] + (bundled ? [] : ['swipe'])
       contract_tests += {'name': 'maximize_' + part, 'prog': 'contract/maximize.py', 'args': [part],
+                         'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
+    endforeach
+    foreach part : ['commands', 'places', 'row', 'hands', 'shell']
+      contract_tests += {'name': 'tabs_' + part, 'prog': 'contract/tabs.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}

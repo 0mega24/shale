@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* Keyboard drag-and-drop for tiled windows. The first direction picks the
  * drop target the way pointer travel would, the second picks the zone on it
- * (an edge, or Space/Enter for the centre swap). It shows the same preview
+ * (an edge, t for its tabs, or Space/Enter for the centre swap). It shows the same preview
  * rectangle as a pointer drag and commits through the shared drop. The letters
  * of the keys are drawn by a shell, from the record of the mode in the stream. */
 #include <xkbcommon/xkbcommon.h>
@@ -33,6 +33,9 @@ static bool keysym_zone(xkb_keysym_t sym, enum shale_tiled_drop_zone *zone) {
 	case XKB_KEY_Return:
 	case XKB_KEY_KP_Enter:
 		*zone = SHALE_DROP_CENTER;
+		return true;
+	case XKB_KEY_t:
+		*zone = SHALE_DROP_TABS;
 		return true;
 	default:
 		return false;
@@ -81,6 +84,9 @@ struct wlr_box shale_pick_place_box(struct shale_server *server, enum shale_tile
 	struct shale_toplevel *moving = mover(server);
 	if (state->target_id != 0) {
 		struct shale_toplevel *target = shale_placement_window(server, state->target_id);
+		if (target != NULL && zone == SHALE_DROP_TABS) {
+			return shale_tabs_drop_box(moving, target, target_box(target));
+		}
 		if (target == NULL ||
 		    (zone != SHALE_DROP_CENTER &&
 		     !shale_tree_can_move_toplevel_to_edge(server, moving, target, zone))) {
@@ -88,7 +94,7 @@ struct wlr_box shale_pick_place_box(struct shale_server *server, enum shale_tile
 		}
 		return shale_tiled_zone_box(target_box(target), zone);
 	}
-	if (zone == SHALE_DROP_CENTER) {
+	if (zone == SHALE_DROP_CENTER || zone == SHALE_DROP_TABS) {
 		return nothing;
 	}
 	shale_id empty = 0;
@@ -230,10 +236,10 @@ bool shale_pick_place_handle_key(struct shale_server *server, xkb_keysym_t sym, 
 		 * nothing. An empty monitor takes each key. */
 		if (!targeted && zone == SHALE_DROP_CENTER) {
 			shale_pick_place_cancel(server);
-		} else if (!targeted) {
+		} else if (!targeted && zone != SHALE_DROP_TABS) {
 			select_target(server, (enum shale_direction)(zone - 1));
 		} else if (server->pick_place.target_monitor != 0 ||
-			   shale_pick_place_box(server, zone).width > 0) {
+			   (targeted && shale_pick_place_box(server, zone).width > 0)) {
 			commit(server, zone);
 		}
 	}

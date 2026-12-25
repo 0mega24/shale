@@ -44,6 +44,17 @@ static void drop_preview_apply(struct shale_server *server, struct wlr_box box, 
 	server->drop_preview_box = box;
 }
 
+void shale_tile_drag_begin(struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
+	server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
+	server->grabbed_toplevel = toplevel;
+	server->grab_x = server->cursor->x - toplevel->box.x;
+	server->grab_y = server->cursor->y - toplevel->box.y;
+	shale_drop_preview_begin(server);
+	shale_cursor_set_xcursor(server, "grab");
+	wlr_seat_pointer_notify_clear_focus(server->seat);
+}
+
 void shale_drop_preview_begin(struct shale_server *server) {
 	if (server->drop_preview != NULL) {
 		return;
@@ -172,6 +183,9 @@ void shale_drop_preview_show(struct shale_server *server, shale_id d, struct wlr
 	if (radius > box.height / 2) {
 		radius = box.height / 2;
 	}
+	if (server->tile_drag_target_zone == SHALE_DROP_TABS) {
+		radius = 0; /* flat, as the row */
+	}
 	fx_rect_set_corner_radius(server->drop_preview, radius);
 	wlr_scene_node_set_enabled(&server->drop_preview->node, true);
 	wlr_scene_node_raise_to_top(&server->drop_preview->node);
@@ -228,6 +242,7 @@ struct wlr_box shale_tiled_zone_box(struct wlr_box target, enum shale_tiled_drop
 	case SHALE_DROP_WEST:
 		box.width = thickness;
 		break;
+	case SHALE_DROP_TABS: /* shale_tabs_drop_box knows it */
 	case SHALE_DROP_CENTER:
 		box.x += thickness;
 		box.y += thickness;
@@ -324,6 +339,39 @@ static void show_on_canvas(struct shale_server *server, shale_id d) {
 	}
 }
 
+/* A row of tabs takes the window at the place below the pointer, also its own row, and the top of a
+ * window without one makes a row. */
+static bool show_on_tabs(struct shale_server *server, struct shale_toplevel *other,
+			 const struct wlr_surface *surface) {
+	const struct shale_toplevel *dragged = server->grabbed_toplevel;
+	const struct shale_dpoint at = {server->cursor->x, server->cursor->y};
+	int place = -1;
+	struct shale_toplevel *front =
+	    other == NULL && surface == NULL ? shale_tab_row_at(server, at, &place) : NULL;
+	struct wlr_box box;
+	if (front != NULL) {
+		int own;
+		box = shale_toplevel_tabs_box(front, front->box);
+		const int count = shale_toplevel_count_tabs(front, &own) +
+				  (shale_toplevel_is_tab_with(front, dragged) ? 0 : 1);
+		place = (int)((at.x - box.x) * count / box.width);
+		box = shale_tab_box(box, place, count);
+	} else if (other != NULL && other != dragged && shale_toplevel_tabs_height(other) == 0) {
+		front = other;
+		box = shale_tabs_drop_box(dragged, other, shale_toplevel_shown_box(other));
+	}
+	if (front == NULL || !wlr_box_contains_point(&box, at.x, at.y)) {
+		return false;
+	}
+	server->tile_drag_target_id = front->id;
+	server->tile_drag_target_monitor = 0;
+	server->tile_drag_target_canvas = 0;
+	server->tile_drag_target_zone = SHALE_DROP_TABS;
+	server->tile_drag_target_place = place;
+	shale_drop_preview_show(server, shale_toplevel_subspace(front), box, false);
+	return true;
+}
+
 /* Tiled drags preview a target without mutating the BSP tree; release commits
  * the move through the normal animated geometry path. */
 void shale_tile_drag_handle_motion(struct shale_server *server) {
@@ -333,6 +381,13 @@ void shale_tile_drag_handle_motion(struct shale_server *server) {
 		return;
 	}
 
+	double sx, sy;
+	struct wlr_surface *surface = NULL;
+	struct shale_toplevel *other = shale_subspace_toplevel_at(
+	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+	if (show_on_tabs(server, other, surface)) {
+		return;
+	}
 	shale_id canvas = find_canvas(server, dragged);
 	if (canvas != 0) {
 		show_on_canvas(server, canvas);
@@ -340,11 +395,8 @@ void shale_tile_drag_handle_motion(struct shale_server *server) {
 	}
 	server->tile_drag_target_canvas = 0;
 
-	double sx, sy;
-	struct wlr_surface *surface = NULL;
-	struct shale_toplevel *other = shale_subspace_toplevel_at(
-	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
-	if (other != NULL && other != dragged && shale_toplevel_is_tiled(other)) {
+	if (other != NULL && shale_toplevel_is_tiled(other) &&
+	    (other != dragged || shale_toplevel_tab_order(dragged) >= 0)) {
 		server->tile_drag_target_id = other->id;
 		server->tile_drag_target_monitor = 0;
 		struct wlr_box preview;
@@ -358,9 +410,10 @@ void shale_tile_drag_handle_motion(struct shale_server *server) {
 			preview = shale_tiled_zone_box(shale_toplevel_shown_box(other),
 						       SHALE_DROP_CENTER);
 		}
-		if (server->tile_drag_target_zone != SHALE_DROP_CENTER &&
-		    !shale_tree_can_move_toplevel_to_edge(server, dragged, other,
-							  server->tile_drag_target_zone)) {
+		const bool swaps = server->tile_drag_target_zone == SHALE_DROP_CENTER;
+		if (swaps ? other == dragged
+			  : !shale_tree_can_move_toplevel_to_edge(server, dragged, other,
+								  server->tile_drag_target_zone)) {
 			shale_drop_preview_hide(server);
 			return;
 		}
@@ -428,6 +481,9 @@ void shale_tile_drag_finish(struct shale_server *server) {
 	if (server->tile_drag_target_canvas != 0) {
 		shale_tree_drop_on_canvas(server, dragged, server->tile_drag_target_canvas,
 					  held_box(server));
+	} else if (target != NULL && server->tile_drag_target_zone == SHALE_DROP_TABS) {
+		shale_tree_move_toplevel_to_tabs(server, dragged, target->id,
+						 server->tile_drag_target_place);
 	} else if (target != NULL) {
 		shale_tree_drop_toplevel(server, dragged, target, server->tile_drag_target_zone);
 	} else {

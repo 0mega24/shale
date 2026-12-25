@@ -443,7 +443,8 @@ static shale_id monocle_window(const struct shale_model *model, shale_id subspac
 	const struct shale_window *front = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == subspace && shale_window_is_tiled(window) &&
-		    !window->minimized && (front == NULL || is_newer(model, window, front))) {
+		    !window->minimized && shale_window_is_front(model, window) &&
+		    (front == NULL || is_newer(model, window, front))) {
 			front = window;
 		}
 	}
@@ -516,8 +517,19 @@ static void place_window(const struct shale_model *model, const struct shale_win
 					  monitor != NULL ? monitor->box : PARKED_AREA);
 		return;
 	}
+	if (!shale_window_is_front(model, window)) {
+		place->behind = place->visible;
+		place->visible = false;
+		place->box = result->nodes[shale_id_row(window->node)].content;
+	}
 	if (subspace->monocle != 0) {
-		place->visible = place->visible && subspace->monocle == window->id;
+		const bool front = subspace->monocle == window->id;
+		/* A row of tabs is below the tiles, so none of them can stay behind it. */
+		place->behind =
+		    place->behind ||
+		    (place->visible && !front &&
+		     shale_node_has_tabs(model, shale_window_find(model, subspace->monocle)->node));
+		place->visible = place->visible && front;
 		place->box = subspace->area;
 	}
 	const bool canvas = own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0;
@@ -559,6 +571,7 @@ static bool is_tiled_with(const struct shale_model *model, const struct shale_wi
 			  const struct shale_window *other,
 			  const struct shale_arrangement *result) {
 	return other != window && shale_window_is_tiled(other) && !other->minimized &&
+	       shale_window_is_front(model, other) &&
 	       result->windows[shale_id_row(other->id)].monitor ==
 		   result->windows[shale_id_row(window->id)].monitor &&
 	       shale_subspace_find(model, other->subspace)->workspace ==
@@ -589,7 +602,8 @@ static void place_maximized(const struct shale_model *model, const struct shale_
 	bool tile = shale_window_has_space(window);
 	shale_id filled = find_filled(model, window, result);
 	place->monitor = tile && filled != 0 ? filled : place->monitor;
-	if (tile && !is_newest_tile(model, window, result)) {
+	if (tile &&
+	    (!shale_window_is_front(model, window) || !is_newest_tile(model, window, result))) {
 		*place = cell;
 		return;
 	}

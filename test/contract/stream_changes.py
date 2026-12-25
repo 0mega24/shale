@@ -136,7 +136,7 @@ OVERHANG = [
     ('node {a} -f', 'a b'), ('node {b} -l above', 'b a'), ('node {b} -l normal', 'a b'), ('subspace two -f', 'b'),
     ('subspace one -f', 'a b'),
 ]
-LEFT_OUT = ('stack', 'node', 'id', 'identifier', 'pid')
+LEFT_OUT = ('stack', 'node', 'id', 'group', 'identifier', 'pid')
 
 
 def box(x, y, width, height):
@@ -214,6 +214,20 @@ AWAY = [  # no border: the client draws its width in steps of 8, and a floating 
     ('reload more', loads(3)),
 ]
 
+# A tab with its window: the row of a workspace that no monitor shows has none.
+TABS = [
+    ('client open a', {'a': {'app_id': 'a', **OPENS, 'box': box(0, 0, 1280, 720)}, 'focus': {'window': 'a'}}),
+    ('client open b', {'a': {'box': box(0, 0, 640, 720)}, 'b': {'app_id': 'b', **OPENS, 'box': box(640, 0, 640, 720)}, 'focus': {'window': 'b'}}),
+    ('node {b} --tab {a}', {'a': {'box': box(0, 20, 1280, 700), 'visible': False}, 'b': {'box': box(0, 20, 1280, 700)},
+                            'tab a': {'order': 0, 'box': box(0, 0, 639, 20), 'shown': False},
+                            'tab b': {'order': 1, 'box': box(640, 0, 640, 20), 'shown': True}}),
+    ('node --tab-order 0', {'tab a': {'order': 1, 'box': box(640, 0, 640, 20)}, 'tab b': {'order': 0, 'box': box(0, 0, 639, 20)}}),
+    ('config tabs.drawn_by shell', {}),
+    ('config tabs.height 0', {'a': {'box': box(0, 0, 1280, 720)}, 'b': {'box': box(0, 0, 1280, 720)}, 'tab a': {'box': box(0, 0, 0, 0)}, 'tab b': {'box': box(0, 0, 0, 0)}}),
+    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'b': {'visible': False}, 'tab a': None, 'tab b': None,
+                         'focus': {'window': None, 'subspace': 'two'}}),
+]
+
 
 def state(stream, boxes):
     """The objects of the stream by name, without what the table leaves out."""
@@ -225,6 +239,7 @@ def state(stream, boxes):
     objects |= {monitors[s['id']]: s for s in stream.monitors.values()}
     windows = {w['id']: w['app_id'] for w in stream.windows.values()}
     workspaces = {w['id']: w['name'] for w in stream.workspaces.values()}
+    objects |= {f"tab {windows[t['id']]}": t for t in stream.tabs.values()}
     names = {'monitor': monitors, 'workspace': workspaces, 'subspace': subspaces, 'window': windows, 'parent': windows}
 
     def named(value):
@@ -292,7 +307,8 @@ def main():
             stream = Stream(session)
             stream.apply()
             check_stacks(session, stream, session.client(), rows, stack)
-    for config, monitors, rows in ((CONFIG, '2', ROWS), ('', '1', MONITORS), (f'{CONFIG}config("border_width", 0)\n', '2', AWAY)):
+    for config, monitors, rows in ((CONFIG, '2', ROWS), ('', '1', MONITORS), (f'{CONFIG}config("border_width", 0)\n', '2', AWAY),
+                                   (f'{CONFIG}config{{border_width = 0, outer_gap = 0, inner_gap = 0, ["tabs.enabled"] = true, ["tabs.height"] = 20}}\n', '1', TABS)):
         with Session(config, WLR_HEADLESS_OUTPUTS=monitors) as session:
             check(session, rows, boxes=rows is not ROWS)
 

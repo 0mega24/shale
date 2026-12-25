@@ -5,9 +5,9 @@
 #include "shale.h"
 
 /* What shale tells others about its state, in the words of docs/roadmap.md: one record for each
- * monitor, workspace, subspace, window and card of the Overview, and one for the focus, the stack,
- * the session, the open Overview and a move with the keys. The strings of a new record are borrowed
- * from the live state. */
+ * monitor, workspace, subspace, window, tab and card of the Overview, and one for the focus, the
+ * stack, the session, the open Overview and a move with the keys. The strings of a new record are
+ * borrowed from the live state. */
 
 /* Each record starts with it. */
 struct shale_record {
@@ -105,6 +105,15 @@ struct shale_overview_record {
 	uint32_t card_move_ms; /* ms that a card takes to a new box */
 };
 
+/* A window in a row of tabs that a monitor shows. Its id is that of the window. */
+struct shale_tab_record {
+	struct shale_record head;
+	uint32_t group; /* the same for each tab of the row */
+	uint32_t order; /* from the left */
+	struct wlr_box box;
+	bool shown;
+};
+
 /* None while no key moves a window (pick_place.c). Its id is 1. */
 struct shale_pick_place_record {
 	struct shale_record head;
@@ -125,6 +134,7 @@ enum shale_record_kind {
 	SHALE_RECORD_STACK,
 	SHALE_RECORD_THUMBNAIL,
 	SHALE_RECORD_PICK_PLACE,
+	SHALE_RECORD_TAB,
 	SHALE_RECORD_KINDS,
 };
 

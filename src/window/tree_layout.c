@@ -144,14 +144,30 @@ static void place_in_view(struct shale_toplevel *toplevel, struct wlr_box box,
 	shale_toplevel_leave_view(toplevel);
 }
 
-struct wlr_box shale_toplevel_tile_box(struct shale_toplevel *toplevel) {
+/* tabs: the height of the row above it. */
+static struct wlr_box tile_box(struct shale_toplevel *toplevel, int *tabs) {
 	struct shale_server *server = toplevel->server;
-	const struct wlr_box box =
+	struct wlr_box box =
 	    gapped(server, shale_toplevel_subspace(toplevel),
 		   shale_node_ref_box(&server->model, shale_toplevel_part(toplevel)));
+	*tabs = shale_toplevel_cut_tabs(toplevel, &box);
 	return shale_toplevel_window(toplevel)->state == SHALE_WINDOW_PSEUDO_TILED
 		   ? shale_placement_fit(toplevel, box)
 		   : box;
+}
+
+struct wlr_box shale_toplevel_tile_box(struct shale_toplevel *toplevel) {
+	int tabs;
+	return tile_box(toplevel, &tabs);
+}
+
+/* The row comes and goes at once. True: nothing else changes for the box. */
+static bool follow_tabs(struct shale_toplevel *toplevel, struct wlr_box box, int tabs) {
+	const int was = toplevel->tabs_height;
+	toplevel->tabs_height = tabs;
+	box.y += was - tabs;
+	box.height += tabs - was;
+	return was != tabs && toplevel->has_outer_box && wlr_box_equal(&toplevel->box, &box);
 }
 
 /* A hidden window gets a new box at once. Without a monitor a window keeps the box that it has. */
@@ -162,15 +178,19 @@ static void place_window(struct shale_server *server, shale_id d, struct shale_t
 		return;
 	}
 	const bool maximized = shale_toplevel_is_maximized(toplevel);
+	int tabs = 0;
 	const struct wlr_box box =
 	    maximized ? shale_maximized_rect(server, shale_toplevel_place(toplevel))
-		      : shale_toplevel_tile_box(toplevel);
+		      : tile_box(toplevel, &tabs);
 	const bool shown = shale_toplevel_workspace_shown(toplevel) && !toplevel->behind;
 	toplevel->shrinks =
 	    !maximized && (toplevel->told_maximized ||
 			   (toplevel->shrinks && shale_toplevel_scale_animating(toplevel)));
 	bool same = wlr_box_equal(&box, &toplevel->given) && wlr_box_equal(&box, &toplevel->box);
 	toplevel->given = box;
+	if (follow_tabs(toplevel, box, tabs)) {
+		shale_toplevel_apply_outer_box_immediate(toplevel, box);
+	}
 	if (shale_subspace_pans(server, d) && shown && !maximized &&
 	    !shale_toplevel_is_minimized(toplevel)) {
 		place_in_view(toplevel, box, lag);
@@ -410,9 +430,12 @@ static void restack_subspace(struct shale_server *server, shale_id d, struct wl_
 			front = part.window;
 		}
 	}
-	shale_for_each_part(part, server, d) {
-		if (part.window != front) {
-			raise_tiled(pile, shale_placement_window(server, part.window), level);
+	for (int shown = 0; shown < 2; shown++) { /* one that goes behind is below the others */
+		shale_for_each_part(part, server, d) {
+			struct shale_toplevel *tile = shale_placement_window(server, part.window);
+			if (tile != NULL && part.window != front && tile->behind != shown) {
+				raise_tiled(pile, tile, level);
+			}
 		}
 	}
 	raise_tiled(pile, shale_placement_window(server, front), level);

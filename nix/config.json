@@ -890,6 +890,66 @@
    "help": "The same for a sticky window"
   },
   {
+   "key": "tabs.drawn_by",
+   "type": "choice",
+   "default": "shale",
+   "help": "Who draws the row. With `shell` shale keeps its space free and draws nothing there",
+   "choices": [
+    "shale",
+    "shell"
+   ]
+  },
+  {
+   "key": "tabs.enabled",
+   "type": "bool",
+   "default": "false",
+   "help": "Windows can share a cell as tabs"
+  },
+  {
+   "key": "tabs.focused_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The tab with the focus. Empty: the first color of `focused_border_color`"
+  },
+  {
+   "key": "tabs.height",
+   "type": "int",
+   "default": "18",
+   "help": "Height of the row of tabs, 0 to 200. With `0` there is no row, and the tabs work as before",
+   "range": [
+    0.0,
+    200.0
+   ]
+  },
+  {
+   "key": "tabs.hidden_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The other tabs. Empty: the first color of `unfocused_border_color`, half as solid"
+  },
+  {
+   "key": "tabs.new_window",
+   "type": "choice",
+   "default": "join",
+   "help": "A new window becomes a tab of the row with the focus, or gets a cell beside it",
+   "choices": [
+    "join",
+    "beside"
+   ]
+  },
+  {
+   "key": "tabs.shown_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The tab that shows, without the focus. Empty: the first color of `unfocused_border_color`"
+  },
+  {
+   "key": "tabs.urgent_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The tab of an urgent window. Empty: the first color of `urgent_border_color`"
+  },
+  {
    "key": "tilt",
    "type": "double",
    "default": "0",

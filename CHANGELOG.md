@@ -58,6 +58,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `subspace -s` for two monitors that share their columns or one canvas is refused when it would move no window.
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.default`
   and `subspace -l NAME`. `even_columns`, `master_stack` and `centered_master` are in `contrib/plugins`.
+- Tabs: several windows in one cell, below a flat row. By drag, click, command and the key `t` of `node --pick-place`, in each
+  layout. A shell can write on the row or draw it alone. Off by default: `tabs.enabled`.
 - `floating.snap`: a floating window that is dragged to an edge of the monitor fills that half, and dragged away it has its old
   size again. Off by default.
 - `shalec node -t maximized` lets a window fill its monitor inside the gaps and below the bars, in each layout, and again brings it
@@ -132,6 +134,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - With `layout.span` a minimized window that is maximized shows and has the focus when you pick it, also when its monitor shows another
   workspace and another window was maximized there after it.
 - While a panel has the keyboard, the focused monitor goes along when a row takes the focused window to the next monitor.
+- On a canvas a window that gets the focus below a fullscreen window stays where it is, when it is in view. Before, the canvas went to
+  the fullscreen one first, and over two monitors the window changed the monitor with each focus.
 - A tile that you drop on another canvas lies over no window when two canvases become one at that moment.
 - A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
   was not drawn.

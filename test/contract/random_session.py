@@ -32,7 +32,8 @@ STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 150
 MAX_WINDOWS = 7
 # The release build has no touchpad.
 SHIMS = [os.environ[name] for name in ('FAKE_EDID_SO', 'FAKE_INPUT_SO') if name in os.environ]
-# A walk has empty cells or recordings: they give windows a width at which Mesa crashes (docs/known-issues.md).
+# A walk has empty cells or recordings: they give windows a width at which Mesa crashes (docs/known-issues.md). So would a row of
+# 18 px above them.
 CELLS = SEED % 2 == 0
 # A new window takes an empty monitor of its workspace.
 SPANS = SEED % 2 == 1
@@ -58,7 +59,7 @@ def lua(value):
 
 CONFIG = '''config{["gestures.follow_fingers"] = true, ["border.fade_ms"] = 60, focused_border_color = "#5CC4C4,#C678DD,45deg",
   marked_border_color = "#FFFFFF", floating_border_color = "#E5C07B"}
-''' + f'config("layout.span", {str(SPANS).lower()})\n' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
+''' + f'config("layout.span", {str(SPANS).lower()})\nconfig{{["tabs.enabled"] = true, ["tabs.height"] = 20}}\n' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
 # The third one is smaller than the others, as a laptop beside a dock.
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.join(m.split()[1:]), scale)
@@ -274,6 +275,13 @@ class Walk:
         late = self.session.wait(late, 'a new client')
         for key in (*KINDS, *SINGLES):
             assert getattr(late, key) == getattr(self.stream, key), f'{key}: {getattr(late, key)}, not {getattr(self.stream, key)}'
+        rows = {}
+        for tab in self.stream.tabs.values():
+            rows.setdefault(tab['group'], []).append(tab)
+        for row in rows.values():
+            windows = [self.stream.windows[str(tab['id'])] for tab in row]
+            assert len(row) > 1 and sorted(tab['order'] for tab in row) == [*range(len(row))], row
+            assert [tab['shown'] for tab in row].count(True) == 1 and len({w['subspace'] for w in windows}) == 1, (row, windows)
         subspaces, focus = self.stream.subspaces.values(), self.stream.focus
         live = {m['id'] for m in self.stream.monitors.values() if m['in_use']}
         assert {s['monitor'] for s in subspaces} - {None} <= live, (subspaces, live)
@@ -398,6 +406,18 @@ class Walk:
             ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled', 'maximized', 'maximized'])),
             ('-r', self.rng.choice(['next', 'prev', '0.4']))])
         self.try_ipc('node', node, *command)
+        return window.name, command
+
+    def tab(self):
+        """Into the row of another window, out of it, or along it."""
+        if not self.shown():
+            return False
+        window, node = self.pick()
+        _, other = self.pick()
+        command = self.rng.choice([*[('--tab', other)] * 3, ('--untab',), ('--tab-show', self.rng.choice(['next', 'prev'])),
+                                   ('--tab-order', self.rng.choice(['next', 'prev', 0]))])
+        if self.try_ipc('node', node, *command) and command[0] == '--tab-show' and (focus := self.stream.windows.get(str(self.stream.focus['window']))):
+            self.windows[focus['app_id']].flags -= {'minimized'}
         return window.name, command
 
     def rush(self):
@@ -810,7 +830,7 @@ class Walk:
         self.lock()
 
 
-STEP_WEIGHTS = {Walk.open: 6, Walk.open_away: 2, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
+STEP_WEIGHTS = {Walk.open: 6, Walk.open_away: 2, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.tab: 6, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
                 Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
                 Walk.lock: 1, Walk.record: 3, **({Walk.rush: 6} if MOVES else {})}

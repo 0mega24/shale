@@ -32,7 +32,7 @@ shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"
          "workspaces":{"65536":{"id":65536,"name":"1","order":0},"65537":{"id":65537,"name":"2","order":1}},
          "subspaces":{"65546":{"id":65546,"name":"1","workspace":65536,"monitor":65536,"order":0,"layout":"tree","shown":true},
          "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tree","shown":false}},
-         "windows":{},"cards":{},"thumbnails":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
+         "windows":{},"tabs":{},"cards":{},"thumbnails":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
          "stack":{"windows":[]},"overview":null,"pick_place":null,
          "session":{"locked":false,"xwayland_hangs":0,"idle":null,"chain":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
@@ -138,6 +138,13 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `private` | `true` while no picture of the monitor shows the window, by the rule option `private`: `"hide"` and `"black"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
 | `pid` | the process that opened the window: the one at the other end of the Wayland connection, or for an X11 window the one that the X server names. `0` when it is not known. For a program behind a proxy, as some sandboxes have one, it is that of the proxy |
 
+| Tab | A window in a row of [tabs](windows.md#tabs) that a monitor shows. Its `id` is that of the window, and its title, app and flags are there. A row that no monitor shows, or that a fullscreen or maximized window covers, is not in the stream |
+|---|---|
+| `group` | the same number for all tabs of a row. It says nothing else |
+| `order` | its place in the row, from 0 at the left |
+| `box` | its field in the row, where it rests. Its width is `0` with `tabs.height` `0` |
+| `shown` | `true` for the one tab of the row that shows |
+
 | Focus | |
 |---|---|
 | `window` | the one with the keyboard. `null` when there is none, or when a bar, a menu of X11 or the lock has it |
@@ -177,7 +184,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 |---|---|
 | `window` | the window that moves |
 | `step` | `target`: the next key takes the window or the empty monitor to drop it on. `edge`: the next key takes a part of that, and the move is done |
-| `next` | the keys that do something now, each as `{"key","box"}`, in the order `h`, `j`, `k`, `l`, `space`. The box is what the key takes: in the step `target` the whole window, or the free part of the monitor; in the step `edge` the strip along that edge, and for `space` the middle, as a drag with the mouse shows them. An empty monitor has only `space` |
+| `next` | the keys that do something now, each as `{"key","box"}`, in the order `h`, `j`, `k`, `l`, `space`, `t`. The box is what the key takes: in the step `target` the whole window, or the free part of the monitor; in the step `edge` the strip along that edge, for `space` the middle, and for `t` the row of tabs, as a drag with the mouse shows them. `t` is there only in that step and with `tabs.enabled`. An empty monitor has only `space` |
 
 Shale draws no letters: a shell puts them in the boxes. Shale draws the preview, in the step `edge` alone, on the box of
 `space`. These keys work too and are not in `next`: the arrows as `h` to `l`, `Enter` as `space`, `BackSpace` for the step

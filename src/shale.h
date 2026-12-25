@@ -237,6 +237,8 @@ struct shale_server {
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
+	shale_id pressed_tab; /* until the release, or until the pointer drags it */
+	struct shale_dpoint pressed_at;
 	struct shale_tiled_resize tiled_resize;
 
 	const struct wlr_xdg_popup *press_menu; /* the open menu at the press; only compared */
@@ -259,6 +261,7 @@ struct shale_server {
 	struct wlr_box drop_preview_box;
 	float drop_preview_color[4];
 	shale_id tile_drag_target_id;	   /* a window */
+	int tile_drag_target_place;	   /* in its row of tabs, or -1 */
 	shale_id tile_drag_target_monitor; /* a drop there, where no tile is */
 	shale_id tile_drag_target_canvas;  /* a subspace: a drop there, where the pointer is */
 	uint32_t tile_drag_scrolled_ms;	   /* when the view last moved for it; 0 = it rests */

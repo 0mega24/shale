@@ -28,9 +28,9 @@ void fail(const char *format, ...) {
 }
 
 static void run_line(const struct client_loop *loop, char *line) {
-	char *argv[8];
+	char *argv[32];
 	int argc = 0;
-	for (char *word = strtok(line, " \n"); word != NULL && argc < 8;
+	for (char *word = strtok(line, " \n"); word != NULL && argc < 32;
 	     word = strtok(NULL, " \n")) {
 		argv[argc++] = word;
 	}

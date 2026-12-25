@@ -465,6 +465,16 @@ bool shale_tree_move_toplevel_next_to(struct shale_server *server, struct shale_
 	return true;
 }
 
+bool shale_tree_move_toplevel_to_tabs(struct shale_server *server, struct shale_toplevel *toplevel,
+				      shale_id target, int place) {
+	shale_id from = shale_toplevel_subspace(toplevel);
+	if (!shale_window_move_to_tabs(&server->model, toplevel->id, target, place)) {
+		return false;
+	}
+	follow_move(server, toplevel, from);
+	return true;
+}
+
 bool shale_tree_can_move_toplevel_to_edge(struct shale_server *server,
 					  struct shale_toplevel *toplevel,
 					  struct shale_toplevel *target,
@@ -476,10 +486,15 @@ bool shale_tree_can_move_toplevel_to_edge(struct shale_server *server,
 
 bool shale_tree_drop_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 			      struct shale_toplevel *target, enum shale_tiled_drop_zone zone) {
-	if (toplevel == NULL || target == NULL || target == toplevel ||
+	/* A tab can go beside its own cell. */
+	if (toplevel == NULL || target == NULL ||
+	    (target == toplevel && zone == SHALE_DROP_CENTER) ||
 	    !shale_toplevel_is_tiled(toplevel) || /* it left the tree during the move */
 	    !shale_toplevel_is_tiled(target)) {
 		return false;
+	}
+	if (zone == SHALE_DROP_TABS) {
+		return shale_tree_move_toplevel_to_tabs(server, toplevel, target->id, -1);
 	}
 	if (zone == SHALE_DROP_CENTER) {
 		shale_tree_swap(server, shale_toplevel_part(toplevel), shale_toplevel_part(target));

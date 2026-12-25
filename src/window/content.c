@@ -172,7 +172,9 @@ static bool apply_limits(struct shale_toplevel *toplevel, struct shale_ipoint po
 		limits.x -= x + position.x - now.x;
 		limits.y -= y + position.y - now.y;
 	}
-	return fx_tree_set_limits(toplevel->scene_tree, limited ? &limits : NULL);
+	const bool changed = fx_tree_set_limits(toplevel->scene_tree, limited ? &limits : NULL);
+	shale_tab_row_follow(toplevel);
+	return changed;
 }
 
 void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x, int y) {
@@ -181,6 +183,7 @@ void shale_toplevel_set_slide(struct shale_toplevel *toplevel, int x, int y) {
 				    node->y + y - toplevel->slide.y);
 	toplevel->slide.x = x;
 	toplevel->slide.y = y;
+	shale_tab_row_follow(toplevel);
 	if (apply_limits(toplevel, position_of(toplevel))) {
 		const struct wlr_box content = box_inset(shale_toplevel_effect_box(toplevel),
 							 shale_toplevel_border_width(toplevel));
@@ -449,7 +452,9 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	shale_scene_buffer_place(
 	    buffer,
 	    &(struct shale_whole_buffer){
-		.box = box, .source = source, .corners = corner_radii_all(ctx->radius)},
+		.box = box,
+		.source = source,
+		.corners = shale_toplevel_content_corners(ctx->toplevel, ctx->radius)},
 	    &opaque, &clip, ctx->limited ? &limits : NULL);
 	pixman_region32_fini(&opaque);
 	content->placed = (struct shale_ipoint){buffer->node.x, buffer->node.y};

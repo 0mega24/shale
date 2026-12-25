@@ -141,6 +141,7 @@ shale_lib_sources = files(
   'window/rule.c',
   'window/scratchpad.c',
   'window/subspace.c',
+  'window/tabs.c',
   'window/toplevel.c',
   'window/tree_commands.c',
   'window/tree_floating.c',

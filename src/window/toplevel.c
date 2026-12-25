@@ -232,6 +232,7 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 		entering = true;
 	}
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
+	shale_tab_row_follow(toplevel);
 	shale_events_changed_window(toplevel);
 	if (entering) {
 		/* Undo the partial fade of a hide: the scene skips a disabled window. */

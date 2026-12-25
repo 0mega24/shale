@@ -39,7 +39,7 @@ static void move_spots(struct shale_model *model, const struct shale_subspace *s
 static bool clear_way(struct shale_model *model, const struct shale_subspace *subspace) {
 	bool moved = false;
 	shale_for_each(struct shale_window, window, &model->windows) {
-		if (window->subspace == subspace->id && shale_window_has_spot(window)) {
+		if (window->subspace == subspace->id && shale_window_has_spot(model, window)) {
 			const struct shale_spot spot = shale_canvas_find_free(
 			    model, subspace->id, window->id, window->spot, SHALE_EAST);
 			moved |= !shale_canvas_is_at(spot, window->spot);

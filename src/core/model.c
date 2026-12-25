@@ -85,14 +85,17 @@ bool shale_subspace_find_next_box(const struct shale_model *model, shale_id id,
 }
 
 void shale_model_resolve(struct shale_model *model) {
+	shale_tabs_pick(model);
 	shale_arrangement_resolve(model, &model->now);
 	if (shale_canvas_settle(model)) {
+		shale_tabs_pick(model); /* the hidden ones have the new spot too */
 		shale_arrangement_resolve(model, &model->now);
 	}
 }
 
 void shale_model_update(struct shale_model *model) {
 	shale_model_resolve(model);
+	shale_tabs_end(model);
 	if (shale_canvas_join(model)) {
 		shale_model_resolve(model);
 	}

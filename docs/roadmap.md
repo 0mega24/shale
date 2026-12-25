@@ -61,7 +61,7 @@ Each wish has a line here, so that none is lost between plans.
 | A picture that slides or fades at a change of workspace by key | In work | shale-9nc.12 |
 | All tiles change in the same frame | Planned | shale-bf9.10 |
 | Remote desktop with Sunshine and Moonlight | Waits for the owner | shale-azbh |
-| Tabs, no border for a lone window | On hold (owner) | shale-t26a.9 |
+| No border for a lone window | On hold (owner) | shale-t26a.9 |
 | Public release | In preparation | shale-nj1 |
 
 ## Decision record

@@ -29,7 +29,15 @@ void shale_workspace_lines_apply(struct shale_model *model);
 shale_id shale_monitor_find_newest(const struct shale_model *model);
 
 /* After shale_model_store_focus. `in_place`: the view does not follow it. */
-void shale_window_take_focus(struct shale_model *model, struct shale_window *window, bool in_place);
+void shale_window_take_focus(struct shale_model *model, struct shale_window *window, bool in_place,
+			     bool covered);
+
+/* It leaves its cell. */
+void shale_window_enter_subspace(struct shale_model *model, struct shale_window *window,
+				 shale_id subspace);
+/* The user chose a newer tile, so the maximized ones that wait for it do not come back. A hidden
+ * one does. */
+void shale_window_end_maximized(struct shale_model *model, shale_id subspace);
 
 /* The window, or the parent of a parent of it. */
 bool shale_window_is_in_family(const struct shale_model *model, const struct shale_window *window,
@@ -120,6 +128,29 @@ static inline bool shale_window_is_tiled(const struct shale_window *window) {
 	return shale_window_has_space(window) && window->fullscreen == 0;
 }
 
+/* It shows in its cell, or it has none. The other tabs of the cell are not visible. */
+static inline bool shale_window_is_front(const struct shale_model *model,
+					 const struct shale_window *window) {
+	const struct shale_node *cell = shale_node_find(model, window->node);
+	return cell == NULL || cell->window == window->id;
+}
+
+/* Tabs. Each cell shows the newest one of its windows, and on a canvas all have its spot. */
+void shale_tabs_pick(struct shale_model *model);
+/* Another window has space in the same cell. */
+bool shale_window_shares_cell(const struct shale_model *model, const struct shale_window *window);
+/* The one that shows in the cell. While that one is fullscreen it is the newest one of the others,
+ * and NULL when all are. */
+const struct shale_window *shale_node_find_tile(const struct shale_model *model,
+						const struct shale_node *cell);
+/* False: it is the only window of its cell, and stays in it. */
+bool shale_tabs_leave(struct shale_model *model, struct shale_window *window);
+/* The window has no cell. As in shale_window_move_to_tabs. */
+void shale_tabs_join(struct shale_model *model, struct shale_window *window,
+		     const struct shale_window *target, int place);
+/* In a subspace without tabs all but the front one get a cell of their own. */
+void shale_tabs_end(struct shale_model *model);
+
 /* Tree. The windows of a subspace that have no cell are not in it. */
 /* A window that opens takes a waiting cell, and false means that no cell has room for two. */
 bool shale_node_insert(struct shale_model *model, struct shale_window *window, bool opens);
@@ -130,7 +161,7 @@ bool shale_node_takes_neighbor(const struct shale_model *model,
 			       const struct shale_subspace *subspace, shale_id cell);
 bool shale_node_insert_next_to(struct shale_model *model, struct shale_window *window,
 			       shale_id cell);
-/* It can be split and swapped: it is empty, or its window is tiled. */
+/* It can be split and swapped: it is empty, or a window in it is tiled. */
 bool shale_node_is_open_cell(const struct shale_model *model, const struct shale_node *node);
 struct shale_subspace *shale_node_find_subspace(const struct shale_model *model, shale_id id);
 /* The first empty cell in or below this node that waits for a window, or 0. */
@@ -141,7 +172,10 @@ bool shale_node_merge(struct shale_model *model, struct shale_subspace *from,
 /* The cell of a part: the one with the window, or that keeps the space. A node is its own. 0 = the
  * id finds nothing. */
 shale_id shale_node_ref_node(const struct shale_model *model, shale_id id);
+/* Its cell goes, unless other windows are in it. */
 void shale_node_unlink(struct shale_model *model, struct shale_window *window);
+/* The window has no cell, and this one is empty. */
+void shale_node_fill(struct shale_model *model, struct shale_window *window, shale_id cell);
 /* The next or previous cell with a tiled window. Node 0 gives the first or the last one. */
 shale_id shale_node_next_cell(const struct shale_model *model, shale_id root, shale_id id,
 			      bool forward);
@@ -272,8 +306,8 @@ bool shale_columns_move_edge(struct shale_model *model, struct shale_node *colum
  * that do not any more have one each. False: no window and no view moved. */
 bool shale_canvas_join(struct shale_model *model);
 /* What it needs of canvas.c. A window has its spot also while it is hidden or fullscreen. One that
- * floats left it free. */
-bool shale_window_has_spot(const struct shale_window *window);
+ * floats left it free, and of the tabs of a cell only the front one counts. */
+bool shale_window_has_spot(const struct shale_model *model, const struct shale_window *window);
 /* The first free spot from there on in one direction. */
 struct shale_spot shale_canvas_find_free(const struct shale_model *model, shale_id subspace,
 					 shale_id except, struct shale_spot spot,

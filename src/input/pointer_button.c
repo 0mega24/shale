@@ -126,13 +126,7 @@ static bool begin_grab(struct shale_toplevel *toplevel, struct wlr_surface *surf
 		if (shale_toplevel_is_floating(toplevel)) {
 			shale_begin_interactive(SHALE_CURSOR_MOVE, toplevel, 0);
 		} else {
-			server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
-			server->grabbed_toplevel = toplevel;
-			server->grab_x = server->cursor->x - toplevel->box.x;
-			server->grab_y = server->cursor->y - toplevel->box.y;
-			shale_drop_preview_begin(server);
-			shale_cursor_set_xcursor(server, "grab");
-			wlr_seat_pointer_notify_clear_focus(server->seat);
+			shale_tile_drag_begin(toplevel);
 		}
 	} else {
 		bool corner = action == POINTER_ACTION_RESIZE_CORNER;
@@ -210,9 +204,15 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 
+	const struct shale_dpoint at = {server->cursor->x, server->cursor->y};
+	const struct shale_toplevel *tab = NULL;
+	if (toplevel == NULL && surface == NULL && event->button == BTN_LEFT) {
+		tab = shale_tab_at(server, at);
+	}
+	server->pressed_tab = tab != NULL ? tab->id : 0;
+	server->pressed_at = at;
 	/* First the focus: with it the client gets the primary selection that a middle click
 	 * pastes. */
-	shale_press_focus(server, (struct shale_dpoint){server->cursor->x, server->cursor->y},
-			  toplevel, surface);
+	shale_press_focus(server, at, toplevel, surface);
 	shale_pointer_button(server, event->time_msec, event->button, event->state);
 }

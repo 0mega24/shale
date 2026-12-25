@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
-KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows',
+KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows', 'tab': 'tabs',
          'focus': 'focus', 'stack': 'stack', 'session': 'session', 'card': 'cards', 'overview': 'overview',
          'thumbnail': 'thumbnails', 'pick_place': 'pick_place'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.
@@ -212,6 +212,8 @@ def main():
         seen = {kind: plain(getattr(stream, name)) for kind, name in KINDS.items()}
         told = set()
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
+                     lambda: (session.ipc('config', 'tabs.enabled', 'true'), session.ipc('node', 'focused', '--tab', 'last')),
+                     lambda: session.ipc('node', '--tab-show', 'next'), lambda: session.ipc('node', '--untab'),
                      lambda: session.ipc('node', 'focused', '--pick-place'), lambda: (client('key', '1', '1'), client('key', '1', '0')),
                      lambda: session.ipc('subspace', '-l', 'monocle'), lambda: session.ipc('subspace', '-f', '2'),
                      lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
@@ -239,7 +241,7 @@ def main():
         assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('subspace', True, True),
                         ('monitor', True, True), ('focus', True, True), ('stack', True, True), ('overview', True, False), ('overview', True, True),
                         ('overview', False, True), ('card', True, False), ('card', False, True),
-                        ('pick_place', True, False), ('pick_place', False, True)}, told
+                        ('pick_place', True, False), ('tab', True, False), ('tab', True, True), ('tab', False, True), ('pick_place', False, True)}, told
 
         # A bad hook costs only itself: the next one of the same kind works.
         good = 'on("window", function(new) log(new.title) end)'
