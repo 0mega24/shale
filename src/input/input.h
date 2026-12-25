@@ -5,6 +5,7 @@
 #include "output/output.h"
 
 struct wlr_cursor;
+struct wlr_touch;
 
 enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
@@ -282,6 +283,19 @@ bool shale_keyboard_choose_layout(struct shale_server *server, const char *name,
 /* The factor for what this pointer scrolls (input.scroll_speed). */
 /* The monitor that input() names for a touch screen or a tablet, or empty. */
 const char *shale_input_monitor(struct shale_server *server, const struct wlr_input_device *device);
+
+/* input_map.c */
+enum shale_map_target { SHALE_MAP_TO_POINTER, SHALE_MAP_TO_WINDOW, SHALE_MAP_TO_CONFIG };
+/* Puts the part of the device there, or that of all that have one. False: none moved, see err. */
+bool shale_input_map_move(struct shale_server *server, enum shale_map_target target,
+			  const char *match, char *err, size_t errlen);
+/* Whether the devices and their monitors say the mm that the value needs. */
+bool shale_input_map_check(struct shale_server *server, const char *match,
+			   struct shale_config_kv kv, char *err, size_t errlen);
+/* No outline from here on: somebody draws or drags. */
+void shale_input_map_hide(struct shale_server *server);
+
+/* input_devices.c */
 /* The log says it once. */
 void shale_input_touch_is_lost(struct shale_server *server, const struct wlr_input_device *device);
 double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer);
@@ -492,6 +506,8 @@ void shale_toplevel_drag_drop(struct shale_server *server, struct wlr_drag *drag
 struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *server, struct wlr_seat *seat);
 
 /* touch.c */
+/* The monitor of a touch screen, or NULL: it does nothing. */
+struct wlr_output *shale_touch_output(struct shale_server *server, struct wlr_touch *touch);
 void shale_touch_cancel_all(struct shale_server *server);
 bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
 			     uint32_t serial);

@@ -60,11 +60,19 @@ let
       ];
     };
     scopes.desk.outer_gap = 12;
-    inputs."type:touchpad" = {
-      tap_to_click = false;
-      scroll_method = "edge";
+    inputs = {
+      "Wacom HID 5256 Pen" = {
+        monitor = "DP-1";
+        map_keep_shape = true;
+        map_size = "actual";
+        map_position = "0,0";
+      };
+      "type:touchpad" = {
+        tap_to_click = false;
+        scroll_method = "edge";
+      };
+      "1d50:615e:ZMK Project Corne:0A1B2C3D".layout = "de";
     };
-    inputs."1d50:615e:ZMK Project Corne:0A1B2C3D".layout = "de";
     mirrors.HDMI-A-1 = "primary";
     scratchpads.notes = ''sh -c "echo 'a\\b' ]]"'';
     layerAnimations."lattice-*" = "none";
@@ -192,6 +200,7 @@ let
     "an unknown setting in a group" = refused { settings.blur.no_such = true; };
     "a wrong type" = refused { settings.outer_gap = "wide"; };
     "a number out of range" = refused { settings.input.accel_speed = 2; };
+    "a size of a part that is none" = refused { inputs.pen.map_size = "big"; };
     "a setting that is not for one input device" = refused { inputs.pen.tablet_monitor = "DP-1"; };
     "a word that is no choice of a setting" = refused { settings.overview.style = "grid"; };
     "a color without #" = refused { settings.focused_border_color = "112233"; };

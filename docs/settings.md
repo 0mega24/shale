@@ -65,6 +65,35 @@ input("Corne", {layout = "us,es", options = "grp:alt_shift_toggle"})            
 - Two keyboards of one model have a line each when they have a serial number, else they share one. With QMK they have one when
   the firmware sets `SERIAL_NUMBER` or `SERIAL_NUMBER_USE_HARDWARE_ID`.
 
+#### A tablet for another monitor
+
+`input.monitor` sends the pen or the touch of a laptop to the monitor beside it. Two things then differ from drawing on the
+panel, and each has a setting:
+
+```lua
+local PEN = "Wacom HID 5256 Pen"
+input(PEN, {monitor = "DP-1", map_keep_shape = true})               -- a circle stays a circle
+input(PEN, {monitor = "DP-1", map_size = "actual"})                 -- 1 cm of the hand is 1 cm on the monitor
+input(PEN, {monitor = "DP-1", map_size = "50%x50%", map_position = "0,0"})
+bind("super+p", "shalec wm --map-position pointer")                 -- takes the part to where you draw
+```
+
+- `map_keep_shape` uses the largest part of the device with the shape of the monitor, or of its part, from the upper left corner.
+  All of the monitor stays within reach. The strip that is left over holds the pen at the edge. Leave it off for the touch
+  screen of the monitor itself: the finger has to reach what is under it.
+- `map_size = "actual"` takes the mm of the device and of the monitor. A device or a monitor that does not say them is refused by
+  `shalec config -i`, and after a load the log says it and the device covers all of its monitor. With this size the shape is right
+  too. A device that is larger than the monitor reaches all of it from its upper left part.
+- [`wm --map-position`](ipc.md#wm--shale-itself) puts the part around the pointer or the focused window. That place wins over
+  `map_position` until `config`, also over a reload, an unplug, another mode or another scale, but not over a new start of shale.
+- The part shows for a second when it changes, in `drop_preview.color`, and never while somebody draws.
+- A line that has begun stays where it is: a change counts when the pen comes near again, or when all fingers were up.
+- A part needs one monitor: that of `input.monitor` or `input.tablet_monitor`, or the only one there is. A tablet for the whole
+  layout has no part. `map_keep_shape` takes the shape of the whole layout there: refused, it would come and go with a monitor.
+- On a monitor with a `transform` the device turns with it.
+
+#### Devices that are off
+
 `input.enabled = false` turns a device off, and `input.disable_with_mouse` only while a mouse is there. A device with keys stays
 on, also a mouse whose receiver is a keyboard too. A keyboard with mouse keys counts as a mouse. This key turns the touchpad off
 and on:
@@ -105,6 +134,9 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `input.middle_emulation` | boolean | empty | - | The left and the right button together are the middle button |
 | `input.disable_while_typing` | boolean | empty | - | The touchpad does nothing while you type |
 | `input.monitor` | monitor name | empty | - | The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet |
+| `input.map_keep_shape` | boolean | `false` | - | A circle on a tablet or a touch screen is one on a monitor of another shape; see [a tablet for another monitor](#a-tablet-for-another-monitor) |
+| `input.map_size` | size | empty | - | How much of its monitor the device covers: `actual` for as large as it really is, or `WIDTHxHEIGHT`, each in px or % of the monitor. Empty: all of it. A larger size is cut to the monitor |
+| `input.map_position` | position | `50%,50%` | - | Where that part is, as `position` of a [rule](windows.md): `X,Y`, each in px or % of the free room. `-20,-40` is from the right and bottom edge |
 | `input.enabled` | boolean | `true` | - | A mouse, a touchpad, a touch screen or a tablet works |
 | `input.disable_with_mouse` | boolean | `false` | - | The device does nothing while a mouse is plugged in or connected. A mouse itself has no such option |
 | `gestures.follow_fingers` | boolean | `false` | - | Three fingers to the side pull the next workspace in, or move the [columns](windows.md#the-columns) or the view of a [canvas](windows.md#the-canvas); see [gestures](ipc.md) |

@@ -11,7 +11,7 @@
 #include <wlr/types/wlr_tablet_pad.h>
 #include <wlr/types/wlr_tablet_tool.h>
 #include <wlr/types/wlr_tablet_v2.h>
-#include "shale.h"
+#include "input_devices.h"
 
 struct shale_tablet_pad {
 	struct wl_list link;
@@ -177,22 +177,14 @@ static void become_pointer(struct shale_tablet_tool *t) {
 	t->fallback = true;
 }
 static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct shale_dpoint pos) {
-	double x = pos.x, y = pos.y;
 	struct shale_server *s = t->server;
-	const char *name = shale_input_monitor(s, &t->tablet->wlr_tablet->base);
-	if (name[0] == '\0') {
-		name = shale_config_get(s, "input.tablet_monitor");
-	}
-	struct wlr_output *mapped = NULL;
-	shale_for_each_monitor(m, s) {
-		const struct shale_output *output = shale_monitor_output(s, m);
-		if (name && name[0] && output && shale_monitor_matches_name(s, m, name)) {
-			mapped = output->wlr_output;
-			break;
-		}
-	}
-	wlr_cursor_map_input_to_output(s->cursor, &t->tablet->wlr_tablet->base, mapped);
-	wlr_cursor_warp_absolute(s->cursor, &t->tablet->wlr_tablet->base, x, y);
+	struct wlr_input_device *device = &t->tablet->wlr_tablet->base;
+	const struct shale_input_map map = shale_input_map_of(s, device);
+	wlr_cursor_map_input_to_output(s->cursor, device, map.output);
+	/* An event can have one axis alone. */
+	struct shale_dpoint to = shale_input_map_point(&map, pos);
+	wlr_cursor_warp_closest(s->cursor, device, isnan(pos.x) ? s->cursor->x : to.x,
+				isnan(pos.y) ? s->cursor->y : to.y);
 	/* A straight line of the hand is one on the glass. */
 	const struct shale_output *output =
 	    shale_monitor_output(s, shale_monitor_at(s, s->cursor->x, s->cursor->y));
@@ -272,6 +264,7 @@ static struct shale_tablet_tool *event_tool(struct shale_server *s, struct wlr_t
 static void cursor_tablet_tool_proximity(struct wl_listener *l, void *data) {
 	struct shale_server *s = wl_container_of(l, s, cursor_tablet_tool_proximity);
 	struct wlr_tablet_tool_proximity_event *e = data;
+	shale_input_map_renew(s, &e->tablet->base);
 	struct shale_tablet_tool *t =
 	    event_tool(s, e->tablet, e->tool, e->state == WLR_TABLET_TOOL_PROXIMITY_OUT);
 	if (!t) {
@@ -323,6 +316,7 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 	}
 	bool down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
 	if (down) {
+		shale_input_map_hide(s);
 		shale_workspace_change_land(s);
 	}
 	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});

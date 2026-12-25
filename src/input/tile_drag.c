@@ -56,6 +56,7 @@ void shale_tile_drag_begin(struct shale_toplevel *toplevel) {
 }
 
 void shale_drop_preview_begin(struct shale_server *server) {
+	shale_input_map_hide(server);
 	if (server->drop_preview != NULL) {
 		return;
 	}

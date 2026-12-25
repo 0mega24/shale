@@ -25,6 +25,7 @@ enum config_type {
 	CONFIG_CHOICE,	    /* one word of its row in choices[] */
 	CONFIG_SIZE,	    /* WIDTHxHEIGHT, each in px or % */
 	CONFIG_POSITION,    /* X,Y, each in px or % */
+	CONFIG_MAP_SIZE,    /* empty, "actual" or a size */
 	CONFIG_WIDTHS,	    /* parts of a whole with spaces between them: 1/3 0.5 */
 };
 
@@ -46,6 +47,9 @@ static const struct default_kv defaults[] = {
     {"keyboard.repeat_delay_ms", "600", CONFIG_INT},
     {"keyboard.numlock", "false", CONFIG_BOOL},
     {"input.monitor", "", CONFIG_STRING},
+    {"input.map_keep_shape", "false", CONFIG_BOOL},
+    {"input.map_size", "", CONFIG_MAP_SIZE},
+    {"input.map_position", "50%,50%", CONFIG_POSITION},
     {"input.enabled", "true", CONFIG_BOOL},
     {"input.disable_with_mouse", "false", CONFIG_BOOL},
     {"input.tablet_monitor", "", CONFIG_STRING},
@@ -499,6 +503,9 @@ static bool value_fits(enum config_type type, const char *value) {
 	}
 	case CONFIG_SIZE:
 		return shale_size_parse(value, (struct shale_length[2]){0});
+	case CONFIG_MAP_SIZE:
+		return value[0] == '\0' || strcmp(value, "actual") == 0 ||
+		       value_fits(CONFIG_SIZE, value);
 	case CONFIG_POSITION:
 		return shale_position_parse(value, (struct shale_length[2]){0});
 	case CONFIG_WIDTHS:
@@ -551,7 +558,13 @@ static bool check_value(struct shale_config_kv kv, enum config_type type, char *
 		return check_choice(kv, err, errlen);
 	}
 	if (!value_fits(type, kv.value)) {
-		snprintf(err, errlen, "invalid value '%s' for %s", kv.value, kv.key);
+		const char *allowed = "";
+		if (type == CONFIG_MAP_SIZE) {
+			allowed = ": actual, or a size such as 800x600 or 50%x50%";
+		} else if (type == CONFIG_POSITION) {
+			allowed = ": a place such as 50%,50% or 20,-40";
+		}
+		snprintf(err, errlen, "invalid value '%s' for %s%s", kv.value, kv.key, allowed);
 		return false;
 	}
 	const struct number_range *range = lookup_range(kv.key, type);

@@ -39,6 +39,7 @@ let
       choice = types.enum (map (c: if c == "false" then false else c) s.choices);
       size = types.strMatching "[1-9][0-9]*%?x[1-9][0-9]*%?";
       position = types.strMatching "(-?[0-9]+|[0-9]+%),(-?[0-9]+|[0-9]+%)";
+      map_size = types.strMatching "(actual|[1-9][0-9]*%?x[1-9][0-9]*%?)?";
       inherit color;
       color_or_none = types.strMatching "(${hex})?";
       # shale --check-config reads the angle.

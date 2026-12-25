@@ -833,11 +833,31 @@ static bool read_bind(struct words *in, struct ipc_wm_command *out) {
 	return true;
 }
 
+static const struct ipc_name map_targets[] = {{SHALE_MAP_TO_POINTER, "pointer"},
+					      {SHALE_MAP_TO_WINDOW, "window"},
+					      {SHALE_MAP_TO_CONFIG, "config"},
+					      {0, NULL}};
+
 static bool parse_wm(struct words *in, struct ipc_command *cmd) {
 	struct ipc_wm_command *out = &cmd->u.wm;
 	const char *a = take_word(in, "wm requires a flag");
 	if (a == NULL) {
 		return false;
+	}
+	if (strcmp(a, "-i") == 0) {
+		const char *device =
+		    take_word(in, "-i requires the name of an input device or type:TYPE");
+		if (device == NULL || !copy_word(in, device, out->device, sizeof(out->device))) {
+			return false;
+		}
+		if (device[0] == '\0') {
+			return fail(in, "the name of the input device is empty");
+		}
+		a = take_word(in, "-i DEVICE goes before --map-position");
+		if (a == NULL || strcmp(a, "--map-position") != 0) {
+			return a != NULL &&
+			       fail(in, "-i DEVICE goes with --map-position, not '%s'", a);
+		}
 	}
 	if (flag_is(a, "-q", "--quit")) {
 		out->verb = WM_QUIT;
@@ -867,6 +887,13 @@ static bool parse_wm(struct words *in, struct ipc_command *cmd) {
 		return value != NULL &&
 		       (ipc_value_of(switch_words, value, &out->value) ||
 			fail(in, "--stay-awake requires on|off|toggle, not '%s'", value));
+	}
+	if (strcmp(a, "--map-position") == 0) {
+		out->verb = WM_MAP_POSITION;
+		const char *value = take_word(in, "--map-position requires pointer|window|config");
+		return value != NULL &&
+		       (ipc_value_of(map_targets, value, &out->value) ||
+			fail(in, "--map-position requires pointer|window|config, not '%s'", value));
 	}
 	return fail(in, "unknown wm flag '%s'", a);
 }

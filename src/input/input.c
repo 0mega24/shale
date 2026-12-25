@@ -615,6 +615,7 @@ static void server_new_input(struct wl_listener *listener, void *data) {
 void shale_input_init(struct shale_server *server) {
 	server->input_state = shale_xcalloc(1, sizeof(*server->input_state));
 	wl_list_init(&server->input_state->devices);
+	wl_list_init(&server->input_state->map_places);
 	wl_list_init(&server->keyboards);
 	server->new_input.notify = server_new_input;
 	wl_signal_add(&server->backend->events.new_input, &server->new_input);
@@ -630,6 +631,7 @@ void shale_input_finish(struct shale_server *server) {
 			free(record);
 		}
 		xkb_keymap_unref(server->input_state->shown_keymap);
+		shale_input_map_finish(server);
 		free(server->input_state);
 		server->input_state = NULL;
 	}
