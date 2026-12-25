@@ -1619,7 +1619,15 @@ static int random_step(struct shale_model *model) {
 			      model->now.focus == window);
 		}
 	} else if (action == 8) {
-		shale_monitor_focus(model, pick(&model->monitors));
+		shale_model_store_focus(
+		    model); /* a monitor can have come or gone since the last command */
+		shale_id monitor = pick(&model->monitors);
+		uint32_t row = shale_id_row(monitor);
+		bool other = monitor != 0 && monitor != model->now.focus_monitor;
+		shale_id next = other ? model->now.monitors[row].next_focus : 0;
+		if (shale_monitor_focus(model, monitor) && other) {
+			CHECK(model->now.focus == next);
+		}
 		if (below(8) == 0) {
 			shale_monitor_set_primary(model, pick(&model->monitors));
 		}

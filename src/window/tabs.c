@@ -162,7 +162,7 @@ static void read_color(struct shale_toplevel *tab, bool shown, bool focused, flo
 		scene_rect_color_apply_opacity(color, 1);
 		return;
 	}
-	const struct fx_paint border = shale_toplevel_border_paint(tab, shown && focused, urgent);
+	const struct fx_paint border = shale_toplevel_focus_paint(tab, shown && focused, urgent);
 	const float part = shown || urgent ? 1.0f : 0.5f;
 	for (int i = 0; i < 4; i++) {
 		color[i] = border.count > 0 ? border.colors[0][i] * part : 0;

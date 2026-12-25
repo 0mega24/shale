@@ -85,6 +85,13 @@ static const struct default_kv defaults[] = {
     {"protected_border_color", "", CONFIG_COLOR_OR_NONE},
     {"sticky_border_color", "", CONFIG_COLOR_OR_NONE},
     {"floating_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"recording_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"private_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"keyboard_grabbed_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"maximized_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"keeps_awake_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"monitor_focused_border_color", "", CONFIG_COLOR_OR_NONE},
+    {"unresponsive_border_color", "", CONFIG_COLOR_OR_NONE},
     {"border.fade_ms", "0", CONFIG_INT},
     {"border.turn_ms", "0", CONFIG_INT},
     {"preselect.color", "#5CC4C4", CONFIG_COLOR},
@@ -229,7 +236,10 @@ static const char workspace_keys[] =
     "border_width outer_gap inner_gap borderless_monocle gapless_monocle "
     "focused_border_color unfocused_border_color urgent_border_color "
     "marked_border_color protected_border_color sticky_border_color "
-    "floating_border_color border.fade_ms border.turn_ms preselect.color "
+    "floating_border_color recording_border_color private_border_color "
+    "keyboard_grabbed_border_color maximized_border_color keeps_awake_border_color "
+    "monitor_focused_border_color unresponsive_border_color "
+    "border.fade_ms border.turn_ms preselect.color "
     "preselect.fill_alpha render.allow_tearing opacity.enabled opacity.default "
     "blur.enabled blur.strength blur.xray blur.ignore_transparent shadow.enabled "
     "shadow.blur_sigma shadow.offset_x shadow.offset_y shadow.color "
@@ -310,6 +320,13 @@ static const struct rule_option {
     {"protected_border_color", CONFIG_COLOR_OR_NONE},
     {"sticky_border_color", CONFIG_COLOR_OR_NONE},
     {"floating_border_color", CONFIG_COLOR_OR_NONE},
+    {"recording_border_color", CONFIG_COLOR_OR_NONE},
+    {"private_border_color", CONFIG_COLOR_OR_NONE},
+    {"keyboard_grabbed_border_color", CONFIG_COLOR_OR_NONE},
+    {"maximized_border_color", CONFIG_COLOR_OR_NONE},
+    {"keeps_awake_border_color", CONFIG_COLOR_OR_NONE},
+    {"monitor_focused_border_color", CONFIG_COLOR_OR_NONE},
+    {"unresponsive_border_color", CONFIG_COLOR_OR_NONE},
 };
 
 /* Keys with a name part chosen at runtime; their values are free text. */

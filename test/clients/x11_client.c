@@ -4,7 +4,8 @@
  * - open NAME [KIND...] [child PARENT]: a window with this class; fixed: of one size, so it floats;
  * menu: override-redirect; still: a menu that asks for no keyboard, as in Wine; utility: a menu of
  * that type; bare: without a border (Motif); fullscreen, maximized: it opens so; child: a dialog of
- * the window PARENT (WM_TRANSIENT_FOR). Says mapped NAME.
+ * the window PARENT (WM_TRANSIENT_FOR); answers: it says that it answers a ping (_NET_WM_PING), and
+ * does. Says mapped NAME.
  * - box NAME X Y WIDTH HEIGHT: asks for this place and size.
  * - color NAME RRGGBB
  * - maximize NAME: asks for it.
@@ -39,7 +40,7 @@ struct window {
 static xcb_connection_t *connection, *second;
 static xcb_screen_t *monitor;
 static struct window *windows;
-static xcb_atom_t protocols, delete_window, active_window;
+static xcb_atom_t protocols, delete_window, active_window, ping;
 static bool listening, says_order, raw;
 
 static xcb_atom_t atom(const char *name) {
@@ -87,6 +88,10 @@ static bool window_kind(struct window *w, const char *kind, const struct window 
 		/* the minimum and the maximum size */
 		const uint32_t hints[18] = {1u << 4 | 1u << 5, 0, 0, 0, 0, 200, 150, 200, 150};
 		set_property(w, XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS, 18, hints);
+		return true;
+	}
+	if (strcmp(kind, "answers") == 0) {
+		set_property(w, protocols, XCB_ATOM_ATOM, 2, (xcb_atom_t[]){delete_window, ping});
 		return true;
 	}
 	if (strcmp(kind, "bare") == 0) {
@@ -356,6 +361,12 @@ static void prepare(void) {
 			struct window **w = find_window(NULL, message->window);
 			if (*w != NULL && message->data.data32[0] == delete_window) {
 				window_destroy(w);
+			} else if (*w != NULL && message->data.data32[0] == ping) {
+				message->window = monitor->root;
+				xcb_send_event(connection, 0, monitor->root,
+					       XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY |
+						   XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT,
+					       (const char *)message);
 			}
 		} else if (type == XCB_CONFIGURE_NOTIFY && says_order) {
 			xcb_configure_notify_event_t *configure = (void *)event;
@@ -402,6 +413,7 @@ int main(void) {
 	protocols = atom("WM_PROTOCOLS");
 	delete_window = atom("WM_DELETE_WINDOW");
 	active_window = atom("_NET_ACTIVE_WINDOW");
+	ping = atom("_NET_WM_PING");
 	say("ok");
 	client_loop_run(&(struct client_loop){.fd = xcb_get_file_descriptor(connection),
 					      .prepare = prepare,

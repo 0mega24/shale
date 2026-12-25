@@ -236,12 +236,12 @@ def main():
         stream = Stream(session)
         stream.apply()
         seen = {kind: plain(getattr(stream, name)) for kind, name in KINDS.items()}
-        told = set()
+        told, awake = set(), False
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
                      lambda: (session.ipc('config', 'tabs.enabled', 'true'), session.ipc('node', 'focused', '--tab', 'last')),
                      lambda: session.ipc('node', '--tab-show', 'next'), lambda: session.ipc('node', '--untab'),
                      lambda: session.ipc('node', 'focused', '--pick-place'), lambda: (client('key', '1', '1'), client('key', '1', '0')),
-                     lambda: session.ipc('subspace', '-l', 'monocle'), lambda: session.ipc('subspace', '-f', '2'),
+                     lambda: client('inhibit', 'second'), lambda: session.ipc('subspace', '-l', 'monocle'), lambda: session.ipc('subspace', '-f', '2'),
                      lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
                      lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
                      lambda: session.ipc('overview', 'close')):
@@ -252,6 +252,7 @@ def main():
             for call in calls:
                 kind, new, old = call['kind'], call.get('new'), call.get('old')
                 told.add((kind, new is not None, old is not None))
+                awake |= kind == 'window' and new is not None and new['keeps_awake']
                 if KINDS[kind] == kind:
                     assert old == seen[kind], (old, seen[kind])
                     seen[kind] = new
@@ -264,6 +265,7 @@ def main():
                 assert seen[kind] == plain(getattr(stream, name)), (kind, seen[kind], getattr(stream, name))
             last = {call['kind']: call.get('all') for call in calls}  # an earlier turn had another state
             assert last == {kind: seen[kind] for kind in last}, last
+        assert awake
         assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('subspace', True, True),
                         ('monitor', True, True), ('focus', True, True), ('stack', True, True), ('overview', True, False), ('overview', True, True),
                         ('overview', False, True), ('card', True, False), ('card', False, True),

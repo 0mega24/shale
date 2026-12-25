@@ -43,6 +43,7 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	double dx = 0, dy = 0;
 	server->pointer_was_locked |= !shale_constraints_motion(server, &dx, &dy);
 	shale_events_changed(server, SHALE_EVENTS_FOCUS);
+	shale_ping_surface(server, surface);
 	if (owner != NULL && owner != surface) {
 		wlr_seat_keyboard_end_grab(seat);
 	}

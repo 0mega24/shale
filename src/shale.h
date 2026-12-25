@@ -94,7 +94,7 @@ struct shale_server {
 	 * global kernel so blur nodes can run at node strength 1.0. */
 	float blur_kernel_strength;
 
-	uint32_t xwayland_frame_extents_atom, xwayland_wm_state_atom;
+	uint32_t xwayland_frame_extents_atom, xwayland_wm_state_atom, xwayland_ping_atom;
 	const struct shale_toplevel *x11_focus; /* only compared */
 
 	/* An empty window: it has the X focus when no other one has it. */
@@ -155,6 +155,9 @@ struct shale_server {
 
 	/* XDG and Xwayland, also unmapped. The last one is in front of the others of its layer. */
 	struct wl_list capture_toplevels;
+
+	struct wl_list recordings, copiers;	/* recording.c */
+	struct wl_protocol_logger *pong_logger; /* ping.c */
 
 	struct shale_scratchpad scratchpad;
 	struct wl_list feedbacks; /* shale_feedback.link */

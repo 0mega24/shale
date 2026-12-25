@@ -9,6 +9,7 @@
 
 struct wlr_backend_output_state;
 struct wlr_drm_lease_request_v1;
+struct wlr_ext_image_copy_capture_session_v1;
 
 /* A value that goes to another one in a time. */
 struct shale_ramp {
@@ -397,6 +398,17 @@ void shale_ramp_turn(struct shale_ramp *ramp, double to, uint32_t now, uint32_t 
 		     struct shale_curve curve);
 /* Critically damped: from rest it does 95 % of the way in settle_ms, and does not swing. */
 void shale_spring_step(struct shale_spring *spring, double to, double settle_ms, double ms);
+
+/* recording.c */
+/* A program can record this now. toplevel: the window, or NULL for the monitor. */
+void shale_recording_watch(struct shale_server *server,
+			   struct wlr_ext_image_copy_capture_session_v1 *session,
+			   struct wlr_output *output, struct shale_toplevel *toplevel);
+/* Before each commit of a monitor. */
+void shale_recording_precommit(struct shale_output *output);
+void shale_recording_output_finish(struct shale_output *output);
+/* A program records the window, or a monitor where a picture shows it. */
+bool shale_toplevel_is_recorded(struct shale_toplevel *toplevel);
 
 /* zoom.c */
 /* Both say what is wrong, or NULL. */

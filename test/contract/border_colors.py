@@ -3,10 +3,13 @@
 """The colors of a border. `gradient`: each pixel has the color of its place, at each scale, on a turned monitor and with
 each angle, and a gradient is as wide as one color. `states`: the focus, the flags and the rules give the colors, also in
 the Overview. `fade`: the way from one color to the next. `dim`: the same for the dimming. `turn`: how much a gradient that turns draws, and what stops it. `places`: below other windows and
-on a monitor that shows another picture."""
+on a monitor that shows another picture. `shown`: the states that are no flags, on the glass, as no picture shows a private window. `unplugged`: what
+a program records goes. `answers`: a program that does not answer."""
 import itertools
 import math
+import os
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -14,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import pixel  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
+from stream import Stream  # noqa: E402
 
 RADIUS = 14
 CONFIG = f'''config{{["corner.radius"] = {RADIUS}, outer_gap = 20, borderless_monocle = false, gapless_monocle = false,
@@ -101,7 +105,8 @@ STATES = [
     ('not locked', 'node a -g protected=off', RED, RED),
     ('it floats', f'ipc config floating_border_color {BLUE}; node a -t floating', RED, BLUE),
     ('and is sticky', f'ipc config sticky_border_color {GREEN}; unset floating_border_color; node a -g sticky=on', RED, GREEN),
-    ('no more', 'node a -g sticky=off; node a -t tiled', RED, RED),
+    ('it floats and is sticky', f'ipc config floating_border_color {BLUE}', RED, GREEN),
+    ('no more', 'unset floating_border_color; node a -g sticky=off; node a -t tiled', RED, RED),
     ('without the focus', 'node a -g marked=on; ipc monitor -f HEADLESS-2', GREY, GREEN),
     ('urgent', 'node a -g urgent=on', WHITE, GREEN),
     ('the focus again, by another monitor', 'ipc monitor -f HEADLESS-1', WHITE, GREEN),
@@ -137,6 +142,178 @@ def states(stage):
         else:
             wrong.append(f'{what}: from {got}, not {want}')
     return wrong
+
+
+# What is done, the colors at both ends of the border of a, and the states that the stream tells of it.
+CYAN, PINK, YELLOW, BROWN = '#00FFFF', '#FF00FF', '#FFFF00', '#804000'
+SHOWN = [
+    ('no color for them', f'ipc config focused_border_color {RED}; ipc config unfocused_border_color {GREY}; ipc config urgent_border_color {BROWN}', RED, RED, ''),
+    ('maximized', f'node a -t maximized; ipc config maximized_border_color {BLUE}', RED, BLUE, 'maximized'),
+    ('it keeps the session awake', f'ipc config keeps_awake_border_color {PINK}; a: inhibit a', RED, BLUE, 'maximized keeps_awake'),
+    ('no more, on a hidden workspace', 'ipc subspace two -f', None, None, 'maximized'),
+    ('and back', 'ipc subspace one -f; node a -t tiled', RED, PINK, 'keeps_awake'),
+    ('its rule says no', 'ipc rule -a a idle_inhibit=off', RED, RED, ''),
+    ('it has the keys', f'ipc rule -r all; ipc config keyboard_grabbed_border_color {CYAN}; a: shortcuts a', RED, CYAN, 'keeps_awake keyboard_grabbed'),
+    ('not without the focus', f'ipc config monitor_focused_border_color {WHITE}; ipc monitor -f HEADLESS-2', WHITE, PINK, 'keeps_awake monitor_focused'),
+    ('urgent is above that', 'node a -g urgent=on', BROWN, PINK, 'keeps_awake monitor_focused'),
+    ('and again', 'node a -f', RED, CYAN, 'keeps_awake keyboard_grabbed'),
+    ('it gives them back', 'a: shortcuts a off', RED, PINK, 'keeps_awake'),
+    ('private', f'ipc config private_border_color {BLUE}; ipc rule -a a private=black', RED, BLUE, 'keeps_awake private'),
+    ('a recording has no private window', f'ipc config recording_border_color {GREEN}; record wlr', RED, BLUE, 'keeps_awake private'),
+    ('but any other one', 'ipc rule -r all', RED, GREEN, 'keeps_awake recording'),
+    ('the marks are before that', f'node a -g marked=on; ipc config marked_border_color {WHITE}', RED, GREEN, 'keeps_awake recording'),
+    ('the recording ends', 'record_end', RED, WHITE, 'keeps_awake'),
+    ('the other protocol', 'record HEADLESS-1', RED, GREEN, 'keeps_awake recording'),
+    ('it ends', 'record_end', RED, WHITE, 'keeps_awake'),
+    ('the other monitor', 'record HEADLESS-2', RED, WHITE, 'keeps_awake'),
+    ('the window itself', 'record_end; record a', RED, GREEN, 'keeps_awake recording'),
+    ('also on a hidden workspace', 'ipc subspace two -f', None, None, 'recording'),
+    ('and it ends', 'record_end; ipc subspace one -f', RED, WHITE, 'keeps_awake'),
+    ('one picture is no recording', 'pictures', RED, WHITE, 'keeps_awake'),
+    ('a rule', f'ipc rule -a a keeps_awake_border_color={YELLOW} marked_border_color=', RED, YELLOW, 'keeps_awake'),
+    ('a rule for a private one', f'ipc rule -r all; ipc rule -a a private=hide private_border_color={YELLOW}', RED, YELLOW, 'keeps_awake private'),
+    ('a rule for a recording', f'ipc rule -r all; ipc rule -a a recording_border_color={YELLOW}; record a', RED, YELLOW, 'keeps_awake recording'),
+    ('no color for it', 'ipc rule -r all; ipc rule -a a recording_border_color=', RED, WHITE, 'keeps_awake recording'),
+]
+TOLD = ('recording', 'private', 'monitor_focused', 'maximized', 'keyboard_grabbed', 'unresponsive', 'keeps_awake')
+
+
+def shown_states(stage):
+    stage.do('open a; rest')
+    wrong = []
+
+    def ends():
+        box = stage.windows()['a']['box']
+        return tuple('#' + stage.shown('HEADLESS-1', x, 360, 1, 1).upper() for x in (box['x'] + 1, box['x'] + box['width'] - 2))
+
+    def check(what, want, told):
+        def right():
+            got = ends() if want[0] else want
+            return all(a == b or near(rgb(a), rgb(b)) for a, b in zip(got, want)) and \
+                {key for key in TOLD if stage.windows()['a'][key]} == set(told.split())
+        end = time.monotonic() + 5
+        while not right():
+            if time.monotonic() > end:
+                window = stage.windows()['a']
+                wrong.append(f'{what}: {ends()}, not {want}, and {[key for key in TOLD if window.get(key)]}, not {told}')
+                return
+            time.sleep(.02)
+            stage.settle()
+    for what, steps, left, right, told in SHOWN:
+        stage.do(steps)
+        check(what, (left, right), told)
+        stage.still()
+    # Each state that can be on at once has its place, up to 8 colors: two of the focus make room, and keeps_awake too.
+    order = ['maximized', 'floating', 'marked', 'sticky', 'protected', 'keyboard_grabbed', 'recording']
+    colors = [WHITE, BLUE, YELLOW, PINK, CYAN, GREY, GREEN]
+    for name, color in zip(order, colors):
+        stage.ipc('config', f'{name}_border_color', color)
+    stage.do(f'ipc rule -r all; ipc config focused_border_color {RED},{BLUE},{BLUE}; a: shortcuts a; node a -t floating; '
+             'node a -t maximized; node a -g marked=on; node a -g sticky=on; node a -g protected=on; rest')
+    check('all states', (RED, GREEN), 'recording maximized keyboard_grabbed keeps_awake')
+    box = stage.windows()['a']['box']
+    seen = ['#' + stage.shown('HEADLESS-1', box['x'] + round(i * box['width'] / 7), box['y'] + 1, 1, 1).upper() for i in range(1, 7)]
+    if not all(near(rgb(a), rgb(b), 4) for a, b in zip(seen, colors)):
+        wrong.append(f'the colors on the way are {seen}, not {colors}')
+    return wrong
+
+
+def unplugged(stage):
+    """What a program records goes while it records: the monitor, all monitors, the window. At the end shale goes."""
+    def on():
+        return stage.windows()['a']['monitor'].get('connector')
+
+    def told(want, what, name='a'):
+        stage.until(lambda: stage.windows()[name]['recording'] == want, f'{what}: recording {want}')
+
+    stage.do(f'ipc config recording_border_color {GREEN}; ipc subspace side -f')
+    stage.open('a')
+    for what in 'wlr', 'ext', 'window':
+        name = on()
+        assert name != 'HEADLESS-1'
+        stage.do({'wlr': f'record wlr {name}', 'ext': f'record {name}', 'window': 'record a'}[what])
+        told(True, what)
+        stage.monitors('SIGHUP', 1)
+        stage.until(lambda: on() is None, 'a on no monitor')
+        told(what == 'window', f'{what}, without the monitor')
+        stage.monitors('SIGUSR2', 2)
+        stage.until(lambda: on() is not None, 'a on its monitor again')
+        stage.still()
+        told(what == 'window', f'{what}, with the monitor again')
+        stage.record_end()
+        told(False, f'{what}, at its end')
+    stage.open('b')
+    stage.record('b')
+    told(True, 'a window that closes', 'b')
+    stage.do('b: close b')
+    stage.until(lambda: 'b' not in stage.windows(), 'the end of b')
+    stage.record_end()
+    stage.do('node a -w one; ipc subspace one -f; record wlr; record HEADLESS-1')
+    told(True, 'both')
+    for count in 1, 0:
+        stage.monitors('SIGHUP', count)
+    stage.monitors('SIGUSR2', 1)
+    stage.until(lambda: stage.windows()['a']['visible'], 'a on the new monitor')
+    told(False, 'both, with a new monitor')
+    stage.do(f'record wlr {on()}; record {on()}')
+    told(True, 'both, on the new monitor')
+    return []
+
+
+def answers(stage):
+    """A program that is stopped does not answer when the user turns to it, and wlroots waits 10 s for that. Then it goes on, or it ends."""
+    stage.ipc('config', 'focused_border_color', RED)
+    stage.ipc('config', 'unfocused_border_color', GREY)
+    stage.ipc('rule', '-a', 'a', f'unresponsive_border_color={GREEN}')
+    stage.ipc('config', 'unresponsive_border_color', BLUE)
+    stage.x11_display()
+    stage.open('a')
+    stage.open('w')
+    for name, kind in ('x', ['answers']), ('old', []):
+        stage.start(name, program='X11_TEST_CLIENT_BIN')('open', name, *kind)
+        stage.wait(lambda name=name: name in stage.windows(), name)
+    stage.still()
+
+    def send(number, *names):
+        for name in names:
+            os.kill(stage.named[name].process.pid, number)
+
+    def told():
+        return {name for name, w in stage.windows().items() if w['unresponsive']}
+
+    def color(name):
+        box = stage.windows()[name]['box']
+        return '#' + stage.shown('HEADLESS-1', box['x'] + 1, box['y'] + box['height'] // 2, 1, 1).upper()
+
+    def waits(count):  # that of libwayland is there while a Wayland window is unresponsive
+        log = stage.log.read_text(errors='replace')
+        return (log.count('waits for a late answer'), log.count('waits for no answer')) == (count, count)
+
+    def turn_to_all():
+        for name in 'a', 'w', 'x', 'old':  # no client gets a sync: a stopped one has no answer
+            stage.node(name, '-f')
+        stage.key(30)
+    time.sleep(.5)
+    assert told() == set() and waits(0)
+    send(signal.SIGSTOP, 'a', 'x', 'old')
+    turn_to_all()
+    stage.wait(lambda: told() == {'a', 'x'}, lambda: f'a and x to be unresponsive, and not {told()}')
+    turn_to_all()  # nobody is asked twice
+    stage.still()
+    assert (color('a'), color('w'), color('x'), color('old')) == (GREEN, GREY, BLUE, RED), [color(name) for name in ('a', 'w', 'x', 'old')]
+    send(signal.SIGCONT, 'a', 'x', 'old')
+    stage.wait(lambda: told() == set(), 'the late answers')
+    stage.still()
+    stage.until(lambda: waits(1) and color('a') == color('x') == GREY, 'the end of the wait')
+    turn_to_all()  # they answer again
+    send(signal.SIGSTOP, 'a', 'x')
+    turn_to_all()
+    stage.wait(lambda: told() == {'a', 'x'}, 'a and x to be unresponsive again')
+    for name in 'a', 'x':
+        stage.named.pop(name).kill()
+    stage.wait(lambda: stage.windows().keys() == {'w', 'old'}, 'their windows to go')
+    stage.until(lambda: waits(2), 'the end of the wait after the end of the program')
+    return []
 
 
 def perf(stage):
@@ -340,6 +517,32 @@ def places(stage):
 
 class Colors(Stage):
     border = 4
+    recorder = None
+
+    def record(self, what, monitor='HEADLESS-1'):
+        """wlr: `monitor` with wlr-screencopy. Else a monitor or a window, with ext-image-copy-capture."""
+        if what == 'wlr':
+            self.recorder = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], monitor, '--damage', '--frames', '100000', '0'],
+                                             env=self.env, stdout=subprocess.DEVNULL)
+        else:
+            self.recorder = self.client()
+            self.recorder('capture', what)
+
+    def record_end(self):
+        self.recorder.kill()
+
+    def pictures(self):
+        """With both protocols, and no patch of the stream has a recording."""
+        stream, seen = Stream(self), []
+        for _ in range(2):
+            self.capture('HEADLESS-1')
+            self.look('HEADLESS-1', 100, 100, 10, 10)
+            self.do('node a -g sticky=on; node a -g sticky=off')
+            while stream.windows is None or stream.revision < self.state().revision:
+                stream.apply()
+                seen += [w['recording'] for w in stream.windows.values()]
+        stream.close()
+        assert seen and not any(seen), seen
 
     def unset(self, key):
         self.ipc('config', key, '')
@@ -362,7 +565,7 @@ class Colors(Stage):
         self.wait(lambda: locker.take('locked'), 'the lock')
 
 
-stage = Colors(CONFIG)
+stage = Colors(CONFIG, args=['-d'] if sys.argv[1] == 'answers' else [])
 stage.env['SHALE_POWER_SUPPLY_DIR'] = str(stage.path/'power')
 stage.env['FAKE_SESSION'] = '1'
 stage.battery('Full')
@@ -370,5 +573,6 @@ stage.watch_glass()
 with stage:
     stage.move(1900, 600)
     stage.ipc('monitor', '-f', 'HEADLESS-1')
-    problems = {'gradient': gradient, 'states': states, 'fade': fade, 'dim': dim, 'turn': turn, 'places': places, 'battery': lambda stage: turn(stage, True)}[sys.argv[1]](stage)
+    problems = {'gradient': gradient, 'states': states, 'fade': fade, 'dim': dim, 'turn': turn, 'places': places, 'shown': shown_states, 'unplugged': unplugged, 'answers': answers,
+                'battery': lambda stage: turn(stage, True)}[sys.argv[1]](stage)
     assert not problems, '\n'.join(problems)

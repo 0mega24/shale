@@ -411,6 +411,13 @@ enum shale_border_color {
 	SHALE_BORDER_PROTECTED,
 	SHALE_BORDER_STICKY,
 	SHALE_BORDER_FLOATING,
+	SHALE_BORDER_RECORDING,
+	SHALE_BORDER_PRIVATE,
+	SHALE_BORDER_KEYBOARD_GRABBED,
+	SHALE_BORDER_MAXIMIZED,
+	SHALE_BORDER_KEEPS_AWAKE,
+	SHALE_BORDER_MONITOR_FOCUSED,
+	SHALE_BORDER_UNRESPONSIVE,
 	SHALE_BORDER_COLORS,
 };
 
@@ -432,6 +439,9 @@ struct shale_border_turn {
 
 /* Takes the colors that the rules have for the window. */
 void shale_border_read_rules(struct shale_toplevel *toplevel);
+/* The color of the focus alone, without the states. */
+struct fx_paint shale_toplevel_focus_paint(struct shale_toplevel *toplevel, bool focused,
+					   bool urgent);
 /* The colors that the border should have, multiplied by their alpha, without the opacity of the
  * window. */
 struct fx_paint shale_toplevel_border_paint(struct shale_toplevel *toplevel, bool focused,

@@ -164,6 +164,7 @@ static bool update_followers(struct shale_server *server) {
 	changed |= shale_pick_place_update(server);
 	changed |= shale_input_method_update_popups(server);
 	changed |= shale_transient_seats_update(server);
+	changed |= shale_shown_states_update(server);
 	return shale_protocols_update_idle(server) || changed;
 }
 

@@ -194,6 +194,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	wlr_xdg_toplevel_icon_v1_unref(toplevel->icon);
 	toplevel->icon = NULL;
 
+	shale_toplevel_ping_finish(toplevel);
 	wl_list_remove(&toplevel->capture_link);
 	shale_toplevel_scene_destroy(toplevel);
 	shale_toplevel_capture_destroy(toplevel);
@@ -316,6 +317,7 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_toplevel->events.request_maximize, &toplevel->request_maximize);
 	toplevel->request_minimize.notify = xdg_toplevel_request_minimize;
 	wl_signal_add(&xdg_toplevel->events.request_minimize, &toplevel->request_minimize);
+	shale_toplevel_ping_init(toplevel);
 	wlr_xdg_surface_ping(xdg_toplevel->base);
 	toplevel->request_fullscreen.notify = xdg_toplevel_request_fullscreen;
 	wl_signal_add(&xdg_toplevel->events.request_fullscreen, &toplevel->request_fullscreen);
@@ -448,6 +450,7 @@ void shale_surface_init(struct shale_server *server) {
 }
 
 void shale_surface_finish(struct shale_server *server) {
+	shale_ping_finish(server);
 	wl_list_remove(&server->new_xdg_toplevel.link);
 	wl_list_remove(&server->new_xdg_popup.link);
 	wl_list_remove(&server->new_toplevel_decoration.link);

@@ -270,6 +270,7 @@ static void forward_key(struct shale_keyboard *keyboard, struct wlr_keyboard_key
 			return;
 		}
 		set_key_forwarded(keyboard, event->keycode, true);
+		shale_ping_surface(server, server->seat->keyboard_state.focused_surface);
 	}
 	wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
 	wlr_seat_keyboard_notify_key(server->seat, event->time_msec, event->keycode, event->state);

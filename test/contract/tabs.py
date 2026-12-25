@@ -77,7 +77,8 @@ FOCUSED, SHOWN, HIDDEN, URGENT, NOTHING, WINDOW = '7d4a5f', '4a3a55', '2b2034', 
 ROW = [
     ('the colors', f'{SIDE}; colors a {HIDDEN} b {SHOWN}; node b -f; colors a {HIDDEN} b {FOCUSED}; node a -f; colors a {FOCUSED} b {HIDDEN}; node b -g urgent=on; '
      f'colors a {FOCUSED} b {URGENT}; ipc config tabs.shown_color #112233; node c -f; colors a 112233 b {URGENT}; ipc config tabs.shown_color #4A3A55'),
-    ('the colors of the border', f'{SIDE}; plain; ipc config focused_border_color #AA0000; ipc config unfocused_border_color #008800; colors a 004400 b 008800; node b -f; colors a 004400 b aa0000'),
+    ('the colors of the border', f'{SIDE}; plain; ipc config focused_border_color #AA0000; ipc config unfocused_border_color #008800; colors a 004400 b 008800; node b -f; colors a 004400 b aa0000; '
+     'ipc config monitor_focused_border_color #FFFFFF; ipc monitor -f HEADLESS-2; colors a 004400 b 008800'),  # no state of the border
     ('a click', f'{SIDE}; forget; click a; focus a; tabs *a b; colors a {FOCUSED} b {HIDDEN}; click a; click b; focus b; tabs a *b; silence'),
     *([('a finger', f'{THREE}; finger_on a; focus a; tabs *a b c; finger_on c; focus c'),
        ('a pen', f'{THREE}; pen_on a; focus a; tabs *a b c; pen_on b; focus b')] if FAKES else []),

@@ -32,7 +32,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `dim_unfocused` | 0–1 | In place of `dim_unfocused.strength` |
 | `animation` | name | The [animation](lua.md#animations) of the window, in place of `animation.profile` |
 | `focused_border_color`, `unfocused_border_color`, `urgent_border_color` | colors, without a space | The [border](#borders) of the window in this state |
-| `marked_border_color`, `protected_border_color`, `sticky_border_color`, `floating_border_color` | color, or empty for none | What its border shows for this flag |
+| `marked_border_color`, `protected_border_color`, `sticky_border_color`, `floating_border_color`, `recording_border_color`, `private_border_color`, `keyboard_grabbed_border_color`, `maximized_border_color`, `keeps_awake_border_color`, `monitor_focused_border_color`, `unresponsive_border_color` | color, or empty for none | What its border shows in this [state](#states-in-the-border) |
 
 For `private` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
 
@@ -52,8 +52,8 @@ rule("ghostty", {focused_border_color = "#98C379,#5CC4C4,90deg"})
 
 - A gradient goes over the whole window, from the first color to the last one. The angle says where the last one is:
   `0deg` right, `90deg` at the bottom, and so on clockwise. Without an angle it is `0deg`.
-- A marked, protected, sticky or floating window shows the color of that flag as the last one of its border, so the color
-  of the focus stays beside it. More than 8 colors do not fit: then the last ones of the gradient are left out.
+- A marked, protected, sticky or floating window shows the color of that flag at the end of its border, so the color
+  of the focus stays beside it. There are [more such states](#states-in-the-border).
 - An urgent window has its color also when it gets the focus because its workspace shows, a swipe ends at it, or another window
   closes. The mark ends with the first key, click, wheel or pointer move in the window, or when a command or a bar names it. A
   modifier alone or a key of a bind does not end it.
@@ -61,6 +61,43 @@ rule("ghostty", {focused_border_color = "#98C379,#5CC4C4,90deg"})
 - `border.turn_ms` turns the gradient of the focused window, in at most 30 steps in a second. Each step draws only the
   pixels of the border. It stands still while no pixel of the border is seen, while the session is locked or idle,
   in the Overview, on a text console, and on battery. Shale looks for the battery every 10 s.
+
+### States in the border
+
+Each state has a color of its own, `NAME_border_color`, and shows nothing while that is empty. The event stream and Lua have the
+states [as fields of the window](stream.md), also without a color.
+
+These come after the color of the focus. The first one of the table is at the very end of the border.
+
+| State | The window |
+|---|---|
+| `recording` | is being recorded, itself or with the monitor that shows it. It is not the program that records |
+| `private` | is in no picture of the monitor, by the rule `private` |
+| `keyboard_grabbed` | has the focus and gets the keys that shale has bindings for, as a remote desktop or a virtual machine asks for them |
+| `protected`, `sticky`, `marked`, `floating` | has this flag, or floats |
+| `maximized` | is maximized |
+| `keeps_awake` | keeps the session awake now: its program asks for it, or the rule `idle_inhibit` |
+
+These two take the place of the color of the focus. An urgent window has its own color before both.
+
+| State | The window |
+|---|---|
+| `unresponsive` | belongs to a program that did not answer for 10 s |
+| `monitor_focused` | is on a monitor without the focus, and gets it when you go there. Only in place of `unfocused_border_color` |
+
+- A border has at most 8 colors. One color of the focus always stays, and the last ones of its gradient go first. When more than 7
+  states are on, the last one of the table is left out. A private window is never recorded, so 8 can be on at once, and
+  that is `keeps_awake`.
+- A recording starts with the second picture that a program takes of the same monitor or window, so a screenshot shows nothing. On a
+  monitor where nothing moves that can take a second. It ends with the session of `ext-image-copy-capture`, or 1 s after the last
+  picture of `wlr-screencopy`. A bar with a live preview of a window records it too. The small windows in the Overview and other
+  pictures that shale draws itself do not count. A program that reads the screen from the kernel, past shale, is not
+  seen, and neither is one that opens a new session of `ext-image-copy-capture` for each picture.
+- A private window is not in a recording of the monitor, so it does not count as recorded.
+- The recording has the same border as the monitor, with the color for `recording` in it.
+- Shale asks a program for an answer when you turn to its window: it gets the focus, a press or a key. At rest it asks nobody. The
+  answer of a Wayland program is for all of its windows, so they change together. An X11 program is asked only if it says that it
+  answers (`_NET_WM_PING`). The color goes when the answer comes, also a late one.
 
 ## Private windows
 
@@ -129,7 +166,8 @@ the same border, has a field for each. One workspace or one monitor can have it 
   their order.
 
 The row has the [colors](settings.md#tree-layout-navigation-and-pointer) of the border, unless `tabs.focused_color`, `tabs.shown_color`,
-`tabs.hidden_color` or `tabs.urgent_color` says something else. Shale writes no titles.
+`tabs.hidden_color` or `tabs.urgent_color` says something else. The [states in the border](#states-in-the-border) do not show in it.
+Shale writes no titles.
 
 ### A shell that draws the tabs
 

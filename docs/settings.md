@@ -102,6 +102,13 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `protected_border_color` | color or none | empty | workspace | The same for a protected window |
 | `sticky_border_color` | color or none | empty | workspace | The same for a sticky window |
 | `floating_border_color` | color or none | empty | workspace | The same for a floating window |
+| `recording_border_color` | color or none | empty | workspace | The same for a window that a program records, itself or with its monitor |
+| `private_border_color` | color or none | empty | workspace | The same for a [private window](windows.md#private-windows) |
+| `keyboard_grabbed_border_color` | color or none | empty | workspace | The same for a window that gets the keys of the bindings too |
+| `maximized_border_color` | color or none | empty | workspace | The same for a maximized window |
+| `keeps_awake_border_color` | color or none | empty | workspace | The same for a window that keeps the session awake |
+| `monitor_focused_border_color` | color or none | empty | workspace | In place of `unfocused_border_color`, for the window that gets the focus when you go to its monitor |
+| `unresponsive_border_color` | color or none | empty | workspace | In place of the color of the focus, for a window whose program does not answer |
 | `border.fade_ms` | integer ms | `0` | workspace | How long a border takes to other colors, 0 to 10000; `0`: at once |
 | `border.turn_ms` | integer ms | `0` | workspace | How long one turn of the gradient of the focused window takes, 0 to 600000; `0`: it stands still |
 | `preselect.color` | color | `#5CC4C4` | workspace | Color of the space that a preselection keeps |

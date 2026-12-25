@@ -17,7 +17,8 @@ monitor("unknown:unknown:HEADLESS-2", {scale = 1.25})
 # A step is a command for shale or for the client, or a signal. {a} is the id of window a. In a change, the
 # monitors are left and right, and a window and a subspace go by their name. The workspaces do not change here.
 OPENS = {'title': '', 'state': 'tiled', 'fullscreen': False, 'maximized': False, 'level': 'normal', 'flags': [],
-         'private': False, 'parent': None, 'visible': True, 'monitor': 'left', 'subspace': 'one'}
+         'private': False, 'recording': False, 'keyboard_grabbed': False, 'keeps_awake': False, 'monitor_focused': False,
+         'unresponsive': False, 'parent': None, 'visible': True, 'monitor': 'left', 'subspace': 'one'}
 SCRATCH = {'state': 'scratchpad', 'subspace': None, 'monitor': None, 'visible': False}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
@@ -62,8 +63,8 @@ ROWS = [
     ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
                         'focus': {'window': 'a', 'subspace': 'one'}}),
     ('node {b} -g sticky=on', {'b': {'flags': ['sticky', 'marked'], 'visible': True, 'subspace': 'one'}}),
-    ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),  # not on another monitor
-    ('subspace one -f', {'focus': {'window': 'a', 'monitor': 'left', 'subspace': 'one'}}),
+    ('subspace three -f', {'a': {'monitor_focused': True}, 'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),  # not on another monitor
+    ('subspace one -f', {'a': {'monitor_focused': False}, 'focus': {'window': 'a', 'monitor': 'left', 'subspace': 'one'}}),
     ('node {b} -t tiled', {'b': {'state': 'tiled', 'flags': ['marked']}}),
     ('node {b} -t fullscreen', {'b': {'fullscreen': True}, 'focus': {'window': 'b'}}),
     ('node {b} -g sticky=on', {'b': {'state': 'floating', 'flags': ['sticky', 'marked']}}),
@@ -89,8 +90,8 @@ ROWS = [
     ('monitor far --position -1280,0', {'left': {'primary': False}, 'right': {'primary': True}}),
     ('monitor far --position 1280,0', {'left': {'primary': True}, 'right': {'primary': False}}),
     ('monitor far --primary', {'left': {'primary': False}, 'right': {'primary': True}}),
-    ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),
-    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False},
+    ('subspace three -f', {'a': {'monitor_focused': True}, 'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),
+    ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False, 'monitor_focused': False},
                         'focus': {'monitor': 'left', 'subspace': 'two'}}),
     ('signal SIGHUP', {'left': {'primary': True}, 'right': {'in_use': False, 'awake': False, 'primary': False},
                        'three': {'monitor': None, 'shown': False}}),
@@ -118,6 +119,12 @@ ROWS = [
     ('client close f', {'f': None, 'h': {'parent': None}}),
     ('client open i', {'i': {'app_id': 'i', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'i'}}),
     ('client parent h i', {'h': {'parent': 'i'}}),
+    ('client inhibit i', {'i': {'keeps_awake': True}}),
+    ('client shortcuts i', {'i': {'keyboard_grabbed': True}}),
+    ('node {h} -f', {'i': {'keyboard_grabbed': False}, 'focus': {'window': 'h'}}),
+    ('node {i} -f', {'i': {'keyboard_grabbed': True}, 'focus': {'window': 'i'}}),
+    ('client shortcuts i off', {'i': {'keyboard_grabbed': False}}),
+    ('client unmap i', {'i': None, 'h': {'parent': None}, 'focus': {'window': 'h'}}),
 ]
 # The windows of the left monitor after a step, the front one first.
 STACKS = [
@@ -202,7 +209,7 @@ AWAY = [  # no border: the client draws its width in steps of 8, and a floating 
     ('node {b} -v 5 5', {'b': {'box': box(325, 149, 640, 432)}}),
     ('node {b} -z right 16 0', {'b': {'box': box(325, 149, 656, 432)}}),
     ('node {b} -t tiled', {'b': {'state': 'tiled', 'box': box(0, 0, 1280, 720)}}),  # no monitor shows it
-    ('node {b} -w three', {'b': {'subspace': 'three', 'monitor': 'right', 'visible': True, 'box': box(1280, 0, 1024, 576)}}),
+    ('node {b} -w three', {'b': {'subspace': 'three', 'monitor': 'right', 'visible': True, 'monitor_focused': True, 'box': box(1280, 0, 1024, 576)}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     ('node {b} -g marked=off', {'b': {'flags': []}}),
     ('node {b} -t floating', {'b': {'state': 'floating', 'box': box(1474, 76, 656, 432)}}),  # as on the other monitor

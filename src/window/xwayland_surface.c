@@ -42,7 +42,7 @@ void shale_xwayland_constrain_box(struct shale_toplevel *top, struct wlr_box *bo
 	box->height += borders;
 }
 
-static bool intern_atom(xcb_connection_t *connection, const char *name, uint32_t *atom) {
+bool shale_xwayland_intern_atom(xcb_connection_t *connection, const char *name, uint32_t *atom) {
 	if (!*atom) {
 		xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
 		    connection, xcb_intern_atom(connection, 0, strlen(name), name), NULL);
@@ -62,8 +62,8 @@ void shale_xwayland_frame_extents(struct shale_toplevel *top, int border) {
 	}
 	struct shale_server *s = top->server;
 	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(s->xwayland);
-	if (!connection ||
-	    !intern_atom(connection, "_NET_FRAME_EXTENTS", &s->xwayland_frame_extents_atom)) {
+	if (!connection || !shale_xwayland_intern_atom(connection, "_NET_FRAME_EXTENTS",
+						       &s->xwayland_frame_extents_atom)) {
 		return;
 	}
 	uint32_t extents[4] = {border, border, border, border};
@@ -519,6 +519,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 		xwayland_toplevel_unmap(toplevel);
 	}
 	xwayland_toplevel_dissociate(toplevel);
+	shale_toplevel_ping_finish(toplevel);
 	wl_list_remove(&toplevel->capture_link);
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->associate.link);
@@ -594,7 +595,8 @@ static void xwayland_surface_map_request(struct wl_listener *listener, void *dat
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_map_request);
 	struct shale_server *s = top->server;
 	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(s->xwayland);
-	if (connection && intern_atom(connection, "_NET_WM_STATE", &s->xwayland_wm_state_atom)) {
+	if (connection &&
+	    shale_xwayland_intern_atom(connection, "_NET_WM_STATE", &s->xwayland_wm_state_atom)) {
 		xcb_change_property(connection, XCB_PROP_MODE_APPEND,
 				    top->xwayland_surface->window_id, s->xwayland_wm_state_atom,
 				    XCB_ATOM_ATOM, 32, 0, NULL);
@@ -626,6 +628,7 @@ void shale_xwayland_new_surface(struct wl_listener *listener, void *data) {
 
 	toplevel->destroy.notify = xwayland_surface_destroy;
 	wl_signal_add(&surface->events.destroy, &toplevel->destroy);
+	shale_toplevel_ping_init(toplevel);
 	toplevel->associate.notify = xwayland_surface_associate;
 	wl_signal_add(&surface->events.associate, &toplevel->associate);
 	toplevel->dissociate.notify = xwayland_surface_dissociate;
