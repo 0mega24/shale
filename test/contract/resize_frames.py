@@ -89,10 +89,13 @@ class Frames(Stage):
     def go(self, name):
         os.kill(self.named[name].process.pid, signal.SIGCONT)
 
+    def sleep(self, ms):
+        time.sleep(int(ms) / 1000)
+
     def frames(self, since):
         """[(ms, {letter: (x, width, width of its content)}, ground, wrong)] of each frame since then. A window whose
         box still gets smaller has its new content, and beside it the old picture: then the width is of that."""
-        found = []
+        found, self.mixed = [], {}  # when a window was of two pictures, by letter
         for line in self.log_rows.read_text().splitlines():
             ms, *runs = line.split()
             if int(ms) < since:
@@ -121,6 +124,8 @@ class Frames(Stage):
             fades = {name for (value, _), name in zip(parts, names) if name and value >> 8 & 255 not in (0, 0x80)}
             wrong = [fault for fault in wrong if fault[0] not in fades]  # the old picture over the new one: the colors are of both
             wrong += [f'{name} shows twice' for name in old if name not in fades]
+            for name in {name for (value, width), name in zip(parts, names) if name in fades and width > 2 and 8 < value >> 8 & 127 < 120}:
+                self.mixed.setdefault(name, []).append(int(ms) - since)
             wrong += [f'{name} fades over itself' for (value, width), name in zip(parts, names) if name in fades and name in self.at_rest and width > 2
                       and (value & 255) * 8 == self.at_rest[name][2] and 8 < value >> 8 & 127 < 120]
             wrong += [f'{name} has a color of no picture: {value:06x}' for (value, width), name in zip(parts, names) if name and width > 2 and 1 < value >> 16 & 7 < 7]
@@ -190,9 +195,11 @@ BROWSERS = {
                             ('a viewport is late', '', 'with view'), ('a viewport in a subsurface is late', ' gtk', 'with view'),
                             ('a dark surface is below its picture', ' dark', 'page'))}
 BROWSERS |= {
-    f'{what}, {name}': (f'open a; open b{kind}; node b -t {state}', 'node b -t tiled', late, COVERS)
+    f'{what}, {name}': (f'open a; open b{kind}; node b -t {state}', step, late, COVERS)
     for what, state in (('it leaves fullscreen', 'fullscreen'), ('it leaves maximized', 'maximized'))
-    for name, kind, late in (('its shadow is wider at the right', ' uneven', ''), ('it answers in the middle of the way', '', 'b'))}
+    for name, kind, step, late in (('its shadow is wider at the right', ' uneven', 'node b -t tiled', ''),
+                                   ('it answers in the middle of the way', '', 'node b -t tiled', 'b'),
+                                   ('it gets smaller again, and does not answer', '', 'node b -t tiled; sleep 450; stop b; node a -r 0.7; sleep 1100; go b', ''))}
 
 
 def faults(frames, is_open=False, covers=False):
@@ -229,6 +236,9 @@ def together(stage):
             for ms, windows, _, wrong_there in frames:
                 if 'b' in windows and windows['b'][2] == before_it:
                     stripes += [(int(fault.split()[-1]), ms) for fault in wrong_there if fault.startswith('b is stretched')]
+            mixed = stage.mixed.get('b', [0])
+            if mixed[-1] - mixed[0] > 400:  # a third of the animation is 320
+                found.append(f'two pictures show from {mixed[0]} to {mixed[-1]} ms')
             if any(width > 9 for width, _ in stripes):
                 found.append(f'the picture of the last size is drawn larger: (stripe, ms) {max(stripes)}')
             if 'b' in end and end['b'][2] != end['b'][1]:
