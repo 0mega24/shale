@@ -237,6 +237,13 @@ A rule sets options for the windows that match its pattern. Set rules with `rule
 Patterns are fnmatch-style globs in the form `class`, `class:instance` or `class:instance:title`. Missing parts and `*` match
 anything. For Wayland applications `class` is the app ID; Xwayland provides class and instance.
 
+When several rules set the same option for one window, the first one in `shalec rule -l` wins, and [`shalec node
+--override`](ipc.md#node-for-windows-and-the-cells-of-the-tree) wins over all of them. The rules of the config come first, in
+the order of the file, and a rule from `shalec rule -a` comes after them. So after `rule("org.keepassxc.KeePassXC", {private
+= "hide"})` in the config, `shalec rule -a org.keepassxc.KeePassXC private=black` changes nothing. Remove the first rule with
+`shalec rule -r`, or use `node --override`. A reload that changes a rule of the config puts all of them after the rules from
+`shalec`. A reload that changes none of them keeps the order.
+
 | Option | Values | Effect |
 | --- | --- | --- |
 | `workspace` | [selector](ipc.md#4-selectors) | Workspace to open on: `3`, or `desk/3` for the subspace of workspace 3 on monitor `desk` |
