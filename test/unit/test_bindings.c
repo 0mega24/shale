@@ -300,6 +300,8 @@ static void test_locked_chain(void) {
 	CHECK(shale_bindings_add(&server, "super+r:h", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "locked_j");
 	CHECK(shale_bindings_add(&server, "super+r:j", argv, 3, err, sizeof(err)));
+	touch_argv(argv, "locked_deep");
+	CHECK(shale_bindings_add(&server, "super+r:k;j", argv, 3, err, sizeof(err)));
 
 	bool replay = false;
 	xkb_keysym_t r = xkb_keysym_from_name("r", XKB_KEYSYM_CASE_INSENSITIVE);
@@ -316,6 +318,17 @@ static void test_locked_chain(void) {
 	CHECK(wait_for_marker("locked_j", 1000));
 	CHECK(server.hkd.lock_depth >= 0);
 
+	/* a key of none of them is for no window, and a longer one goes on and ends it */
+	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_x, false, &replay));
+	CHECK(server.hkd.lock_depth == 1);
+	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_k, false, &replay));
+	CHECK(server.hkd.lock_depth == 2);
+	CHECK(shale_bindings_handle_key(&server, 0, j, false, &replay));
+	CHECK(wait_for_marker("locked_deep", 1000));
+	CHECK(server.hkd.lock_depth == -1 && server.hkd.lock_candidates == NULL);
+
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, r, false, &replay));
+	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));
 	CHECK(shale_bindings_handle_key(&server, 0, escape, false, &replay));
 	CHECK(server.hkd.lock_depth == -1);
 	CHECK(server.hkd.depth == 0);

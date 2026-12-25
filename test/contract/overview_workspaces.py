@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import pixel  # noqa: E402
 from overview_stage import GREY, OverviewStage  # noqa: E402
-from stage import MIDDLE  # noqa: E402
+from stage import FAKES, MIDDLE  # noqa: E402
 
 BAR = 60
 SLOW = '''profile("slow", {open = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"},
@@ -100,6 +100,14 @@ def clicks():
         stage.release()
         stage.settle()
         assert stage.home('w4') == 'a4' and stage.stream.overview and stage.cards() == before, stage.cards()
+        # A finger does the same as the pointer, and one that shale takes away leaves the card where it was.
+        for end, home in (('cancel', 'a4'), ('up', 'a3')) if FAKES else ():
+            stage.fake('panel HEADLESS-1')
+            for step in 'down', 'motion':
+                box = stage.cards()['w4'] if step == 'down' else stage.panels()['a3']
+                stage.fake('touch', step, 7, (box['x'] + box['width'] / 2) / 1280, (box['y'] + box['height'] / 2) / 720)
+            stage.fake('touch', end, 7)
+            stage.until(lambda home=home: stage.home('w4') == home and stage.stream.overview, lambda: f'{end}: w4 is on {stage.home("w4")}')
 
 
 def search():

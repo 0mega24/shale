@@ -823,6 +823,12 @@ DRAGS = [
      {'a': 'enter 50 50; focus; press; leave; unfocus; drag-cancelled; enter 50 50',
       'b': 'unfocus; focus',
       's': 'leave'}),
+    ('a finger moves the drag of the mouse', 'to a 50 50; press; a: drag a; finger down 7 b 30 30; finger motion 7 b 40 30; finger motion 7 s 90 80; settle; '
+     'finger up 7; release',
+     {'a': 'focus; press; leave; drag-dropped; unfocus; drag-finished; drag-cancelled',
+      'b': 'unfocus; down 7 30 30; drag-enter 40 30; drag-leave; up 7; focus',
+      's': 'drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
+    ('the pointer is back', 'to a 50 50', None),
     # By finger
     ('by finger', 'finger down 7 a 50 50; a: drag a; finger motion 7 s 90 80; settle; finger up 7',
      {'a': 'focus; down 7 50 50; drag-enter 50 50; drag-leave; drag-dropped; drag-finished; drag-cancelled',
@@ -1294,6 +1300,7 @@ def dialogs(program, kind):
             end = time.monotonic() + 2  # X11 clients hear of the focus later
             while (got := state()) != want and time.monotonic() < end:
                 stage.settle()
+            got = state()  # one look can take that time
             if got != want:
                 wrong.append(f'{what}: (focus, shown, on another monitor) is {got}, not {want}')
             if what == 'hidden':  # the Overview has no card for a window of the scratchpad, nor for its dialogs
