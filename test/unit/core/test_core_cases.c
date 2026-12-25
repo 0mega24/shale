@@ -1627,12 +1627,19 @@ static bool run_words(struct world *world, char words[5][16]) {
 		return shale_node_set_column_width(model, part_named(world, root, words[1]),
 						   strtod(words[2], NULL));
 	}
-	if (subspace != NULL && strcmp(verb, "span") == 0) { /* the whole workspace, one row */
+	if (subspace != NULL && strcmp(verb, "own-tree") == 0) { /* the config, for one monitor */
+		struct shale_subspace_settings settings = subspace->settings;
+		settings.layout = SHALE_LAYOUT_TREE;
+		return give_settings(model, focused, settings);
+	}
+	if (subspace != NULL && (strcmp(verb, "span") == 0 || strcmp(verb, "plane") == 0)) {
+		/* the whole workspace, one row or one canvas */
 		shale_for_each(struct shale_subspace, other_one, &model->subspaces) {
 			struct shale_subspace_settings settings = other_one->settings;
 			settings.row_inset = (int)strtol(words[1], NULL, 10);
-			settings.layout = SHALE_LAYOUT_SCROLL;
-			settings.spans = true;
+			settings.layout =
+			    verb[0] == 's' ? SHALE_LAYOUT_SCROLL : SHALE_LAYOUT_CANVAS;
+			settings.spans = strcmp(words[2], "off") != 0;
 			if (other_one->workspace == subspace->workspace) {
 				shale_subspace_set_settings(model, other_one->id, settings);
 			}
@@ -2164,7 +2171,7 @@ static const struct test_case SPAN_CASES[] = {
      "show 4; span; open a; open b; open c; unplug secondary",
      "primary 4: a 0,0 500x600, *b 500,0 500x600; reference 4; hidden c"},
     {"nor one with another layout", "pair",
-     "show 4; span; open a; open b; open c; go 4/secondary; tree; go 4/secondary; open d",
+     "show 4; span; open a; open b; open c; go 4/secondary; own-tree; go 4/secondary; open d",
      "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: *d 1000,0 1000x600; hidden a"},
     {"a move to the next monitor is beside what it shows", "pair",
      "show 4; span; open a; open b; open c; focus a; send a 4/secondary",
@@ -2209,6 +2216,160 @@ static const struct test_case SPAN_CASES[] = {
     {"a column moves along the row over both", "pair",
      "show 4; span; open a; open b; open c; focus b; move-toward b east",
      "primary 4: a 0,0 500x600, c 500,0 500x600; secondary 4: *b 1000,0 500x600"},
+};
+
+/* On "pair" primary is at 0 to 1000 and secondary at 1000 to 2000. */
+static const struct test_case PLANE_CASES[] = {
+    {"windows go on at the next monitor", "pair", "show 4; plane; open a; open b; open c; open d",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"then the plane moves, on all monitors at once", "pair",
+     "show 4; plane; open a; open b; open c; open d; open e",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
+     "hidden a"},
+    {"and back to the first one", "pair",
+     "show 4; plane; open a; open b; open c; open d; open e; focus a",
+     "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, d 1500,0 500x600; "
+     "hidden e"},
+    {"also down", "pair",
+     "show 4; plane; open a; open b; open c; open d; move-toward d south; move-toward d south",
+     "primary 4; secondary 4: *d 1500,0 500x600; hidden a b c"},
+    {"the bezel takes no space, and each monitor has its gap", "pair",
+     "show 4; plane 10; open a; open b; open c; open d",
+     "primary 4: a 10,10 490x580, b 500,10 490x580; secondary 4: c 1010,10 490x580, *d 1500,10 "
+     "490x580"},
+    {"a window can lie over both", "pair", "show 4; plane; open a; open b; open c; view -250 0",
+     "primary 4: a 250,0 500x600, b 750,0 500x600; secondary 4: *c 1250,0 500x600"},
+    {"but the one with the focus is whole on one", "pair",
+     "show 4; plane; open a; open b; open c; view -250 0; focus a; focus b",
+     "primary 4: a 0,0 500x600, *b 500,0 500x600; secondary 4: c 1000,0 500x600"},
+    {"a new one opens in view on its monitor first", "pair",
+     "show 4; new-size 0.5 0.5; go 4/secondary; new-size 0.5 0.5; plane; open a; open b; open c",
+     "primary 4; secondary 4: a 1000,0 500x300, b 1500,0 500x300, *c 1500,300 500x300"},
+    {"a size is a share of the narrowest monitor", "wide", "show 4; plane; open a; open b; open c",
+     "primary 4: a -200,0 400x600, b 200,0 400x600, *c 600,0 400x600; narrow 4"},
+    {"the other monitor shows something else, and this one stays as it is", "pair",
+     "show 4; plane; open a; open b; open c; open d; view 250 0; show 6",
+     "primary 4: a -250,0 500x600, b 250,0 500x600, c 750,0 500x600; secondary 6; hidden d"},
+    {"and when it comes back", "pair",
+     "show 4; plane; open a; open b; open c; open d; view 250 0; show 6; go 4/secondary",
+     "primary 4: a -250,0 500x600, b 250,0 500x600, c 750,0 500x600; secondary 4: *d 1250,0 "
+     "500x600"},
+    {"the focus still reaches the windows behind", "pair",
+     "show 4; plane; open a; open b; open c; open d; show 6; focus d",
+     "primary 4: c 0,0 500x600, *d 500,0 500x600; secondary 6; hidden a b"},
+    {"the first monitor goes, and the second one stays as it is", "pair",
+     "show 4; plane; open a; open b; open c; open d; show 1",
+     "primary 1; secondary 4: c 1000,0 500x600, d 1500,0 500x600; hidden a b"},
+    {"unplug", "pair", "show 4; plane; open a; open b; open c; open d; unplug secondary",
+     "primary 4: a 0,0 500x600, *b 500,0 500x600; hidden c d"},
+    {"and replug", "pair",
+     "show 4; plane; open a; open b; open c; open d; view 0 100; unplug secondary; plug secondary",
+     "primary 4: a 0,-100 500x600, b 500,-100 500x600; secondary 4: c 1000,-100 500x600, *d "
+     "1500,-100 500x600"},
+    {"all monitors go and come back", "pair",
+     "show 4; plane; open a; open b; open c; open d; view 0 100; unplug secondary; unplug primary; "
+     "plug secondary; plug primary",
+     "primary 4: a 0,-100 500x600, b 500,-100 500x600; secondary 4: c 1000,-100 500x600, *d "
+     "1500,-100 500x600"},
+    {"all windows were on the monitor that goes", "pair",
+     "show 4; plane; open a; open b; view -1000 0; unplug secondary",
+     "primary 4: a 0,0 500x600, *b 500,0 500x600"},
+    {"another height at the replug makes two canvases", "pair",
+     "show 4; plane; open a; open b; open c; unplug secondary; plug secondary DP-2 500; open d",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x500, *d 1500,0 500x500"},
+    {"and the old height joins them again", "pair",
+     "show 4; plane; open a; open b; open c; unplug secondary; plug secondary DP-2 500; open d; "
+     "unplug secondary; plug secondary DP-2 600; open e",
+     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
+     "hidden a"},
+    {"from the trees each window stays where it is", "pair",
+     "show 4; open a; open b; go 4/secondary; open c; open d; plane",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"also from a row over both", "pair",
+     "show 4; span; open a; open b; width b 0.7; open c; plane",
+     "primary 4: a 0,0 500x600, b 500,0 700x600; secondary 4: *c 1200,0 500x600"},
+    {"two canvases become one, and each monitor shows what it did", "pair",
+     "show 4; plane 0 off; open a; view -100 0; go 4/secondary; open b; view 0 -200; plane",
+     "primary 4: a 100,0 500x600; secondary 4: *b 1000,200 500x600"},
+    {"one in the way goes to the next free place", "pair",
+     "show 4; plane 0 off; open a; open b; open c; go 4/secondary; open d; go 4/primary; "
+     "focus a; plane",
+     "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, d 1500,0 500x600"},
+    {"another layout and back", "pair",
+     "show 4; plane; open a; open b; open c; view -250 100; tree; canvas",
+     "primary 4: a 250,-100 500x600, b 750,-100 500x600; secondary 4: *c 1250,-100 500x600"},
+    {"in the tiles each one is on the monitor where the user put it", "pair",
+     "show 4; plane; open a; open b; open c; open d; tree",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"a move to the next monitor", "pair", "show 4; plane; open a; open b; send a 4/secondary",
+     "primary 4: *b 500,0 500x600; secondary 4: a 1000,0 500x600"},
+    {"it is on that monitor already", "pair",
+     "show 4; plane; open a; open b; open c; refused send c 4/secondary; refused send b 4/primary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: *c 1000,0 500x600"},
+    {"a direction goes over the bezel", "pair",
+     "show 4; plane; open a; open b; open c; open d; toward b east c; toward c west b; "
+     "toward d east -; toward a west -",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"a window moves over the bezel", "pair",
+     "show 4; plane; open a; open b; move-toward b east; tree",
+     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600"},
+    {"a drag to the other monitor", "pair",
+     "show 4; plane; open a; open b; go 4/secondary; drop a 1300,0 500x600; tree",
+     "primary 4: b 0,0 1000x600; secondary 4: *a 1000,0 1000x600"},
+    {"also when no window is there to touch", "pair",
+     "show 4; plane; open a; open b; go 4/secondary; drop b 1400,0 500x600; tree",
+     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600"},
+    {"and it lies at the corner then", "pair",
+     "show 4; plane; open a; open b; go 4/secondary; drop b 1400,0 500x600",
+     "primary 4: a 0,0 500x600; secondary 4: *b 1000,0 500x600"},
+    {"the view goes, and the nearest window on the same monitor gets the focus", "pair",
+     "show 4; plane; open a; open b; open c; open d; focus a; view 600 0",
+     "primary 4: b -100,0 500x600, *c 400,0 500x600; secondary 4: d 900,0 500x600; hidden a"},
+    {"no window is left there, and the focus does not jump", "pair",
+     "show 4; plane; open a; width a 1; open b; move-toward b south; focus a; view 0 650",
+     "primary 4; secondary 4: b 1000,-50 500x600; hidden a"},
+    {"it comes back with the view", "pair",
+     "show 4; plane; open a; width a 1; open b; move-toward b south; focus a; view 0 650; "
+     "view 0 -650",
+     "primary 4: *a 0,0 1000x600; secondary 4; hidden b"},
+    {"and a new window opens where the user is", "pair",
+     "show 4; plane; open a; width a 1; open b; move-toward b south; focus a; view 0 650; open c",
+     "primary 4: *c 0,0 500x600; secondary 4: b 1000,-50 500x600; hidden a"},
+    {"fullscreen covers its monitor, and the plane moves on the other one", "pair",
+     "show 4; plane; open a; open b; open c; open d; fullscreen d; focus a; view 250 0",
+     "primary 4: *a -250,0 500x600, b 250,0 500x600, c 750,0 500x600; secondary 4: d 1000,0 "
+     "1000x600"},
+    {"a window floats where it was", "pair",
+     "show 4; plane; open a; open b; open c; open d; float c",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1250,120 500x360, *d 1500,0 "
+     "500x600"},
+    {"and comes back to its place", "pair",
+     "show 4; plane; open a; open b; open c; open d; float c; tile c",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"behind a monitor that shows something else", "row3",
+     "show 4; plane; open a; open b; open c; open d; open e; open f; show 8",
+     "primary 8; secondary 4: e 1000,0 500x600, f 1500,0 500x600; laptop 4: c -1000,0 500x600, d "
+     "-500,0 500x600; hidden a b"},
+    {"a monitor with another height is not joined", "other",
+     "show 4; plane; open a; open b; go 4/reference; open c",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4; reference 4: *c 2000,0 250x400"},
+    {"nor one with another layout", "pair",
+     "show 4; plane; open a; open b; open c; go 4/secondary; own-tree; go 4/secondary; open d",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"which comes back beside what the others put there", "pair",
+     "show 4; plane; open a; open b; open c; go 4/secondary; own-tree; focus b; open d; "
+     "view -250 0; plane",
+     "primary 4: a -250,0 500x600, b 250,0 500x600, *d 750,0 500x600; secondary 4: c 1250,0 "
+     "500x600"},
+    {"a swap of the two would change nothing", "pair",
+     "show 4; plane; open a; open b; open c; refused swap-subspaces 4/primary 4/secondary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: *c 1000,0 500x600"},
+    {"nor in a row when only one has columns", "pair",
+     "show 4; span; open a; open b; open c; refused swap-subspaces 4/primary 4/secondary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: *c 1000,0 500x600"},
+    {"but what floats goes to the other monitor", "pair",
+     "show 4; plane; open a; open b - float; swap-subspaces 4/primary 4/secondary",
+     "primary 4: a 0,0 500x600; secondary 4: *b 1250,120 500x360"},
 };
 
 static const struct test_case CANVAS_CASES[] = {
@@ -2510,6 +2671,9 @@ int main(void) {
 	}
 	for (size_t i = 0; i < sizeof(SPAN_CASES) / sizeof(SPAN_CASES[0]); i++, count++) {
 		failed += !run_case(&SPAN_CASES[i]);
+	}
+	for (size_t i = 0; i < sizeof(PLANE_CASES) / sizeof(PLANE_CASES[0]); i++, count++) {
+		failed += !run_case(&PLANE_CASES[i]);
 	}
 	for (size_t i = 0; i < sizeof(CANVAS_CASES) / sizeof(CANVAS_CASES[0]); i++, count++) {
 		failed += !run_case(&CANVAS_CASES[i]);

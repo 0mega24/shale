@@ -32,14 +32,25 @@ static bool is_beside(const struct shale_monitor *a, const struct shale_monitor 
 }
 
 static bool can_join(const struct shale_subspace *subspace) {
-	return subspace->layout == SHALE_LAYOUT_SCROLL && subspace->settings.spans;
+	return (subspace->layout == SHALE_LAYOUT_SCROLL ||
+		subspace->layout == SHALE_LAYOUT_CANVAS) &&
+	       subspace->settings.spans;
 }
 
-static bool joins_row(const struct shale_model *model, const struct shale_arrangement *result,
-		      const struct shale_subspace *a, const struct shale_subspace *b) {
+bool shale_span_fits(const struct shale_model *model, const struct shale_arrangement *result,
+		     const struct shale_subspace *a, const struct shale_subspace *b) {
 	return a == b ||
-	       (a->workspace == b->workspace && can_join(a) && can_join(b) &&
+	       (a->workspace == b->workspace && a->layout == b->layout && can_join(a) &&
+		can_join(b) &&
 		is_beside(shale_span_home(model, result, a), shale_span_home(model, result, b)));
+}
+
+/* Two canvases first need one plane, which only a command gives them: an unplug stores nothing. */
+static bool joins_span(const struct shale_model *model, const struct shale_arrangement *result,
+		       const struct shale_subspace *a, const struct shale_subspace *b) {
+	return shale_span_fits(model, result, a, b) &&
+	       (a->layout != SHALE_LAYOUT_CANVAS ||
+		shale_subspace_shares_plane(model, a->id, b->id));
 }
 
 /* The parts of a row are on monitors that are beside each other: those where its subspaces belong.
@@ -74,7 +85,7 @@ void shale_spans_find(const struct shale_model *model, struct shale_arrangement 
 		shale_for_each(struct shale_subspace, other, &model->subspaces) {
 			bool before = other->order < lead->order ||
 				      (other->order == lead->order && other->id < lead->id);
-			if (before && joins_row(model, result, subspace, other)) {
+			if (before && joins_span(model, result, subspace, other)) {
 				lead = other;
 			}
 		}
@@ -165,15 +176,6 @@ static void add_part(struct shale_span *span, shale_id monitor, struct shale_box
 	span->parts[at] = (struct shale_span_part){monitor, view, 0};
 }
 
-static bool has_part(const struct shale_span *span, shale_id monitor) {
-	for (int i = 0; i < span->part_count; i++) {
-		if (span->parts[i].monitor == monitor) {
-			return true;
-		}
-	}
-	return false;
-}
-
 struct shale_span shale_span_find(const struct shale_model *model,
 				  const struct shale_arrangement *result, shale_id lead) {
 	const struct shale_subspace_place *places = result->subspaces;
@@ -214,7 +216,7 @@ struct shale_span shale_span_find(const struct shale_model *model,
 		span.height = counts ? bottom - span.y : span.height;
 		/* While no monitor shows it, it is as if all did. */
 		if (counts && (place->visible || !span.visible) &&
-		    !has_part(&span, place->span.monitor)) {
+		    shale_span_find_part(&span, place->span.monitor) == NULL) {
 			add_part(&span, place->span.monitor, view);
 		}
 	}
@@ -228,6 +230,16 @@ struct shale_span shale_span_find(const struct shale_model *model,
 void shale_span_finish(struct shale_span *span) {
 	free(span->members);
 	free(span->parts);
+}
+
+const struct shale_span_part *shale_span_find_part(const struct shale_span *span,
+						   shale_id monitor) {
+	for (int i = 0; i < span->part_count; i++) {
+		if (span->parts[i].monitor == monitor) {
+			return &span->parts[i];
+		}
+	}
+	return NULL;
 }
 
 const struct shale_span_part *shale_span_part_at(const struct shale_span *span, int along,
@@ -280,5 +292,20 @@ void shale_span_set_rest(struct shale_model *model, shale_id subspace,
 						 places[shale_id_row(subspace)].span.lead) {
 			shale_scroll_set_rest(other, window);
 		}
+	}
+}
+
+void shale_span_pass_rest(struct shale_model *model, const struct shale_window *window) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
+	if (subspace == NULL || !shale_window_has_space(window) ||
+	    (subspace->layout != SHALE_LAYOUT_CANVAS &&
+	     !shale_subspace_is_joined(model, &model->now, subspace->id))) {
+		return;
+	}
+	const struct shale_window *newest = shale_span_newest(
+	    model, &model->now, model->now.subspaces[shale_id_row(subspace->id)].span.lead);
+	if (shale_scroll_rests(subspace, newest) &&
+	    model->now.windows[shale_id_row(window->id)].visible) {
+		shale_span_set_rest(model, subspace->id, window);
 	}
 }

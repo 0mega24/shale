@@ -436,6 +436,10 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'scroll_span_' + part, 'prog': 'contract/scroll_span.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO']), 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endforeach
+    foreach part : ['commands', 'pointer', 'overview', 'stream', 'edge'] + (bundled ? [] : ['swipe', 'change', 'private'])
+      contract_tests += {'name': 'canvas_span_' + part, 'prog': 'contract/canvas_span.py', 'args': [part],
+                         'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO']), 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    endforeach
     foreach part : ['commands', 'pointer', 'overview', 'x11', 'edges', 'leaves'] + (bundled ? [] : ['swipe'])
       contract_tests += {'name': 'canvas_' + part, 'prog': 'contract/canvas.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}

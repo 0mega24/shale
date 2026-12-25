@@ -159,7 +159,7 @@ class Span(Row):
         self.do('ipc subspace -f pair; ipc subspace -l scroll; ipc monitor -f HEADLESS-1; ipc subspace -f pair; forget')
 
 
-def stream(stage):
+def stream(stage, focus='e'):
     """A swipe is no news until the fingers let go. Then one patch has all windows with their new places and monitors."""
     stage.do(f'{FIVE}; node a -f; begin')
     stage.still()
@@ -173,7 +173,7 @@ def stream(stage):
         stage.do(f'fingers {step * 20} {step * 30}')
     client.do('query', '-T')
     assert 'windows' not in client.sent, f'the swipe sends {client.sent}'
-    stage.do('fake swipe end 1200; focus e')
+    stage.do(f'fake swipe end 1200; focus {focus}')
     client.do('query', '-T')
     assert client.sent.count('windows') == 1, f'the end of the swipe sends {client.sent}'
     assert sorted(monitors().split()) == ['a1', 'b1', 'c1', 'd2', 'e2'], monitors()

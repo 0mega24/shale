@@ -537,11 +537,19 @@ bool shale_tree_move_view(struct shale_server *server, shale_id d, struct shale_
 		return false;
 	}
 	const struct shale_ipoint now = plane_origin(server, d);
-	shale_for_each_part(part, server, d) {
-		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
-		if (toplevel != NULL && at_once) {
-			shale_toplevel_shift(toplevel,
-					     (struct shale_ipoint){now.x - was.x, now.y - was.y});
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		const struct shale_model *model = &server->model;
+		shale_id m;
+		if (at_once && shale_toplevel_is_tiled(toplevel) &&
+		    shale_subspace_shares_row(model, d, shale_toplevel_subspace(toplevel))) {
+			const int before =
+			    shale_span_find_place(model, toplevel->id, was.x - now.x, &m);
+			shale_toplevel_shift(
+			    toplevel,
+			    (struct shale_ipoint){
+				shale_span_find_place(model, toplevel->id, 0, &m) - before,
+				now.y - was.y});
 		}
 	}
 	shale_events_mark(server, SHALE_EVENTS_SUBSPACES);

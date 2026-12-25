@@ -173,7 +173,11 @@ bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, c
 	}
 	shale_placement_open(server, a);
 	shale_placement_open(server, b);
-	shale_subspace_swap(&server->model, a, b);
+	if (!shale_subspace_swap(&server->model, a, b)) {
+		snprintf(err, errlen, "both show one %s, and this would move no window in it",
+			 shale_subspace_is_canvas(server, a) ? "canvas" : "row");
+		return false;
+	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		shale_events_mark_window(toplevel);

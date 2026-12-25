@@ -54,7 +54,8 @@ Each wish has a line here, so that none is lost between plans.
 | Layouts in Lua | Done | shale-t26a.8 |
 | One workspace over all monitors | Done | shale-t26a.15 |
 | An endless canvas, sideways and up and down | Done. Left: a real touchpad | shale-t26a.19 |
-| A row of columns over the monitors of a workspace | Done. Left: a canvas over them | shale-t26a.20 |
+| A row of columns over the monitors of a workspace | Done | shale-t26a.20 |
+| A canvas over the monitors of a workspace | Done. Left: real monitors | shale-t26a.21 |
 | HDR | Done, checked on an RTX 5060. Left: a look at a real HDR monitor | shale-t26a.14 |
 | Benchmarks against other compositors | Done for sway and swayfx, on an RTX 5060 | shale-y41.9.2 |
 | A picture that slides or fades at a change of workspace by key | In work | shale-9nc.12 |

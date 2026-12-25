@@ -300,10 +300,11 @@ static struct wlr_box held_box(const struct shale_server *server) {
 	return box;
 }
 
-/* Which way the pointer is at the edge of a canvas: -1, 0 or 1 on each axis. */
+/* Which way the pointer is at the edge of a canvas: -1, 0 or 1 on each axis. Where it goes on at
+ * the next monitor there is no edge. */
 static struct shale_ipoint edge_way(struct shale_server *server, shale_id d) {
 	static const int REACH = 24;
-	const struct wlr_box view = shale_subspace_layout_rect(server, d);
+	const struct wlr_box view = shale_row_view(server, d, shale_subspace_monitor(server, d));
 	const double x = server->cursor->x - view.x, y = server->cursor->y - view.y;
 	return (struct shale_ipoint){(x >= view.width - REACH) - (x < REACH),
 				     (y >= view.height - REACH) - (y < REACH)};

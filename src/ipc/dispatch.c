@@ -79,13 +79,8 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			    !shale_lua_has_layout(server, function)) {
 				return resp_err("no layout '%s'", function);
 			}
-			shale_for_each(struct shale_subspace, part, &server->model.subspaces) {
-				if (shale_subspace_spans_to(&server->model, target, part->id)) {
-					shale_subspace_set_layout(
-					    &server->model, part->id,
-					    (enum shale_subspace_layout)layout, function);
-				}
-			}
+			shale_subspace_set_layout(&server->model, target,
+						  (enum shale_subspace_layout)layout, function);
 			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
 			shale_placement_relayout(server);
 			break;

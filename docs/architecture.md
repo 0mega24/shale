@@ -252,6 +252,11 @@ shares of the view. The subspace keeps where the plane begins, and core moves it
 until the user moves the view. No two spots overlap. The tree stays beside it and nothing on the canvas reads its order, so each
 layout finds its own places again.
 
+**One canvas over several monitors.** The parts and `along` are those of the row. The spots of all members are on one plane, which has an
+id: two subspaces with the same id can compare their spots. Each member keeps where the plane begins on its own monitor. An unplug only
+calculates and stores nothing, so the plane is whole again when the monitor is back. `shale_canvas_join` runs with the commands: it gives
+canvases that come together one id and moves the spots of the ones that come, and canvases that parted get an id each.
+
 **A layout of the config.** For a `layout()` the tree has the order of the windows, and `core/function.c` asks a function pointer
 for their boxes, in the middle of the calculation. Core knows no Lua: `config/lua_layout.c` runs the function, checks the answer and
 keeps the last two of each subspace, so that the same question costs no call. Core keeps the shares that a resize made, by place.

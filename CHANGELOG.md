@@ -53,6 +53,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The layout `canvas` (`layout.mode`, `subspace -l canvas`): the windows of a subspace lie on a plane without an end, and it shows a part
   of it. A new window touches the focused one and moves no other. The view follows the focus, and three fingers (`gestures.follow`), a
   drag to the edge or `subspace -v DX DY` move it in each direction. `canvas.width` and `canvas.height` are the size of a new window.
+- With `layout.span` the layout `canvas` is one plane over all monitors of a workspace, if they have the same top and height. It goes on
+  at the next monitor, the view moves on all of them at once, and a window that you put on a monitor stays on it in the other layouts.
+- `subspace -s` for two monitors that show one row or one canvas is refused when it would move no window.
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`
   and `subspace -l NAME`. `columns`, `master_stack` and `centred_master` are in `contrib/plugins`.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
