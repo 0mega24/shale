@@ -673,6 +673,12 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 		return resp_ok(NULL);
 	case WM_BINDS:
 		return resp_ok(shale_bindings_list(server));
+	case WM_KEYBOARD_LAYOUT: {
+		char err[1024];
+		return shale_keyboard_choose_layout(server, cmd->arg, err, sizeof(err))
+			   ? resp_ok(NULL)
+			   : resp_err("%s", err);
+	}
 	case WM_STAY_AWAKE:
 		shale_protocols_hold_awake(server, cmd->value == 2
 						       ? !shale_protocols_held_by_command(server)

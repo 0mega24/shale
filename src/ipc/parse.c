@@ -856,6 +856,11 @@ static bool parse_wm(struct words *in, struct ipc_command *cmd) {
 		out->verb = WM_BINDS;
 		return true;
 	}
+	if (strcmp(a, "--keyboard-layout") == 0) {
+		out->verb = WM_KEYBOARD_LAYOUT;
+		const char *name = take_word(in, "--keyboard-layout requires next|prev|NAME");
+		return name != NULL && copy_word(in, name, out->arg, sizeof(out->arg));
+	}
 	if (strcmp(a, "--stay-awake") == 0) {
 		out->verb = WM_STAY_AWAKE;
 		const char *value = take_word(in, "--stay-awake requires on|off|toggle");

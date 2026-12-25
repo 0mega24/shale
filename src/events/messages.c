@@ -196,6 +196,8 @@ static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_event
 		return shale_idle_value(doc, events->server);
 	case SHALE_FIELD_CHAIN:
 		return shale_chain_value(doc, events->server);
+	case SHALE_FIELD_KEYBOARD:
+		return shale_keyboard_value(doc, events->server, at);
 	case SHALE_FIELD_CONFIG:
 		return shale_config_value(doc, events->server);
 	}

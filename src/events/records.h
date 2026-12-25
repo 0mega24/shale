@@ -83,6 +83,7 @@ struct shale_session_record {
 	int lock_program; /* 0 none, 1 it runs, 2 it died and the lock stays */
 	int idle_stage;	  /* -1 = active */
 	uint32_t x11_hangs;
+	struct shale_keyboard_shown keyboard;
 	uint32_t chain_changes, config_changes;
 };
 
@@ -161,6 +162,7 @@ enum shale_field_kind {
 	SHALE_FIELD_FLAGS, /* bits */
 	SHALE_FIELD_IDLE,  /* from here on: changes with what session.c writes */
 	SHALE_FIELD_CHAIN,
+	SHALE_FIELD_KEYBOARD,
 	SHALE_FIELD_CONFIG,
 };
 

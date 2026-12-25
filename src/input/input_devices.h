@@ -18,6 +18,9 @@ struct input_record {
 
 struct shale_input_state {
 	struct wl_list devices;
+	struct shale_keyboard *last_typed; /* no virtual one; NULL: no key yet */
+	struct xkb_keymap *shown_keymap;   /* that of the event stream */
+	uint32_t shown_keymaps;		   /* how many there were */
 };
 
 /* One option as the query shows it. */

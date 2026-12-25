@@ -8,7 +8,8 @@
  * - pad attach, pad ring, pad button NUMBER STATE
  * - swipe|pinch|hold begin FINGERS, swipe update DX DY TIME, pinch update DX DY SCALE,
  *   swipe|pinch|hold end|cancel TIME; each number has a default, and a time is in ms
- * - keys plug|unplug, keys layout NUMBER: a keyboard, and a layout that the user chose on it
+ * - keys plug|unplug, keys layout NUMBER [LOCKS]: a keyboard, a layout that the user chose on it,
+ *   and the modifiers that are locked as bits
  * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
  * - lid|tablet_mode on|off
  * - session on|off: back from a text console, or to one. Only with $FAKE_SESSION
@@ -211,7 +212,8 @@ static void pointer_do(struct wlr_pointer *pointer, const char *what, double dis
 	}
 }
 
-static void keys_do(const char *what, uint32_t layout) {
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the order of the line */
+static void keys_do(const char *what, uint32_t layout, uint32_t locked) {
 	static const struct wlr_keyboard_impl keyboard_impl = {.name = "fake"};
 	if (strcmp(what, "plug") == 0) {
 		wlr_keyboard_init(&keys, &keyboard_impl, "fake keys");
@@ -219,7 +221,7 @@ static void keys_do(const char *what, uint32_t layout) {
 	} else if (strcmp(what, "unplug") == 0) {
 		wlr_keyboard_finish(&keys);
 	} else {
-		wlr_keyboard_notify_modifiers(&keys, 0, 0, 0, layout);
+		wlr_keyboard_notify_modifiers(&keys, 0, 0, locked, layout);
 	}
 }
 
@@ -251,7 +253,7 @@ static void run_line(const char *line) {
 			wl_signal_emit_mutable(&pad.events.ring, &ring);
 		}
 	} else if (strcmp(device, "keys") == 0) {
-		keys_do(what, (uint32_t)a);
+		keys_do(what, (uint32_t)a, (uint32_t)b);
 	} else if (strcmp(device, "mouse") == 0) {
 		pointer_do(&mouse, what, a, b);
 	} else if (strcmp(device, "touchpad") == 0) {

@@ -168,6 +168,7 @@ bool shale_input_apply_keyboard(struct shale_server *s) {
 			    keymap != NULL && layout < xkb_keymap_num_layouts(keymap) ? layout : 0);
 		}
 		wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, rate, delay);
+		shale_events_changed(s, SHALE_EVENTS_SESSION);
 	}
 	xkb_keymap_unref(keymap);
 	shale_transient_seats_apply_repeat(s);
@@ -221,6 +222,7 @@ static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) 
 	(void)data;
 	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
 
+	shale_keyboard_modifiers_changed(keyboard);
 	if (!shale_session_lock_surface_allowed(
 		keyboard->server, keyboard->server->seat->keyboard_state.focused_surface)) {
 		return;
@@ -295,6 +297,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	}
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
+	shale_keyboard_typed(keyboard);
 
 	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
 	if (released) {
@@ -401,6 +404,11 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&keyboard->key.link);
 	wl_list_remove(&keyboard->destroy.link);
 	wl_list_remove(&keyboard->link);
+	struct shale_input_state *state = keyboard->server->input_state;
+	if (state != NULL && state->last_typed == keyboard) {
+		state->last_typed = NULL;
+	}
+	shale_events_changed(keyboard->server, SHALE_EVENTS_SESSION);
 	free(keyboard);
 }
 
@@ -463,6 +471,7 @@ static void server_new_keyboard(struct shale_server *server, struct wlr_input_de
 	wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
 
 	wl_list_insert(&server->keyboards, &keyboard->link);
+	shale_events_changed(server, SHALE_EVENTS_SESSION);
 }
 
 bool shale_input_user_acted(const struct shale_server *server) {
@@ -566,6 +575,7 @@ void shale_input_finish(struct shale_server *server) {
 			wl_list_remove(&record->link);
 			free(record);
 		}
+		xkb_keymap_unref(server->input_state->shown_keymap);
 		free(server->input_state);
 		server->input_state = NULL;
 	}

@@ -70,7 +70,7 @@ def main():
             session.wait(lambda: stream.session[key] == want, lambda: f'{key} to be {want}, not {stream.session[key]}')
 
         assert stream.session == {'locked': False, 'lock_program': 'none', 'xwayland_hangs': 0, 'idle': None, 'chain': None,
-                                  'held_awake': False, 'stay_awake': False, 'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
+                                  'held_awake': False, 'stay_awake': False, 'keyboard': None, 'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
         for number, (step, want) in enumerate(CHORDS):
             if step.split('+')[-1] in KEYS:
                 press(session, step)

@@ -109,6 +109,7 @@ struct shale_keyboard {
 	struct shale_server *server;
 	struct wlr_keyboard *wlr_keyboard;
 
+	uint32_t group, locked; /* what the event stream knows of */
 	uint8_t forwarded_keycodes[32];
 	struct wlr_input_method_keyboard_grab_v2 *ime_key_grabs[256];
 
@@ -259,6 +260,20 @@ void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
 /* The end of a press or a gesture that began before. It counts as activity, but does not wake the
  * monitors that this press turned off. */
 void shale_input_rest(struct shale_server *server, struct wlr_seat *seat);
+
+/* keyboard_layout.c */
+struct shale_keyboard_shown {
+	uint32_t keymap; /* another number: other layouts. 0: no keyboard */
+	uint32_t layout;
+	uint32_t capslock, numlock;
+};
+void shale_keyboard_typed(struct shale_keyboard *keyboard);
+void shale_keyboard_modifiers_changed(struct shale_keyboard *keyboard);
+struct shale_keyboard_shown shale_keyboard_shown(struct shale_server *server);
+struct xkb_keymap *shale_keyboard_shown_keymap(struct shale_server *server);
+/* next, prev, or a layout by its name or its code. All keyboards with these layouts follow. */
+bool shale_keyboard_choose_layout(struct shale_server *server, const char *name, char *err,
+				  size_t errlen);
 
 /* input_devices.c */
 /* The factor for what this pointer scrolls (input.scroll_speed). */

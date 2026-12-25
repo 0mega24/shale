@@ -59,6 +59,7 @@ shale_lib_sources = files(
   'input/input.c',
   'input/input_devices.c',
   'input/input_method.c',
+  'input/keyboard_layout.c',
   'input/keybind.c',
   'input/pick_place.c',
   'input/pointer.c',

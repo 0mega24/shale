@@ -265,6 +265,7 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	r->held_awake = shale_protocols_idle_inhibited(server);
 	r->stay_awake = shale_protocols_held_by_command(server);
 	r->x11_hangs = server->x11_hangs;
+	r->keyboard = shale_keyboard_shown(server);
 	r->idle_stage = server->idle.current_stage;
 	r->chain_changes = server->binds.chain_changes;
 	r->config_changes = server->config_loads + server->config_call_errors;
@@ -428,6 +429,7 @@ static const struct shale_record_field session_fields[] = {
     NAMED(session, idle_stage, IDLE, "idle"),
     FIELD(session, held_awake, BOOL),
     FIELD(session, stay_awake, BOOL),
+    FIELD(session, keyboard, KEYBOARD),
     NAMED(session, chain_changes, CHAIN, "chain"),
     NAMED(session, config_changes, CONFIG, "config"),
 };

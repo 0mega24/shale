@@ -390,6 +390,11 @@ if wayland_client.found() and wlr_protocols.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
+    if not bundled
+      foreach part : ['keyboard']
+        contract_tests += {'name': 'devices_' + part, 'prog': 'contract/devices.py', 'args': [part], 'bins': devices}
+      endforeach
+    endif
     contract_tests += {'name': 'private_matrix', 'parts': 6, 'prog': 'contract/private.py', 'args': ['matrix'],
                        'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     foreach part : ['rules hide', 'rules black', 'copies hide', 'copies black', 'appears hide',
