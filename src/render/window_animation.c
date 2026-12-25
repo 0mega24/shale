@@ -24,7 +24,13 @@ double shale_anim_eased(const struct shale_animation_state *anim, uint32_t now, 
 
 struct wlr_box shale_anim_frame_box(const struct shale_animation_state *anim, double eased,
 				    bool done) {
-	return done ? anim->box_to : lerp_box(anim->box_from, anim->box_to, eased);
+	if (done) {
+		return anim->box_to;
+	}
+	struct wlr_box box = lerp_box(anim->box_from, anim->box_to, eased);
+	box.width = positive_or_one(box.width); /* a curve can go past its end */
+	box.height = positive_or_one(box.height);
+	return box;
 }
 
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,

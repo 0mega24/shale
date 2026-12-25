@@ -72,7 +72,9 @@ CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.j
 # It has no swipes: after one the focus changes only when the workspace has arrived.
 MOVES = SEED % 3 == 0
 if MOVES:
-    CONFIG += '\nanimation("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.default"] = "%s"}' % ('canvas' if SEED % 4 > 1 else 'columns')
+    CONFIG += '\nanimation("moves", {geometry = {duration_ms = 200%s}})\nconfig{["animation.profile"] = "moves", ["layout.default"] = "%s"}' % (
+        # Half of them change the size on the way too, and far past the end.
+        ', tracks = {"scale"}, curve = "cubic-bezier(0.1,3,0.9,3)"' if SEED % 2 else '', 'canvas' if SEED % 4 > 1 else 'columns')
 else:  # The others change the workspace as one picture.
     CONFIG += '\nanimation("comes", {show = {duration_ms = 150}, hide = {duration_ms = 0}})\n'
     CONFIG += 'config{["animation.profile"] = "comes", ["animation.workspace_change"] = "%s"}' % ('slide' if SEED % 3 == 1 else 'fade')
@@ -166,6 +168,11 @@ class Walk:
     def shown(self):
         """The windows that shale must list."""
         return sorted(w.name for w in self.windows.values() if not w.in_scratchpad)
+
+    def place_twice(self, node, largest):
+        """A box, and another one while the window is on its way there."""
+        for size in self.route.sample(['1x1', '60x60', largest], self.route.randrange(3)):
+            self.ipc('node', node, '--place', f'0,0,{size}')
 
     def pads(self):
         """The windows in the scratchpad, with their ids."""
@@ -426,7 +433,8 @@ class Walk:
             ('-v', self.rng.choice(['west', 'east', 'north', 'south'])),
             ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled', 'maximized', 'maximized'])),
             ('-r', self.rng.choice(['next', 'prev', '0.4']))])
-        self.try_ipc('node', node, *command)
+        if self.try_ipc('node', node, *command) and command[1] == 'floating':
+            self.place_twice(node, '100%x100%')
         return window.name, command
 
     def tab(self):
@@ -551,6 +559,7 @@ class Walk:
         done = self.try_ipc('node', node, *command)
         if command[0] == '-f':
             assert done and self.has_focus(name), f'{name} does not get the focus: {self.stream.focus}'
+            self.place_twice(node, '5000x5000')  # it is still on its way in
         elif command[0] == '-g':
             assert done
             window.flags ^= {'marked'}

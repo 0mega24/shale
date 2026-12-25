@@ -17,6 +17,9 @@ from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
 LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"}) animation("x\\"\\\\\\1y", {})'
+# Each one goes far past its end, and back.
+LINES += ' animation("past", {%s})' % ', '.join(
+    f'{kind} = {{tracks = {{"scale"}}, duration_ms = 250, curve = "cubic-bezier(0.1, 9, 0.9, 9)"}}' for kind in ('show', 'hide', 'geometry'))
 SIDE = ' workspace("side", {"HEADLESS-2"})'
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
@@ -271,6 +274,12 @@ SCRATCHPAD = [
     ('a place off the monitor', f'open c; {SCRATCH_AB}; scratch a; node @a --place 3000,0,320x200; node @a -f; placed a 960 0 320 200; '
      'node @a --place 900,0,320x200; ipc monitor HEADLESS-1 --mode 640x480; placed a 320 0 320 200; ipc monitor HEADLESS-1 --mode 1280x720; '
      'placed a 900 0 320 200; seen a'),
+    ('a small place while it comes in', f'ipc config animation.profile past; {SCRATCH_AB}; scratch a; node @a --place 0,0,100%x100%; node @a -f; '
+     'node @a --place 0,0,1x1; still; ipc scratchpad hide; still; node @a --place 0,0,1x1; node @a -f; node @a --place -900,-900,5000x5000; still; '
+     'node @a --place 0,0,1x1; still; seen a'),
+    ('a floating window and a tile on the way to a small box', 'ipc config animation.profile past; open a; node a -t floating; still; '
+     'node a --place 0,0,100%x100%; still; node a --place 0,0,1x1; still; node a --place 0,0,100%x100%; node a -t tiled; open b; '
+     'node b -r 0.95; still; node b -r 0.05; still; node a -t maximized; still; node a -t tiled; still; windows_are a,b'),
     ('nothing is left for a command after the kill', f'open c; {SCRATCH_AB}; scratch a; refused no_matching_node node @a --kill --focus; '
      'windows_are c; focus c'),
     ('out of it without the focus, the view of a canvas stays', f'{SCRATCH_AB}; ipc subspace -l canvas; open c; open d; scratch a; node c -f; '
