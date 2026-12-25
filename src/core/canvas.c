@@ -609,6 +609,9 @@ static int find_guide(const struct shale_model *model, const struct shale_span *
 	return guide;
 }
 
+/* The share for whole pixels: with a part of one a window could move by a pixel. */
+static double whole_pixels(double share, int unit) { return (double)lround(share * unit) / unit; }
+
 /* The members that come go to the plane of the lead, so that each monitor goes on showing what it
  * shows. One without a plane so far comes from another layout, and its windows keep their pixels.
  */
@@ -631,8 +634,11 @@ static void join_plane(struct shale_model *model, const struct shale_span *span,
 			move_spots(model, subspace, scale, 0, 0);
 			plane->left |= was == 0; /* a tiny one gets larger */
 		} else if (i != at && (was == 0 || was != id)) {
-			move_spots(model, subspace, scale, from + plane->x * scale - guide_x,
-				   plane->y - guide_y);
+			move_spots(model, subspace, scale,
+				   whole_pixels(from + plane->x * scale, span->unit) -
+				       whole_pixels(guide_x, span->unit),
+				   whole_pixels(plane->y, span->height) -
+				       whole_pixels(guide_y, span->height));
 			plane->left = true; /* it can be in the way */
 		}
 		if (i >= 0 && (was == 0 || was != id)) {
