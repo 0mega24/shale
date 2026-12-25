@@ -184,11 +184,6 @@ void shale_tree_insert_toplevel_on_subspace(struct shale_server *server,
 	shale_events_changed_window(toplevel);
 }
 
-void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
-	shale_tree_insert_toplevel_on_subspace(
-	    server, toplevel, shale_placement_open_blank(server, server->focused_monitor));
-}
-
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 				bool to_scratchpad) {
 	shale_id d = shale_toplevel_subspace(toplevel);
