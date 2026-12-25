@@ -239,7 +239,7 @@ static void end_row(struct shale_server *server, uint32_t time) {
 		}
 	}
 	if (chosen != NULL && shale_toplevel_show_for_focus(chosen)) {
-		shale_focus_toplevel(chosen, shale_toplevel_surface(chosen));
+		shale_focus_toplevel_by_swipe(chosen);
 	}
 	shale_tree_relayout_monitor(server, swipe->monitor);
 	shale_pointer_rebase(server);

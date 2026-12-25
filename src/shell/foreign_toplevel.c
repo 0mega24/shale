@@ -176,6 +176,7 @@ static void foreign_request_activate(struct wl_listener *listener, void *data) {
 	struct wlr_foreign_toplevel_handle_v1_activated_event *event = data;
 	if (event->seat == toplevel->server->seat) {
 		shale_toplevel_activate_visible(toplevel);
+		shale_focus_used(toplevel->server, shale_toplevel_surface(toplevel));
 	}
 	shale_foreign_toplevel_update(toplevel);
 }

@@ -127,11 +127,12 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 			    wlr_surface_get_root_surface(focused) == shale_toplevel_surface(top) &&
 			    top->scene_tree && top->scene_tree->node.enabled &&
 			    !top->server->session_locked;
-	bool urgent = !acknowledged;
 	shale_log_debug("attention: window=0x%x app=%s reason=%s urgent=%s", top->id,
 			shale_toplevel_app_id(top) ? shale_toplevel_app_id(top) : "", reason,
-			urgent ? "true" : "false");
-	shale_tree_set_flag(top, NODE_FLAG_URGENT, urgent);
+			acknowledged ? "false" : "true");
+	if (!acknowledged) {
+		shale_tree_set_flag(top, NODE_FLAG_URGENT, true);
+	}
 }
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {

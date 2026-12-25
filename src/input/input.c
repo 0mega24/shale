@@ -275,6 +275,13 @@ static void forward_key(struct shale_keyboard *keyboard, struct wlr_keyboard_key
 	wlr_seat_keyboard_notify_key(server->seat, event->time_msec, event->keycode, event->state);
 }
 
+/* Shift, Super and the like, also as the first key of a binding. */
+static bool is_modifier(xkb_keysym_t keysym) {
+	return (keysym >= XKB_KEY_Shift_L && keysym <= XKB_KEY_Hyper_R) ||
+	       (keysym >= XKB_KEY_ISO_Lock && keysym <= XKB_KEY_ISO_Level5_Lock) ||
+	       keysym == XKB_KEY_Num_Lock;
+}
+
 static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, key);
 	struct shale_server *server = keyboard->server;
@@ -364,6 +371,9 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	if (released || !handled || forward) {
 		forward_key(keyboard, event);
+		if (!released && !(nsyms > 0 && is_modifier(syms[0]))) {
+			shale_focus_used(server, seat->keyboard_state.focused_surface);
+		}
 	} else {
 		set_key_forwarded(keyboard, event->keycode, false);
 	}

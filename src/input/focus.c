@@ -148,8 +148,23 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 }
 
 /* Who chose the window. Core counts one that it named itself as used only when the user chose it,
- * and the pointer does not move a row of columns: it would run away under the pointer. */
-enum chosen_by { CHOSEN_BY_CORE, CHOSEN_BY_USER, CHOSEN_BY_POINTER };
+ * and the pointer does not move a row of columns: it would run away under the pointer. A swipe
+ * ends at whatever window is there. */
+enum chosen_by { CHOSEN_BY_CORE, CHOSEN_BY_SWIPE, CHOSEN_BY_USER, CHOSEN_BY_POINTER };
+
+static void end_urgent(struct shale_toplevel *toplevel) {
+	if (shale_toplevel_subspace(toplevel) && (toplevel->flags & NODE_FLAG_URGENT)) {
+		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
+	}
+}
+
+void shale_focus_used(struct shale_server *server, struct wlr_surface *surface) {
+	struct shale_toplevel *toplevel = server->focused_toplevel;
+	if (surface != NULL && toplevel != NULL && (toplevel->flags & NODE_FLAG_URGENT) &&
+	    shale_popup_owner(surface) == shale_toplevel_surface(toplevel)) {
+		end_urgent(toplevel);
+	}
+}
 
 static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface,
 			   enum chosen_by by) {
@@ -177,9 +192,10 @@ static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *
 	take_keyboard(toplevel, surface);
 	/* Successful user focus acknowledges attention, including a repeat
 	 * focus request for the already focused surface. Denied focus above
-	 * must leave attention untouched. */
-	if (shale_toplevel_subspace(toplevel) && (toplevel->flags & NODE_FLAG_URGENT)) {
-		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
+	 * must leave attention untouched, and so does a focus that the user did
+	 * not ask for: shale_focus_used ends it then. */
+	if (by == CHOSEN_BY_USER || by == CHOSEN_BY_POINTER) {
+		end_urgent(toplevel);
 	}
 	shale_toplevel_raise(toplevel);
 	shale_pointer_follow(server, false);
@@ -194,6 +210,10 @@ bool shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 
 bool shale_focus_toplevel_in_place(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
 	return focus_toplevel(toplevel, surface, CHOSEN_BY_POINTER);
+}
+
+bool shale_focus_toplevel_by_swipe(struct shale_toplevel *toplevel) {
+	return focus_toplevel(toplevel, shale_toplevel_surface(toplevel), CHOSEN_BY_SWIPE);
 }
 
 /* The focused monitor and its current subspace are the ones of core. While all monitors are away
