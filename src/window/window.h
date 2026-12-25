@@ -657,7 +657,6 @@ struct wlr_box shale_columns_view(const struct shale_server *server, shale_id d,
 bool shale_subspace_is_canvas(const struct shale_server *server, shale_id d);
 /* The word of shale for its layout, or the name in the layout() of the config. */
 const char *shale_subspace_layout_name(const struct shale_server *server, shale_id d);
-void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 /* The content box that the window would get in the tree of d now. */
 struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				   shale_id d);
