@@ -75,6 +75,15 @@ static bool centre_inside(struct shale_box inner, struct shale_box outer) {
 	    (struct shale_box){inner.x + inner.width / 2, inner.y + inner.height / 2, 1, 1}, outer);
 }
 
+static bool centre_is_shown(const struct shale_model *model, struct shale_box box) {
+	shale_for_each(const struct shale_monitor, monitor, &model->monitors) {
+		if (monitor->connected && centre_inside(box, monitor->box)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool overlap(struct shale_box a, struct shale_box b) {
 	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height &&
 	       b.y < a.y + a.height;
@@ -249,7 +258,9 @@ static void check_windows(const struct shale_model *model) {
 			continue;
 		}
 		if (window->state == SHALE_WINDOW_FLOATING) {
-			CHECK(centre_inside(place->box, monitor->box));
+			CHECK(centre_inside(place->box, monitor->box) ||
+			      (overlap(place->box, monitor->box) &&
+			       !centre_is_shown(model, place->box)));
 			/* On a monitor of another size all of it can be reached. */
 			CHECK((!window->snapped &&
 			       window->box_monitor_width == monitor->box.width &&

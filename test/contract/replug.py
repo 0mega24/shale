@@ -289,6 +289,8 @@ ROWS = [
     ('or sets one that is also larger than the box at home', 'go 3; least x2 1800 950; come desk side tv; node x2 -f'),
     ('a pseudo-tiled window has the size that its client drew', 'close x2; open n2 web; node n2 -t floating; box n2 1762 216 956 648; node n2 -z right -405 0; box n2 1762 216 548 648; '
      'node n2 -t pseudo_tiled; box n2 2638 540 548 540; close n2'),
+    ('one whose middle is below its monitor, and it was fullscreen since then',
+     'open n2 web; node n2 -t floating; node n2 -z bottom 0 3000; go 3; come desk side tv; node n2 -t fullscreen; node n2 -t fullscreen; close n2'),
     ('one with odd numbers partly outside, twice', 'open n2 web; node n2 -t floating; node n2 -z right 101 0; node n2 -v 333 -217; go 3; at n2 laptop/web hidden; '
      '!show laptop/web; at n2 laptop/web; !show laptop/mail; come desk side tv; go 3; come desk side tv; close n2'),
     ('other ports', 'go 3; come tv@DP-1 desk@DP-2 side@HDMI-A-1; go 4; ' + ALL),
@@ -312,6 +314,9 @@ ROWS = [
      'show desk/code laptop/code; go 3; at c1 laptop/code; at c2 laptop/code; beside c1 c2; !show laptop/mail; at c2 laptop/code hidden; '
      '!show code; beside c1 c2; !show laptop/mail; !by_id c2; focus laptop c2; refused subspace -f 0xffffff; !show laptop/code; '
      'come desk side tv; at c1 laptop/code; at c2 desk/code; show desk/web laptop/mail'),
+    ('a maximized one of two parts that are side by side fills the monitor, also when it is hidden',
+     'show desk/code laptop/code; go 3; !node c1 -t maximized; box c1 0 0 1280 720; !show laptop/mail; box c1 0 0 1280 720; !show laptop/code; box c1 0 0 1280 720; '
+     '!node c1 -t maximized; beside c1 c2; come desk side tv; show desk/web laptop/mail'),
     ('a guest with the focus goes home', f'go 3; !show laptop/full; focus laptop full-1; come desk side tv; focus laptop a-laptop; at full-1 side/full hidden'),
     ('locked', f'lock; go 4; {ALL}; unlock'),
     ('the lock comes with one monitor', 'go 3; lock; come tv desk side; unlock'),

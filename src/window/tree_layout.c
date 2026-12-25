@@ -39,9 +39,13 @@ static int inner_gap(struct shale_server *server, shale_id d) {
 	return shale_config_get_int_for_subspace(server, d, "inner_gap", 0) / 2;
 }
 
+/* All of the monitor: two subspaces that share it have a part each. */
 struct wlr_box shale_maximized_rect(struct shale_server *server, shale_id d) {
 	const int gap = outer_gap(server, d);
-	return leave_gaps(shale_subspace_layout_rect(server, d), (struct gaps){gap, gap, gap, gap});
+	const shale_id m = shale_subspace_monitor(server, d);
+	return leave_gaps(m != 0 ? shale_monitor_free_rect(server, m)
+				 : shale_subspace_layout_rect(server, d),
+			  (struct gaps){gap, gap, gap, gap});
 }
 
 struct wlr_box shale_snapped_rect(struct shale_server *server, struct shale_half half) {

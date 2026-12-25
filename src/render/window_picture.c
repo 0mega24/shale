@@ -221,8 +221,10 @@ void shale_toplevel_drop_cover(struct shale_toplevel *toplevel) {
 /* The first pictures of a browser in a new size can be a part of the last page, and nothing tells
  * that. So the last picture of a window that covers its box is over the new ones at first. */
 void shale_toplevel_leave_cover(struct shale_toplevel *toplevel) {
-	if (has_cover(toplevel)) {
-		return; /* the one of the last change goes on */
+	/* The one of the last change goes on. When it fades it has to end here: it would stand
+	 * still over a client that is late again, and show two pictures. */
+	if (has_cover(toplevel) && toplevel->old_picture[0]->cover >= 1) {
+		return;
 	}
 	shale_toplevel_drop_picture(toplevel);
 	if (toplevel->content_tree == NULL) {

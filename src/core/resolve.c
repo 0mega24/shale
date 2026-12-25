@@ -398,10 +398,23 @@ struct shale_box shale_box_half(struct shale_box area, enum shale_direction side
 	return half;
 }
 
-/* On the monitor size that it was set on, a floating box can lie partly outside, but its centre is
- * on the monitor. On another size the middle keeps its relative position, and the box is pulled
- * into view. The stored box stays, so that nothing adds up. */
-static struct shale_box float_window(const struct shale_window *window, struct shale_box area,
+static bool is_on_any(const struct shale_model *model, long x, long y) {
+	shale_for_each(const struct shale_monitor, monitor, &model->monitors) {
+		const struct shale_box *box = &monitor->box;
+		if (monitor->connected && x >= box->x && x < (long)box->x + box->width &&
+		    y >= box->y && y < (long)box->y + box->height) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* On the monitor size that it was set on, a floating box can lie partly outside. Its centre can be
+ * on no monitor while a part of it shows, but not on another one: that would own the window. On
+ * another size the middle keeps its relative position, and the box is pulled into view. The stored
+ * box stays, so that nothing adds up. */
+static struct shale_box float_window(const struct shale_model *model,
+				     const struct shale_window *window, struct shale_box area,
 				     struct shale_box monitor) {
 	struct shale_box box = window->box;
 	if (window->snapped) {
@@ -415,6 +428,14 @@ static struct shale_box float_window(const struct shale_window *window, struct s
 	if (monitor.width == window->box_monitor_width &&
 	    monitor.height == window->box_monitor_height) {
 		int half_width = box.width / 2, half_height = box.height / 2;
+		const long x = (long)monitor.x + box.x, y = (long)monitor.y + box.y;
+		if (x < (long)monitor.x + monitor.width && x + box.width > monitor.x &&
+		    y < (long)monitor.y + monitor.height && y + box.height > monitor.y &&
+		    !is_on_any(model, x + half_width, y + half_height)) {
+			box.x = (int)x;
+			box.y = (int)y;
+			return box;
+		}
 		box.x = clamp_position((long)monitor.x + box.x + half_width, monitor.x,
 				       monitor.width - 1) -
 			half_width;
@@ -514,8 +535,9 @@ static void place_window(const struct shale_model *model, const struct shale_win
 	if (window->state == SHALE_WINDOW_FLOATING) {
 		place->visible = !window->minimized &&
 				 (subspace->visible || (window->sticky && monitor != NULL));
-		place->box = float_window(window, monitor != NULL ? monitor->area : PARKED_AREA,
-					  monitor != NULL ? monitor->box : PARKED_AREA);
+		place->box =
+		    float_window(model, window, monitor != NULL ? monitor->area : PARKED_AREA,
+				 monitor != NULL ? monitor->box : PARKED_AREA);
 		return;
 	}
 	if (!shale_window_is_front(model, window)) {
