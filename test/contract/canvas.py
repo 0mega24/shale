@@ -48,7 +48,7 @@ COMMANDS = [
     ('a window goes beside another one', 'open a; open b; open c; node c -D a south; plane (a 0 -720 640 720), c 0 0 640 720, (b 640 -720 640 720)'),
     ('a larger window pushes the others', 'open a; open b; node a -f; node a -z right 100 0; plane a 0 0 740 720, b 740 0 640 720; '
      'node a -z right -200 0; plane a 0 0 540 720, b 740 0 640 720; node a -z bottom 0 -120; plane a 0 0 540 600, b 740 0 640 720'),
-    ('also to the left and up', f'{SMALL}; node b -z left -100 0; plane a -100 0 640 360, b 540 0 740 360; node b -v south; node b -z top 0 -60; heights a 360, b 420'),
+    ('also to the left and up', f'{SMALL}; node b -z west -100 0; plane a -100 0 640 360, b 540 0 740 360; node b -v south; node b -z north 0 -60; heights a 360, b 420'),
     ('the width of a window', 'open a; open b; node a -f; node a -r 0.25; plane a 0 0 320 720, b 640 0 640 720; node a -r next; '
      'plane a 0 0 427 720, b 640 0 640 720; node a -r 0.6; plane a 0 0 768 720, b 768 0 640 720'),
     ('the view goes anywhere and stays there', f'{THREE}; ipc subspace -v -0.25 0.5; plane a -320 -360 640 720, b 320 -360 640 720, c 960 -360 640 720; '

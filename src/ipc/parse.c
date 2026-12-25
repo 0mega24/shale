@@ -345,8 +345,8 @@ static bool read_resize(struct words *in, const char *word, struct ipc_action *a
 	if (!copy_word(in, word, act->str, NODE_WORD_MAX + 1)) {
 		return false;
 	}
-	if (strcmp(word, "left") != 0 && strcmp(word, "right") != 0 && strcmp(word, "top") != 0 &&
-	    strcmp(word, "bottom") != 0) {
+	int edge;
+	if (!ipc_value_of(ipc_edges, word, &edge)) {
 		return fail(in, "invalid resize side '%s'", word);
 	}
 	return take_pair(in, "-z", PIXEL_ARG_MAX, act);

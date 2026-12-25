@@ -24,6 +24,7 @@ extern const struct ipc_name ipc_window_states[]; /* enum shale_window_state */
 extern const struct ipc_name ipc_levels[];
 extern const struct ipc_name ipc_node_flags[];
 extern const struct ipc_name ipc_dirs[];
+extern const struct ipc_name ipc_edges[];
 extern const struct ipc_name ipc_layouts[];
 extern const struct ipc_name ipc_vrr_settings[];
 extern const struct ipc_name ipc_filters[];

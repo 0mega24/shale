@@ -510,13 +510,6 @@ static const char *drop_node(struct node_run *run) {
 	return NULL;
 }
 
-/* The sides of -z. */
-static const struct ipc_name edges[] = {{WLR_EDGE_LEFT, "left"},
-					{WLR_EDGE_RIGHT, "right"},
-					{WLR_EDGE_TOP, "top"},
-					{WLR_EDGE_BOTTOM, "bottom"},
-					{0, NULL}};
-
 static const char *resize_tile(struct node_run *run, int edge) {
 	static const enum shale_direction dirs[] = {[WLR_EDGE_LEFT] = SHALE_WEST,
 						    [WLR_EDGE_RIGHT] = SHALE_EAST,
@@ -538,7 +531,7 @@ static const char *resize_tile(struct node_run *run, int edge) {
 
 static const char *resize_node(struct node_run *run) {
 	int edge = WLR_EDGE_LEFT;
-	ipc_value_of(edges, run->act->str, &edge);
+	ipc_value_of(ipc_edges, run->act->str, &edge);
 	if (run->target.id == 0) {
 		return no_node;
 	}

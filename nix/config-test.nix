@@ -75,7 +75,7 @@ let
     };
     mirrors.HDMI-A-1 = "primary";
     scratchpads.notes = ''sh -c "echo 'a\\b' ]]"'';
-    layerAnimations."lattice-*" = "none";
+    layerAnimations."quickshell-*" = "none";
     animations.fast.open = {
       duration_ms = 140;
       tracks = [ "opacity" ];
