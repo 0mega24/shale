@@ -119,6 +119,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.
 - A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
   was not drawn.
 - A pseudo-tiled window of a row or a canvas is out of view when nothing of the window itself is in view, not only when its cell is not.
