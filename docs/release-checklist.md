@@ -42,9 +42,9 @@ Record the hardware, the driver, the commit and the result. A step that you cann
 - [ ] **Capture**: grim; a monitor and a window in OBS, a browser and a video call, with the window hidden, resized and
       closed, with a hotplug, and while locked.
 - [ ] **One full working day**, then `make bench` against the last release ([performance](performance.md)).
-- [ ] **Intel and AMD**: the same on each. The renderer has never run on either so far.
-- [ ] **NVIDIA**: the same with the proprietary driver and three monitors. For 0.1, "not run" is allowed. So far single features were
-      checked on one RTX 5060, no full day.
+- [ ] **Intel and AMD**: the same on each. Since 25 December 2026 shale runs on one laptop with Intel Iris Xe graphics. It has never run on AMD.
+- [ ] **NVIDIA**: the same with the proprietary driver and three monitors. For 0.1, "not run" is allowed. Since
+      25 December 2026 shale runs on one desktop with NVIDIA.
 
 ## Publish
 

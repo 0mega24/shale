@@ -303,9 +303,12 @@ in
     scratchpads = set types.str {
       notes = "ghostty -e nvim ~/notes.md";
     } "Command of each named scratchpad.";
-    layerAnimations = set types.str {
-      "lattice-*" = "none";
-    } "Animation for each layer namespace (glob).";
+    layerAnimations =
+      set types.str
+        {
+          "lattice-*" = "none";
+        }
+        "Animation for each layer namespace (glob). `lattice-*` is lattice, the bar and launcher that the maintainer uses with shale.";
     animations = set animations { fast.open.duration_ms = 140; } "`animation()`: animations by name.";
     monitors = set monitor {
       "DEL:U2720Q:ABC123" = {
@@ -362,9 +365,12 @@ in
           '';
         }
         "`layout()`: Lua functions that give the tiled windows their boxes, for `layout.default` and `shalec subspace -l`.";
-    autostart = list types.str [
-      "latticectl start"
-    ] "`autostart()`: commands that run once, at the start or when a reload brings them.";
+    autostart =
+      list types.str
+        [
+          "latticectl start"
+        ]
+        "`autostart()`: commands that run once, at the start or when a reload brings them. `latticectl start` starts lattice, the bar and launcher that the maintainer uses.";
     idle = list idle [
       {
         timeout_ms = 300000;
