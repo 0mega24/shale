@@ -856,6 +856,8 @@ struct shale_toplevel *shale_tab_at(struct shale_server *server, struct shale_dp
 /* Every monitor, for a global change. A change of one node or subspace takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, shale_id m);
+/* The monitor that lays it out: another one of its row while its own is away or not known. */
+shale_id shale_tree_layout_monitor(struct shale_server *server, shale_id d);
 /* All that a change of it can move. 0: what has no monitor. */
 void shale_tree_relayout_subspace(struct shale_server *server, shale_id d);
 /* Hides the tiles behind a maximized one or another tab, and shows them when that ends or they

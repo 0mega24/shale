@@ -127,8 +127,7 @@ class Plane(Span, Canvas):
         self.wait(lambda: self.windows()[name]['box']['x'] < int(x), f'{name} left of {x}')
 
     def reset(self):
-        if not all(monitor['in_use'] for monitor in self.state().monitors.values()):
-            self.do('monitors SIGUSR2 2')  # the row stopped before it did
+        self.replug()
         self.measure()
         if 'x' in self.windows():
             self.close('x', 'old')
