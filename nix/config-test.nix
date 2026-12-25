@@ -294,6 +294,14 @@ pkgs.runCommand "shale-config-test" { nativeBuildInputs = [ shale ]; } ''
   diff ${expected} ${written example}
   diff ${expected} ${(nixos example)."xdg/shale".source}/init.lua
   test -e ${(home example).xdg.configFile."shale/plugins/smart_gaps".source}/init.lua
+  # The first config stands above all else, so what is set wins.
+  test "$(sed -n 2,3p ${
+    written {
+      extendFirstConfig = true;
+      binds."super+Return" = "ghostty";
+    }
+  })" = 'dofile("${shale}/share/shale/init.lua")
+  bind("super+Return", "ghostty")'
   # shale has read every setting at its default, and the file has all that have one.
   test "$(grep -o '\["[a-z_.0-9]*"\] = ' ${written { settings = defaults; }} | wc -l)" = ${
     toString (lib.count (s: parse s != null) schema.settings)

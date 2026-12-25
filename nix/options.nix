@@ -276,6 +276,11 @@ let
 in
 {
   options.programs.shale = {
+    extendFirstConfig = mkOption {
+      type = types.bool;
+      default = false;
+      description = "Whether the first config of shale, with its keys, stands below the options here. They overrule it. Without this, one bind of your own is the end of all its keys.";
+    };
     settings = mkOption {
       type = settings;
       default = { };
