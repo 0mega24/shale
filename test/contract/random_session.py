@@ -699,9 +699,9 @@ class Walk:
         self.check()
         # A client that draws another size than it was asked for moves its window a little. Its answer can wait behind
         # frames of the old size (FIFO). It draws a width in steps of 8, and the border is 2 wide. One on X11 has a size of its own.
-        self.session.wait(lambda: all(0 <= w['box'][k] - self.session.root(w['id'])['content_size'][k] < 12 for w in self.listed()
-                                      if w['kind'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
-                                      for k in ('width', 'height')), 'the floating windows to draw')
+        self.session.until(lambda: all(0 <= w['box'][k] - self.session.root(w['id'])['content_size'][k] < 12 for w in self.listed()
+                                       if w['kind'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
+                                       for k in ('width', 'height')), 'the floating windows to draw')
         before, order = self.places(), [m['name'] for m in self.monitors()]
         heights = {m['connector']: (m['box']['y'], m['box']['height']) for m in self.monitors()}
         tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['kind'] in ('tiled', 'pseudo_tiled')]
