@@ -96,7 +96,48 @@ def fullscreen(monitors, client):
     assert not wrong, '\n' + '\n'.join(wrong)
 
 
+def tearing(folder):
+    """A frame of a fullscreen game that asks for it comes in the middle of a refresh. Refused, it comes as always."""
+    log, refuse = folder/'tears.log', folder/'tears.refuse'
+    log.write_text('')
+    refuse.write_text('')
+    with Session(CONFIG.format(fields='', right=''), WLR_HEADLESS_OUTPUTS='2', VRR_MONITORS=LEFT, VRR_LOG=str(log), TEARS='1',
+                 VRR_REFUSE=str(refuse), LD_PRELOAD=os.environ['FAKE_VRR_SO']) as session:
+        wire = Wire(session)
+
+        def do(steps):
+            for step in steps.split('; '):
+                if step[:4] == 'ipc ':
+                    session.ipc(*step[4:].split())
+                else:
+                    wire(*step.split())
+
+        def lines():
+            """What a frame of the window does, after the frames of the change before it."""
+            for _ in range(3):
+                log.write_text('')
+                do('a.frame done; a.damage 0 0 9 9; a.commit; expect done.done *')
+            return {line.split(' ', 1)[1] for line in log.read_text().splitlines()}
+        both, plain = {'test tears same ok', 'commit tears same ok'}, {'commit same ok'}
+        do('window a 1280 720; bind m wp_tearing_control_manager_v1; m.get_tearing_control t a; t.set_presentation_hint 1; a.commit')
+        for what, steps, refused, want in (
+                ('not set', 'a.top.set_fullscreen null; a.commit', '', plain),
+                ('set', 'ipc config render.allow_tearing true', '', both),
+                ('refused in the test', 'a.commit', 'tears', {'test tears same refused', 'commit same ok'}),
+                ('refused in the commit', 'a.commit', 'tears-commit', {'test tears same ok', 'commit tears same refused', 'commit same ok'}),
+                ('under the Overview', 'ipc overview open', '', plain),
+                ('without the Overview', 'ipc overview close', '', both),
+                ('it does not ask', 't.set_presentation_hint 0; a.commit', '', plain),
+                ('it asks again', 't.set_presentation_hint 1; a.commit', '', both),
+                ('not fullscreen', 'a.top.unset_fullscreen; a.commit', '', plain)):
+            refuse.write_text(refused)
+            do(steps)
+            session.wait(lambda want=want: lines() == want, lambda what=what, want=want: f'tearing, {what}: {want}, not {lines()}')
+        wire.close()
+
+
 def main():
+    tearing(Path(os.environ['TMPDIR']))
     folder = Path(os.environ['TMPDIR'])
     log, refuse = folder/'vrr.log', folder/'refuse'
     log.write_text('')
