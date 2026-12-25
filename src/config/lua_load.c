@@ -161,24 +161,11 @@ static int l_exit(lua_State *L) {
 	return 0;
 }
 
-/* Reports its errors. A user file starts a new error list; the built-in source (path NULL) adds to
- * the list of the file it replaces. */
-enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, const char *path) {
-	struct shale_server *server = pending->server;
-	if (path != NULL) {
-		FILE *f = fopen(path, "r");
-		if (f == NULL) {
-			return LUA_LOAD_MISSING;
-		}
-		fclose(f);
-		server->config_errors.count = 0;
-		snprintf(pending->init_path, sizeof(pending->init_path), "%s", path);
-	}
-
+/* With all that a config can call. path: its modules are beside it; NULL: it has none. */
+static lua_State *create_state(struct shale_lua_pending *pending, const char *path) {
 	lua_State *L = luaL_newstate();
 	if (L == NULL) {
-		shale_lua_report_error(pending, "failed to create Lua state");
-		return LUA_LOAD_FATAL;
+		return NULL;
 	}
 	luaL_openlibs(L);
 	lua_getglobal(L, "os");
@@ -193,12 +180,33 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 	}
 	lua_pushlightuserdata(L, pending);
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_lua_pending");
-	lua_pushlightuserdata(L, server);
+	lua_pushlightuserdata(L, pending->server);
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_server");
 	if (pending->check) {
 		(void)luaL_dostring(L, check_mode_lua);
 	}
+	return L;
+}
 
+/* Reports its errors. A user file starts a new error list; the built-in source (path NULL) adds to
+ * the list of the file it replaces. */
+enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, const char *path) {
+	struct shale_server *server = pending->server;
+	if (path != NULL) {
+		FILE *f = fopen(path, "r");
+		if (f == NULL) {
+			return LUA_LOAD_MISSING;
+		}
+		fclose(f);
+		server->config_errors.count = 0;
+		snprintf(pending->init_path, sizeof(pending->init_path), "%s", path);
+	}
+
+	lua_State *L = create_state(pending, path);
+	if (L == NULL) {
+		shale_lua_report_error(pending, "failed to create Lua state");
+		return LUA_LOAD_FATAL;
+	}
 	/* LuaJIT does not call hooks in compiled code. */
 	luaJIT_setmode(L, 0, LUAJIT_MODE_ENGINE | LUAJIT_MODE_OFF);
 	shale_lua_start_limit(L,
