@@ -215,6 +215,7 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 						       .error = "config evaluation exceeded 2 s"});
 
 	int status;
+	int nargs = 0;
 	if (path != NULL) {
 		status = luaL_loadfile(L, path);
 	} else {
@@ -223,9 +224,13 @@ enum lua_load_result shale_lua_load_and_run(struct shale_lua_pending *pending, c
 			(void)luaL_dostring(L, "config = function() end");
 		}
 		status = luaL_loadstring(L, default_init_lua);
+		if (status == LUA_OK && pending->init_path[0] == '\0') {
+			lua_pushliteral(L, "no config");
+			nargs = 1;
+		}
 	}
 	if (status == LUA_OK) {
-		status = lua_pcall(L, 0, 0, 0);
+		status = lua_pcall(L, nargs, 0, 0);
 	}
 	pending->fatal |= status == LUA_ERRMEM;
 	enum lua_load_result result = LUA_LOAD_OK;

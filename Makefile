@@ -47,7 +47,7 @@ export WLR_RENDERER_FORCE_SOFTWARE ?= 1
 run run-release: WLR_RENDERER_FORCE_SOFTWARE = 0
 
 C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
-SHELL_FILES = git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor
+SHELL_FILES = git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor contrib/shale-keys
 MESON_TEST  = meson test -C $(B) --print-errorlogs
 LSAN_SUPP   = suppressions=$(CURDIR)/test/support/lsan.supp
 
@@ -111,7 +111,7 @@ comments: ## Definition-block comment rules (docs/STYLE_GUIDE.md)
 # Three files are text that has to stay as it is: the config in the program, a generated one, and one of a test.
 licenses: ## Each source file has an SPDX line, also one that is not added yet
 	! git grep --untracked -LE '^(//|#|--) SPDX-License-Identifier: ' -- '*.[ch]' '*.py' '*.sh' '*.lua' '*.nix' \
-	    '*meson.build' contrib/shale-doctor contrib/shale-session .githooks/pre-push \
+	    '*meson.build' contrib/shale-doctor contrib/shale-keys contrib/shale-session .githooks/pre-push \
 	    ':!contrib/init.lua' ':!contrib/reference-config.lua' ':!nix/config-test.lua' | grep .
 
 names: ## Words and verbs in the names of new code (docs/STYLE_GUIDE.md)

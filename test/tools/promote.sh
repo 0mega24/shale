@@ -24,7 +24,7 @@ links() {
 echo 'config("border_width", 3)' >"$XDG_CONFIG_HOME/shale/init.lua"
 promote one || fail "promote one: $(cat "$tmp/out")"
 links one ""
-for file in shale shalec shale-session shale-doctor; do
+for file in shale shalec shale-session shale-doctor shale-keys; do
 	[ -x "$tmp/opt/current/bin/$file" ] || fail "no $file"
 done
 grep -qF "Exec=\"$tmp/opt/current/bin/shale-session\"" "$tmp/opt/current/share/wayland-sessions/shale.desktop" ||

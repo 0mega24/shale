@@ -97,7 +97,7 @@ test('keys_page', python3, args: [gen_keys, shale_exe, '--check'], suite: 'unit'
 # Session integration is installed alongside the compositor, not left as examples.
 session_conf = configuration_data()
 session_conf.set('SHALE_SESSION_EXEC', join_paths(get_option('prefix'), get_option('bindir'), 'shale-session'))
-install_data('contrib/shale-session', 'contrib/shale-doctor', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+install_data('contrib/shale-session', 'contrib/shale-doctor', 'contrib/shale-keys', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
 configure_file(input: 'contrib/wayland-sessions/shale.desktop.in', output: 'shale.desktop',
   configuration: session_conf, install: true,
   install_dir: get_option('datadir') / 'wayland-sessions')

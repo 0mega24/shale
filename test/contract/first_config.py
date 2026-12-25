@@ -16,12 +16,16 @@ KEYS = {'Return': 28, 'space': 57, 'Left': 105, 'Down': 108, 'Up': 103, 'Right':
         **{str(i): i + 1 for i in range(1, 10)}, '0': 11, **{letter: 16 + i for i, letter in enumerate('qwertyuiop')},
         **{letter: 30 + i for i, letter in enumerate('asdfghjkl')}}
 SHIFT, CTRL, SUPER = 1, 4, 64
-# Each program of the config, as a client that opens one window with its name.
+# Each program of the config, as a client that opens one window with its name. What a terminal runs, it runs before that.
 PROGRAM = '''#!/bin/sh
+[ "${1-}" != -e ] || { shift; SHELL=true "$@" >"$XDG_RUNTIME_DIR/said"; }
 mkfifo "$XDG_RUNTIME_DIR/words.$$" && exec 3<>"$XDG_RUNTIME_DIR/words.$$"
 echo "open ${0##*/}$(ls -d "$XDG_RUNTIME_DIR"/words.* | wc -l)" >&3
 exec "$WAYLAND_CLIENT_BIN" <&3 >/dev/null
 '''
+# What the first terminal says of the keys, which it has from the binds.
+SAID = {'Terminal': 'Super+Enter', 'Launcher': 'Super+D', 'Close the window': 'Super+Q', 'Load the config again': 'Super+Shift+R',
+        'Quit': 'Super+Shift+E, twice within a second'}
 MORE = 'config("border_width", 7) bind("super+x", "true")\n'
 
 
@@ -37,6 +41,11 @@ class First(Session):
         for name in 'foot', 'fuzzel':
             (tools/name).write_text(PROGRAM)
             (tools/name).chmod(0o755)
+        contrib = Path(__file__).resolve().parents[2]/'contrib'
+        shutil.copy(contrib/'shale-keys', tools)
+        self.copy = self.path/'share/shale/init.lua'  # as it is installed: a config to begin with
+        self.copy.parent.mkdir(parents=True)
+        shutil.copy(contrib/'init.lua', self.copy)
         self.env['PATH'] = f"{tools}:{Path(os.environ['SHALEC_BIN']).parent}:{self.env['PATH']}"
 
     def ipc(self, *args):
@@ -72,7 +81,13 @@ def run(text, errors, settings):
         assert [error.split(':', 1)[1] for error in session.config_errors()] == errors, session.config_errors()
         got = [session.ipc('config', key) for key in ('outer_gap', 'inner_gap', 'border_width')]
         assert got == settings, got
-        after('Return', 'a terminal', lambda windows, focus, *_: focus == 'foot1')
+        if text is None:  # a stranger does not know the keys, so the first terminal opens by itself
+            session.wait(lambda: session.shown()[1] == 'foot1', lambda: f'no first terminal, there is {session.shown()}')
+            said = (Path(session.env['XDG_RUNTIME_DIR'])/'said').read_text()
+            lines = [line.strip().split('  ', 1) for line in said.splitlines() if line.startswith('    ') and '  ' in line.strip()]
+            assert {label: keys.strip() for label, keys in lines} == SAID and f'{session.copy} {session.init}' in said, said
+        else:
+            after('Return', 'a terminal', lambda windows, focus, *_: focus == 'foot1')
         after('Return', 'two terminals', lambda windows, focus, *_: focus == 'foot2')
         after('d', 'a launcher', lambda windows, focus, *_: focus == 'fuzzel3')
         after('q', 'it is closed', lambda windows, *_: windows.keys() == {'foot1', 'foot2'})
@@ -114,6 +129,7 @@ def run(text, errors, settings):
         session.init.write_text(MORE.split(' bind')[0])
         session.signal(10)
         assert (session.ipc('config', 'border_width'), session.ipc('config', 'outer_gap')) == ('7', '0')
+        assert session.windows().keys() == {'foot1'}, 'only the start opens a terminal'
         tap('shift+e')  # once is a slip of the finger
         assert session.state().session['chain'], 'the first of two'
         session.quit = lambda: send(f'modifiers {SUPER + SHIFT}', f'key {KEYS["e"]} 1')
