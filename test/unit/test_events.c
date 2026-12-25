@@ -6,6 +6,7 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <wlr/xwayland.h>
 
 #include "lines.h"
 #include "ipc/ipc.h"
@@ -55,7 +56,7 @@ struct unmarked {
 	unsigned int kinds;
 	bool window;
 };
-static struct wlr_xdg_toplevel client = {.app_id = (char *)"app"};
+static struct wlr_xwayland_surface client = {.class = (char *)"app"}; /* has no Wayland client */
 static void change_nothing(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
 	(void)window;
@@ -146,7 +147,7 @@ int main(void) {
 	    bind_output(&s, &beside, wlr_beside.name, (struct wlr_box){400, 0, 400, 300});
 	struct shale_toplevel window;
 	add_window(&s, &window, s.mon);
-	window.xdg_toplevel = &client;
+	window.xwayland_surface = &client;
 	/* The client is not real: it has its size already, so shale sends it nothing. */
 	struct wlr_box bounds = shale_subspace_layout_rect(&s, shale_monitor_subspace(&s, s.mon));
 	window.last_bounds_width = bounds.width;

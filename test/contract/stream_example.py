@@ -28,7 +28,7 @@ def example():
 
 def same(message):
     """Without what differs from one run or version to the next."""
-    text = re.sub(r'"identifier": "[0-9a-f]{32}"', '"identifier": "?"', json.dumps(message))
+    text = re.sub(r'"identifier": "[0-9a-f]{32}"', '"identifier": "?"', re.sub(r'"pid": [1-9]\d*', '"pid": 1', json.dumps(message)))
     return {key: value for key, value in json.loads(text).items() if key not in ('revision', 'version')}
 
 

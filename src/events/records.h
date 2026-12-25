@@ -58,6 +58,7 @@ struct shale_window_record {
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag */
 	bool private;	    /* black in each picture of the monitor */
+	uint32_t pid;	    /* 0 = not known */
 };
 
 /* There is always one. Its id is 1. */
