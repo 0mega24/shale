@@ -35,8 +35,15 @@ def commands():
 
 found = list(commands())
 assert len(found) > 50, f'only {len(found)} commands on the pages: is the pattern still right?'
+# The layouts that a page defines with layout(), so that its `subspace -l NAME` has one: each fills the area.
+names = sorted({n for page in PAGES.rglob('*.mdx') for n in re.findall(r'layout\("(\w+)"', page.read_text())})
+config = 'config("tabs.enabled", true)\n' + ''.join(
+    f'layout("{n}", function(area, windows)\n'
+    '    local boxes = {}\n'
+    '    for i in ipairs(windows) do boxes[i] = {x = 0, y = 0, width = area.width, height = area.height} end\n'
+    '    return boxes\nend)\n' for n in names)
 wrong = []
-with Session('config("tabs.enabled", true)\n', WLR_HEADLESS_OUTPUTS='2') as session:
+with Session(config, WLR_HEADLESS_OUTPUTS='2') as session:
     for name in 'abc':
         session.client()('open', name)
     for page, args in found:
