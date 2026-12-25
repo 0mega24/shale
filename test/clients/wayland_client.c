@@ -56,6 +56,7 @@
 #include <wayland-client.h>
 
 #include "client_loop.h"
+#include "content-type-v1-client-protocol.h"
 #include "ext-foreign-toplevel-list-v1-client-protocol.h"
 #include "ext-image-capture-source-v1-client-protocol.h"
 #include "ext-image-copy-capture-v1-client-protocol.h"
@@ -105,6 +106,7 @@ bool says_states;
 bool says_sizes;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
+static struct wp_content_type_manager_v1 *content_type_manager;
 static struct wp_fifo_manager_v1 *fifo_manager;
 static struct zwp_idle_inhibit_manager_v1 *idle_inhibit_manager;
 static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_manager;
@@ -826,6 +828,15 @@ static bool cmd_stripes(UNUSED int argc, UNUSED char **argv) {
 	return true;
 }
 
+/* It says that it shows a video, from its next commit on. */
+static bool cmd_film(UNUSED int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	struct wp_content_type_v1 *type = wp_content_type_manager_v1_get_surface_content_type(
+	    must(content_type_manager), w->surface);
+	wp_content_type_v1_set_content_type(type, WP_CONTENT_TYPE_V1_TYPE_VIDEO);
+	return true;
+}
+
 static bool cmd_gpu(int argc, char **argv) {
 	if (!gpu_start(must(find_window(argv[1])), argc > 2)) {
 		say("no-dmabuf %s", argv[1]);
@@ -1228,6 +1239,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&zwlr_layer_shell_v1_interface, 4, (void **)&layer_shell},
 	    {&xdg_wm_dialog_v1_interface, 1, (void **)&dialogs},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
+	    {&wp_content_type_manager_v1_interface, 1, (void **)&content_type_manager},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
 	    {&zwp_idle_inhibit_manager_v1_interface, 1, (void **)&idle_inhibit_manager},
 	    {&zwp_keyboard_shortcuts_inhibit_manager_v1_interface, 1, (void **)&shortcuts_manager},
@@ -1310,18 +1322,19 @@ static void receive(void) {
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
 static const struct command commands[] = {
-    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},     {"vanish", 2, cmd_vanish},
-    {"close", 2, cmd_close},	 {"popup", 7, cmd_popup},     {"layer", 4, cmd_layer},
-    {"freeze", 2, cmd_freeze},	 {"thaw", 2, cmd_freeze},     {"draw", 2, cmd_draw},
-    {"blink", 2, cmd_draw},	 {"lock", 1, cmd_lock},	      {"unlock", 1, cmd_unlock},
-    {"capture", 2, cmd_capture}, {"look", 6, cmd_look},	      {"watch", 6, cmd_look},
-    {"list", 1, cmd_list},	 {"flip", 3, cmd_flip},	      {"title", 3, cmd_title},
-    {"parent", 2, cmd_parent},	 {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
-    {"token", 3, cmd_token},	 {"size", 4, cmd_size},	      {"take", 4, cmd_take},
-    {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},     {"gpu", 2, cmd_gpu},
-    {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},   {"place", 4, cmd_place},
-    {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},	      {"stripes", 1, cmd_stripes},
-    {"pace", 1, cmd_pace},	 {"fields", 2, cmd_fields},   {"shortcuts", 2, cmd_shortcuts},
+    {"open", 2, cmd_open},	     {"unmap", 2, cmd_unmap},	  {"vanish", 2, cmd_vanish},
+    {"close", 2, cmd_close},	     {"popup", 7, cmd_popup},	  {"layer", 4, cmd_layer},
+    {"freeze", 2, cmd_freeze},	     {"thaw", 2, cmd_freeze},	  {"draw", 2, cmd_draw},
+    {"blink", 2, cmd_draw},	     {"lock", 1, cmd_lock},	  {"unlock", 1, cmd_unlock},
+    {"capture", 2, cmd_capture},     {"look", 6, cmd_look},	  {"watch", 6, cmd_look},
+    {"list", 1, cmd_list},	     {"flip", 3, cmd_flip},	  {"title", 3, cmd_title},
+    {"parent", 2, cmd_parent},	     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
+    {"token", 3, cmd_token},	     {"size", 4, cmd_size},	  {"take", 4, cmd_take},
+    {"full", 2, cmd_full},	     {"alpha", 3, cmd_alpha},	  {"gpu", 2, cmd_gpu},
+    {"keep", 1, cmd_keep},	     {"commit", 2, cmd_commit},	  {"place", 4, cmd_place},
+    {"reach", 3, cmd_reach},	     {"play", 4, cmd_play},	  {"stripes", 1, cmd_stripes},
+    {"film", 2, cmd_film},	     {"pace", 1, cmd_pace},	  {"fields", 2, cmd_fields},
+    {"shortcuts", 2, cmd_shortcuts},
 };
 
 static bool run_command(int argc, char **argv) {

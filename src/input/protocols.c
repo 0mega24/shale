@@ -46,6 +46,7 @@ struct shale_protocols {
 	struct wl_listener new_dialog;
 	struct wlr_xdg_toplevel_icon_manager_v1 *icon_manager;
 	struct wl_listener set_icon;
+	struct wlr_content_type_manager_v1 *content_type_manager;
 	struct wlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
 	struct wl_listener new_virtual_pointer;
 	struct wlr_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
@@ -85,6 +86,14 @@ static bool rule_keeps_awake(struct shale_toplevel *toplevel, const char *when) 
 	       (strcmp(when, "focus") == 0 &&
 		shale_toplevel_is_focused(toplevel->server, toplevel)) ||
 	       (strcmp(when, "fullscreen") == 0 && shale_toplevel_is_fullscreen(toplevel));
+}
+
+bool shale_protocols_shows_picture(struct shale_toplevel *toplevel) {
+	const struct shale_protocols *p = toplevel->server->protocols;
+	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+	return p != NULL && surface != NULL &&
+	       wlr_surface_get_content_type_v1(p->content_type_manager, surface) !=
+		   WP_CONTENT_TYPE_V1_TYPE_NONE;
 }
 
 /* The rule says so, or one of its surfaces asks for it. With the rule off it never does. */
@@ -480,11 +489,13 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->power_manager = wlr_output_power_manager_v1_create(server->wl_display);
 	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
 	/* Advisory metadata only: accepting hints does not promise VRR/HDR. */
+	server->protocols->content_type_manager =
+	    wlr_content_type_manager_v1_create(server->wl_display, 1);
 	if (server->protocols->icon_manager == NULL || server->protocols->dialog_manager == NULL ||
 	    server->protocols->shortcuts_manager == NULL ||
 	    server->protocols->virtual_keyboard_manager == NULL ||
 	    server->protocols->virtual_pointer_manager == NULL ||
-	    wlr_content_type_manager_v1_create(server->wl_display, 1) == NULL ||
+	    server->protocols->content_type_manager == NULL ||
 	    server->protocols->relative_manager == NULL || server->protocols->bell == NULL ||
 	    foreign == NULL || wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
 	    server->protocols->idle_manager == NULL || server->protocols->power_manager == NULL ||

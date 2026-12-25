@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """Each frame of a change of size. The windows of a layout change together, once the slowest one has drawn
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
+What is one picture, as a film, covers its box while that gets smaller, and no frame shows it twice.
 
 resize_frames.py together|limit|drag|ends|fills|again"""
 import itertools
@@ -19,7 +20,7 @@ LIMIT, LATE = 150, 40  # ms
 # A limit so many times slower: a busy machine is late by some ms, and not by a part of the limit. limit() divides what it measures. What
 # waits for the limit costs the test all of it, and what does not wait starts at once.
 WAITS, AT_ONCE = 20, 100
-OPEN = 'open'
+OPEN, COVERS = 'open', 'covers'
 W, H, ROW = 1280, 720, 360
 MINIMUM = 640  # of the window m
 CONFIG = '''config{["corner.radius"] = 0, ["tabs.enabled"] = true, ["tabs.new_window"] = "beside"}
@@ -113,6 +114,7 @@ class Frames(Stage):
                     if width > 8 or before == name == after and width < 8 and x + width < left + drawn:
                         wrong.append(f'{name} is stretched: a stripe of {width}')
                 x += width
+            wrong += [f'{name} shows twice' for name in old]
             found.append((int(ms) - since, windows, ground, wrong))
         return found
 
@@ -139,7 +141,8 @@ class Frames(Stage):
         return self.frames(since)
 
 
-# what is there, what changes, the windows that answer late. OPEN: the ground can be seen between the windows.
+# what is there, what changes, the windows that answer late. OPEN: the ground can be seen between the windows. COVERS: the window that gets
+# smaller is one picture.
 CHANGES = {
     'a split moves': ('open a; open b', 'node a -r 0.3', 'b'),
     'both are late': ('open a; open b', 'node a -r 0.7', 'ab'),
@@ -150,10 +153,10 @@ CHANGES = {
     'a neighbour opens': ('open a; open b; node b -p east', 'open c', 'b'),
     'a float becomes a tile': ('open a; open b; node b -t floating; node b -v 0 -100', 'node b -t tiled', 'ab', OPEN),
     'a tile becomes fullscreen': ('open a; open b', 'node b -t fullscreen', 'b'),
-    'and comes back': ('open a; open b; node b -t fullscreen', 'node b -t tiled', 'b'),
+    'and comes back': ('open a; open b; node b -t fullscreen', 'node b -t tiled', 'b', COVERS),
     'a tile is maximized': ('open a; open b', 'node b -t maximized', 'b'),
-    'and leaves that': ('open a; open b; node b -t maximized', 'node b -t maximized', 'b'),
-    'another tile gets the focus': ('open a; open b; node b -t maximized', 'node a -f', 'b'),
+    'and leaves that': ('open a; open b; node b -t maximized', 'node b -t maximized', 'b', COVERS),
+    'another tile gets the focus': ('open a; open b; node b -t maximized', 'node a -f', 'b', COVERS),
     'one beside it is maximized, while it waits': ('open a; open b', 'node a -r 0.3; node a -t maximized', 'b'),
     'one of three is maximized': ('open a; open b; node b -p east; open c', 'node b -t maximized', 'b'),
     'a program is wider than its tile': ('open a; open m; node a -r 0.3', 'node a -r 0.7', 'm'),
@@ -163,16 +166,25 @@ CHANGES = {
     'the tab that shows closes': ('open a; open b; node b --tab a', 'close b', ''),
     'the tab that shows leaves': ('open a; open b; node b --tab a', 'node b --untab', 'ab', OPEN),
     'its content is a surface of its own': ('open a gtk; open b gtk', 'node a -r 0.3', 'ab'),
+    'and it leaves fullscreen': ('open a gtk; open b gtk; node b -t fullscreen', 'node b -t tiled', 'b', COVERS),
+    'a float leaves fullscreen': ('open a; node a -t floating; node a -t fullscreen', 'node a -t fullscreen', '', OPEN, COVERS),
+    'a film gets smaller': ('open a; open b; b: film b; b: draw b', 'node a -r 0.7', '', COVERS),
 }
 
 
-def faults(frames, is_open):
+def faults(frames, is_open=False, covers=False):
     """What is wrong in the pictures, each fault once with its first frame."""
     seen = {}
     for ms, windows, ground, wrong in frames:
+        rests = windows == frames[-1][1]
         gaps = [] if is_open else [f'a gap of {width} at {x}' for x, width in ground if width > 14]  # both pads
         small = [f'{name} fills {wide} with {drawn}' for name, (x, wide, drawn) in windows.items() if wide > drawn + 7]
         wrong = [fault for fault in wrong if not is_open or 'hole' not in fault]  # a floating window can lie over it
+        if covers and not rests:
+            small = []
+            wrong = [fault for fault in wrong if 'stretched' not in fault]
+        elif not covers:
+            wrong = [fault for fault in wrong if 'twice' not in fault]
         for fault in wrong + gaps + small:
             seen.setdefault(' '.join(fault.split()[:2]), f'{fault} at {ms} ms')
     return list(seen.values())
@@ -181,11 +193,11 @@ def faults(frames, is_open):
 def together(stage):
     wrong = []
     (stage.path/'slow').write_text(f'{LIMIT} {AT_ONCE}')  # all answers come before the limit
-    for profile, (what, (before, step, late, *is_open)) in share(itertools.product(('glide', 'none'), CHANGES.items())):
+    for profile, (what, (before, step, late, *how)) in share(itertools.product(('glide', 'none'), CHANGES.items())):
         stage.prepare(before, profile)
         frames = stage.change(step, *late)
         print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
-        found = faults(frames, is_open)
+        found = faults(frames, OPEN in how, COVERS in how)
         end = frames[-1][1]
         changes = {name for name in end if name in stage.at_rest and stage.at_rest[name] != end[name]}
         for name in changes:
@@ -327,6 +339,7 @@ def again(stage):
     wrong = []
     rows = [
         ('it shrinks more', 'node a -r 0.3'),
+        ('a film shrinks more', 'node a -r 0.3', '; a: film a; a: draw a'),
         ('it grows again', 'node a -r 0.6'),
         ('it grows a bit, late', 'freeze a; node a -r 0.55; thaw a'),
         ('it floats', 'node a -t floating'),
@@ -341,8 +354,8 @@ def again(stage):
         ('the session is locked', 'hand lock; locked; hand unlock'),
         ('the animation is turned off', 'ipc config animation.profile none; node a -r 0.4'),
     ]
-    for what, steps in share(rows):
-        stage.prepare('open a; open b; node a -r 0.8', 'glide')
+    for what, steps, *film in share(rows):
+        stage.prepare('open a; open b; node a -r 0.8' + ''.join(film), 'glide')
         since = stage.now()
         stage.do('node a -r 0.5')
         time.sleep(.1)
@@ -352,7 +365,7 @@ def again(stage):
         stage.still()
         frames = stage.frames(since)
         fades = 'subspace' in steps or 'lock' in steps  # other colors on the way
-        found = [] if fades else [fault for fault in faults(frames, True) if 'picture' in fault or 'stretched' in fault]
+        found = [] if fades else [fault for fault in faults(frames, True, film) if any(word in fault for word in ('picture', 'stretched', 'twice'))]
         found += [f'{name} has its old picture at the end: {place}' for name, place in frames[-1][1].items() if abs(place[1] - place[2]) > 7]
         print(f'{what}: halfway {halfway}, at the end {frames[-1][1:3]}', flush=True)
         if found:

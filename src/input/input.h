@@ -445,6 +445,8 @@ bool shale_protocols_shortcuts_inhibited(struct shale_server *server);
 bool shale_protocols_grabs_keyboard(struct shale_toplevel *toplevel);
 /* It inhibits idle now, by itself or by the rule idle_inhibit. */
 bool shale_protocols_keeps_awake(struct shale_toplevel *toplevel);
+/* Its client says that it is a photo, a video or a game. */
+bool shale_protocols_shows_picture(struct shale_toplevel *toplevel);
 void shale_protocols_release_shortcuts(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);

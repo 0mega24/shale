@@ -198,6 +198,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	/* A second layout in the same turn leaves the picture where it is. */
 	bool waits =
 	    box_changed ? shale_resize_wait(toplevel) : shale_toplevel_scale_animating(toplevel);
+	shale_resize_update_filled(toplevel);
 	shale_xwayland_frame_extents(toplevel, bw);
 	toplevel->applied_border_width = bw;
 	toplevel->box = box;

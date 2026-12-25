@@ -174,10 +174,13 @@ animation of a window comes from its rule, else from `animation.profile`; a laye
 until each window that grows has drawn it. Then all boxes start in the same frame, with the animation or without. A commit that comes
 early is held in wlroots until then, also one that answers an older size: that one gets its frame callback at once, because many
 programs draw the next size only after it. After 150 ms the others start without the late one, which nobody waits for again
-until it has answered, and a client that goes on to commit while it is held is not held longer than 8 commits. Content is never
-stretched: the box cuts it. A window whose box gets smaller has its new content from the start, so a video in it plays on, and its
+until it has answered, and a client that goes on to commit while it is held is not held longer than 8 commits. The box cuts the
+content, so text stands still. A window whose box gets smaller has its new content from the start, so a video in it plays on, and its
 old picture fills what is free on the right and below (`old_picture`). That is a part of the scene of the window, so it is hidden,
-closed and private with it. Only a window that comes or goes is drawn smaller as a whole. Nothing waits for a move, for a window
+closed and private with it. Beside its old picture a film would show twice, so what is one picture covers the box instead
+(`anim.covers`): its new content is drawn larger, by one factor and from the middle, until the box has its size. That is a window that leaves
+fullscreen or maximized, and one whose client says that it shows a photo, a video or a game (`wp_content_type_v1`). Only a window that
+comes or goes is drawn smaller as a whole. Nothing waits for a move, for a window
 that opens, or under the pointer: a dragged edge is where the pointer is, and it cuts what the client has. IPC, focus and
 input have the new boxes at once.
 

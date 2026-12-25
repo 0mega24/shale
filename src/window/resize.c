@@ -3,8 +3,8 @@
  * each client has drawn its new size, and after LIMIT_MS without the late ones. Until then the
  * picture stands: its box does not move, and a client that has answered has its commit held. A
  * window that shrinks needs no answer if it is animated, nor when a window opens beside it, which
- * comes at once: its old picture fills what its new content leaves free in the box. An answer to
- * an older request is held too, and the window waits on.
+ * comes at once: its old picture fills what its new content leaves free in the box, or its new
+ * content covers the box. An answer to an older request is held too, and the window waits on.
  *
  * A held commit is a program that stands still, so each end of the wait lets go of it. */
 #include <stdlib.h>
@@ -126,15 +126,35 @@ static struct shale_anim_kind_spec find_animation(struct shale_toplevel *topleve
 	return spec;
 }
 
+int shale_resize_update_filled(struct shale_toplevel *toplevel) {
+	const int was = toplevel->filled;
+	if (!toplevel->resize.waits) {
+		toplevel->filled = shale_toplevel_is_fullscreen(toplevel)  ? 2
+				   : shale_toplevel_is_maximized(toplevel) ? 1
+									   : 0;
+	}
+	return was;
+}
+
+/* Beside its old picture a film would show twice. Letters would jump to another size, so a window
+ * is one picture only if its client says so, or if it was the whole monitor. */
+static bool is_one_picture(struct shale_toplevel *toplevel, int filled) {
+	return filled > toplevel->filled ||
+	       (shale_toplevel_scale_animating(toplevel) && toplevel->anim.covers) ||
+	       shale_protocols_shows_picture(toplevel);
+}
+
 /* From the picture on the monitor to the box. The client has its new size from the start, and what
- * the box still has more than that shows the old picture. All start at one time: a commit in
- * between takes some ms, and tiles that move together would come apart. */
+ * the box still has more than that shows the old picture, or the new one covers it. All start at
+ * one time: a commit in between takes some ms, and tiles that move together would come apart. */
 static void start(struct shale_toplevel *toplevel, uint32_t now) {
 	const struct shale_anim_kind_spec spec = find_animation(toplevel);
 	struct wlr_box from = shale_toplevel_effect_box(toplevel);
 	toplevel->resize.waits = toplevel->resize.answers = toplevel->resize.full = false;
-	if (spec.duration_ms > 0 &&
-	    (from.width > toplevel->box.width || from.height > toplevel->box.height)) {
+	const int filled = shale_resize_update_filled(toplevel);
+	const bool shrinks = from.width > toplevel->box.width || from.height > toplevel->box.height;
+	const bool covers = shrinks && is_one_picture(toplevel, filled);
+	if (spec.duration_ms > 0 && shrinks && !covers) {
 		shale_toplevel_leave_picture(toplevel);
 	}
 	let_go(toplevel->server, toplevel);
@@ -152,6 +172,7 @@ static void start(struct shale_toplevel *toplevel, uint32_t now) {
 	toplevel->anim.on_complete = NULL;
 	shale_toplevel_start_geometry_animation(toplevel, from, to, spec.duration_ms, spec.curve);
 	toplevel->anim.start_ms = now;
+	toplevel->anim.covers = covers;
 	toplevel->anim.on_complete = on_complete;
 }
 
@@ -279,6 +300,7 @@ void shale_resize_cancel(struct shale_toplevel *toplevel) {
 		toplevel->resize.waits = toplevel->resize.answers = toplevel->resize.full = false;
 		let_go(toplevel->server, toplevel);
 	} while (toplevel->resize.waits);
+	shale_resize_update_filled(toplevel);
 	schedule_settle(toplevel->server); /* the others can start */
 }
 
