@@ -40,13 +40,13 @@
    "key": "blur.brightness",
    "type": "double",
    "default": "0.9",
-   "help": "Brightness of the blur, clamped to 0\u20132"
+   "help": "Brightness of the blur, clamped to 0 to 2"
   },
   {
    "key": "blur.contrast",
    "type": "double",
    "default": "0.9",
-   "help": "Contrast of the blur, clamped to 0\u20132"
+   "help": "Contrast of the blur, clamped to 0 to 2"
   },
   {
    "key": "blur.enabled",
@@ -66,25 +66,25 @@
    "key": "blur.noise",
    "type": "double",
    "default": "0.02",
-   "help": "Noise added to the blur, clamped to 0\u20131"
+   "help": "Noise added to the blur, clamped to 0 to 1"
   },
   {
    "key": "blur.passes",
    "type": "int",
    "default": "3",
-   "help": "Number of blur passes, for all windows; more is softer, clamped to 0\u201310"
+   "help": "Number of blur passes, for all windows; more is softer, clamped to 0 to 10"
   },
   {
    "key": "blur.radius",
    "type": "int",
    "default": "5",
-   "help": "Blur radius, for all windows, clamped to 0\u201310"
+   "help": "Blur radius, for all windows, clamped to 0 to 10"
   },
   {
    "key": "blur.saturation",
    "type": "double",
    "default": "1.1",
-   "help": "Saturation of the blur, clamped to 0\u20132"
+   "help": "Saturation of the blur, clamped to 0 to 2"
   },
   {
    "key": "blur.strength",
@@ -238,7 +238,7 @@
    "key": "dim_unfocused.strength",
    "type": "double",
    "default": "0.0",
-   "help": "How much windows without focus are dimmed, clamped to 0\u20131",
+   "help": "How much windows without focus are dimmed, clamped to 0 to 1",
    "scope": "workspace"
   },
   {
@@ -259,35 +259,35 @@
    "key": "drop_preview.duration_ms",
    "type": "int",
    "default": "120",
-   "help": "How long the drop preview takes to move to its next position, clamped to 0\u2013500",
+   "help": "How long the drop preview takes to move to its next position, clamped to 0 to 500",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.empty_fill_alpha",
    "type": "double",
    "default": "0.14",
-   "help": "Opacity of the drop preview on an empty subspace, clamped to 0\u20131",
+   "help": "Opacity of the drop preview on an empty subspace, clamped to 0 to 1",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.empty_scale",
    "type": "double",
    "default": "0.72",
-   "help": "Size of the drop preview on an empty subspace, as a share of the subspace, clamped to 0.1\u20131",
+   "help": "Size of the drop preview on an empty subspace, as a share of the subspace, clamped to 0.1 to 1",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.fade_duration_ms",
    "type": "int",
    "default": "100",
-   "help": "How long the drop preview takes to appear, clamped to 0\u2013500",
+   "help": "How long the drop preview takes to appear, clamped to 0 to 500",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.fill_alpha",
    "type": "double",
    "default": "0.35",
-   "help": "Opacity of the drop preview over a window, clamped to 0\u20131",
+   "help": "Opacity of the drop preview over a window, clamped to 0 to 1",
    "scope": "workspace"
   },
   {
@@ -592,7 +592,7 @@
    "key": "layout.min_window_height",
    "type": "int",
    "default": "60",
-   "help": "Minimum tile height, clamped to 0\u201310000",
+   "help": "Minimum tile height, clamped to 0 to 10000",
    "scope": "workspace",
    "range": [
     0.0,
@@ -610,7 +610,7 @@
    "key": "layout.min_window_width",
    "type": "int",
    "default": "80",
-   "help": "Minimum tile width, clamped to 0\u201310000. A split that would make a narrower tile is rejected, and a new window without room floats",
+   "help": "Minimum tile width, clamped to 0 to 10000. A split that would make a narrower tile is rejected, and a new window without room floats",
    "scope": "workspace",
    "range": [
     0.0,
@@ -662,7 +662,7 @@
    "key": "move_step",
    "type": "int",
    "default": "20",
-   "help": "How far `node -v DIR` moves a floating window, clamped to 0\u201310000",
+   "help": "How far `node -v DIR` moves a floating window, clamped to 0 to 10000",
    "scope": "workspace",
    "range": [
     0.0,
@@ -680,7 +680,7 @@
    "key": "opacity.default",
    "type": "double",
    "default": "1.0",
-   "help": "Opacity of windows, clamped to 0\u20131",
+   "help": "Opacity of windows, clamped to 0 to 1",
    "scope": "workspace"
   },
   {
@@ -796,7 +796,7 @@
    "key": "overview.selection_width",
    "type": "int",
    "default": "4",
-   "help": "Width of the outline around the selected window card in the Overview, clamped to 1\u201332"
+   "help": "Width of the outline around the selected window card in the Overview, clamped to 1 to 32"
   },
   {
    "key": "overview.style",

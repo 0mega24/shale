@@ -7,7 +7,7 @@ subspaces.
 ## Window states
 
 A window is tiled, floating or pseudo-tiled. Fullscreen and maximized apply on top of that state and keep it.
-[`shalec node`](ipc.md#node--windows-and-the-cells-of-the-tree) changes the states, and the [rule](#rules) `state` sets the state a
+[`shalec node`](ipc.md#node-for-windows-and-the-cells-of-the-tree) changes the states, and the [rule](#rules) `state` sets the state a
 window opens in.
 
 | State | What the window does | How to set it |
@@ -254,13 +254,13 @@ anything. For Wayland applications `class` is the app ID; Xwayland provides clas
 | `border` | boolean | Draw the border. Without it the content fills the border's space. Applies to open windows too |
 | `private` | `false`, `"hide"`, `"black"` | `"hide"`: captures of the monitor leave the window out and show what is behind it. `"black"`: captures show black in its place. The monitor itself shows the window as usual; see [private windows](#private-windows). Applies to open windows too |
 | `x11_popup_focus` | boolean | Whether an X11 popup (override-redirect), such as a menu or a launcher, receives keyboard input |
-| `opacity` | 0–1 | Overrides `opacity.default` |
+| `opacity` | 0 to 1 | Overrides `opacity.default` |
 | `corner` | 0 px or more | Overrides `corner.radius` |
 | `blur` | boolean | Blur what is behind the window. Also needs `blur.enabled` |
 | `blur_xray` | boolean, `auto` for a layer surface | Overrides `blur.xray` |
-| `blur_strength` | 0–10 | Blur strength of a layer surface, up to the strongest `blur.strength`. A weaker surface is blurred again on every change behind or inside it, with xray too |
+| `blur_strength` | 0 to 10 | Blur strength of a layer surface, up to the strongest `blur.strength`. A weaker surface is blurred again on every change behind or inside it, with xray too |
 | `blur_ignore_transparent` | boolean | Overrides `blur.ignore_transparent` |
-| `dim_unfocused` | 0–1 | Overrides `dim_unfocused.strength` |
+| `dim_unfocused` | 0 to 1 | Overrides `dim_unfocused.strength` |
 | `animation` | name | The window's [animation](lua.md#animations), overriding `animation.profile` |
 | `focused_border_color`, `unfocused_border_color`, `urgent_border_color` | colors, without spaces | The window's [border](#borders) in this state |
 | `marked_border_color`, `protected_border_color`, `sticky_border_color`, `floating_border_color`, `recording_border_color`, `private_border_color`, `keyboard_grabbed_border_color`, `maximized_border_color`, `keeps_awake_border_color`, `monitor_focused_border_color`, `unresponsive_border_color` | color, or empty for none | Color that the window's border shows for this [state](#states-in-the-border) |
@@ -270,7 +270,7 @@ rules change.
 
 Lua `rule()` reports and skips an unknown option, an invalid value, and a value that contains a space. `shalec rule -a` rejects a
 rule with any of these. A changed rule for effects or the animation also applies to open windows. To change one open window only,
-use [`shalec node --override`](ipc.md#node--windows-and-the-cells-of-the-tree).
+use [`shalec node --override`](ipc.md#node-for-windows-and-the-cells-of-the-tree).
 
 ## Borders
 

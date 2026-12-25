@@ -93,7 +93,7 @@ bind("super+p", "shalec wm --map-position pointer")                 -- moves the
 - `map_size = "actual"` uses the physical size in mm of the device and of the monitor. `shalec config -i` rejects it for a device or
   monitor that does not report its size; after a config load, the log says so and the device covers its whole monitor. With this
   size the shape is right too. A device that is larger than the monitor reaches all of it from its top-left area.
-- [`wm --map-position`](ipc.md#wm--shale-itself) moves the area around the pointer or the focused window. That position wins over
+- [`wm --map-position`](ipc.md#wm-for-shale-itself) moves the area around the pointer or the focused window. That position wins over
   `map_position` until `map_position` is set again. It survives a reload, a disconnect, a mode change and a scale change, but not a
   restart of shale.
 - The area is shown for one second when it changes, in `drop_preview.color`, but never while you draw.
@@ -222,8 +222,8 @@ their own cursor, and applications started later get `XCURSOR_THEME` and `XCURSO
 | `canvas.width` | number | `0.5` | workspace | Width of a new window on a [canvas](windows.md#canvas-layout), as a share of the subspace, 0.05 to 1 |
 | `canvas.height` | number | `1` | workspace | Height of a new window on a [canvas](windows.md#canvas-layout), as a share of the subspace, 0.05 to 1 |
 | `canvas.free_placement` | boolean | `false` | workspace | A window on a [canvas](windows.md#canvas-layout) stays where you drop it, and `node -v DX DY` and `node --place` move it freely. Off: it goes to a side of another window |
-| `layout.min_window_width` | integer px | `80` | workspace | Minimum tile width, clamped to 0–10000. A split that would make a narrower tile is rejected, and a new window without room floats |
-| `layout.min_window_height` | integer px | `60` | workspace | Minimum tile height, clamped to 0–10000 |
+| `layout.min_window_width` | integer px | `80` | workspace | Minimum tile width, clamped to 0 to 10000. A split that would make a narrower tile is rejected, and a new window without room floats |
+| `layout.min_window_height` | integer px | `60` | workspace | Minimum tile height, clamped to 0 to 10000 |
 | `layout.min_window_width_ratio` | number | `0.10` | workspace | Minimum tile width as a share of the monitor. The larger of this and `layout.min_window_width` applies |
 | `layout.min_window_height_ratio` | number | `0.10` | workspace | Minimum tile height as a share of the monitor. The larger of this and `layout.min_window_height` applies |
 | `navigation.cross_monitor` | boolean | `false` | workspace | `node -f DIR` moves on to the next monitor when no window is on that side |
@@ -235,12 +235,12 @@ their own cursor, and applications started later get `XCURSOR_THEME` and `XCURSO
 | `pointer.middle_drag` | enum | `resize_side` | - | What the modifier and the middle button do: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click |
 | `pointer.right_drag` | enum | `resize_corner` | - | What the modifier and the right button do: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click |
 | `drop_preview.color` | color | `#5CC4C4` | workspace | Color of the preview that shows where a dragged window will land |
-| `drop_preview.fill_alpha` | number | `0.35` | workspace | Opacity of the drop preview over a window, clamped to 0–1 |
-| `drop_preview.empty_fill_alpha` | number | `0.14` | workspace | Opacity of the drop preview on an empty subspace, clamped to 0–1 |
-| `drop_preview.empty_scale` | number | `0.72` | workspace | Size of the drop preview on an empty subspace, as a share of the subspace, clamped to 0.1–1 |
-| `drop_preview.fade_duration_ms` | integer ms | `100` | workspace | How long the drop preview takes to appear, clamped to 0–500 |
-| `drop_preview.duration_ms` | integer ms | `120` | workspace | How long the drop preview takes to move to its next position, clamped to 0–500 |
-| `move_step` | integer px | `20` | workspace | How far `node -v DIR` moves a floating window, clamped to 0–10000 |
+| `drop_preview.fill_alpha` | number | `0.35` | workspace | Opacity of the drop preview over a window, clamped to 0 to 1 |
+| `drop_preview.empty_fill_alpha` | number | `0.14` | workspace | Opacity of the drop preview on an empty subspace, clamped to 0 to 1 |
+| `drop_preview.empty_scale` | number | `0.72` | workspace | Size of the drop preview on an empty subspace, as a share of the subspace, clamped to 0.1 to 1 |
+| `drop_preview.fade_duration_ms` | integer ms | `100` | workspace | How long the drop preview takes to appear, clamped to 0 to 500 |
+| `drop_preview.duration_ms` | integer ms | `120` | workspace | How long the drop preview takes to move to its next position, clamped to 0 to 500 |
+| `move_step` | integer px | `20` | workspace | How far `node -v DIR` moves a floating window, clamped to 0 to 10000 |
 
 A click, a touch or a pen tap never moves the pointer, and a pointer moved by a focus change gives no focus. When the window and
 the monitor change together, `pointer_follows_focus` wins. The three settings `focus_follows_pointer`, `pointer_follows_focus` and
@@ -252,24 +252,24 @@ grab (a popup menu, a drag and drop) is active.
 | Key | Type | Default | Also for | Meaning / effective constraints |
 | --- | --- | --- | --- | --- |
 | `opacity.enabled` | boolean | `true` | workspace | Whether windows can be translucent at all |
-| `opacity.default` | number | `1.0` | workspace | Opacity of windows, clamped to 0–1 |
+| `opacity.default` | number | `1.0` | workspace | Opacity of windows, clamped to 0 to 1 |
 | `blur.enabled` | boolean | `false` | workspace | Turns on blur behind windows. A window also needs a rule, such as `rule("*", {blur = true})` for all windows |
 | `blur.strength` | number | `-1` | workspace | Blur strength, 0 to 10; `-1` is full strength |
 | `blur.xray` | boolean | `false` | workspace | Each blur shows only the wallpaper, not the windows in between. This costs less |
 | `blur.tiled_backdrop` | enum | `wallpaper` | - | What the blur behind a tile shows. `wallpaper`: only the wallpaper, as in SwayFX, also while the tile moves over others; it is computed once, so a change in a neighboring window costs nothing. `exact`: the colors of neighboring tiles also show at its edge, and the blur is computed again in each frame in which they change |
 | `blur.ignore_transparent` | boolean | `false` | workspace | No blur where a window is fully transparent |
-| `blur.passes` | integer | `3` | - | Number of blur passes, for all windows; more is softer, clamped to 0–10 |
-| `blur.radius` | integer | `5` | - | Blur radius, for all windows, clamped to 0–10 |
-| `blur.noise` | number | `0.02` | - | Noise added to the blur, clamped to 0–1 |
-| `blur.brightness` | number | `0.9` | - | Brightness of the blur, clamped to 0–2 |
-| `blur.contrast` | number | `0.9` | - | Contrast of the blur, clamped to 0–2 |
-| `blur.saturation` | number | `1.1` | - | Saturation of the blur, clamped to 0–2 |
+| `blur.passes` | integer | `3` | - | Number of blur passes, for all windows; more is softer, clamped to 0 to 10 |
+| `blur.radius` | integer | `5` | - | Blur radius, for all windows, clamped to 0 to 10 |
+| `blur.noise` | number | `0.02` | - | Noise added to the blur, clamped to 0 to 1 |
+| `blur.brightness` | number | `0.9` | - | Brightness of the blur, clamped to 0 to 2 |
+| `blur.contrast` | number | `0.9` | - | Contrast of the blur, clamped to 0 to 2 |
+| `blur.saturation` | number | `1.1` | - | Saturation of the blur, clamped to 0 to 2 |
 | `shadow.enabled` | boolean | `false` | workspace | Turns on window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can extend over the next monitor |
 | `shadow.blur_sigma` | number | `20` | workspace | Softness of the shadow's edge; less than 0 counts as 0 |
 | `shadow.offset_x` | integer px | `0` | workspace | Horizontal offset of the shadow; positive values move it to the right |
 | `shadow.offset_y` | integer px | `0` | workspace | Vertical offset of the shadow; positive values move it down |
 | `shadow.color` | color | `#0000007F` | workspace | Color of window shadows |
-| `dim_unfocused.strength` | number | `0.0` | workspace | How much windows without focus are dimmed, clamped to 0–1 |
+| `dim_unfocused.strength` | number | `0.0` | workspace | How much windows without focus are dimmed, clamped to 0 to 1 |
 | `dim_unfocused.fade_ms` | integer ms | `0` | workspace | Duration of a change in dimming, such as when the focus moves, 0 to 10000; `0`: immediate |
 | `dim_unfocused.color` | color | `#000000FF` | workspace | Color used to dim windows without focus |
 | `dim_unfocused.urgent_color` | color | `#900000FF` | workspace | Color used to dim an urgent window without focus |
@@ -294,7 +294,7 @@ A scratchpad is a window that one key shows above all others and hides again, su
 | `bindings.chain_timeout_ms` | integer ms | `1000` | - | How long a key chain waits for its next key |
 | `bindings.repeat_delay_ms` | integer ms | `0` | - | How long the keys of a key binding are held before the binding repeats; `0`: no repeat |
 | `bindings.repeat_interval_ms` | integer ms | `40` | - | Time between two repeats of a held key binding; `0`: no repeat |
-| `overview.style` | enum | `workspaces` | - | Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key. Each window appears as a card, a live preview of the window ([images of each](ipc.md#overview--all-windows-at-a-glance)) |
+| `overview.style` | enum | `workspaces` | - | Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key. Each window appears as a card, a live preview of the window ([images of each](ipc.md#overview-for-all-windows-at-a-glance)) |
 | `overview.min_scale` | number | `0.5` | - | Smallest size of a thumbnail in the Overview, as a share of its monitor (0.05 to 1). When all thumbnails fit at a larger size they are shown larger, so a single workspace is as large as fits. When they do not fit, those at the ends extend past the edge |
 | `overview.direction` | enum | `horizontal` | - | Direction of the thumbnails in the Overview: `horizontal` from left to right, or `vertical` from top to bottom, with the names beside them |
 | `overview.empty_workspaces` | boolean | `false` | - | The Overview shows every empty workspace. Off: only the current one, plus one after the last window as a place to drop a window |
@@ -310,7 +310,7 @@ A scratchpad is a window that one key shows above all others and hides again, su
 | `overview.max_card_scale` | number | `1.0` | - | Largest scale of a window card in the `windows` and `switcher` styles of the Overview |
 | `overview.dim_color` | color | `#000000A0` | - | Color that darkens the wallpaper behind the Overview; in the `switcher` style, the desktop |
 | `overview.selection_color` | color | `#5CC4C4FF` | - | Color of the outline around the selected window card in the Overview |
-| `overview.selection_width` | integer px | `4` | - | Width of the outline around the selected window card in the Overview, clamped to 1–32 |
+| `overview.selection_width` | integer px | `4` | - | Width of the outline around the selected window card in the Overview, clamped to 1 to 32 |
 | `overview.card_fps` | integer | `30` | - | Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit |
 | `session.vt_switching` | boolean | `true` | - | Ctrl+Alt+F1 to F12 switch to another text console (TTY) |
 | `xwayland.enabled` | boolean | `true` | - | X11 applications can run |

@@ -47,7 +47,7 @@ export function inventory() {
 
 	// shalec: each flag in the tables of a command, each usage line, and the styles of the Overview.
 	const ipc = read('docs/ipc.md');
-	const subjects = [...ipc.matchAll(/^### (`(\w+)` —.*)$/gm)];
+	const subjects = [...ipc.matchAll(/^### (`(\w+)` for .*)$/gm)];
 	subjects.forEach((m, i) => {
 		const section = ipc.slice(m.index, subjects[i + 1]?.index ?? ipc.indexOf('\n## ', m.index));
 		const href = `docs/ipc/#${slugOf(m[1])}`;

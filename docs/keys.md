@@ -8,10 +8,10 @@ labels, for a desktop shell that shows them.
 
 - **Change a key:** [copy the default config](first-steps.md#your-own-config) and edit its line, for example
   `bind("super+w", "shalec node -c", {label = "Close the window"})`. Key names are those of XKB, and the mouse buttons, the wheel,
-  the lid and gestures have [names](ipc.md#wm--shale-itself) too.
+  the lid and gestures have [names](ipc.md#wm-for-shale-itself) too.
 - **Mouse:** Super and the left button move a window, and Super and the right button resize it
   ([`pointer.*`](settings.md#tree-layout-navigation-and-pointer)).
-- **Overview:** it has [keys of its own](ipc.md#overview--all-windows-at-a-glance). Super+Tab opens it in every config that does
+- **Overview:** it has [keys of its own](ipc.md#overview-for-all-windows-at-a-glance). Super+Tab opens it in every config that does
   not bind that key itself.
 
 ## More keys and features

@@ -4,7 +4,7 @@ The event stream is a Unix socket that sends shale's full state as JSON, then ev
 page is for authors of bars, desktop shells and scripts. Terms follow the [glossary](STYLE_GUIDE.md#words).
 
 The full state covers the monitors, workspaces, subspaces and windows, the focus, the stacking order, the session, the open
-Overview and a [pick-place move](ipc.md#node--windows-and-the-cells-of-the-tree) in progress (`node --pick-place`).
+Overview and a [pick-place move](ipc.md#node-for-windows-and-the-cells-of-the-tree) in progress (`node --pick-place`).
 
 ## Socket
 
@@ -87,7 +87,7 @@ A `do` message runs a command, and shale answers with `done`. `args` holds the `
 ([IPC](ipc.md)). A client that sends no `watch` receives the answers and no state.
 
 - A number selects a window by its `id`, or an empty cell by the ID from `query -T`. A split is selected as `.parent` of a
-  window in it ([selectors](ipc.md#4-selectors)). A [scratchpad](ipc.md#scratchpad--windows-shown-on-demand) window accepts
+  window in it ([selectors](ipc.md#4-selectors)). A [scratchpad](ipc.md#scratchpad-for-windows-shown-on-demand) window accepts
   some `node` flags, and the others return the reason.
 - `id` is any JSON value that the client chooses, and the answer returns it. It is `null` when the client left it out.
 - `revision` is the state after the command, and the patches up to it arrive before the answer. For a client that reads slowly,
@@ -185,14 +185,14 @@ A box is `{"x","y","width","height"}` in logical pixels of the whole layout.
 | `xwayland_hangs` | How many times shale ended a hung Xwayland, with all X11 applications. Tell the user when it goes up |
 | `idle` | The `action` of the last `idle()` stage entered, such as `dim`, or `null` after any input |
 | `held_awake` | `true` while something keeps the session awake: a window with `keeps_awake`, a bar that asks for it, or `wm --stay-awake`. A lock suspends it for its duration |
-| `stay_awake` | `true` after [`wm --stay-awake on`](ipc.md#wm--shale-itself), also under a lock |
+| `stay_awake` | `true` after [`wm --stay-awake on`](ipc.md#wm-for-shale-itself), also under a lock |
 | `keyboard` | `{"layout":"German","layouts":["English (US)","German"],"capslock":false,"numlock":true}` for the keyboard that sent the last key, or `null` when there is none. Virtual keyboards do not count |
 | `lid_closed`, `tablet_mode` | The laptop's lid and tablet-mode switches. `false` where no switch reports them |
 | `on_battery` | `true` while the machine has a battery and is not plugged in. A mouse battery does not count |
-| `chain` | A [chain or key table](ipc.md#wm--shale-itself) that has started, or `null`. `keys` holds the keys so far, and `next` the possible next ones, each as `{"key","command","label"}`. `command` is as in `wm --binds`, and `null` when more keys follow. `label` is the binding's label, or `null` |
+| `chain` | A [chain or key table](ipc.md#wm-for-shale-itself) that has started, or `null`. `keys` holds the keys so far, and `next` the possible next ones, each as `{"key","command","label"}`. `command` is as in `wm --binds`, and `null` when more keys follow. `label` is the binding's label, or `null` |
 | `config` | `loads` increases with each load of `init.lua`, including failed ones. `errors` holds the errors of the last load, and each error since then from a key binding, a Lua function or a config line for a monitor that was plugged in, each once: the first 32, each up to 511 bytes, with `...` in the middle of a longer one. `error_count` counts all of them, so it exceeds the list's length when the list was cut |
 
-| Card | A window in the open [Overview](ipc.md#overview--all-windows-at-a-glance). Its `id` is the window's |
+| Card | A window in the open [Overview](ipc.md#overview-for-all-windows-at-a-glance). Its `id` is the window's |
 |---|---|
 | `box` | Where the window's preview is, without its border and the selection outline. An animation does not change it: this is where the card rests |
 | `found` | `false` when a search is running and does not match the window, which is then dimmed. In the `windows` and `switcher` styles such a window has no card |
@@ -210,7 +210,7 @@ A box is `{"x","y","width","height"}` in logical pixels of the whole layout.
 | `selected` | The window that Enter switches to. `null` when there is no window, or the search matches none |
 | `card_move_ms` | The time in ms that a card takes to move from its old `box` to a new one, counted from the patch; 0 means it moves at once. The easing curve is `3t² - 2t³`, and after the opening it is the one of [`overview.animation`](settings.md#effects-and-animations), which is the same unless you change it |
 
-| Pick place | A window that [`node --pick-place`](ipc.md#node--windows-and-the-cells-of-the-tree) moves with keys. `null` while there is none |
+| Pick place | A window that [`node --pick-place`](ipc.md#node-for-windows-and-the-cells-of-the-tree) moves with keys. `null` while there is none |
 |---|---|
 | `window` | The window being moved |
 | `step` | `target`: the next key selects the window or the empty monitor to drop it on. `edge`: the next key selects a part of that target, and the move is done |
