@@ -161,10 +161,9 @@ def sockets(session):
     return count
 
 
-def leaks(folder):
+def leaks(log):
     """The lines of the sanitizer's report about our code. A driver and main() keep some memory to the end."""
-    lines = '\n'.join(file.read_text() for file in folder.glob('leaks.*')).splitlines()
-    return sorted({line.split(' in ', 1)[-1] for line in lines if re.search(r'/src/(events|ipc)/', line)})
+    return sorted({line.split(' in ', 1)[-1] for line in log if re.search(r'/src/(events|ipc)/', line)})
 
 
 def main():
@@ -174,6 +173,7 @@ def main():
     options = f"{os.environ.get('ASAN_OPTIONS', '')}:detect_leaks=1:log_path={folder}/leaks"
     with Session('workspace("one", {"any"}) workspace("two", {"any"})', ASAN_OPTIONS=options,
                  LSAN_OPTIONS='exitcode=0') as session:
+        log = session.log.open(errors='replace')  # it has the stacks, log_path only the sum. It is deleted when shale ends
         walk = Walk(session, rng)
         assert session.state().names() == ['one', 'two']
         before = sockets(session)
@@ -197,7 +197,7 @@ def main():
             print(f'seed {SEED}, step {len(done)}: {done[-20:]}', file=sys.stderr)
             print(*(file.read_text() for file in folder.glob('leaks.*')), file=sys.stderr)  # why shale ended
             raise
-    assert not leaks(folder), leaks(folder)
+    assert not (found := leaks(log)), found
     print(f'seed {SEED}: {len(done)} steps')
 
 
