@@ -11,7 +11,7 @@
 
 #include "render/fx/scene.h"
 
-/* --- nodes.c: rounding, the corners and the hole, on one output */
+/* --- shapes.c: rounding, the corners and the hole, on one output */
 
 /* How the scene of wlroots lies on the buffer of an output. */
 struct fx_view {
@@ -71,6 +71,13 @@ bool fx_rect_hole(const struct fx_view *view, const struct fx_rect *fx, struct f
 struct fx_shape fx_buffer_shape(const struct fx_view *view, const struct fx_buffer *fx);
 struct fx_shape fx_blur_shape(const struct fx_view *view, const struct fx_rect *fx);
 bool fx_buffer_is_empty(const struct wlr_scene_buffer *buffer);
+
+/* --- nodes.c */
+struct wlr_box fx_box_grow(struct wlr_box box, struct fx_sides sides);
+/* The border that is drawn around this node, or NULL. */
+const struct fx_rect *fx_node_frame(const struct wlr_scene_node *node);
+/* NULL: shale does not round it. */
+struct fx_buffer *fx_buffer_get(struct wlr_scene_buffer *buffer);
 
 /* --- handover.c */
 extern bool fx_handover_holds;
