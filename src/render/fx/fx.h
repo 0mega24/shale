@@ -185,7 +185,7 @@ bool fx_draw_blur(const struct fx_blur_job *job);
 void fx_draw_copy(const struct fx_blur_job *job);
 void fx_expand(pixman_region32_t *region, int distance);
 
-/* --- frame.c */
+/* --- blur_frame.c */
 /* As the output is now. */
 struct fx_view fx_view_of(const struct wlr_scene_output *output);
 struct fx_kept {

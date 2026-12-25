@@ -169,8 +169,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
 	}
 	shale_fx_blur_prepare_output(output);
-	bool needs_render =
-	    output->scene_output != NULL && wlr_scene_output_needs_frame(output->scene_output);
+	bool needs_render = wlr_scene_output_needs_frame(output->scene_output);
 	pixman_region32_t drawn;
 	pixman_region32_init(&drawn);
 	if (needs_render) {

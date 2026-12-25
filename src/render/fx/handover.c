@@ -25,7 +25,7 @@
  *    says right after.
  *
  * Private too: the texture and the size of a buffer that the scene has let go, what a client waits
- * for, and which outputs show a buffer (shapes.c, draw.c, frame.c).
+ * for, and which outputs show a buffer (shapes.c, draw.c, blur_frame.c).
  *
  * fx_handover_check() tries 1, 2 and 7 before the first frame. When 1 or 2 does not hold, or the
  * shaders do not compile, the log says it once and the windows are drawn without these parts.
