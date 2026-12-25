@@ -51,6 +51,10 @@ Record the hardware, the driver, the commit and the result. A step that you cann
 - [ ] `make release VERSION=X.Y.Z`. It looks at the version, the changelog, the tags in the install commands, and the verdict of this commit.
       When all is right it makes the tag, else it names what is missing and makes none.
 - [ ] `git push origin vX.Y.Z`. The tag starts all checks once more, the nightly ones too, and then makes the release page.
+- [ ] The package for Arch: set `_version`, `pkgrel=1` and the wlroots of `subprojects/wlroots.wrap` in `contrib/arch/PKGBUILD`, then
+      `updpkgsums`. In a clean Arch container run `makepkg -s` and `namcap` on the PKGBUILD and the package, install it, and start
+      `WLR_BACKENDS=headless WLR_RENDERER_FORCE_SOFTWARE=1 shale`. No test does this: it takes more than a minute. Commit it to main.
+      For the AUR also `makepkg --printsrcinfo > .SRCINFO`.
 
 A fix for users is a new patch release from main. When main is not fit for users, make a branch `release/X.Y` at the tag and put the fix on it.
 Each commit there gets its verdict as on main.

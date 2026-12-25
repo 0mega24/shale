@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Maintainer: 0mega24
+# Builds a release, not this tree. docs/release-checklist.md says how it follows a new tag.
+pkgname=shale
+_version=0.1.0-rc.1
+pkgver=${_version/-rc./rc} # a version has no dash here, and 0.1.0rc1 is older than 0.1.0
+pkgrel=1
+pkgdesc='Tiling Wayland compositor with blur, animations and a config in Lua'
+arch=(x86_64)
+url=https://github.com/0mega24/shale
+license=(BSD-2-Clause MIT) # MIT: wlroots, which is in the binary
+depends=(
+	dbus glibc libdisplay-info libdrm libglvnd libinput libliftoff libxcb libxkbcommon lcms2 luajit mesa pixman seatd sh
+	systemd-libs wayland xcb-util-errors xcb-util-renderutil xcb-util-wm yyjson
+)
+makedepends=(git hwdata meson wayland-protocols xorg-xwayland)
+optdepends=(
+	'foot: terminal, the first that shale looks for'
+	'fuzzel: launcher, the first that shale looks for'
+	'xorg-xwayland: X11 programs'
+	'polkit: admin prompts, and the login without seatd'
+	'pipewire: sound and screen sharing'
+	'wireplumber: sound and screen sharing'
+	'xdg-desktop-portal-wlr: screen sharing'
+	'xdg-desktop-portal-gtk: file dialogs and settings of programs'
+	'gnome-keyring: programs store passwords'
+	'mako: notifications'
+	'slurp: choose the monitor to share with the mouse'
+	'xdg-utils: programs open links and files'
+)
+_wlroots=wlroots-0.20.3 # the pin of subprojects/wlroots.wrap
+source=(
+	"$url/archive/refs/tags/v$_version/$pkgname-$_version.tar.gz"
+	"https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/${_wlroots#*-}/downloads/$_wlroots.tar.gz"
+)
+sha256sums=(
+	ec26ba0877645d8f52d12004ccf1501c26ca7710c267244ace22ece45c4a4595
+	461111b1642392c274d09b661147ed53e71e557c096ff63c9ff1ee1831b9fb62
+)
+
+prepare() {
+	mv $_wlroots $pkgname-$_version/subprojects/wlroots
+	cd $pkgname-$_version/subprojects/wlroots
+	patch -Np1 -i ../../nix/wlroots-viewport-buffer-scale.patch
+}
+
+build() {
+	# scripts/patch-wlroots.sh of v0.1.0-rc.1 applies the patch again in a git folder, as from the AUR. Later tags do not need this line.
+	export GIT_CEILING_DIRECTORIES=$srcdir
+	arch-meson $pkgname-$_version build --force-fallback-for=wlroots-0.20
+	meson compile -C build shale shalec # without the tests
+}
+
+check() {
+	build/src/shale --check-config $pkgname-$_version/contrib/init.lua
+}
+
+package() {
+	meson install -C build --no-rebuild --skip-subprojects --destdir "$pkgdir"
+	install -Dm644 $pkgname-$_version/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+	install -Dm644 $pkgname-$_version/subprojects/wlroots/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.wlroots"
+}

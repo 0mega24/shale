@@ -1,10 +1,23 @@
 # Build and install
 
-Three ways lead to a login entry **Shale**: the [NixOS module](#nixos), an install [for all users](#without-nix), and one [for your own
-login](#install-for-your-own-login) that you can roll back. After that, read the [first steps](first-steps.md).
+Four ways lead to a login entry **Shale**: a [package for Arch](#arch), the [NixOS module](#nixos), an install [for all users](#without-nix),
+and one [for your own login](#install-for-your-own-login) that you can roll back. After that, read the [first steps](first-steps.md).
 
 Take a [release](https://github.com/0mega24/shale/releases), a tag `vX.Y.Z`: it gets its page there after a green run of all tests. `main` is
 the development version, for those who work on shale, and it can be broken at any time.
+
+## Arch
+
+In an empty folder:
+
+```sh
+curl -O https://raw.githubusercontent.com/0mega24/shale/main/contrib/arch/PKGBUILD
+makepkg -si
+```
+
+This builds the newest release and installs it as the package `shale`, with the pinned wlroots in the binary. pacman then names
+the optional packages: a terminal, a launcher, and what sound, screen sharing and X11 programs need. Install those that you want with
+`pacman -S --asdeps`. After a new release the same two commands update it, and `pacman -Rs shale` takes it away.
 
 ## Without Nix
 
