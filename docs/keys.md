@@ -69,6 +69,19 @@ The border shows what is special about a window: recorded, private, protected, o
 | Super+A | Show the window on all workspaces, or on one |
 | Super+P | Protect the window from closing, or not |
 
+## [floating.lua](../contrib/examples/floating.lua)
+
+Places for a floating window: Super+W, and then a direction for that half of the monitor.
+
+| Key | What it does |
+|---|---|
+| Super+W, then H or Super+W, then Left | Floating window: left half |
+| Super+W, then J or Super+W, then Down | Floating window: lower half |
+| Super+W, then K or Super+W, then Up | Floating window: upper half |
+| Super+W, then L or Super+W, then Right | Floating window: right half |
+| Super+W, then V | Floating window: corner, small, as for a video |
+| Super+W, then Space | Floating window: middle |
+
 ## [laptop.lua](../contrib/examples/laptop.lua)
 
 A laptop: the touchpad, gestures, the lid, the battery, and a layout for each keyboard.
@@ -154,6 +167,10 @@ The plugins that come with shale, and keys for two more layouts.
 
 Windows that no screenshot, recording or shared monitor shows. You see them as always.
 
+| Key | What it does |
+|---|---|
+| Super+I | Keep the window out of all pictures, or not |
+
 ## [scratchpads.lua](../contrib/examples/scratchpads.lua)
 
 Scratchpads: a key shows a window above all others, and the same key hides it.
@@ -164,6 +181,20 @@ Scratchpads: a key shows a window above all others, and the same key hides it.
 | Super+V | Sound settings in a scratchpad |
 | Super+Shift+S | Put the window into the scratchpad, or take it out |
 | Super+Ctrl+S | Next window of the scratchpad |
+
+## [workspaces.lua](../contrib/examples/workspaces.lua)
+
+Workspaces: the next one, the last one, and all windows of one minimized or closed at once.
+
+| Key | What it does |
+|---|---|
+| Super+Page_Down | Next workspace |
+| Super+Page_Up | Workspace before |
+| Super+B | Back to the last workspace |
+| Super+X | Minimize the window |
+| Super+Shift+X | Minimize all windows of the workspace |
+| Super+Ctrl+X | Show a minimized window of the workspace again |
+| Super+Shift+Q, twice | Close all windows of the workspace |
 
 ## [zoom.lua](../contrib/examples/zoom.lua)
 

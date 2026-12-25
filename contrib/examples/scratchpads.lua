@@ -14,3 +14,6 @@ bind("super+v", "shalec scratchpad toggle sound", {label = "Sound settings in a 
 -- Any other window can wait there too. The key is the way out as well, for the one that shows.
 bind("super+shift+s", "shalec scratchpad move", {label = "Put the window into the scratchpad, or take it out"})
 bind("super+ctrl+s", "shalec scratchpad cycle", {label = "Next window of the scratchpad"})
+
+-- The keys for a window are for the one that shows, too: Super+Q closes it, and Super+Shift+3 takes it out to workspace 3.
+-- floating.lua has keys that give it another place, which it keeps.

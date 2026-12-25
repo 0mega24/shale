@@ -120,7 +120,7 @@ def run(text, errors, settings):
 
 
 # What a command answers that is right, but has nothing to do here.
-IDLE = ('no matching node', 'nothing to move toward', 'no focused window', 'no such monitor', 'only a canvas has a view',
+IDLE = ('no matching node', 'nothing to move toward', 'no such monitor', 'only a canvas has a view',
         '-r next|prev steps the width')
 
 
@@ -131,7 +131,7 @@ def run_examples():
     config = session.path/'config/shale'
     shutil.copytree(contrib/'plugins', config/'plugins')
     shutil.copytree(contrib/'examples', config, dirs_exist_ok=True)
-    names = [example.stem for example in (contrib/'examples').glob('*.lua')]
+    names = [example.stem for example in sorted((contrib/'examples').glob('*.lua'))]
     (config/'init.lua').write_text((contrib/'init.lua').read_text() + ''.join(f'require("{name}")\n' for name in names))
     with session:
         client = session.client()
@@ -139,11 +139,18 @@ def run_examples():
         client('open', 'b')
         commands = [bind['command'].split('shalec ', 1)[1].split() for bind in json.loads(session.ipc('wm', '--binds'))
                     if bind['command'].startswith(('shalec ', '/bin/sh -c shalec '))]
+        commands.sort(key=lambda words: '--close' in words)  # it leaves no window for the others
+        keyboard = Keyboard(session)
+        for private in True, False:  # Super+I, the key of a function
+            keyboard.tap(23, SUPER)
+            session.wait(lambda: [w['private'] for w in session.state().windows.values()] == [False, private], f'private: {private}')
+        first = next(iter(session.state().windows))
         for words in commands:
+            session.command('node', first, '-w', '1', '-t', 'floating' if '--place' in words else 'tiled', '-f')
             if words not in (['wm', '-q'], ['node', '-c'], ['node', '-k']):  # run() has these
                 done = session.command(*words)
                 assert done['ok'] or done['error'].startswith(IDLE), (words, done['error'])
-        Keyboard(session).tap(191)  # XF86TouchpadToggle, the key of a function
+        keyboard.tap(191)  # XF86TouchpadToggle, the key of a function
         assert session.ipc('config', '-i', 'type:touchpad', 'input.enabled') == 'false'
         assert session.config_errors() == [], session.config_errors()
     print(f'{len(names)} examples with {len(commands)} commands PASS')
