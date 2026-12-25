@@ -1,7 +1,7 @@
 // @ts-check
 // SPDX-License-Identifier: BSD-2-Clause
 // The shale site. The pages under docs/ come from the repo's docs through sync.mjs; the start page, the demos and the
-// comparison are in src/content/docs. The sidebar order is here. SITE_URL and SITE_BASE come from GitHub Pages.
+// comparison are in src/content/docs. The sidebar order is here. SITE_URL and SITE_BASE say where it is served (default.nix).
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { themes } from './src/code-themes.mjs';

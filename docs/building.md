@@ -100,9 +100,10 @@ An unknown name or a wrong type fails the evaluation, and the build runs `shale 
 
 ### Host this site
 
-The flake also has the docs and demos site, the one built from these pages: `nix build .#docs` writes it as static files,
-and the module `nixosModules.site` serves it with nginx. The module is separate from the compositor's, so a server gets no
-compositor:
+The flake also has the docs and demos site, the one built from these pages. `nix build .#docs` writes it as static files
+for `https://docs.omega24.dev/shale/`; the arguments `url` and `base` of the package change that, as in
+`docs.override { base = "/"; }`. The module `nixosModules.site` serves the site at `/` with nginx. It is separate from the
+compositor's module, so a server gets no compositor:
 
 ```nix
 {
@@ -127,7 +128,19 @@ compositor:
 | `port` | `8080` | The port that nginx listens on |
 | `openFirewall` | `false` | Open `port` in the firewall |
 
-The site's own files keep their names until they change, so nginx lets browsers keep them for a year; the clips for a week.
+The clips are on the branch `media` of the repository. To serve them from your host, check that branch out and give the
+folder to `media`. A path outside the Nix store stays where it is, so a new clip needs no rebuild:
+
+```sh
+git clone --branch media --depth 1 https://github.com/0mega24/shale /srv/shale-media
+```
+
+```nix
+services.shale-site.media = "/srv/shale-media";
+```
+
+The pages play `NAME-web.av1.mp4` or `NAME-web.mp4` and show `NAME-still.jpg` before a clip plays; the folder needs only
+these. The site's own files keep their names until they change, so nginx lets browsers keep them for a year; the clips for a week.
 For TLS, use the usual nginx options of the same host. They replace the module's `listen` list:
 
 ```nix

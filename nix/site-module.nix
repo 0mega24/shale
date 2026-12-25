@@ -11,8 +11,10 @@ self:
 }:
 let
   cfg = config.services.shale-site;
-  # With clips of its own, the pages load them from /media/ of this host.
-  root = if cfg.media == null then cfg.package else cfg.package.override { localMedia = true; };
+  # The host serves the site at /, and with clips of its own the pages load them from /media/ of this host.
+  root = cfg.package.override (
+    { base = "/"; } // lib.optionalAttrs (cfg.media != null) { localMedia = true; }
+  );
 in
 {
   options.services.shale-site = {
@@ -21,7 +23,7 @@ in
       type = lib.types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.docs;
       defaultText = lib.literalExpression "shale.packages.\${system}.docs";
-      description = "The site to serve. With `media` set it must take the argument `localMedia`, as the default does.";
+      description = "The site to serve, at /. It must take the arguments `base` and `localMedia`, as the default does.";
     };
     media = lib.mkOption {
       type = lib.types.nullOr lib.types.path;

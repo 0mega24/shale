@@ -342,7 +342,7 @@ nix-update: ## Update flake.lock (then run make check)
 # A folder of clips for the site, such as a checkout of the branch media. Without it the pages load them from GitHub.
 MEDIA ?=
 MEDIA_DIR = $(abspath $(patsubst ~/%,$(HOME)/%,$(MEDIA)))
-site: ## The docs and demos site into result-site/ (MEDIA=<dir>: these clips at /media/)
+site: ## The docs and demos site into result-site/, for docs.omega24.dev/shale/ (MEDIA=<dir>: these clips at /shale/media/)
 	$(if $(MEDIA),nix build --impure -L -o result-site --expr \
 	  '((builtins.getFlake "git+file://$(CURDIR)").packages.$${builtins.currentSystem}.docs.override { media = /. + "$(MEDIA_DIR)"; })', \
 	  nix build .#docs -L -o result-site)

@@ -48,7 +48,7 @@ export function write() {
 	if (bad.length)
 		throw new Error(`docs/colors.md: under 4.5:1: ${bad.map((p) => `${p.fg} on ${p.bg} (${p.mode}) ${p.ratio.toFixed(2)}`).join(', ')}`);
 	const vars = (mode) => NAMES.map((n) => `\t--shale-${n}: ${colors[n][mode]};`).join('\n');
-	mkdirSync(join(site, 'src/generated'), { recursive: true });
+	for (const dir of ['src/generated', 'public']) mkdirSync(join(site, dir), { recursive: true });
 	writeFileSync(
 		join(site, 'src/generated/palette.css'),
 		`/* Written by site/palette.mjs from docs/colors.md. */\n:root,\n:root[data-theme='dark'] {\n${vars('dark')}\n}\n:root[data-theme='light'] {\n${vars('light')}\n}\n`,

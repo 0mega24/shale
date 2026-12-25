@@ -6,13 +6,16 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const pages = join(import.meta.dirname, 'src/content/docs');
+// The pages, and the components that name a clip themselves, such as the start page's Hero.
+const src = join(import.meta.dirname, 'src');
 const named = new Set();
 const pageFiles = new Map();
-for (const f of readdirSync(pages, { recursive: true })) {
-	if (!f.endsWith('.mdx')) continue;
-	for (const [tag] of readFileSync(join(pages, f), 'utf8').matchAll(/<Clip\b[^>]*>/g)) {
-		const name = tag.match(/name="([^"]+)"/)[1];
+for (const f of readdirSync(src, { recursive: true })) {
+	if (!/^(content\/docs\/.*\.mdx|components\/.*\.astro)$/.test(f)) continue;
+	for (const [tag] of readFileSync(join(src, f), 'utf8').matchAll(/<Clip\b[^>]*>/g)) {
+		// A literal name only: DemoCards has the tag in a regular expression.
+		const name = tag.match(/name="([\w.-]+)"/)?.[1];
+		if (!name) continue;
 		const files = [`${name}-still.jpg`, ...(/\bstill\b/.test(tag) ? [] : [`${name}-web.av1.mp4`, `${name}-web.mp4`])];
 		for (const file of files) named.add(file);
 		pageFiles.set(f, [...(pageFiles.get(f) ?? []), ...files]);

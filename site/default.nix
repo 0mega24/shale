@@ -2,11 +2,14 @@
 # The site: the docs, the demos and the comparison (site/sync.mjs, Astro Starlight). `media` is a folder of clips, copied to
 # /media/; without it the pages load the clips from the branch media on GitHub (site/src/media.ts). `localMedia` alone makes
 # the pages load them from /media/ of the same host, for a server that serves the clips itself (nix/site-module.nix).
+# `url` and `base` say where the site is served: by default under /shale of docs.omega24.dev; the NixOS module sets / .
 {
   lib,
   buildNpmPackage,
   media ? null,
   localMedia ? media != null,
+  url ? "https://docs.omega24.dev",
+  base ? "/shale",
 }:
 buildNpmPackage {
   pname = "shale-site";
@@ -29,6 +32,8 @@ buildNpmPackage {
   npmDepsHash = "sha256-DVzxeRXoY3nFWfeG9psJ0HTIJSW+nqI9hikYUSyILTk=";
   env = {
     ASTRO_TELEMETRY_DISABLED = "1";
+    SITE_URL = url;
+    SITE_BASE = base;
   }
   // lib.optionalAttrs localMedia { SITE_MEDIA = "1"; };
   # A build with media is one for the web: a missing clip or still fails it.
