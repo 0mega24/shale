@@ -1982,6 +1982,10 @@ SNAPS = [
     ('below fullscreen', f'{SNAPPED}; node a -t fullscreen; box a 0 0 1280 720; node a -t fullscreen; box a {WEST}'),
     ('minimized, and shown again', f'{SNAPPED}; node a -g minimized=on; node a -f; box a {WEST}'),
     ('to the other monitor by command', f'{SNAPPED}; node a -m HEADLESS-2; box a {BESIDE}; node a -m HEADLESS-1; box a {WEST}'),
+    ('below a fullscreen window of the other monitor, which then has the focus', 'ipc monitor HEADLESS-2 -f; b: open b; node b -t fullscreen; node a -f; grab; '
+     'move 1900 300; on a side; is_ b focused True; drop; is_ b focused True; node a -v 0 1'),
+    ('over it and back: it has the focus again', 'ipc monitor HEADLESS-2 -f; b: open b; node b -t fullscreen; node a -f; grab; '
+     'move 1900 300; on a side; is_ b focused True; move 300 300; on a one; is_ a focused True; drop; is_ a focused True'),
     ('its monitor goes and comes back', f'grab; move 1283 300; drop; box a {BESIDE}; monitors SIGHUP 1; monitors SIGUSR2 2; box a {BESIDE}'),
     ('its monitor goes before the button is up', 'to a 600 108; hand: modifiers 64; press; move 1283 300; monitors SIGHUP 1; drop; on a one; is_ a visible True'),
     ('a click at the edge is no drag', 'node a -v -320 -144; box a 0 0 640 432; to a 4 100; hand: modifiers 64; press; drop; box a 0 0 640 432'),
