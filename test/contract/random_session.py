@@ -689,6 +689,12 @@ class Walk:
                 s['name'] for s in self.stream.subspaces.values() if s['monitor'] == m['id'] and s['shown']))
         return places
 
+    def leaving(self):
+        """The tiles that count as visible and are beside their monitor."""
+        def meets(a, b):
+            return all(a[at] < b[at] + b[size] and b[at] < a[at] + a[size] for at, size in (('x', 'width'), ('y', 'height')))
+        return [w['app_id'] for w in self.listed() if w['visible'] and w['kind'] == 'tiled' and w['monitor']['id'] and not meets(w['box'], w['monitor']['box'])]
+
     def replug(self):
         """Some monitors go, or all, and come back in any order: every window is where it was. So any monitor
         is the last one after it. The release build does not take a fake identity."""
@@ -702,6 +708,8 @@ class Walk:
         self.session.until(lambda: all(0 <= w['box'][k] - self.session.root(w['id'])['content_size'][k] < 12 for w in self.listed()
                                        if w['kind'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
                                        for k in ('width', 'height')), 'the floating windows to draw')
+        # In columns and on a canvas a window slides out of view, and is visible until it is off. Else it can end that in between.
+        self.session.wait(lambda: not self.leaving(), lambda: f'the windows out of view to be off: {self.leaving()}')
         before, order = self.places(), [m['name'] for m in self.monitors()]
         heights = {m['connector']: (m['box']['y'], m['box']['height']) for m in self.monitors()}
         tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['kind'] in ('tiled', 'pseudo_tiled')]
@@ -872,6 +880,7 @@ def main():
                 done.append(step.__name__)
                 drawn = walk.draw_recorded()
                 swipes = not MOVES and step is not Walk.click and walk.swipe()  # a click in a swipe is for no window
+                done[-1] += ' in a swipe' * swipes  # for the report of a step that fails
                 pause = walk.pause()
                 result = step(walk)
                 if pause:
