@@ -107,3 +107,4 @@ install_subdir('contrib/plugins', install_dir: get_option('datadir') / 'shale')
 install_data('contrib/xdg-desktop-portal/shale-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
 install_data('contrib/systemd/shale-session.target', install_dir: 'lib/systemd/user')
+install_man('contrib/man/shale.1', 'contrib/man/shalec.1')

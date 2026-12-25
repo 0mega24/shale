@@ -18,6 +18,9 @@ backends, PipeWire with WirePlumber, Xwayland and polkit. `gnome-keyring` stores
 of xdg-desktop-portal-wlr asks which monitor to share. `scripts/install-deps.sh` installs them on Arch, Artix and Debian,
 and the [NixOS module](building.md#nixos) switches them on.
 
+Without systemd, as on Artix, a session also needs elogind, or seatd with something that sets `XDG_RUNTIME_DIR`. Nothing starts
+PipeWire there, so put it in `init.lua`: `autostart({"pipewire", "wireplumber"})`, with `"pipewire-pulse"` for most programs with sound.
+
 Some login managers look only in `/usr/share/wayland-sessions`, not in `/usr/local`. For them, and with a prefix other than those two,
 link these files to where their readers look:
 
