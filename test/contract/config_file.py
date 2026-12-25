@@ -79,6 +79,12 @@ config("sticky_border_color", "#112233,#445566") --> config: invalid value '#112
 config("border.fade_ms", 10001) --> config: 10001 for border.fade_ms is not from 0 to 10000
 config("border.turn_ms", 600001) --> config: 600001 for border.turn_ms is not from 0 to 600000
 config("zoom.curve", "bogus") --> config: invalid value 'bogus' for zoom.curve
+config{[5]=1} --> config: keys must be strings
+config_for("DEL:U2720Q:ABC123", "xwayland.enabled", true) --> config: xwayland.enabled cannot be scoped
+idle({5}) --> idle(): stages must be tables
+idle({{timeout_ms=5}}) --> idle(): stage without an action
+monitor("G:H:I", {mode="wide"}) --> monitor('G:H:I', ...): invalid mode 'wide'
+rule("x", {[1]=true}) --> rule('x', ...): option keys must be strings ==> x{}
 config_for("", "window_gap", 1) --> config_for scope is empty
 config_for("DEL:U2720Q:ABC123", "no_such.key", 5) --> config: unknown config key 'no_such.key'
 config_for("DEL:U2720Q:ABC123", "border_width", "wide") --> config: invalid value 'wide' for border_width
