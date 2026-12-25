@@ -175,6 +175,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	if (needs_render) {
 		/* A buffer that is new in the scene always has damage. */
 		shale_syncobj_track_scene(output->server);
+		fx_scene_output_widen_damage(output->scene_output);
 		pixman_region32_copy(&drawn,
 				     &output->scene_output->WLR_PRIVATE.pending_commit_damage);
 	}
