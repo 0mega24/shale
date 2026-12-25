@@ -180,8 +180,9 @@ struct shale_window {
 	bool hidden;	     /* not visible until the user focuses it. It keeps its cell */
 	bool sticky;	     /* while it floats: visible on every workspace of its monitor */
 	uint64_t fullscreen; /* model clock; 0 = no. It returns to the mode, the cell and the box */
-	shale_id fullscreen_monitor; /* a row can move on, and it stays there */
-	struct shale_box box;	     /* floating, relative to the monitor; width 0 = default */
+	uint64_t maximized;  /* the same. It fills the area of its monitor and keeps its place */
+	shale_id filled_monitor; /* a row can move on, and it stays there */
+	struct shale_box box;	 /* floating, relative to the monitor; width 0 = default */
 	int box_monitor_width, box_monitor_height; /* the monitor size it was set on */
 	uint64_t opened, focused;		   /* model clock */
 	double width;		/* of its column, on the way from one cell to the next one */
@@ -217,6 +218,7 @@ struct shale_part {
 struct shale_monitor_place {
 	shale_id workspace;
 	shale_id cover; /* the fullscreen window in front. Its dialogs are above it */
+	bool filled;	/* by a maximized tile */
 
 	/* Where a window goes that is sent here. While the monitor is away it is one that waits for
 	 * it. 0 = the monitor is blank, or away and nothing waits. */
@@ -250,7 +252,9 @@ struct shale_subspace_place {
 struct shale_window_place {
 	shale_id monitor;
 	bool visible;
-	bool covered; /* visible, but below a fullscreen window */
+	bool covered;	/* visible, but below a fullscreen window */
+	bool maximized; /* false also while another tile there is newer */
+	bool behind;	/* a tile that is not visible, as a maximized one fills the monitor */
 	struct shale_box box;
 };
 
@@ -526,6 +530,9 @@ bool shale_window_hide_scratch(struct shale_model *model, shale_id id);
 /* Ends fullscreen. A scratch window goes to the focused subspace and takes the focus. */
 bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_window_mode mode);
 bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fullscreen);
+/* A tile keeps its cell, its column and its spot. The other tiles there are not visible until the
+ * user focuses one of them, which ends it. */
+bool shale_window_set_maximized(struct shale_model *model, shale_id id, bool maximized);
 /* A tiled window floats from then on. A window that comes from the scratchpad as a tile is sticky
  * again when it floats. */
 bool shale_window_set_sticky(struct shale_model *model, shale_id id, bool sticky);

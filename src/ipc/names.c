@@ -4,11 +4,9 @@
 #include "ipc.h"
 
 const struct ipc_name ipc_node_states[] = {
-    {SHALE_WINDOW_TILED, "tiled"},
-    {SHALE_WINDOW_PSEUDO_TILED, "pseudo_tiled"},
-    {SHALE_WINDOW_FLOATING, "floating"},
-    {IPC_FULLSCREEN, "fullscreen"},
-    {0, NULL},
+    {SHALE_WINDOW_TILED, "tiled"},	 {SHALE_WINDOW_PSEUDO_TILED, "pseudo_tiled"},
+    {SHALE_WINDOW_FLOATING, "floating"}, {IPC_FULLSCREEN, "fullscreen"},
+    {IPC_MAXIMIZED, "maximized"},	 {0, NULL},
 };
 
 const struct ipc_name ipc_layers[] = {

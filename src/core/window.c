@@ -26,7 +26,7 @@ static void enter_subspace(struct shale_model *model, struct shale_window *windo
 	    !shale_canvas_is_shared(model, window->subspace, subspace)) {
 		window->spot.width = 0;
 	}
-	window->fullscreen_monitor = model->now.subspaces[shale_id_row(subspace)].monitor;
+	window->filled_monitor = model->now.subspaces[shale_id_row(subspace)].monitor;
 	window->subspace = subspace;
 }
 
@@ -64,6 +64,19 @@ static void end_scroll_rest(struct shale_model *model, const struct shale_window
 	}
 }
 
+/* The user chose a newer tile, so the maximized ones that wait for it do not come back. A hidden
+ * one does. */
+static void end_maximized(struct shale_model *model, shale_id subspace) {
+	const struct shale_subspace *own = shale_subspace_find(model, subspace);
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (own != NULL && shale_window_has_space(window) && !window->hidden &&
+		    !place_of(model, window->id)->maximized &&
+		    shale_subspace_find(model, window->subspace)->workspace == own->workspace) {
+			window->maximized = 0;
+		}
+	}
+}
+
 /* It counts as focused before the calculation, because monocle shows the newest one. */
 void shale_window_take_focus(struct shale_model *model, struct shale_window *window,
 			     bool in_place) {
@@ -81,6 +94,7 @@ void shale_window_take_focus(struct shale_model *model, struct shale_window *win
 	model->focus_covered = false;
 	shale_model_update(model);
 	shale_model_store_focus(model);
+	end_maximized(model, window->subspace);
 }
 
 static bool is_visible(const struct shale_model *model, const struct shale_window *window) {
@@ -208,6 +222,7 @@ static bool give_focus(struct shale_model *model, shale_id id, bool in_place) {
 		model->focus_covered = true;
 		shale_model_update(model);
 		shale_model_store_focus(model);
+		end_maximized(model, window->subspace);
 	}
 	return true;
 }
@@ -420,13 +435,14 @@ static void float_where_shown(struct shale_model *model, struct shale_window *wi
 
 bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_window_mode mode) {
 	struct shale_window *window = shale_window_find(model, id);
-	if (window == NULL || (window->mode == mode && window->fullscreen == 0) ||
+	if (window == NULL ||
+	    (window->mode == mode && window->fullscreen == 0 && window->maximized == 0) ||
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return false;
 	}
 	const bool comes_back = window->fullscreen != 0 && shale_window_has_space(window) &&
 				mode != SHALE_WINDOW_FLOATING && model->now.focus == id;
-	window->fullscreen = 0;
+	window->fullscreen = window->maximized = 0;
 	if (mode == SHALE_WINDOW_SCRATCH) {
 		enter_scratch(model, window);
 		return true;
@@ -455,8 +471,9 @@ bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_wi
 	window->mode = mode;
 	shale_model_update(model);
 	if (comes_back) {
-		shale_span_uncover(model, window, window->fullscreen_monitor);
+		shale_span_uncover(model, window, window->filled_monitor);
 	}
+	end_maximized(model, window->subspace);
 	return true;
 }
 
@@ -474,8 +491,9 @@ bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fu
 		}
 		shale_model_update(model);
 		if (had_focus && shale_window_is_tiled(window)) {
-			shale_span_uncover(model, window, window->fullscreen_monitor);
+			shale_span_uncover(model, window, window->filled_monitor);
 		}
+		end_maximized(model, window->subspace);
 		return true;
 	}
 	struct shale_node *node = shale_node_find(model, window->node);
@@ -485,10 +503,25 @@ bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fu
 	shale_model_store_focus(model);
 	settle_sticky(model, window);
 	window->fullscreen = ++model->clock;
-	window->fullscreen_monitor = place_of(model, id)->monitor;
+	window->filled_monitor = place_of(model, id)->monitor;
 	model->focus_covered = false;
 	shale_model_update(model);
 	shale_model_store_focus(model);
+	return true;
+}
+
+bool shale_window_set_maximized(struct shale_model *model, shale_id id, bool maximized) {
+	struct shale_window *window = shale_window_find(model, id);
+	if (window == NULL || window->mode == SHALE_WINDOW_SCRATCH ||
+	    (maximized ? place_of(model, id)->maximized : window->maximized == 0)) {
+		return false;
+	}
+	shale_model_store_focus(model);
+	window->maximized = maximized ? ++model->clock : 0;
+	window->filled_monitor = place_of(model, id)->monitor;
+	shale_model_update(model);
+	shale_model_store_focus(model);
+	end_maximized(model, window->subspace);
 	return true;
 }
 
@@ -584,7 +617,8 @@ bool shale_window_move_to_subspace(struct shale_model *model, shale_id id, shale
 			     : subspace;
 	const shale_id monitor = model->now.subspaces[shale_id_row(subspace)].monitor;
 	enter_subspace(model, window, entry);
-	window->fullscreen_monitor = monitor;
+	window->filled_monitor = monitor;
+	window->maximized = window->maximized != 0 ? ++model->clock : 0;
 	if (shale_window_has_space(window)) {
 		shale_node_insert(model, window, false);
 		if (shale_subspace_is_joined(model, &model->now, entry) &&
@@ -596,6 +630,7 @@ bool shale_window_move_to_subspace(struct shale_model *model, shale_id id, shale
 	}
 	shale_model_update(model);
 	shale_model_store_focus(model);
+	end_maximized(model, window->subspace);
 	return true;
 }
 

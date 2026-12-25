@@ -128,8 +128,8 @@ enum ipc_monitor_action_kind {
 	MACT_ZOOM, /* to d1, or without one by ivalue steps */
 };
 
-/* What node -t takes: a mode of core, or this. */
-enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCH + 1 };
+/* What node -t takes: a mode of core, or one of these. */
+enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCH + 1, IPC_MAXIMIZED };
 
 struct ipc_query_command {
 	bool tree, effects, perf, blur, devices;

@@ -108,7 +108,8 @@ static int canvas_side(const struct shale_toplevel *toplevel, enum shale_directi
 static void process_tiled_resize(struct shale_server *server) {
 	const struct shale_tiled_resize *resize = &server->tiled_resize;
 	const struct shale_window *window = shale_window_find(&server->model, resize->window);
-	if (window == NULL || window->mode == SHALE_WINDOW_FLOATING || window->fullscreen != 0) {
+	if (window == NULL || window->mode == SHALE_WINDOW_FLOATING || window->fullscreen != 0 ||
+	    window->maximized != 0) {
 		return; /* it left the tree during the resize */
 	}
 	if (window_monitor(server, resize->window) != resize->monitor) {
@@ -167,12 +168,29 @@ bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
 	return true;
 }
 
+/* Its own box is smaller, and one that moves comes to the pointer. */
+static void take_from_maximized(struct shale_toplevel *toplevel, bool moves) {
+	const struct wlr_box was = toplevel->box;
+	if (!shale_toplevel_is_maximized(toplevel)) {
+		return;
+	}
+	shale_toplevel_set_maximized(toplevel, false);
+	if (moves) {
+		const struct wlr_cursor *cursor = toplevel->server->cursor;
+		struct wlr_box box = toplevel->given;
+		box.x = (int)(cursor->x - (cursor->x - was.x) * box.width / was.width);
+		box.y = (int)(cursor->y - (cursor->y - was.y) * box.height / was.height);
+		shale_floating_set_box(toplevel, box);
+	}
+}
+
 static void begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			      uint32_t edges) {
 	struct shale_server *server = toplevel->server;
 	if (server->session_locked) {
 		return;
 	}
+	take_from_maximized(toplevel, mode == SHALE_CURSOR_MOVE);
 	server->grabbed_toplevel = toplevel;
 	server->cursor_mode = mode;
 	shale_gestures_cancel(server);

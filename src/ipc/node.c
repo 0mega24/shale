@@ -224,7 +224,11 @@ static const char *set_state(struct node_run *run) {
 	if (window == NULL) {
 		return no_client;
 	}
-	if (window->maximized) {
+	if (state == IPC_MAXIMIZED) {
+		shale_toplevel_set_maximized(window, !shale_toplevel_is_maximized(window));
+		return NULL;
+	}
+	if (state != IPC_FULLSCREEN && shale_toplevel_is_maximized(window)) {
 		shale_toplevel_set_maximized(window, false);
 	}
 	bool fullscreen = shale_toplevel_is_fullscreen(window);
@@ -497,6 +501,13 @@ static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_SPLIT] = split_node,
 };
 
+/* What moves or resizes a window: it goes back to its place first, where the user sees it. */
+static bool ends_maximized(int kind) {
+	return kind == NACT_SWAP || kind == NACT_RATIO || kind == NACT_WIDTH || kind == NACT_MOVE ||
+	       kind == NACT_MOVE_DIR || kind == NACT_DROP || kind == NACT_CHORD ||
+	       kind == NACT_RESIZE;
+}
+
 static const char *run_actions(struct node_run *run, const struct ipc_action_command *cmd) {
 	run->target = ipc_selector_resolve_part(run->server, &cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
@@ -511,6 +522,9 @@ static const char *run_actions(struct node_run *run, const struct ipc_action_com
 		}
 		if (run->target.kind == SHALE_PART_SPLIT && !acts_on_split(run->act->kind)) {
 			return "only -r, -F, -E and -B act on a split";
+		}
+		if (run->window != NULL && ends_maximized(run->act->kind)) {
+			shale_toplevel_end_maximized(run->window);
 		}
 		const char *refusal = node_actions[run->act->kind](run);
 		if (refusal != NULL) {

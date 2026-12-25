@@ -337,7 +337,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 						 event->width, event->height);
 		return;
 	}
-	if (!shale_toplevel_is_floating(toplevel) || toplevel->maximized) {
+	if (!shale_toplevel_is_floating(toplevel) || shale_toplevel_is_maximized(toplevel)) {
 		/* Shale owns this box: tell the one client that asked, with no layout pass. */
 		struct wlr_box box = toplevel->box;
 		int bw = shale_toplevel_border_width(toplevel);
@@ -443,7 +443,7 @@ static void xwayland_surface_set_parent(struct wl_listener *listener, void *data
 static void xwayland_surface_size_hints(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_size_hints);
-	if (!shale_toplevel_is_floating(top) || top->maximized) {
+	if (!shale_toplevel_is_floating(top) || shale_toplevel_is_maximized(top)) {
 		return;
 	}
 	struct wlr_box box = top->box;
@@ -461,7 +461,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 	if (!shale_toplevel_subspace(top) || top->xwayland_surface->override_redirect) {
 		return;
 	}
-	if (shale_toplevel_is_floating(top) && !top->maximized) {
+	if (shale_toplevel_is_floating(top) && !shale_toplevel_is_maximized(top)) {
 		/* Preserve client geometry across decoration changes, including
 		 * pending ConfigureRequests, instead of interpreting the old
 		 * outer box as content. */

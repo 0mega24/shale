@@ -243,6 +243,8 @@ void shale_input_configure_devices(struct shale_server *server);
 void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
 void shale_input_note_user_action(struct shale_server *server);
+/* A press or key in the last 5 seconds that a client can have got: it may ask for something. */
+bool shale_input_user_acted(const struct shale_server *server);
 /* Report seat input to idle-notify clients and shale's idle stages. */
 void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
 

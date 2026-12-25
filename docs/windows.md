@@ -10,7 +10,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | --- | --- | --- |
 | `workspace` | [selector](ipc.md#4-selectors) | The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor |
 | `monitor` | [selector](ipc.md#4-selectors) | Initial monitor |
-| `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
+| `state` | `tiled`, `floating`, `fullscreen`, `maximized`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
 | `sticky` | boolean | The window floats, and is on each subspace that its output shows |

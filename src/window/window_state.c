@@ -47,19 +47,7 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	if (!d) {
 		return false;
 	}
-	bool changed = false;
-	struct wlr_box box = shale_subspace_layout_rect(top->server, d);
-	if (top->maximized && !shale_toplevel_is_fullscreen(top)) {
-		if (!shale_toplevel_is_floating(top)) {
-			shale_tree_float_toplevel(top->server, top);
-			changed = true;
-		}
-		if (memcmp(&top->box, &box, sizeof(box)) != 0) {
-			shale_toplevel_apply_outer_box_immediate(top, box);
-			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
-			changed = true;
-		}
-	}
+	bool changed = shale_toplevel_tell_maximized(top);
 	if (top->xdg_toplevel) {
 		changed = shale_toplevel_update_bounds(top, d) || changed;
 		bool hidden = top->minimized || !top->scene_tree->node.enabled;
@@ -72,53 +60,58 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	}
 	return changed;
 }
-void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
-	shale_events_mark_window(top);
-	if (!shale_toplevel_subspace(top)) {
-		top->maximized = maximized;
-		return;
-	}
-	shale_id d = shale_toplevel_subspace(top);
-	if (top->maximized != maximized) {
-		if (maximized) {
-			top->maximize_restore_mode = shale_toplevel_window(top)->mode;
-		} else if (shale_toplevel_is_fullscreen(top)) {
-			struct shale_model *model = &top->server->model;
-			if (top->maximize_restore_mode != SHALE_WINDOW_FLOATING) {
-				/* Its place in the tree has space again, below fullscreen. */
-				shale_window_set_mode(model, top->id, top->maximize_restore_mode);
-				shale_window_set_fullscreen(model, top->id, true);
-			}
-			shale_tree_relayout_subspace(top->server, d);
-		} else if (top->maximize_restore_mode != SHALE_WINDOW_FLOATING) {
-			shale_tree_tile_toplevel(top->server, top, top->maximize_restore_mode);
-		} else {
-			top->maximized = false; /* its client may draw less than its box again */
-			shale_toplevel_apply_outer_box_immediate(top, shale_placement_box(top));
-			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
-		}
-		top->maximized = maximized;
-	}
+/* Each call gets an answer from wlroots, also with the same state. */
+static void answer_maximized(struct shale_toplevel *top) {
+	bool maximized = shale_toplevel_is_maximized(top);
+	top->told_maximized = maximized;
 	if (top->xdg_toplevel) {
 		wlr_xdg_toplevel_set_maximized(top->xdg_toplevel, maximized);
 	}
 	if (top->xwayland_surface) {
 		wlr_xwayland_surface_set_maximized(top->xwayland_surface, maximized, maximized);
 	}
-	if (top->foreign_handle) {
-		wlr_foreign_toplevel_handle_v1_set_maximized(top->foreign_handle, maximized);
-	}
-	shale_toplevel_update_window_state(top);
-	shale_scene_restack(top->server);
 }
-/* A client maximizes only a floating window: a tiled one would leave its tile and cover the others.
- * A refused request is answered too. */
+bool shale_toplevel_tell_maximized(struct shale_toplevel *top) {
+	if (top->told_maximized == shale_toplevel_is_maximized(top)) {
+		return false;
+	}
+	answer_maximized(top);
+	return true;
+}
+void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
+	if (!shale_toplevel_subspace(top)) {
+		return;
+	}
+	shale_events_mark_window(top);
+	if (shale_window_set_maximized(&top->server->model, top->id, maximized)) {
+		shale_placement_relayout(top->server);
+	}
+	answer_maximized(top);
+}
+void shale_toplevel_end_maximized(struct shale_toplevel *top) {
+	struct shale_toplevel *other;
+	wl_list_for_each(other, &top->server->capture_toplevels, capture_link) {
+		bool hides = shale_toplevel_is_behind(top) && shale_toplevel_is_tiled(other) &&
+			     shale_toplevel_place(other) == shale_toplevel_place(top);
+		if ((other == top || hides) && shale_toplevel_is_maximized(other)) {
+			shale_toplevel_set_maximized(other, false);
+			return;
+		}
+	}
+}
+/* Firefox asks for it before it opens, as it closed. A refused request is answered too. */
 void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {
 	if (shale_toplevel_subspace(top) == 0) { /* asked again at the map */
 		return;
 	}
-	bool floats = shale_toplevel_window(top)->mode == SHALE_WINDOW_FLOATING;
-	shale_toplevel_set_maximized(top, maximized && floats);
+	struct shale_server *server = top->server;
+	bool pressed = shale_input_user_acted(server) && shale_toplevel_is_focused(server, top) &&
+		       server->user_actions != top->opened.actions;
+	if (maximized && !pressed && shale_toplevel_window(top)->mode != SHALE_WINDOW_FLOATING) {
+		answer_maximized(top);
+	} else {
+		shale_toplevel_set_maximized(top, maximized);
+	}
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 				       struct wlr_output *output) {

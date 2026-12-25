@@ -1067,9 +1067,10 @@ void shale_canvas_move_plane(struct shale_model *model, shale_id id, int right, 
 
 bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right, int down) {
 	const struct shale_subspace *subspace = shale_subspace_find(model, id);
+	const struct shale_monitor_place *shown =
+	    &model->now.monitors[shale_id_row(place_of(model, id)->monitor)];
 	if (subspace == NULL || subspace->layout != SHALE_LAYOUT_CANVAS ||
-	    !place_of(model, id)->visible ||
-	    model->now.monitors[shale_id_row(place_of(model, id)->monitor)].cover != 0) {
+	    !place_of(model, id)->visible || shown->cover != 0 || shown->filled) {
 		return false;
 	}
 	const struct shale_subspace_place was = *place_of(model, id);

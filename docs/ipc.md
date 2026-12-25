@@ -87,7 +87,7 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
-| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`, and one that floated before floats there again. The other windows keep their size under a fullscreen window and fill the space of a floating one. Each state ends maximize; only a floating window can maximize itself. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
+| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen\|maximized` | window state. A tiled window returns to its place after `fullscreen` or `floating`, and one that floated before floats there again. The other windows keep their size under a fullscreen window and fill the space of a floating one. `maximized` fills the monitor without the bars, with the border and `window_gap`, and again goes back; see below. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
 | `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
 | `-r`, `--ratio` | `RATIO\|next\|prev` | set the share of the node in its split (0.0-1.0). In the layout `scroll` the share of a column is its width, and no other column changes. On a `canvas` it is the width of the window; `next` and `prev` take the next larger or smaller one of `scroll.widths`, and are refused in the other layouts. A layout of the config shows no split and refuses both. The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
@@ -122,6 +122,17 @@ user gives it, or when no other window is there: then `node -c` closes it, as an
 fullscreen it stays on its subspace. `sticky=off` leaves it on the subspace where it is, and a state with a tile ends
 sticky.
 
+A `maximized` window fills the monitor where it is, below the bars. A tile keeps its place, its column and its spot on a
+canvas, and no other window moves. The other tiles on that monitor do not show meanwhile, and floating windows are above it.
+
+- `-t maximized` again, `-t tiled`, `pseudo_tiled` or `floating`, or the focus on another tile on that monitor ends it. The focus on
+  a floating window, another workspace or another monitor does not. What moves or resizes the window (`-v`, `-r`, `-z`, `-s`, `-D`,
+  `--chord`, or a drag) ends it first.
+- With `-w` and `-m` it goes along maximized. Under `fullscreen` it stays maximized, and shows so again after it.
+- A floating window hides nothing, and keeps the box that it goes back to.
+- A program can maximize its floating window at any time. For a tile shale does it only after a press or key in the window since it
+  opened, so no program covers the others by itself. It can always end it.
+
 A receptacle (`-i`, `--split`) is an empty cell for the next window. A void (`subspace --add-void`) stays empty until it is
 focused or removed.
 
@@ -135,7 +146,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 | `-f`, `--focus` | `[SEL]` | focus a subspace. The other monitors show the rest of its workspace. One that nobody opened so far opens on the focused monitor |
 | `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layout modes stay. Refused for two that show one row or one canvas, when no window would move |
 | `-l`, `--layout` | `tiled\|monocle\|scroll\|canvas\|NAME\|next\|prev` | set the subspace's layout mode. `NAME` is that of a [`layout()`](lua.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.mode`. With `layout.span` for all subspaces of the workspace |
-| `-v`, `--view` | `DX DY` | show another part of a [`canvas`](windows.md#the-canvas): so many widths of the view to the right and heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen window, and when the view is at its end |
+| `-v`, `--view` | `DX DY` | show another part of a [`canvas`](windows.md#the-canvas): so many widths of the view to the right and heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen or a maximized window, and when the view is at its end |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace; refused without room for two |
 
 ### `monitor` — outputs
@@ -288,7 +299,7 @@ previous workspace of the monitor in, one to one:
 - `animation.workspace = "slide"` gives a key or a command [the same picture](monitors.md#a-change-of-the-workspace).
 - In the layout `scroll` the fingers move the row of columns, when a column at that side is not whole in view. At the release the
   column that is nearest to where the row would come to rest gets the focus, so a fast or a long swipe passes several. When all
-  columns at that side are in view, or a fullscreen window is in front, the swipe pulls the workspace.
+  columns at that side are in view, or a fullscreen or maximized window is in front, the swipe pulls the workspace.
 - On a `canvas` with a window the fingers move the view, also up and down and at an angle. It stays where they let go.
 - With the animation profile `none`, or one that gives `show` no time, the windows still follow the fingers, and are at their
   place at once at the release.

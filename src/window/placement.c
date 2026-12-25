@@ -223,6 +223,18 @@ bool shale_toplevel_is_hidden(const struct shale_toplevel *toplevel) {
 	return window != NULL && window->hidden;
 }
 
+static const struct shale_window_place *place_of(const struct shale_toplevel *toplevel) {
+	return &toplevel->server->model.now.windows[shale_id_row(toplevel->id)];
+}
+
+bool shale_toplevel_is_maximized(const struct shale_toplevel *toplevel) {
+	return shale_toplevel_subspace(toplevel) != 0 && place_of(toplevel)->maximized;
+}
+
+bool shale_toplevel_is_behind(const struct shale_toplevel *toplevel) {
+	return shale_toplevel_subspace(toplevel) != 0 && place_of(toplevel)->behind;
+}
+
 unsigned int shale_toplevel_flags(const struct shale_toplevel *toplevel) {
 	const struct shale_window *window = shale_toplevel_window(toplevel);
 	return toplevel->flags |
@@ -383,7 +395,7 @@ static bool has_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 }
 
 void shale_placement_set_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	if (!toplevel->maximized && !has_box(toplevel, box)) {
+	if (!shale_toplevel_is_maximized(toplevel) && !has_box(toplevel, box)) {
 		shale_window_set_box(&toplevel->server->model, toplevel->id, to_core(box));
 	}
 }
@@ -391,7 +403,7 @@ void shale_placement_set_box(struct shale_toplevel *toplevel, struct wlr_box box
 void shale_placement_take_size(struct shale_toplevel *toplevel, struct wlr_box box) {
 	if (at_home(toplevel)) {
 		shale_placement_set_box(toplevel, box);
-	} else if (!toplevel->maximized) {
+	} else if (!shale_toplevel_is_maximized(toplevel)) {
 		shale_window_set_size(&toplevel->server->model, toplevel->id, box.width,
 				      box.height);
 	}
@@ -550,12 +562,14 @@ static void place_window(struct shale_server *server, struct shale_toplevel *top
 	if (shale_toplevel_is_tiled(toplevel) || m == 0 || wlr_box_empty(&all)) {
 		return;
 	}
-	if (toplevel->maximized && !fullscreen) {
-		shale_toplevel_update_window_state(toplevel);
-		return;
+	struct wlr_box box;
+	if (fullscreen) {
+		box = shale_monitor_content_rect(server, m);
+	} else if (shale_toplevel_is_maximized(toplevel)) {
+		box = shale_maximized_rect(server, shale_toplevel_place(toplevel));
+	} else {
+		box = floating_box(toplevel, m);
 	}
-	struct wlr_box box =
-	    fullscreen ? shale_monitor_content_rect(server, m) : floating_box(toplevel, m);
 	if (wlr_box_equal(&box, &toplevel->given)) {
 		return;
 	}
@@ -734,9 +748,10 @@ void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place
 	}
 	if (!shown) {
 		apply_shown(server);
-	} else if (scrolls && shale_subspace_find_scroll(&server->model, d, &all, &view) &&
-		   (all.x != was.x ||
-		    all.y != was.y)) { /* also when the window itself is fullscreen and stays */
+	} else if (shale_tree_follow_fill(server) ||
+		   (scrolls && shale_subspace_find_scroll(&server->model, d, &all, &view) &&
+		    (all.x != was.x ||
+		     all.y != was.y))) { /* also when the window itself is fullscreen and stays */
 		shale_tree_relayout_subspace(server, d);
 	}
 	shale_focus_sync(server);

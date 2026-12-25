@@ -275,7 +275,8 @@ bool shale_toplevel_drawn(const struct shale_toplevel *toplevel) {
 	return shale_toplevel_workspace_shown(toplevel) &&
 	       shale_monitor_live(toplevel->server,
 				  shale_toplevel_monitor(toplevel->server, toplevel)) &&
-	       !shale_toplevel_is_hidden(toplevel) && !shale_toplevel_is_scrolled_out(toplevel);
+	       !shale_toplevel_is_hidden(toplevel) && !shale_toplevel_is_behind(toplevel) &&
+	       !shale_toplevel_is_scrolled_out(toplevel);
 }
 
 bool shale_toplevel_is_scrolled_out(const struct shale_toplevel *toplevel) {
@@ -283,7 +284,7 @@ bool shale_toplevel_is_scrolled_out(const struct shale_toplevel *toplevel) {
 	shale_id d = shale_toplevel_subspace(toplevel);
 	return shale_subspace_scrolls(server, d) && shale_toplevel_workspace_shown(toplevel) &&
 	       shale_toplevel_is_tiled(toplevel) && !shale_toplevel_is_hidden(toplevel) &&
-	       !shale_placement_is_visible(toplevel);
+	       !shale_toplevel_is_behind(toplevel) && !shale_placement_is_visible(toplevel);
 }
 
 /* After core moved a tiled window, maybe to another subspace. */
@@ -664,7 +665,9 @@ static void set_hidden(struct shale_toplevel *toplevel, bool hidden) {
 	shale_effects_apply_toplevel(toplevel);
 	if (changed) {
 		shale_id d = shale_toplevel_subspace(toplevel);
-		if (shale_subspace_scrolls(toplevel->server, d)) { /* the row can move for it */
+		/* The row can move for it, and it can be maximized. */
+		if (shale_subspace_scrolls(toplevel->server, d) ||
+		    shale_tree_follow_fill(toplevel->server)) {
 			shale_tree_relayout_subspace(toplevel->server, d);
 		}
 		shale_pointer_rebase(toplevel->server);

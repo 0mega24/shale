@@ -135,6 +135,24 @@ void shale_toplevel_end_scale(struct shale_toplevel *toplevel) {
 /* It is in a tree, floating or in the scratchpad: not closed, and not an X11 popup. */
 bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel) { return toplevel->id != 0; }
 
+/* The maximized window that it goes behind does not fill the monitor yet. */
+static bool stands_behind(const struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
+	struct shale_toplevel *front;
+	if (!toplevel->behind) {
+		return false;
+	}
+	wl_list_for_each(front, &server->capture_toplevels, capture_link) {
+		if (front->anim.active && !shale_toplevel_hiding(front) &&
+		    shale_toplevel_is_maximized(front) && shale_toplevel_is_tiled(front) &&
+		    shale_toplevel_monitor(server, front) ==
+			shale_toplevel_monitor(server, toplevel)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, bool *any_active) {
 	if (toplevel->scene_tree == NULL || !toplevel->anim.active) {
 		return;
@@ -142,6 +160,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	struct shale_animation_state *anim = &toplevel->anim;
 	bool done;
 	double eased = anim_eased(anim, now, &done);
+	const bool stands = done && stands_behind(toplevel);
 
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
 		struct shale_opacity ctx = {
@@ -164,13 +183,17 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 			shale_toplevel_apply_animated_box(toplevel, box);
 			return;
 		}
-		if (done) {
+		if (done && !stands) {
 			anim->active = false; /* the last frame draws the content at rest */
 		}
 		shale_toplevel_apply_animated_box(toplevel, box);
 	}
 
-	if (done) {
+	if (stands) { /* on the way to a new box its picture stays where it is */
+		anim->tracks &= SHALE_ANIM_TRACK_SCALE;
+		anim->box_from = anim->box_to;
+		*any_active = true;
+	} else if (done) {
 		shale_toplevel_finish_animation(toplevel);
 		shale_pointer_rebase_if_due(toplevel->server);
 	} else {

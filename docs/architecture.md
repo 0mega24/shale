@@ -172,7 +172,8 @@ profile of a window comes from its rule, else from `animation.profile`; a layer 
 
 **A change of size** (`src/window/resize.c`). All clients of one layout change get their new size at once, and the picture stands
 until each window that grows has drawn it. Then all boxes start in the same frame, with the animation or without. A commit that comes
-early is held in wlroots until then. After 150 ms the others start without the late one, which nobody waits for again
+early is held in wlroots until then, also one that answers an older size: that one gets its frame callback at once, because many
+programs draw the next size only after it. After 150 ms the others start without the late one, which nobody waits for again
 until it has answered, and a client that goes on to commit while it is held is not held longer than 8 commits. Content is never
 stretched: the box cuts it. A window whose box gets smaller has its new content from the start, so a video in it plays on, and its
 old picture fills what is free on the right and below (`old_picture`). That is a part of the scene of the window, so it is hidden,
@@ -268,7 +269,7 @@ it on each move. The others have the id of their node. A preselected space is no
 that it makes have ids of their own, made from the cell that keeps the space. The top two bits of an id tell its kind, so
 two parts never have the same one. The id of a split stays inside shale: a client names one from a window, with `.parent`.
 
-**State of a window.** Only core has its mode, and whether it is fullscreen, hidden or sticky. Fullscreen lies over the
+**State of a window.** Only core has its mode, and whether it is fullscreen, maximized, hidden or sticky. Fullscreen lies over the
 mode, so when it ends, the window is tiled, pseudo-tiled or floating as before. Shale reads all of them with
 `shale_toplevel_window`.
 
@@ -276,10 +277,11 @@ mode, so when it ends, the window is tiled, pseudo-tiled or floating as before. 
 It is no part there, so no query, selector, focus or rotation finds one. The cell of a fullscreen window has its
 space: the others do not redraw twice for each video. The cell of a floating window has none.
 
-**Maximize.** A maximize request of a client counts only for a floating window: Firefox asks for it before it
-maps, and a tile that got it covered the others. The request still gets its answer. The user decides over the
-client: `node -t` ends maximize, a rule with `state = "floating"` wins, and a taskbar can maximize a tile, which
-goes back to its place after it.
+**Maximize.** It lies beside the mode, as fullscreen, but a maximized tile stays a part of the tree, so the focus goes
+on from its place. Core says which tiles are behind it (`behind`): they are off, as on a hidden workspace, and get no
+frames. While it grows they stand at their places below it, without input, and their held commits go on; when it fills the monitor
+they are off. On the way back they are there from the first frame. A newer focus on one of them wins, and then the mark goes. Firefox asks for maximize before it maps, and a tile
+that got it covered the others. So a tile gets it only after a press or key in it; each request gets its answer.
 
 **Scratchpad.** Its windows are in a list of their own and never in a tree, so a toggle moves no tile. A window
 that shale starts for a profile takes a moment to map. Until then the spawn is pending, or each press of the key

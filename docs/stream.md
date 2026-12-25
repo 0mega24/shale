@@ -129,9 +129,9 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
 | `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `monitor` is `null` while no monitor is there for it. In [one row over several monitors](#one-row-over-several-monitors) the monitor can be another one than that of the subspace |
 | `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |
-| `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
-| `fullscreen`, `maximized` | |
-| `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. In the layouts `scroll` and `canvas` a window that is out of view is not visible, and its box is then beside the subspace |
+| `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen or maximized window has the mode that it returns to |
+| `fullscreen`, `maximized` | Both can be `true`: then the window is maximized again after fullscreen |
+| `visible` | on a monitor now, also while the animation of its hide runs. Another window can cover it. A tile on a monitor that a maximized one fills is not visible. In the layouts `scroll` and `canvas` a window that is out of view is not visible, and its box is then beside the subspace |
 | `box` | where the window belongs, with its borders. An animation does not change it. While its subspace is hidden this is the box that it will show with |
 | `layer` | `below`, `normal` or `above` |
 | `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |

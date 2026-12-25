@@ -19,6 +19,7 @@
  * glass, and the rest is transparent.
  * - layer NAME background 0 wall: a wallpaper in a darker grey than the windows.
  * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
+ * - pace: from now on a window draws a new size only after the frame of the one before, as GTK.
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
  * cursor of a terminal.
@@ -169,7 +170,8 @@ static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uin
 }
 
 static bool keeps_buffers; /* as most programs do, to draw in them again */
-static bool stripes;	   /* 8 px wide; the color has the name and the width of the window */
+static bool paces;
+static bool stripes; /* 8 px wide; the color has the name and the width of the window */
 
 static void buffer_release(UNUSED void *data, struct wl_buffer *buffer) {
 	if (!keeps_buffers) {
@@ -261,7 +263,34 @@ static void window_unmap(struct window *w) {
 	w->frozen = true; /* a configure from before has no answer any more */
 }
 
-static void xdg_surface_configure(void *data, struct xdg_surface *xdg_surface, uint32_t serial) {
+static void window_answer(struct window *w);
+
+static void size_shown(void *data, struct wl_callback *callback, UNUSED uint32_t time) {
+	struct window *w = data;
+	wl_callback_destroy(callback);
+	w->size_frame = NULL;
+	if (w->answered != w->serial && !w->frozen) {
+		window_answer(w);
+	}
+}
+
+static const struct wl_callback_listener size_listener = {.done = size_shown};
+
+static void window_answer(struct window *w) {
+	if (w->size_frame != NULL) {
+		return;
+	}
+	if (paces) {
+		w->size_frame = wl_surface_frame(w->surface);
+		wl_callback_add_listener(w->size_frame, &size_listener, w);
+	}
+	w->answered = w->serial;
+	xdg_surface_ack_configure(w->xdg_surface, w->serial);
+	window_show(w);
+}
+
+static void xdg_surface_configure(void *data, UNUSED struct xdg_surface *xdg_surface,
+				  uint32_t serial) {
 	struct window *w = data;
 	w->serial = serial;
 	if (w->vanishes) {
@@ -269,8 +298,7 @@ static void xdg_surface_configure(void *data, struct xdg_surface *xdg_surface, u
 		window_unmap(w);
 		say("vanished %s %d %d", w->name, w->width, w->height);
 	} else if (!w->frozen) {
-		xdg_surface_ack_configure(xdg_surface, serial);
-		window_show(w);
+		window_answer(w);
 	}
 }
 
@@ -298,6 +326,9 @@ static void toplevel_configure(void *data, UNUSED struct xdg_toplevel *toplevel,
 
 static void window_destroy(struct window *w) {
 	say("closed %s", w->name);
+	if (w->size_frame != NULL) {
+		wl_callback_destroy(w->size_frame);
+	}
 	if (w->toplevel != NULL) {
 		xdg_toplevel_destroy(w->toplevel);
 	}
@@ -706,6 +737,11 @@ static bool cmd_alpha(UNUSED int argc, char **argv) {
 
 static bool cmd_keep(UNUSED int argc, UNUSED char **argv) {
 	keeps_buffers = true;
+	return true;
+}
+
+static bool cmd_pace(UNUSED int argc, UNUSED char **argv) {
+	paces = true;
 	return true;
 }
 
@@ -1208,6 +1244,7 @@ static const struct command commands[] = {
     {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},     {"gpu", 2, cmd_gpu},
     {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},   {"place", 4, cmd_place},
     {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},	      {"stripes", 1, cmd_stripes},
+    {"pace", 1, cmd_pace},
 };
 
 static bool run_command(int argc, char **argv) {

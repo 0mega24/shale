@@ -128,7 +128,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		shale_toplevel_configure_first(toplevel);
-	} else if (shale_toplevel_is_floating(toplevel) && !toplevel->maximized) {
+	} else if (shale_toplevel_is_floating(toplevel) && !shale_toplevel_is_maximized(toplevel)) {
 		resync_floating_box_to_surface_size(toplevel,
 						    answers); /* before content_committed */
 	} else if (shale_placement_is_scratch(toplevel) &&
@@ -173,8 +173,7 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	shale_placement_tell_parent(top);
 	if (top->xdg_toplevel->parent != NULL && shale_toplevel_is_tiled(top) &&
 	    !wlr_box_empty(&top->opened.box) && wlr_box_equal(&top->box, &top->opened.tile) &&
-	    (server->user_actions == 0 ||
-	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
+	    server->user_actions == top->opened.actions) {
 		shale_id d = shale_toplevel_place(top);
 		struct wlr_box box =
 		    fit_box_to_bounds(top->opened.box, shale_subspace_layout_rect(server, d));
@@ -374,10 +373,7 @@ static void activation_new_token(struct wl_listener *listener, void *data) {
 	struct shale_server *s = wl_container_of(listener, s, xdg_activation_new_token);
 	struct wlr_xdg_activation_token_v1 *token = data;
 	struct activation_evidence *evidence = shale_xcalloc(1, sizeof(*evidence));
-	bool recent =
-	    s->user_actions > 0 && (uint32_t)(shale_now_msec() - s->last_user_action_msec) <= 5000;
-	if (!shale_input_is_modal(s) && recent && token->seat == s->seat &&
-	    s->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
+	if (shale_input_user_acted(s) && token->seat == s->seat) {
 		struct wlr_seat_client *keyboard = s->seat->keyboard_state.focused_client;
 		struct wlr_seat_client *pointer = s->seat->pointer_state.focused_client;
 		evidence->allowed =

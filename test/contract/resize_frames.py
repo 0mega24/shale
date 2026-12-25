@@ -3,7 +3,9 @@
 """Each frame of a change of size. The windows of a layout change together, once the slowest one has drawn
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
 
-resize_frames.py together|limit|drag|ends|again"""
+resize_frames.py together|limit|drag|ends|fills|again"""
+import os
+import signal
 import sys
 import time
 from pathlib import Path
@@ -74,6 +76,13 @@ class Frames(Stage):
             else:
                 self.named[name]('thaw', name)
 
+    def stop(self, name):
+        """It answers nothing before go, and then one request after the other, as a busy program does."""
+        os.kill(self.named[name].process.pid, signal.SIGSTOP)
+
+    def go(self, name):
+        os.kill(self.named[name].process.pid, signal.SIGCONT)
+
     def frames(self, since):
         """[(ms, {letter: (x, width, width of its content)}, ground, wrong)] of each frame since then. A window whose
         box still gets smaller has its new content, and beside it the old picture: then the width is of that."""
@@ -132,11 +141,19 @@ class Frames(Stage):
 CHANGES = {
     'a split moves': ('open a; open b', 'node a -r 0.3', 'b'),
     'both are late': ('open a; open b', 'node a -r 0.7', 'ab'),
+    'a split moves two times': ('open a; open b', 'stop a; node a -r 0.3; node a -r 0.7; go a', 'b'),
+    'it draws only after a frame': ('open a; open b; a: pace', 'stop a; node a -r 0.3; node a -r 0.7; go a', 'b'),
+    'it moves and comes back': ('open a; open b', 'stop a; node a -r 0.3; node a -r 0.5; go a', 'b'),
     'a neighbour closes': ('open a; open b; node b -p east; open c', 'close c', 'b', OPEN),
     'a neighbour opens': ('open a; open b; node b -p east', 'open c', 'b'),
     'a float becomes a tile': ('open a; open b; node b -t floating; node b -v 0 -100', 'node b -t tiled', 'ab', OPEN),
     'a tile becomes fullscreen': ('open a; open b', 'node b -t fullscreen', 'b'),
     'and comes back': ('open a; open b; node b -t fullscreen', 'node b -t tiled', 'b'),
+    'a tile is maximized': ('open a; open b', 'node b -t maximized', 'b'),
+    'and leaves that': ('open a; open b; node b -t maximized', 'node b -t maximized', 'b'),
+    'another tile gets the focus': ('open a; open b; node b -t maximized', 'node a -f', 'b'),
+    'one beside it is maximized, while it waits': ('open a; open b', 'node a -r 0.3; node a -t maximized', 'b'),
+    'one of three is maximized': ('open a; open b; node b -p east; open c', 'node b -t maximized', 'b'),
     'a program is wider than its tile': ('open a; open m; node a -r 0.3', 'node a -r 0.7', 'm'),
     'two unequal tiles swap': ('open a; open b; node a -r 0.7; node a -f; node a -p south; node a -o 0.3; open c', 'node c -s b', 'b', OPEN),
     'its content is a surface of its own': ('open a gtk; open b gtk', 'node a -r 0.3', 'ab'),
@@ -204,6 +221,9 @@ def limit(stage):
         ('after an answer', 'open a; open b; freeze b; node a -r 0.4; still; thaw b; rest', 'node a -r 0.3', (LIMIT - 5, LIMIT + 60)),
         ('the other one draws on and on', 'open a; open b', 'node a -r 0.3' + '; a: draw a' * 10, (0, LIMIT - 30)),
         ('a window opens', 'open a; open b; node b -p east', 'open c', (0, 60)),
+        ('it is maximized', 'open a; open b', 'node b -t maximized', (LIMIT - 5, LIMIT + 60)),
+        ('one beside it is maximized', 'open a; open b', 'node a -t maximized', (0, 60)),
+        ('one beside it is maximized, while it waits', 'open a; open b', 'node a -r 0.3; node a -t maximized', (0, 60)),
         ('a floating window moves', 'open a; open b; node b -t floating', 'node b -v 100 0', (0, 60)),
         ('a row of columns moves', 'ipc subspace -l scroll; open a; open b; open c; open d', 'node a -f', (0, 60)),
     ]
@@ -254,7 +274,7 @@ def drag(stage):
     return wrong
 
 
-def ends(stage):
+def ends(stage, changes=(('', 'node a -r 0.3'), ('', 'node a -r 0.7'))):  # it shrinks, it grows
     """A client whose commit waits goes on in each end of the wait: it gets the frame that it asked for."""
     wrong = []
     rows = [
@@ -263,6 +283,9 @@ def ends(stage):
         ('the session is locked', 'hand lock; locked; hand unlock'),
         ('its monitor goes and comes', 'monitors SIGHUP 0; monitors SIGUSR2 1'),
         ('the other window ends', 'close b'),
+        ('the other window gets the focus', 'node b -f'),
+        ('the other window is maximized, and not any more', 'node b -t maximized; node b -t maximized'),
+        ('it goes to another workspace', 'node a -w two; ipc subspace -f two; node a -w one; ipc subspace -f one'),
         ('the Overview opens', 'ipc overview open; ipc overview close'),
         ('it is minimized and comes back', 'node a -g hidden=on; node a -g hidden=off'),
         ('it floats', 'node a -t floating'),
@@ -274,20 +297,25 @@ def ends(stage):
     ]
     for profile in 'glide', 'none':
         for what, steps in rows:
-            for ratio in '0.3', '0.7':  # it shrinks, it grows
-                stage.prepare('open a; open b', profile)
+            for before, step in changes:
+                stage.prepare('open a; open b' + before, profile)
                 stage.freeze('b')
-                stage.do(f'node a -r {ratio}; a: sync; {steps}; a: sync')
+                stage.do(f'{step}; a: sync; {steps}; a: sync')
                 a = stage.named['a']
                 a.events.clear()
                 a('draw', 'a')
                 try:
                     stage.wait(lambda: a.take('frame a'), f'a frame of a')
                 except AssertionError as error:
-                    wrong.append(f'{profile}, {ratio}, {what}: {error}')
+                    wrong.append(f'{profile}, {before} {step}, {what}: {error}')
                     return wrong
-                print(f'{profile}, {ratio}, {what}: goes on', flush=True)
+                print(f'{profile}, {before} {step}, {what}: goes on', flush=True)
     return wrong
+
+
+def fills(stage):
+    """The same when it is maximized, and when that ends."""
+    return ends(stage, (('', 'node a -t maximized'), ('; node a -t maximized', 'node a -t maximized')))
 
 
 def again(stage):
@@ -299,6 +327,8 @@ def again(stage):
         ('it grows a bit, late', 'freeze a; node a -r 0.55; thaw a'),
         ('it floats', 'node a -t floating'),
         ('it is fullscreen', 'node a -t fullscreen'),
+        ('it is maximized', 'node a -t maximized'),
+        ('its neighbour is maximized', 'node b -t maximized'),
         ('its neighbour closes', 'close b'),
         ('it closes', 'close a'),
         ('it unmaps and comes back', 'unmap a; open a'),

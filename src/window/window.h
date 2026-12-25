@@ -196,13 +196,13 @@ struct shale_toplevel {
 		struct shale_isize box;
 	} placed;
 
-	/* A window that opened in a tile: that tile, its own box, and when. */
+	/* The count of user_actions then, and of a window that opened in a tile: that tile and its
+	 * own box. */
 	struct shale_opened {
 		struct wlr_box tile, box;
-		uint32_t msec;
+		uint32_t actions;
 	} opened;
 
-	enum shale_window_mode maximize_restore_mode;
 	int last_bounds_width, last_bounds_height;
 	int applied_border_width;
 	int last_synced_content_w;
@@ -240,7 +240,10 @@ struct shale_toplevel {
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
-	bool maximized, minimized, last_suspended;
+	bool minimized, last_suspended;
+	bool told_maximized;	 /* what its client and the taskbars know */
+	bool behind;		 /* off, or on the way out, below a maximized tile */
+	bool shrinks;		 /* it was maximized, and is on the way back to its tile */
 	bool scrolled_out;	 /* off, or on the way out, because its column is not in view */
 	shale_id told_monitor;	 /* the scale and the frames of its client are of this one */
 	bool in_row, leaves_row; /* has its place in a row, or moves from there to another one */
@@ -392,6 +395,11 @@ bool shale_toplevel_is_tiled(const struct shale_toplevel *toplevel);
 bool shale_toplevel_is_floating(const struct shale_toplevel *toplevel);
 bool shale_toplevel_is_fullscreen(const struct shale_toplevel *toplevel);
 bool shale_toplevel_is_hidden(const struct shale_toplevel *toplevel);
+/* It fills the area of its monitor, or will after fullscreen. A tile keeps its place in the tree.
+ */
+bool shale_toplevel_is_maximized(const struct shale_toplevel *toplevel);
+/* A tile that does not show, because a maximized one fills the monitor. */
+bool shale_toplevel_is_behind(const struct shale_toplevel *toplevel);
 /* All enum shale_node_flag of it, also those of core. */
 unsigned int shale_toplevel_flags(const struct shale_toplevel *toplevel);
 /* In front of the other windows of its layer. */
@@ -552,6 +560,9 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 void shale_toplevel_come_in_view(struct shale_toplevel *toplevel);
 void shale_toplevel_leave_row(struct shale_toplevel *toplevel);
 void shale_toplevel_leave_view(struct shale_toplevel *toplevel);
+/* It takes no input any more, stands below the maximized window that comes, and is off when that
+ * fills the monitor. */
+void shale_toplevel_go_behind(struct shale_toplevel *toplevel);
 bool shale_toplevel_is_visible(const struct shale_toplevel *toplevel);
 /* Shows or hides the window in the scene at once, without an animation. */
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
@@ -592,7 +603,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 /* The window goes into the tree of its subspace: tiled or pseudo-tiled. */
 void shale_tree_tile_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 			      enum shale_window_mode mode);
-/* A window is drawn when a monitor shows its subspace and it has no hidden flag. */
+/* A monitor shows its subspace, it has no hidden flag, and no maximized tile fills the monitor. */
 bool shale_toplevel_drawn(const struct shale_toplevel *toplevel);
 /* Its subspace is shown, but the row of columns there stands so that it is not in view. */
 bool shale_toplevel_is_scrolled_out(const struct shale_toplevel *toplevel);
@@ -719,6 +730,9 @@ void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, shale_id m);
 /* All that a change of it can move. 0: what has no monitor. */
 void shale_tree_relayout_subspace(struct shale_server *server, shale_id d);
+/* Hides the tiles behind a maximized one, and shows them when that ends or they leave the tree.
+ * True: there were some. */
+bool shale_tree_follow_fill(struct shale_server *server);
 /* After a floating window went from one subspace to another one: it takes its cell along, and a row
  * can have other columns then. */
 void shale_tree_relayout_rows(struct shale_server *server, shale_id from, shale_id to);
@@ -729,6 +743,10 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_toplevel *toplevel
 /* A box of core in d with its gaps. `area` is the box of the whole subspace. */
 struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct wlr_box area,
 				 struct wlr_box box);
+/* The box of a tile, with its gaps, also while it is maximized. */
+struct wlr_box shale_toplevel_tile_box(struct shale_toplevel *toplevel);
+/* What a maximized window gets in d. */
+struct wlr_box shale_maximized_rect(struct shale_server *server, shale_id d);
 /* After a change of core: draws the feedback of the subspaces that show, and drops the rest. */
 void shale_feedback_update(struct shale_server *server);
 /* At the end of shale, when the scene is gone. */
@@ -740,7 +758,12 @@ bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_t
 
 /* window_state.c */
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
+/* Before the user moves or resizes the window: also one that hides it goes back to its place. */
+void shale_toplevel_end_maximized(struct shale_toplevel *toplevel);
+/* The client asks. A tile gets it only when the user pressed something in the window. */
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
+/* Before its new size, so that its client hears both at once. False: it knows. */
+bool shale_toplevel_tell_maximized(struct shale_toplevel *toplevel);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
 bool shale_toplevel_update_bounds(struct shale_toplevel *top, shale_id d);
 bool shale_toplevel_update_window_state(struct shale_toplevel *toplevel);

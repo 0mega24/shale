@@ -26,7 +26,8 @@ static int step;
 static uint64_t random_state;
 static long round_trips, shared_monitors, parked_windows, empty_cells, preselected_empty_cells;
 static long unlisted_only, guests, wide_rows, cut_columns, arranged, refused, edges_moved;
-static long spanned_columns, bezel_columns, parts_away, covers_away;
+static long spanned_columns, bezel_columns, parts_away, covers_away, maximized_windows,
+    maximized_and_back;
 static long canvas_windows, resting_views, empty_views, canvas_joined, reached;
 static int most_children;
 static const char *const functions[] = {"columns", "stack"};
@@ -107,6 +108,10 @@ static bool arrange(void *data, const struct shale_layout_question *question,
 		int size = (int)lround(extent * done / total) - from;
 		boxes[i] = stack ? (struct shale_box){start, from, question->width - start, size}
 				 : (struct shale_box){from, 0, size, question->height};
+		if (size < 1) { /* as shale_lua_arrange */
+			refused++;
+			return false;
+		}
 	}
 	arranged++;
 	return true;
@@ -206,7 +211,10 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(scratch ? window->subspace == 0
 			      : shale_subspace_find(model, window->subspace) != NULL);
 		CHECK(!has_cell_mode || window->node != 0);
-		CHECK(!scratch || (window->node == 0 && window->fullscreen == 0));
+		CHECK(!scratch ||
+		      (window->node == 0 && window->fullscreen == 0 && window->maximized == 0));
+		CHECK(!place->maximized || window->maximized != 0);
+		CHECK(!place->behind || (!place->visible && has_cell_mode));
 		CHECK(!scratch ||
 		      place->visible == is_dialog_of(model,
 						     shale_window_find(model, model->now.focus),
@@ -226,6 +234,15 @@ static void check_windows(const struct shale_model *model) {
 		if (window->fullscreen != 0) {
 			CHECK(memcmp(&place->box, &monitor->box, sizeof(place->box)) == 0);
 			CHECK(cover != 0);
+			continue;
+		}
+		if (place->maximized) {
+			CHECK(memcmp(&place->box, &monitor->area, sizeof(place->box)) == 0);
+			CHECK(!has_cell_mode ||
+			      model->now.monitors[shale_id_row(monitor->id)].filled);
+			maximized_windows++;
+		}
+		if (place->maximized && !has_cell_mode) {
 			continue;
 		}
 		if (window->mode == SHALE_WINDOW_FLOATING) {
@@ -313,6 +330,8 @@ static void check_row(const struct shale_model *model, const struct shale_subspa
 			      (place->box.x >= part->view.x &&
 			       place->box.x + place->box.width <= part->view.x + part->view.width));
 			CHECK(column != front || newest->fullscreen != 0 ||
+			      now->windows[shale_id_row(newest->id)].maximized ||
+			      now->windows[shale_id_row(newest->id)].behind ||
 			      now->windows[shale_id_row(newest->id)].visible ==
 				  (span.visible && place->in_view));
 			at_side |= column == front && span.part_count > 1 &&
@@ -1006,8 +1025,10 @@ static void check_view_reaches(struct shale_model *model, shale_id id) {
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		const struct shale_subspace_place *place =
 		    &model->now.subspaces[shale_id_row(subspace->id)];
-		if (place->span.lead != span.lead || !place->visible ||
-		    model->now.monitors[shale_id_row(place->monitor)].cover != 0) {
+		const struct shale_monitor_place *shown =
+		    &model->now.monitors[shale_id_row(place->monitor)];
+		if (place->span.lead != span.lead || !place->visible || shown->cover != 0 ||
+		    shown->filled) {
 			continue;
 		}
 		if (at.along != 0 || at.content.y != span.view.y) {
@@ -1287,6 +1308,44 @@ static void check_cover_away(struct shale_model *model, shale_id window) {
 	covers_away++;
 }
 
+/* On and off for the window with the focus: each cell, spot and window is where it was. */
+static void check_maximize_and_back(struct shale_model *model) {
+	shale_model_store_focus(model); /* a row can move when the first command stores it */
+	shale_model_update(model);
+	const struct shale_window *focus = shale_window_find(model, model->now.focus);
+	if (focus == NULL || focus->mode == SHALE_WINDOW_SCRATCH || focus->maximized != 0) {
+		return;
+	}
+	shale_for_each(struct shale_window, other, &model->windows) {
+		if (model->now.windows[shale_id_row(other->id)].behind) {
+			return; /* the first step ends another one */
+		}
+	}
+	struct shale_window_place windows[WINDOWS_MAX + 1];
+	shale_for_each(struct shale_window, other, &model->windows) {
+		windows[shale_id_row(other->id)] = model->now.windows[shale_id_row(other->id)];
+	}
+	shale_id id = focus->id;
+	CHECK(shale_window_set_maximized(model, id, true));
+	check_model(model);
+	CHECK(model->now.focus == id);
+	shale_for_each(struct shale_window, other, &model->windows) {
+		const struct shale_box *box = &model->now.windows[shale_id_row(other->id)].box;
+		CHECK(other->id == id ||
+		      memcmp(box, &windows[shale_id_row(other->id)].box, sizeof(*box)) == 0);
+	}
+	CHECK(shale_window_set_maximized(model, id, false));
+	shale_for_each(struct shale_window, other, &model->windows) {
+		const struct shale_window_place *place =
+		    &model->now.windows[shale_id_row(other->id)];
+		const struct shale_window_place *was = &windows[shale_id_row(other->id)];
+		CHECK(memcmp(&place->box, &was->box, sizeof(place->box)) == 0);
+		CHECK(place->visible == was->visible && place->monitor == was->monitor);
+	}
+	CHECK(model->now.focus == id);
+	maximized_and_back++;
+}
+
 static void change_subspace(struct shale_model *model, shale_id window) {
 	const struct shale_subspace *subspace =
 	    shale_subspace_find(model, shale_window_find(model, window)->subspace);
@@ -1338,6 +1397,13 @@ static void change_window(struct shale_model *model, shale_id window) {
 	switch (below(16)) {
 	case 13:
 		shale_window_set_parent(model, window, below(2) ? pick(&model->windows) : 0);
+		break;
+	case 14:
+		if (below(4) == 0) {
+			check_maximize_and_back(model);
+		} else {
+			shale_window_set_maximized(model, window, below(3) != 0);
+		}
 		break;
 	case 15:
 		shale_window_set_hidden(model, window, below(2) == 0);
@@ -1527,11 +1593,11 @@ int main(int argc, char **argv) {
 	       "%ld of them without a window, %ld columns in a row over several monitors, %ld at "
 	       "the edge of one, %ld times one of them went, %ld with a fullscreen window, %ld "
 	       "windows on a canvas over several monitors, "
-	       "%ld that the view went to\n",
+	       "%ld that the view went to, %ld maximized windows, %ld of them went back at once\n",
 	       done, round_trips, shared_monitors, parked_windows, empty_cells,
 	       preselected_empty_cells, unlisted_only, guests, most_children, wide_rows,
 	       cut_columns, arranged, refused, edges_moved, canvas_windows, resting_views,
 	       empty_views, spanned_columns, bezel_columns, parts_away, covers_away, canvas_joined,
-	       reached);
+	       reached, maximized_windows, maximized_and_back);
 	return 0;
 }

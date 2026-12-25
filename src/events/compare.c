@@ -166,12 +166,18 @@ static bool update_followers(struct shale_server *server) {
 	return shale_protocols_update_idle(server) || changed;
 }
 
-/* Before the records are compared: a maximized window takes its new box here. */
+/* Before the records are compared. */
 static void update_marked(struct shale_events *events) {
+	struct shale_toplevel *toplevel;
 	/* First: a window that gets or loses the keyboard of such a seat has news too. */
 	shale_transient_seats_update(events->server);
+	/* Any tile that gets newer ends it, also below fullscreen, where no box changes. */
+	wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
+		if (toplevel->told_maximized != shale_toplevel_is_maximized(toplevel)) {
+			shale_events_mark_window(toplevel);
+		}
+	}
 	if (events->marked & (SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES)) {
-		struct shale_toplevel *toplevel;
 		wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
 			shale_toplevel_sync(toplevel);
 		}

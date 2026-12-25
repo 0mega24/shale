@@ -228,7 +228,7 @@ static const struct choice {
     {"pointer_action1", "move resize_side resize_corner focus none"},
     {"pointer_action2", "move resize_side resize_corner focus none"},
     {"pointer_action3", "move resize_side resize_corner focus none"},
-    {"state", "tiled floating fullscreen scratch"},
+    {"state", "tiled floating fullscreen maximized scratch"},
     {"layer", "below normal above"},
     {"idle_inhibit", "off visible focus fullscreen"},
     {"activation", "focus urgent off"},

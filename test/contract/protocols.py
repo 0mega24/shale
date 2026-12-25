@@ -329,9 +329,9 @@ WINDOWS = [
      'expect a.top.configure * * *8; is b focused True; a.top.set_minimized; is a visible False'),
     ('a window that comes again has no effect of its old rule', f'ipc rule -a b opacity=0.5; {GONE.format("a", "b")}; show a; '
      f'color b 500 280 40 40 404040; {GONE.format("a", "a")}; show a; color a 500 280 40 40 808080; unrule'),
-    ('a taskbar maximizes a tile, which has its space again under its fullscreen', f'{TOPLEVEL}; window b; '
-     'node a -f; keep b; $t.set_maximized; moved b; a.top.set_fullscreen null; $t.unset_maximized; back b; '
-     'a.top.unset_fullscreen; back b'),
+    ('a taskbar maximizes a tile, which keeps its place, also under fullscreen', f'{TOPLEVEL}; window b; '
+     'node a -f; keep b; $t.set_maximized; is a maximized True; is b visible False; is a state tiled; a.top.set_fullscreen null; '
+     '$t.unset_maximized; is a maximized False; back b; a.top.unset_fullscreen; back b'),
     ('a taskbar shows a window that the hidden flag hides', f'{TOPLEVEL}; node a -g hidden=on; '
      'is a visible False; $t.activate s; is a visible True; is a focused True; flags a'),
     ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g locked=on; $t.close; none a.top.close; '

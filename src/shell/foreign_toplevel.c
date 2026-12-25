@@ -88,7 +88,7 @@ bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		wlr_foreign_toplevel_handle_v1_set_fullscreen(
 		    toplevel->foreign_handle, shale_toplevel_is_fullscreen(toplevel));
 		wlr_foreign_toplevel_handle_v1_set_maximized(toplevel->foreign_handle,
-							     toplevel->maximized);
+							     shale_toplevel_is_maximized(toplevel));
 		wlr_foreign_toplevel_handle_v1_set_minimized(toplevel->foreign_handle,
 							     toplevel->minimized);
 		struct shale_toplevel *parent = NULL;

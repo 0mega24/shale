@@ -245,6 +245,22 @@ struct wlr_box shale_overview_window_box(struct shale_server *server,
 	return wlr_box_equal(&rest, &card->rest) ? card->source : rest;
 }
 
+/* A maximized tile is at its place in the layout, as large as its picture fits there. */
+static struct wlr_box rest_place(struct shale_server *server,
+				 const struct shale_overview_card *card, struct wlr_box box) {
+	struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
+	if (toplevel == NULL || !shale_toplevel_is_tiled(toplevel) ||
+	    !shale_toplevel_is_maximized(toplevel)) {
+		return box;
+	}
+	const struct wlr_box cell =
+	    box_inset(shale_toplevel_tile_box(toplevel), shale_toplevel_border_width(toplevel));
+	double scale = fmin((double)cell.width / box.width, (double)cell.height / box.height);
+	const struct wlr_box small = {.width = positive_or_one((int)lround(box.width * scale)),
+				      .height = positive_or_one((int)lround(box.height * scale))};
+	return box_center_in(small, cell);
+}
+
 /* A layout that is larger than its subspace is on the panel as a whole, so it is smaller. */
 static struct wlr_box fit_all(struct shale_server *server, const struct shale_overview_card *card,
 			      struct wlr_box box) {
@@ -290,7 +306,9 @@ static void arrange_cards(struct shale_server *server, const struct shale_overvi
 		if (card->subspace_id != panel->subspace_id) {
 			continue;
 		}
-		struct wlr_box box = shale_overview_window_box(server, card);
+		const struct wlr_box now = shale_overview_window_box(server, card);
+		const struct wlr_box box = rest_place(server, card, now);
+		card->away = on_panel(panel, panel->away, now);
 		card->target = fit_all(server, card, box);
 		for (size_t j = 0; j < i; j++) {
 			struct wlr_box common;
@@ -312,7 +330,6 @@ static void arrange_cards(struct shale_server *server, const struct shale_overvi
 	for (i = 0; i < count; i++) {
 		cards[i]->target = spread ? to_box(items[i].target)
 					  : on_panel(panel, panel->target, cards[i]->target);
-		cards[i]->away = on_panel(panel, panel->away, to_box(items[i].source));
 		cards[i]->panel = panel;
 	}
 	free((void *)cards);
