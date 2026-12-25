@@ -550,7 +550,7 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'input_' + table, 'parts': input_parts.get(table, 1), 'prog': 'contract/input.py', 'args': [table], 'bins': devices}
     endforeach
     # One test per seed, so they run at once. These six caught every bug that was planted to try the
-    # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
+    # walk. The others are in shale:stress: main runs them after each merge, and the nightly with sanitizers.
     contract_seeds = [1, 2, 3, 9, 11, 24]
     foreach seed : range(1, 47)
       contract_tests += {'name': 'random_session_@0@'.format(seed), 'prog': 'contract/random_session.py',

@@ -165,10 +165,10 @@ shell-check: ## bash -n on every shell script
 
 ##@ Tests
 # TESTS="NAME ..." runs these in place of the whole suite, SLICE=1/2 the first half of it, for two machines. test-contract,
-# sanitize-contract and test-core know SLICE.
+# test-stress, sanitize-contract and test-core know SLICE.
 TESTS ?=
 SLICE ?=
-.PHONY: test test-unit test-core test-contract test-touched test-random test-release test-render sanitize sanitize-contract
+.PHONY: test test-unit test-core test-contract test-stress test-touched test-random test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -178,6 +178,9 @@ test-unit: build ## Unit suite only
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) $(or $(TESTS),--suite shale:contract $(if $(SLICE),--slice $(SLICE)))
+
+test-stress: build ## The other seeds of the random walks, on the debug build
+	$(DEV) $(MESON_TEST) $(or $(TESTS),--suite shale:stress $(if $(SLICE),--slice $(SLICE)))
 
 test-touched: build ## The contracts that the changes since BASE touch (test/touches)
 	names=$$($(DEV) python3 scripts/pick-tests.py $(B) $(or $(BASE),origin/main)); \

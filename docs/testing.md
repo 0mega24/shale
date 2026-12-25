@@ -9,6 +9,7 @@
 | Unit | `make test-unit` | 5 s | pull request |
 | **Merge gate**: the three above, the cap on copied code, and the contracts of what changed | `make check` | 30 s | pull request, and the pre-push hook |
 | Contracts: a real shale without a monitor | `make test-contract` | 1 min | main |
+| Random walks: the seeds that are not among the contracts | `make test-stress` | 2 min | main |
 | Static analyzer | `make analyze` | 1 min | main |
 | Address and undefined behavior sanitizer: the unit suite, and a session that must free all it took | `make sanitize` | 1 min | main |
 | Release build, whose `-O3` finds warnings that the debug build does not | `make build-release` | 25 s | main |
@@ -75,7 +76,7 @@ A table that takes more than 20 s is cut in `parts` in `test/meson.build`, which
 **Random walks** find what no table has. `make test-random SEED=N` runs one: random steps on a live shale with Wayland and X11
 windows, and rules that hold after each step (`random_session.py`). A failure prints its steps and the command that repeats it.
 `stream_clients.py` does the same with clients of the stream that come, stall, break and go. `make test-contract` runs a few
-seeds and `make check-full` 47 more.
+seeds, `make test-stress` 47 more, and `make check-full` runs those with sanitizers.
 
 **The model checks itself.** A test session sets `SHALE_CHECK_MODEL=1`. Shale then checks every link of its state after each command, and
 after each turn of the event loop it looks for a change of a [state record](architecture.md#state-records) that nobody
@@ -116,8 +117,8 @@ that the change touches. [`test/touches`](../test/touches) says which: a row has
 a file counts. A file without a row runs all of them. The run prints each file with its row. After a change of `test/touches`,
 `python3 scripts/pick-tests.py build-nix --check` says if a name in it is wrong.
 
-**Revert gate**, on each commit of main and of a branch `release/*`, one after another: all contracts, the sanitizers, the analyzer on
-all files, the release build and `make nix-check`. What is red runs once more, alone.
+**Revert gate**, on each commit of main and of a branch `release/*`, one after another: all contracts, all random walks, the sanitizers, the
+analyzer on all files, the release build and `make nix-check`. What is red runs once more, alone.
 
 | The second time | What happens |
 |---|---|
