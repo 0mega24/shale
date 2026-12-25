@@ -27,7 +27,7 @@ static uint64_t random_state;
 static long round_trips, shared_monitors, parked_windows, empty_cells, preselected_empty_cells;
 static long unlisted_only, guests, wide_rows, cut_columns, arranged, refused, edges_moved;
 static long spanned_columns, bezel_columns, parts_away, covers_away, maximized_windows,
-    maximized_and_back;
+    maximized_and_back, snapped_windows;
 static long canvas_windows, resting_views, empty_views, canvas_joined, reached;
 static int most_children;
 static const char *const functions[] = {"columns", "stack"};
@@ -214,6 +214,8 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(!scratch ||
 		      (window->node == 0 && window->fullscreen == 0 && window->maximized == 0));
 		CHECK(!place->maximized || window->maximized != 0);
+		CHECK(!window->snapped ||
+		      (window->state == SHALE_WINDOW_FLOATING && window->maximized == 0));
 		CHECK(!place->behind || (!place->visible && has_cell_mode));
 		CHECK(!scratch ||
 		      place->visible == is_dialog_of(model,
@@ -248,9 +250,11 @@ static void check_windows(const struct shale_model *model) {
 		if (window->state == SHALE_WINDOW_FLOATING) {
 			CHECK(centre_inside(place->box, monitor->box));
 			/* On a monitor of another size all of it can be reached. */
-			CHECK((window->box_monitor_width == monitor->box.width &&
+			CHECK((!window->snapped &&
+			       window->box_monitor_width == monitor->box.width &&
 			       window->box_monitor_height == monitor->box.height) ||
 			      inside(place->box, monitor->area));
+			snapped_windows += window->snapped;
 		} else if (scratch) {
 			CHECK(inside(place->box, monitor->area));
 		} else {
@@ -1459,6 +1463,10 @@ static void change_window(struct shale_model *model, shale_id window) {
 		shale_window_set_fullscreen(model, window, below(2) == 0);
 		break;
 	case 12:
+		if (below(2) == 0) {
+			shale_window_set_snapped(model, window, below(3) != 0, direction);
+			break;
+		}
 		shale_window_set_sticky(model, window, below(2) == 0);
 		break;
 	case 0:
@@ -1640,11 +1648,12 @@ int main(int argc, char **argv) {
 	       "%ld of them without a window, %ld columns in a row over several monitors, %ld at "
 	       "the edge of one, %ld times one of them went, %ld with a fullscreen window, %ld "
 	       "windows on a canvas over several monitors, "
-	       "%ld that the view went to, %ld maximized windows, %ld of them went back at once\n",
+	       "%ld that the view went to, %ld maximized windows, %ld of them went back at once, "
+	       "%ld snapped windows\n",
 	       done, round_trips, shared_monitors, parked_windows, empty_cells,
 	       preselected_empty_cells, unlisted_only, guests, most_children, wide_rows,
 	       cut_columns, arranged, refused, edges_moved, canvas_windows, resting_views,
 	       empty_views, spanned_columns, bezel_columns, parts_away, covers_away, canvas_joined,
-	       reached, maximized_windows, maximized_and_back);
+	       reached, maximized_windows, maximized_and_back, snapped_windows);
 	return 0;
 }

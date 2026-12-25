@@ -92,6 +92,20 @@ A mirror is black as a whole in a recording while its source shows such a window
 - The title and the app ID stay in the window list. The event stream says that a window is `private`, so that a bar can leave
   its title out of the picture.
 
+## Half of the monitor
+
+With `config("floating.snap", true)` a floating window that you drag to an edge of the monitor fills that half when you let go: the
+left, right, upper or lower one, inside the gaps and below the bars. The preview shows the half before that.
+
+- It counts when the pointer is within 8 px of the edge, in a corner the nearer one. An edge with another monitor behind it counts too:
+  move on, and nothing happens. Escape ends the drag, and the window stays where it is.
+- Drag it away, and it has its old size again, at the pointer. `node -t floating` gives it back too.
+- A resize, or a move by command, goes on from the half, and that is its own box from then on.
+- It stays a floating window, above the tiles, which do not move. On another monitor it fills the same half there, and it follows when a bar
+  opens or the gaps change. Fullscreen lies over it. Maximize ends it.
+- A window that cannot be so large stands in the middle of the half.
+- A window that a program carries along with a drag, as a browser with a tab, does not snap.
+
 ## The columns
 
 `config("layout.default", "columns")` puts the windows of a subspace in columns side by side. All of them together can be wider than the monitor. One

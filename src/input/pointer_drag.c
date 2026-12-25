@@ -20,12 +20,56 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
 	server->tiled_resize = (struct shale_tiled_resize){0};
+	server->snap = (struct shale_half){0};
 	shale_drop_preview_end(server);
 	if (reset_drag_cursor) {
 		shale_cursor_set_xcursor(server, "default");
 	}
 	if (grabbed) {
 		shale_refocus(server); /* another monitor can have the focus now */
+	}
+}
+
+/* The half at the nearest edge of the monitor below the pointer, when that edge is beside it. An
+ * edge with another monitor behind it is one too. */
+static struct shale_half find_snap(struct shale_server *server) {
+	static const double REACH = 8;
+	const shale_id m = shale_monitor_at(server, server->cursor->x, server->cursor->y);
+	if (m == 0 || !shale_config_get_bool_for_subspace(server, shale_monitor_subspace(server, m),
+							  "floating.snap", false)) {
+		return (struct shale_half){0};
+	}
+	const struct wlr_box box = shale_monitor_content_rect(server, m);
+	const double x = server->cursor->x - box.x, y = server->cursor->y - box.y;
+	const double distances[] = {[SHALE_NORTH] = y,
+				    [SHALE_EAST] = box.width - x,
+				    [SHALE_SOUTH] = box.height - y,
+				    [SHALE_WEST] = x};
+	enum shale_direction side = SHALE_NORTH;
+	for (int i = SHALE_EAST; i <= SHALE_WEST; i++) {
+		if (distances[i] < distances[side]) {
+			side = (enum shale_direction)i;
+		}
+	}
+	return (struct shale_half){distances[side] <= REACH ? m : 0, side};
+}
+
+static void update_snap(struct shale_server *server) {
+	server->snap = find_snap(server);
+	if (server->snap.monitor == 0) {
+		shale_drop_preview_hide(server);
+		return;
+	}
+	shale_drop_preview_begin(server);
+	shale_drop_preview_show(server, shale_monitor_subspace(server, server->snap.monitor),
+				shale_snapped_rect(server, server->snap), false);
+}
+
+void shale_floating_drag_finish(struct shale_server *server) {
+	/* Without a motion there is none, and its monitor can be gone since then. */
+	if (server->cursor_mode == SHALE_CURSOR_MOVE && server->grabbed_toplevel != NULL &&
+	    server->snap.monitor != 0 && find_snap(server).monitor == server->snap.monitor) {
+		shale_floating_snap(server->grabbed_toplevel, server->snap);
 	}
 }
 
@@ -44,6 +88,7 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 		    toplevel, shale_placement_move(toplevel, (struct wlr_box){.x = x, .y = y}));
 		shale_floating_update_subspace(toplevel);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
+		update_snap(server);
 	}
 }
 
@@ -168,13 +213,17 @@ bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
 	return true;
 }
 
-/* Its own box is smaller, and one that moves comes to the pointer. */
-static void take_from_maximized(struct shale_toplevel *toplevel, bool moves) {
+/* A maximized or snapped window gets its own box, which comes to the pointer when it moves. A
+ * resize goes on from the half. */
+static void take_own_box(struct shale_toplevel *toplevel, bool moves) {
 	const struct wlr_box was = toplevel->box;
-	if (!shale_toplevel_is_maximized(toplevel)) {
+	if (shale_toplevel_is_maximized(toplevel)) {
+		shale_toplevel_set_maximized(toplevel, false);
+	} else if (moves && shale_toplevel_is_snapped(toplevel)) {
+		shale_floating_end_snap(toplevel);
+	} else {
 		return;
 	}
-	shale_toplevel_set_maximized(toplevel, false);
 	if (moves) {
 		const struct wlr_cursor *cursor = toplevel->server->cursor;
 		struct wlr_box box = toplevel->given;
@@ -190,7 +239,7 @@ static void begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel
 	if (server->session_locked) {
 		return;
 	}
-	take_from_maximized(toplevel, mode == SHALE_CURSOR_MOVE);
+	take_own_box(toplevel, mode == SHALE_CURSOR_MOVE);
 	server->grabbed_toplevel = toplevel;
 	server->cursor_mode = mode;
 	shale_gestures_cancel(server);

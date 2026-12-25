@@ -120,14 +120,14 @@ goes to its default in the same way. A line that is the same as before does noth
 | `bind()`, `gesture()`, `bindings.*` | Next key press or gesture. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
 | `overview.*` | At once, also in an open Overview. One that opened in the style `switcher` keeps it until it closes |
 | `overview.card_fps` | At once |
-| `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
+| `split_ratio`, `floating.*_ratio`, `layout.min_window_*` | Next window or split; open windows keep their size |
 | `layout.default` | At once, where the value changes. A subspace whose layout a command set keeps it until then |
 | `columns.width` | At once for each column whose width nobody set |
 | `columns.widths` | Next `node -r next` or `prev` |
 | `canvas.width`, `canvas.height` | Next window; open windows keep their size |
 | `scratchpad.*_ratio` | Next time a scratchpad is shown |
 | `scratchpad.*` | Next spawn; a running scratchpad stays |
-| `focus_follows_pointer`, `pointer_*`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |
+| `focus_follows_pointer`, `pointer_*`, `floating.snap`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |
 | `animation.*`, `animation()` | Next animation; one that runs goes on with its old values |
 | `idle.dim_color`, `idle.fade_ms`, `idle.power_fade_ms` | Next dim or sleep (the last one from the code) |
 | `zoom.max` | At once: a monitor with a higher level goes down to it |

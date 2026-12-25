@@ -118,6 +118,7 @@ static const struct default_kv defaults[] = {
     {"corner.radius", "0", CONFIG_INT},
     {"floating.width_ratio", "0.5", CONFIG_DOUBLE},
     {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
+    {"floating.snap", "false", CONFIG_BOOL},
     {"animation.profile", "default", CONFIG_STRING},
     {"animation.workspace_change", "none", CONFIG_CHOICE},
     {"scratchpad.default", "", CONFIG_STRING},

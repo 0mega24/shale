@@ -358,6 +358,8 @@ void shale_reset_cursor_mode(struct shale_server *server);
 /* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */
 void shale_cursor_set_xcursor(struct shale_server *server, const char *name);
 void shale_cursor_hide(struct shale_server *server);
+/* The user lets go: a floating window at an edge of the monitor fills that half. */
+void shale_floating_drag_finish(struct shale_server *server);
 /* Moves or resizes the grabbed window to the cursor. False when none is grabbed. */
 bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time);
 void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,

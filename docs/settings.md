@@ -107,6 +107,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `preselect.fill_alpha` | number | `0.12` | How solid the inside of that space is, 0 to 1 |
 | `floating.width_ratio` | number | `0.5` | Width of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default |
 | `floating.height_ratio` | number | `0.6` | Height of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default |
+| `floating.snap` | boolean | `false` | A floating window that is dragged to an edge of the monitor [fills that half](windows.md#half-of-the-monitor) |
 | `layout.default` | `tree`, `monocle`, `columns`, `canvas` or a name | `tree` | The layout of a subspace: a tree of tiles, one window at a time, [columns side by side](windows.md#the-columns), [a plane without an end](windows.md#the-canvas), or a [`layout()`](lua.md#layouts) of the config |
 | `layout.span` | boolean | `false` | The monitors of a workspace [are one](monitors.md#workspaces-and-monitors): a new window takes an empty one, and the columns of `columns` [go over all of them](windows.md#columns-over-several-monitors), the windows of `canvas` on [one plane](windows.md#one-canvas-over-several-monitors) |
 | `columns.width` | number | `0.5` | Width of a new column as a share of the subspace, 0.05 to 1 |

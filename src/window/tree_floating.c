@@ -241,6 +241,48 @@ struct wlr_box shale_floating_keep_reachable(struct shale_toplevel *toplevel, st
 	return box;
 }
 
+/* Given: its box, on the monitor of d. */
+static void move_to_subspace(struct shale_toplevel *toplevel, shale_id d, struct wlr_box given) {
+	struct shale_server *server = toplevel->server;
+	shale_id from = shale_toplevel_subspace(toplevel);
+	if (from != d) {
+		shale_events_changed_window(toplevel);
+		shale_window_move_to_subspace(&server->model, toplevel->id, d);
+		shale_placement_set_box(toplevel, given);
+		shale_tree_relayout_rows(server, from, d);
+		/* Its old subspace may be hidden, and the window with it. */
+		shale_toplevel_set_visible(toplevel, !shale_toplevel_is_minimized(toplevel));
+	}
+	if (toplevel->id == server->model.now.focus) {
+		shale_focus_update_monitor(server);
+	}
+}
+
+void shale_floating_snap(struct shale_toplevel *toplevel, struct shale_half half) {
+	struct shale_server *server = toplevel->server;
+	const shale_id d = shale_placement_open_blank(server, half.monitor);
+	if (d == 0 || !shale_toplevel_is_floating(toplevel)) {
+		return;
+	}
+	/* The pointer took a part of it over the edge: its own box is all on the monitor. */
+	const struct wlr_box own =
+	    fit_box_to_bounds(toplevel->given, shale_subspace_layout_rect(server, d));
+	if (shale_toplevel_monitor(server, toplevel) != half.monitor) {
+		move_to_subspace(toplevel, d, own);
+	}
+	shale_events_changed_window(toplevel);
+	shale_placement_set_box(toplevel, own);
+	toplevel->rounded.edges = 0; /* its client draws in the middle */
+	shale_window_set_snapped(&server->model, toplevel->id, true, half.side);
+	shale_placement_place(toplevel);
+}
+
+void shale_floating_end_snap(struct shale_toplevel *toplevel) {
+	if (shale_window_set_snapped(&toplevel->server->model, toplevel->id, false, SHALE_NORTH)) {
+		shale_placement_place(toplevel);
+	}
+}
+
 void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 	if (!shale_toplevel_is_floating(toplevel)) {
 		return;
@@ -268,16 +310,5 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 		/* A workspace opened on the blank monitor, which pulled it back to its old one. */
 		shale_toplevel_apply_outer_box_immediate(toplevel, given);
 	}
-	shale_id from = shale_toplevel_subspace(toplevel);
-	if (from != d) {
-		shale_events_changed_window(toplevel);
-		shale_window_move_to_subspace(&server->model, toplevel->id, d);
-		shale_placement_set_box(toplevel, given); /* on this monitor now */
-		shale_tree_relayout_rows(server, from, d);
-		/* Its old subspace may be hidden, and the window with it. */
-		shale_toplevel_set_visible(toplevel, !shale_toplevel_is_minimized(toplevel));
-	}
-	if (toplevel->id == server->model.now.focus) {
-		shale_focus_update_monitor(server);
-	}
+	move_to_subspace(toplevel, d, given);
 }

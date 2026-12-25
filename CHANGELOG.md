@@ -58,6 +58,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `subspace -s` for two monitors that share their columns or one canvas is refused when it would move no window.
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.default`
   and `subspace -l NAME`. `even_columns`, `master_stack` and `centered_master` are in `contrib/plugins`.
+- `floating.snap`: a floating window that is dragged to an edge of the monitor fills that half, and dragged away it has its old
+  size again. Off by default.
 - `shalec node -t maximized` lets a window fill its monitor inside the gaps and below the bars, in each layout, and again brings it
   back to its place. `super+m` in the config that shale has by itself, and `state = "maximized"` in a rule. The maximize button of a
   program also works on its tile when the user pressed something in that window.
