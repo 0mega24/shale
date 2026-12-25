@@ -2,8 +2,8 @@
 /* A change of size on the monitor. The windows of one layout change start in the same frame, when
  * each client has drawn its new size, and after LIMIT_MS without the late ones. Until then the
  * picture stands: its box does not move, and a client that has answered has its commit held. A
- * window that shrinks needs no answer if it is animated: it keeps its old picture, cut by the box,
- * to the end. Nor does it when a window opens beside it, which comes at once.
+ * window that shrinks needs no answer if it is animated, nor when a window opens beside it, which
+ * comes at once: its old picture fills what its new content leaves free in the box.
  *
  * A held commit is a program that stands still, so each end of the wait lets go of it. */
 #include <stdlib.h>
@@ -15,6 +15,7 @@
 #include "shale.h"
 
 #define LIMIT_MS 150
+#define MOST_HELD 8 /* each has a buffer, and all are applied at once */
 
 struct held_commit {
 	struct wl_list link; /* shale_resizes.held */
@@ -93,38 +94,18 @@ static struct shale_anim_kind_spec find_animation(struct shale_toplevel *topleve
 	return spec;
 }
 
-/* The old picture goes the way of the window below its neighbours, and fades. */
-static void leave_picture(struct shale_toplevel *toplevel, struct wlr_box from,
-			  const struct shale_anim_kind_spec *spec) {
-	const int border = shale_toplevel_border_width(toplevel);
-	const struct wlr_box now = box_inset(from, border);
-	const struct wlr_box end = {toplevel->box.x + border, toplevel->box.y + border, now.width,
-				    now.height};
-	struct wlr_scene_tree *picture = shale_scene_start_close_snapshot(
-	    toplevel->server, toplevel->scene_tree->node.parent, &toplevel->scene_tree->node, now,
-	    end, SHALE_ANIM_TRACK_SCALE | SHALE_ANIM_TRACK_OPACITY,
-	    shale_toplevel_render_opacity(toplevel), 0, spec->duration_ms, spec->curve);
-	if (picture != NULL) {
-		wlr_scene_node_lower_to_bottom(&picture->node);
-	}
-}
-
-/* From the picture on the monitor to the box. Old content larger than the new box stays to the
- * end. One that grows along one axis and shrinks along the other has new content from the start,
- * and its old picture goes along below that, where the box is still larger. All start at one time:
- * a commit in between takes some ms, and tiles that move together would come apart. */
+/* From the picture on the monitor to the box. The client has its new size from the start, and what
+ * the box still has more than that shows the old picture. All start at one time: a commit in
+ * between takes some ms, and tiles that move together would come apart. */
 static void start(struct shale_toplevel *toplevel, uint32_t now) {
-	const struct size_change change = find_change(toplevel);
 	const struct shale_anim_kind_spec spec = find_animation(toplevel);
 	struct wlr_box from = shale_toplevel_effect_box(toplevel);
-	toplevel->resize.waits = toplevel->resize.answers = false;
-	if (change.grows && change.shrinks) {
-		leave_picture(toplevel, from, &spec);
+	toplevel->resize.waits = toplevel->resize.answers = toplevel->resize.full = false;
+	if (spec.duration_ms > 0 &&
+	    (from.width > toplevel->box.width || from.height > toplevel->box.height)) {
+		shale_toplevel_leave_picture(toplevel);
 	}
-	toplevel->resize.keeps = spec.duration_ms > 0 && change.shrinks && !change.grows;
-	if (!toplevel->resize.keeps) {
-		let_go(toplevel->server, toplevel);
-	}
+	let_go(toplevel->server, toplevel);
 	if (toplevel->resize.waits || shale_toplevel_subspace(toplevel) == 0) {
 		return; /* the new content brought another change */
 	}
@@ -162,7 +143,12 @@ static void settle(void *data) {
 	let_go(server, NULL);
 	bool grows = !resizes->opens, new_answers = false, answers = false, waits = false;
 	resizes->opens = false;
-	struct shale_toplevel *top;
+	struct shale_toplevel *top, *tmp;
+	wl_list_for_each_safe(top, tmp, &server->capture_toplevels, capture_link) {
+		if (top->resize.waits && top->resize.full) {
+			start(top, shale_now_msec());
+		}
+	}
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		grows |= top->resize.waits && !top->resize.late && find_change(top).grows;
 	}
@@ -253,19 +239,12 @@ void shale_resize_asked(struct shale_toplevel *toplevel) {
 	}
 }
 
-void shale_resize_release(struct shale_toplevel *toplevel) {
-	if (!toplevel->resize.waits) {
-		toplevel->resize.keeps = false;
-		let_go(toplevel->server, toplevel);
-	}
-}
-
 void shale_resize_cancel(struct shale_toplevel *toplevel) {
-	if (!toplevel->resize.waits && !toplevel->resize.keeps) {
+	if (!toplevel->resize.waits) {
 		return;
 	}
-	toplevel->resize.waits = toplevel->resize.answers = false;
-	shale_resize_release(toplevel);
+	toplevel->resize.waits = toplevel->resize.answers = toplevel->resize.full = false;
+	let_go(toplevel->server, toplevel);
 	schedule_settle(toplevel->server); /* the others can start */
 }
 
@@ -303,7 +282,7 @@ void shale_resize_handle_commit(struct shale_toplevel *toplevel, struct wlr_surf
 	if (!answers) {
 		return;
 	}
-	if ((resize->waits || resize->keeps) && find_held(server, toplevel, surface) == NULL) {
+	if (resize->waits && find_held(server, toplevel, surface) == NULL) {
 		struct held_commit *held = shale_xcalloc(1, sizeof(*held));
 		*held = (struct held_commit){.surface = surface,
 					     .seq = wlr_surface_lock_pending(surface),
@@ -311,6 +290,10 @@ void shale_resize_handle_commit(struct shale_toplevel *toplevel, struct wlr_surf
 					     .destroy.notify = held_surface_destroy};
 		wl_list_insert(&server->resizes.held, &held->link);
 		wl_signal_add(&surface->events.destroy, &held->destroy);
+	}
+	if (resize->waits && wl_list_length(&surface->cached) >= MOST_HELD) {
+		resize->full = true;
+		schedule_settle(server);
 	}
 	if (root) {
 		resize->late = false;
@@ -323,10 +306,7 @@ void shale_resize_handle_commit(struct shale_toplevel *toplevel, struct wlr_surf
 
 void shale_resizes_end(struct shale_server *server) {
 	start_waiting(server, false);
-	struct shale_toplevel *top, *tmp;
-	wl_list_for_each_safe(top, tmp, &server->capture_toplevels, capture_link) {
-		shale_resize_release(top);
-	}
+	let_go(server, NULL);
 }
 
 void shale_resizes_init(struct shale_server *server) {

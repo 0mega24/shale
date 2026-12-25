@@ -454,6 +454,7 @@ static void toplevel_reset_animation_state(struct shale_toplevel *toplevel) {
 	toplevel->anim.active = false;
 	toplevel->anim.tracks = 0;
 	toplevel->anim.on_complete = NULL;
+	shale_toplevel_drop_picture(toplevel);
 }
 
 void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
@@ -489,6 +490,7 @@ void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel) {
 	if (toplevel->scene_tree == NULL) {
 		return;
 	}
+	shale_toplevel_drop_picture(toplevel);
 	wlr_scene_node_destroy(&toplevel->scene_tree->node);
 	toplevel->scene_tree = NULL;
 	toplevel->content_tree = NULL;

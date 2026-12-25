@@ -744,6 +744,24 @@ class Walk:
         self.session.wait(lambda: self.locker.take('locked'), 'the lock')
         return 'lock'
 
+    def covered(self, name):
+        """Whether the windows in front of a focused one leave nothing of it: such a window gets no frame."""
+        def rank(w):
+            return w['state'] == 'fullscreen', ('below', 'normal', 'above').index(w['layer']), w['state'] == 'floating'
+
+        def edges(box):
+            return box['x'], box['y'], box['x'] + box['width'], box['y'] + box['height']
+        windows = {w['app_id']: w for w in self.listed() if w['visible']}
+        left, top, right, bottom = edges(windows[name]['box'])
+        front = [edges(w['box']) for w in windows.values() if rank(w) > rank(windows[name])]
+        screens = [edges(m['box']) for m in self.monitors()]
+
+        def within(x, y, boxes):
+            return any(l <= x < r and t <= y < b for l, t, r, b in boxes)
+        xs = {left, *(x for box in front + screens for x in box[::2] if left < x < right)}
+        ys = {top, *(y for box in front + screens for y in box[1::2] if top < y < bottom)}
+        return all(within(x, y, front) for x in xs for y in ys if within(x, y, screens))
+
     def finish(self):
         """Every window is still there for the user: with a monitor, shown, it gets the focus."""
         if self.locker:
@@ -756,8 +774,7 @@ class Walk:
                 self.take_out(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
-            full = any(w['state'] == 'fullscreen' and w['app_id'] != window.name and w['visible'] for w in self.listed())
-            if window.client.program == 'WAYLAND_CLIENT_BIN' and not full:  # no commit of it waits any more
+            if window.client.program == 'WAYLAND_CLIENT_BIN' and not self.covered(window.name):  # no commit of it waits any more
                 window.client('draw', window.name)
                 self.session.wait(lambda w=window: w.client.take(f'frame {w.name}'), f'a frame of {window.name}')
             self.check_refocus(window)

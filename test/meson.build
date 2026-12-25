@@ -443,7 +443,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
     if not bundled
-      foreach part : ['together', 'limit', 'drag', 'ends']
+      foreach part : ['together', 'limit', 'drag', 'ends', 'again']
         contract_tests += {'name': 'resize_frames_' + part, 'prog': 'contract/resize_frames.py', 'args': [part],
                            'bins': devices + ['MONITOR_MEMORY_SO'], 'timeout': 120}
       endforeach

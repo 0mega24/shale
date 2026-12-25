@@ -471,12 +471,18 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel);
 void shale_animation_init(struct shale_server *server);
 bool shale_animation_tick(struct shale_server *server);
 /* Animates a retained buffer snapshot in parent-relative coordinates. The
- * snapshot self-destructs. NULL: there is none, as with zero tracks or duration. */
-struct wlr_scene_tree *
-shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
-				 struct wlr_scene_node *source_root, struct wlr_box box_from,
-				 struct wlr_box box_to, uint32_t tracks, double opacity_from,
-				 double opacity_to, uint32_t duration_ms, struct shale_curve curve);
+ * snapshot self-destructs. False: there is none, as with zero tracks or duration. */
+bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
+				      struct wlr_scene_node *source_root, struct wlr_box box_from,
+				      struct wlr_box box_to, uint32_t tracks, double opacity_from,
+				      double opacity_to, uint32_t duration_ms,
+				      struct shale_curve curve);
+/* A window has one old picture at most, to the end of the change of its box. */
+void shale_toplevel_leave_picture(struct shale_toplevel *toplevel);
+void shale_toplevel_drop_picture(struct shale_toplevel *toplevel);
+void shale_toplevel_place_picture(struct shale_toplevel *toplevel, struct shale_isize box,
+				  struct shale_isize content, const struct wlr_box *limits,
+				  int radius);
 void shale_scene_close_snapshots_finish(struct shale_server *server);
 void shale_animation_defer_watchdog(struct shale_server *server, bool any_active);
 void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box);

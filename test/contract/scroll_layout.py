@@ -178,20 +178,20 @@ class Row(Stage):
         return [(name, *(w['box'][key] for key in keys), w['visible']) for name, w in windows
                 if w['state'] == 'tiled' and w['subspace']['id'] == self.stream.focus['subspace']]
 
-    def compare(self, keys, want):
+    def compare(self, keys, want, **where):
         want = ' '.join(want)
 
         def got():
-            texts = [(' '.join(map(str, part[:-1])), part[-1]) for part in self.shape(*keys)]
+            texts = [(' '.join(map(str, part[:-1])), part[-1]) for part in self.shape(*keys, **where)]
             return ', '.join(f'({text})' if not visible and '(' in want else text for text, visible in texts)
         first = got()
         if '(' not in want or first.replace('(', '').replace(')', '') != want.replace('(', '').replace(')', ''):
             assert first == want, f'the row is {first}, not {want}'
         self.until(lambda: got() == want, lambda: f'the row is {got()}, not {want}')  # a column goes out with the others
 
-    def row(self, *want):
-        self.compare(('x', 'width'), want)
-        assert '(' in ' '.join(want) or all(part[-1] for part in self.shape()), self.shape()
+    def row(self, *want, **where):
+        self.compare(('x', 'width'), want, **where)
+        assert '(' in ' '.join(want) or all(part[-1] for part in self.shape(**where)), self.shape(**where)
 
     def widths(self, *want):
         got = ', '.join(f'{name} {w}' for name, w, _ in self.shape('width'))

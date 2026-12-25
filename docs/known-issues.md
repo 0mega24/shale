@@ -77,6 +77,8 @@ one, an issue that says how it went helps, also when all is well.
 - **Firefox can stay too wide** in a narrow tile after quick moves to a monitor with scale 2 (162.0.1, 5 of 18 runs): it
   answers the new size while its own minimum is still too high, and does not shrink when that drops. The tile clips it.
   Its next size repairs it: resize the tile or move the window.
+- **A window that gets wider and lower at once**, or narrower and higher, as in a swap of unequal tiles, shows what is behind it in
+  one corner while it moves: neither its old nor its new picture reaches there.
 - **Firefox can be black in part** for one to three frames when it gets larger. Its first picture in the new size has only the
   old part, and it calls all of it opaque. The rest comes about 50 ms later. An animation hides most of it.
 - **Minecraft and other programs of GLFW can start in fullscreen on the wrong monitor.** On Wayland such a program

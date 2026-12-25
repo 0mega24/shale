@@ -572,6 +572,14 @@ static void sync_content(struct shale_toplevel *toplevel, struct shale_ipoint po
 					    geo.y + (y > 0 ? y : 0));
 	}
 	sync_content_node(&ctx, &toplevel->scene_tree->node);
+	if (animating && !zooms) {
+		shale_toplevel_place_picture(
+		    toplevel, (struct shale_isize){dest_w, dest_h},
+		    (struct shale_isize){ctx.pad_x + geo.width, ctx.pad_y + geo.height},
+		    ctx.limited ? &ctx.limits : NULL, ctx.radius);
+	} else {
+		shale_toplevel_drop_picture(toplevel);
+	}
 	shale_popups_sync(toplevel->server);
 	shale_input_method_update_popups(toplevel->server);
 }

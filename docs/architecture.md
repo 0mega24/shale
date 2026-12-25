@@ -173,9 +173,10 @@ profile of a window comes from its rule, else from `animation.profile`; a layer 
 **A change of size** (`src/window/resize.c`). All clients of one layout change get their new size at once, and the picture stands
 until each window that grows has drawn it. Then all boxes start in the same frame, with the animation or without. A commit that comes
 early is held in wlroots until then. After 150 ms the others start without the late one, which nobody waits for again
-until it has answered. Content is never stretched: the box cuts it, and a window that shrinks in an animation keeps
-its old picture to the end. One that grows on one side and shrinks on the other, as in a swap of unequal tiles, has its new
-content at once, and its old picture goes along below it and fades. Only a window that comes or goes is drawn smaller as a whole. Nothing waits for a move, for a window
+until it has answered, and a client that goes on to commit while it is held is not held longer than 8 commits. Content is never
+stretched: the box cuts it. A window whose box gets smaller has its new content from the start, so a video in it plays on, and its
+old picture fills what is free on the right and below (`old_picture`). That is a part of the scene of the window, so it is hidden,
+closed and private with it. Only a window that comes or goes is drawn smaller as a whole. Nothing waits for a move, for a window
 that opens, or under the pointer: a dragged edge is where the pointer is, and it cuts what the client has. IPC, focus and
 input have the new boxes at once.
 

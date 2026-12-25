@@ -138,6 +138,7 @@ struct shale_toplevel {
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_tree *content_tree;
+	struct shale_close_snapshot *old_picture[2]; /* right of the content, and below it */
 
 	/* A compositor-decoration-free scene used exclusively for portal window
 	 * capture. Keeping it separate from scene_tree prevents overlapping
@@ -231,7 +232,7 @@ struct shale_toplevel {
 		bool is_new;   /* since this turn */
 		bool answers;  /* the others wait for its client, which still has to draw */
 		bool answered; /* its client has drawn the size, or the commit is held */
-		bool keeps;    /* the old picture stays to the end of the animation */
+		bool full;     /* its client goes on to commit while one is held */
 		bool late;     /* its client was not in time, and has not answered since then */
 		uint32_t serial;
 	} resize;
@@ -688,8 +689,6 @@ void shale_resizes_end(struct shale_server *server);
 /* Before the box changes. False: the picture goes with the box at once, as under the pointer. */
 bool shale_resize_wait(struct shale_toplevel *toplevel);
 void shale_resize_asked(struct shale_toplevel *toplevel); /* after the client was asked */
-/* Lets go of its commits, but not while it waits. */
-void shale_resize_release(struct shale_toplevel *toplevel);
 void shale_resize_cancel(struct shale_toplevel *toplevel);
 void shale_resize_forget(struct shale_toplevel *toplevel); /* it unmaps */
 /* A client commits this surface of the window. */
