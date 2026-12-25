@@ -244,6 +244,18 @@ static void show_dialogs(struct shale_server *server, struct shale_toplevel *top
 	}
 }
 
+/* It comes to another monitor, as when its own one goes: its dialogs come along. */
+static void take_dialogs_along(struct shale_server *server, struct shale_toplevel *toplevel) {
+	const shale_id d = shale_monitor_subspace(server, toplevel->scratchpad_monitor);
+	struct shale_toplevel *dialog;
+	wl_list_for_each(dialog, &server->capture_toplevels, capture_link) {
+		if (!shale_toplevel_is_minimized(dialog) &&
+		    shale_toplevel_in_family_of(dialog, toplevel)) {
+			shale_tree_move_toplevel_to_subspace(server, dialog, d);
+		}
+	}
+}
+
 static const char *default_profile(struct shale_toplevel *toplevel) {
 	if (toplevel->scratchpad_profile[0] != '\0') {
 		return toplevel->scratchpad_profile;
@@ -348,9 +360,12 @@ void shale_scratchpad_place(struct shale_server *server) {
 	struct shale_toplevel *entry;
 	wl_list_for_each(entry, &server->scratchpad.windows, scratchpad_link) {
 		const struct wlr_box place = shale_scratchpad_box(entry);
-		if (is_shown(entry) && (!wlr_box_equal(&place, &entry->given) ||
-					entry->scratchpad_monitor != place_monitor(server))) {
+		const bool moves = entry->scratchpad_monitor != place_monitor(server);
+		if (is_shown(entry) && (moves || !wlr_box_equal(&place, &entry->given))) {
 			position_entry(entry, true);
+			if (moves && shale_placement_is_visible(entry)) {
+				take_dialogs_along(server, entry);
+			}
 		}
 	}
 }
