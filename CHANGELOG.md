@@ -147,6 +147,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
   was not drawn.
 - A pseudo-tiled window in columns or on a canvas is out of view when nothing of the window itself is in view, not only when its cell is not.
+- With `layout.span` `monitor -f` goes to a monitor also when the row has a fullscreen window on another one. Before, the row could take the
+  window with the focus below that one, and the focus stayed there.
 - With `layout.span` a new window goes to the monitor of a canvas that shows no window, also when windows of its subspace are out of view
   or on the next monitor.
 - Two canvases that become one, as when a monitor comes back, move no window by a pixel.

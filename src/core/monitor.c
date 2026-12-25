@@ -138,6 +138,22 @@ bool shale_monitor_set_area(struct shale_model *model, shale_id id, struct shale
 	return true;
 }
 
+/* A row that follows the window could bring it below a fullscreen one of another monitor, and that
+ * one would get the focus. */
+static void keep_row(struct shale_model *model, const struct shale_window *window) {
+	if (window == NULL || window->subspace == 0) {
+		return;
+	}
+	shale_for_each(struct shale_subspace, other, &model->subspaces) {
+		const shale_id monitor = model->now.subspaces[shale_id_row(other->id)].monitor;
+		if (monitor != 0 && model->now.monitors[shale_id_row(monitor)].cover != 0 &&
+		    shale_subspace_shares_row(model, window->subspace, other->id)) {
+			shale_span_set_rest(model, window->subspace, window);
+			return;
+		}
+	}
+}
+
 bool shale_monitor_focus(struct shale_model *model, shale_id id) {
 	struct shale_monitor *monitor = shale_monitor_find(model, id);
 	if (monitor == NULL || !monitor->connected) {
@@ -150,6 +166,7 @@ bool shale_monitor_focus(struct shale_model *model, shale_id id) {
 		model->focus = 0;
 		monitor->focused = ++model->clock;
 		shale_model_update(model);
+		keep_row(model, shale_window_find(model, model->now.focus));
 		shale_model_store_focus(model);
 	}
 	return true;
