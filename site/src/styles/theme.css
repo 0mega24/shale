@@ -273,3 +273,9 @@ site-search button[data-open-modal] > * {
 .sl-markdown-content td:has(> .swatch) {
 	white-space: nowrap;
 }
+
+/* The copy button sits over the top right of a code block. Long lines wrap (astro.config.mjs), and the first two lines
+   wrap before the button, so it never covers text. */
+.expressive-code .ec-line:nth-child(-n + 2) .code {
+	padding-inline-end: 3rem;
+}

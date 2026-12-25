@@ -29,7 +29,7 @@ export default defineConfig({
 			lastUpdated: false,
 			customCss: ['./src/generated/palette.css', './src/styles/theme.css'],
 			components: { Hero: './src/components/Hero.astro' },
-			expressiveCode: { themes, styleOverrides: { borderRadius: '0.5rem', frames: { frameBoxShadowCssValue: 'none' } } },
+			expressiveCode: { themes, defaultProps: { wrap: true, preserveIndent: true }, styleOverrides: { borderRadius: '0.5rem', frames: { frameBoxShadowCssValue: 'none' } } },
 			pagination: true,
 			sidebar: [
 				{
