@@ -125,6 +125,7 @@ if wayland_client.found() and wlr_protocols.found()
     wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
     wlr_protocol_dir / 'wlr-gamma-control-unstable-v1.xml',
     wlr_protocol_dir / 'wlr-data-control-unstable-v1.xml',
+    wl_protocol_dir / 'stable/tablet/tablet-v2.xml',
     wl_protocol_dir / 'stable/viewporter/viewporter.xml',
     wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml',
     wl_protocol_dir / 'staging/single-pixel-buffer/single-pixel-buffer-v1.xml',
