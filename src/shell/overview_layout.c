@@ -325,7 +325,8 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 	int gap = min_int(options->inner_gap,
 			  (options->bounds.width - options->outer_gap * 2) / 2 / (int)count);
 	int content_w = options->bounds.width - options->outer_gap * 2 - (int)(count - 1) * gap;
-	int content_h = options->bounds.height - options->outer_gap * 2;
+	int content_h = options->bounds.height -
+			max_int(options->outer_gap, options->workspace_label_height) * 2;
 	if (content_w <= 0 || content_h <= 0) {
 		return false;
 	}
@@ -349,14 +350,15 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 	if (scale <= 0.0) {
 		return false;
 	}
+	/* Down, so that all of them together are not wider than the room. */
 	int total_width = (int)(count - 1) * gap;
 	for (size_t i = 0; i < count; i++) {
-		int width = round_positive(items[i].source.width * scale);
+		int width = max_int((int)(items[i].source.width * scale + 1e-6), 1);
 		total_width += width;
 	}
 	int x = options->bounds.x + (options->bounds.width - total_width) / 2;
 	for (size_t i = 0; i < count; i++) {
-		int width = round_positive(items[i].source.width * scale);
+		int width = max_int((int)(items[i].source.width * scale + 1e-6), 1);
 		int height = round_positive(items[i].source.height * scale);
 		items[i].target = (struct shale_overview_rect){
 		    .x = x,

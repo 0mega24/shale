@@ -23,6 +23,10 @@ bool shale_overview_uses_monitor(const struct shale_server *server, shale_id mon
 	return !wlr_box_empty(&box) && shale_monitor_output(server, monitor) != NULL;
 }
 
+static bool is_switcher(const struct shale_server *server) {
+	return strcmp(server->overview.style, "switcher") == 0;
+}
+
 static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds) {
 	bool have = false;
 	shale_for_each_monitor(monitor, server) {
@@ -132,11 +136,25 @@ static void card_set_target(struct shale_server *server, struct shale_overview_c
 	card_start(card, animate);
 }
 
+/* The lines around a card of the switcher do not lie on the next monitor. */
+static int switcher_least_gap(struct shale_server *server) {
+	int border = 0;
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
+		if (toplevel != NULL) {
+			border = max_int(border, shale_toplevel_border_width(toplevel));
+		}
+	}
+	return border + shale_overview_selection_width(server);
+}
+
 static bool layout_items(struct shale_server *server, struct shale_overview_layout_item *items,
 			 size_t count, struct wlr_box bounds) {
 	struct shale_overview_layout_options opts = {
 	    .bounds = {bounds.x, bounds.y, bounds.width, bounds.height},
-	    .outer_gap = clamp_int(shale_config_get_int(server, "overview.outer_gap", 32), 0, 4096),
+	    .outer_gap = clamp_int(shale_config_get_int(server, "overview.outer_gap", 32),
+				   is_switcher(server) ? switcher_least_gap(server) : 0, 4096),
 	    .inner_gap = clamp_int(shale_config_get_int(server, "overview.inner_gap", 20), 0, 4096),
 	    .workspace_gap =
 		clamp_int(shale_config_get_int(server, "overview.workspace_gap", 32), 0, 4096),
@@ -144,9 +162,8 @@ static bool layout_items(struct shale_server *server, struct shale_overview_layo
 		shale_config_get_int(server, "overview.workspace_label_height", 40), 0, 4096),
 	    .max_card_scale = shale_config_get_double(server, "overview.max_card_scale", 1.0),
 	};
-	return strcmp(server->overview.style, "switcher") == 0
-		   ? shale_overview_layout_filmstrip(items, count, &opts)
-		   : shale_overview_layout_rows(items, count, &opts);
+	return is_switcher(server) ? shale_overview_layout_filmstrip(items, count, &opts)
+				   : shale_overview_layout_rows(items, count, &opts);
 }
 
 /* The dark and the blur lie behind the cards, on all monitors. */
@@ -180,21 +197,17 @@ bool shale_overview_arrange(struct shale_server *server, bool animate) {
 		wl_list_for_each(card, &server->overview.cards, link) {
 			card_start(card, animate);
 		}
-	} else if (strcmp(server->overview.style, "switcher") == 0) {
-		struct wlr_box bounds;
-		if (!overview_bounds(server, &bounds)) {
-			ok = false;
-		}
+	} else if (is_switcher(server)) {
 		wl_list_for_each(card, &server->overview.cards, link) {
+			card->monitor_id = server->overview.monitor_id;
 			items[i++] = (struct shale_overview_layout_item){
 			    .id = card->window_id,
 			    .subspace_id = 0,
 			    .source = {card->source.x, card->source.y, card->source.width,
 				       card->source.height}};
 		}
-		if (ok) {
-			ok = layout_items(server, items, (size_t)count, bounds);
-		}
+		ok = layout_items(server, items, (size_t)count,
+				  shale_monitor_content_rect(server, server->overview.monitor_id));
 		if (ok) {
 			i = 0;
 			wl_list_for_each(card, &server->overview.cards, link) {
@@ -409,20 +422,58 @@ void shale_overview_abort(struct shale_server *server) {
 	}
 }
 
-/* A card for each window that the filter and the search take, in the order of the workspaces. */
+static uint64_t last_use(const struct shale_server *server,
+			 const struct shale_overview_card *card) {
+	const struct shale_window *window = shale_window_find(&server->model, card->window_id);
+	return window != NULL ? window->focused : 0;
+}
+
+/* The newest use first. Those that nobody used stay in their order behind the others. */
+static void sort_by_use(struct shale_server *server) {
+	struct wl_list sorted;
+	wl_list_init(&sorted);
+	struct shale_overview_card *card, *tmp, *other;
+	wl_list_for_each_safe(card, tmp, &server->overview.cards, link) {
+		struct wl_list *after = &sorted;
+		wl_list_for_each_reverse(other, &sorted, link) {
+			if (last_use(server, other) >= last_use(server, card)) {
+				after = &other->link;
+				break;
+			}
+		}
+		wl_list_remove(&card->link);
+		wl_list_insert(after, &card->link);
+	}
+	wl_list_insert_list(&server->overview.cards, &sorted);
+}
+
+/* The switcher is on one monitor, and the current workspace is that of this monitor. */
+static bool is_current(struct shale_server *server, shale_id subspace) {
+	return is_switcher(server)
+		   ? shale_subspace_spans_to(
+			 &server->model,
+			 shale_monitor_subspace(server, server->overview.monitor_id), subspace)
+		   : shale_subspace_shown(server, subspace);
+}
+
+/* A card for each window that the filter and the search take, in the order of the workspaces, and
+ * in the switcher by the last use. */
 static bool collect_cards(struct shale_server *server) {
 	struct shale_overview_collect ctx = {
 	    .server = server,
 	    .app_id = server->overview.app_id[0] != '\0' ? server->overview.app_id : NULL,
 	    .keep_all = shale_overview_wants_thumbnails(server),
 	};
-	bool only_shown = strcmp(server->overview.filter, "current-workspace") == 0;
+	if (!shale_overview_uses_monitor(server, server->overview.monitor_id)) {
+		server->overview.monitor_id = shale_focused_monitor(server); /* it was turned off */
+	}
+	bool only_current = strcmp(server->overview.filter, "current-workspace") == 0;
 	shale_for_each_monitor(monitor, server) {
 		if (!shale_overview_uses_monitor(server, monitor)) {
 			continue;
 		}
 		shale_for_each_subspace(subspace, server, monitor) {
-			if (only_shown && !shale_subspace_shown(server, subspace)) {
+			if (only_current && !is_current(server, subspace)) {
 				continue;
 			}
 			ctx.subspace = subspace;
@@ -447,10 +498,13 @@ static bool collect_cards(struct shale_server *server) {
 			}
 		}
 	}
+	if (is_switcher(server)) {
+		sort_by_use(server);
+	}
 	return !ctx.failed;
 }
 
-static void select_focused(struct shale_server *server) {
+static bool select_focused(struct shale_server *server) {
 	struct shale_overview_card *initial = NULL, *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
 		if (initial == NULL || (server->focused_toplevel != NULL &&
@@ -459,6 +513,17 @@ static void select_focused(struct shale_server *server) {
 		}
 	}
 	shale_overview_select_card(server, initial);
+	return initial != NULL && server->focused_toplevel != NULL &&
+	       initial->window_id == server->focused_toplevel->id;
+}
+
+/* A press and a release go to the window before. Without the focus on a window that is the first
+ * card. */
+static void select_first(struct shale_server *server, bool reverse) {
+	bool focused = select_focused(server);
+	if (is_switcher(server) && (focused || reverse)) {
+		shale_overview_select_next(server, reverse ? -1 : 1);
+	}
 }
 
 bool shale_overview_open_with_options(struct shale_server *server,
@@ -494,16 +559,15 @@ bool shale_overview_open_with_options(struct shale_server *server,
 			server->overview.chosen_id = 0;
 			server->overview.phase = SHALE_OVERVIEW_OPENING;
 			server->overview.search[0] = '\0';
+			server->overview.monitor_id = shale_focused_monitor(server);
 			if (!shale_overview_update_cards(server)) {
 				shale_overview_destroy(server);
 				snprintf(err, errlen, "failed to build overview previews");
 				return false;
 			}
-			select_focused(server);
+			select_first(server, requested != NULL && requested->reverse);
 			start_transition(server, SHALE_OVERVIEW_OPENING);
-		}
-		if (strcmp(server->overview.style, "switcher") == 0 &&
-		    strcmp(style, "switcher") == 0) {
+		} else if (is_switcher(server) && strcmp(style, "switcher") == 0) {
 			shale_overview_select_next(
 			    server, requested != NULL && requested->reverse ? -1 : 1);
 		}
@@ -533,6 +597,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	server->overview.app_id[0] = '\0';
 	server->overview.search[0] = '\0';
 	server->overview.reverse = requested != NULL && requested->reverse;
+	server->overview.monitor_id = monitor;
 	server->overview.scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_MODAL));
 	if (server->overview.scene_tree == NULL) {
 		snprintf(err, errlen, "failed to create overview overlay");
@@ -578,13 +643,11 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		return false;
 	}
 	server->overview.active = true;
-	server->overview.monitor_id = monitor;
 	shale_fx_raise_shell(server, true);
 	server->overview.phase = SHALE_OVERVIEW_OPENING;
 	place_all(server, 0.0, 0.0);
-	select_focused(server);
-	if (strcmp(style, "switcher") == 0) {
-		shale_overview_select_next(server, server->overview.reverse ? -1 : 1);
+	select_first(server, server->overview.reverse);
+	if (is_switcher(server)) {
 		const char *release = shale_config_get(server, "overview.switcher_release_key");
 		if (release == NULL || release[0] == '\0') {
 			release = "Super_L";

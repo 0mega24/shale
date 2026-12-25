@@ -634,7 +634,7 @@
    "key": "overview.filter",
    "type": "choice",
    "default": "all-workspaces",
-   "help": "`all-workspaces`, `current-workspace`, or `current-app`",
+   "help": "`all-workspaces`, `current-workspace`, or `current-app`. `current-workspace` is what each monitor shows, and in the style `switcher` only the workspace of the focused monitor",
    "choices": [
     "all-workspaces",
     "current-workspace",
@@ -710,7 +710,7 @@
    "key": "overview.workspace_label_height",
    "type": "int",
    "default": "40",
-   "help": "Room for the name of a workspace, which a shell draws (`label`)"
+   "help": "Room for the name of a workspace, which a shell draws (`label`), and in the style `switcher` for that of a window below its card"
   },
   {
    "key": "pointer.left_drag",

@@ -125,6 +125,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- The Overview in the style `switcher` is on the focused monitor alone, not across the edge between two monitors. Its windows are in the order of
+  the last use, so a press and a release go back to the window before, and `current-workspace` takes only the workspace of that monitor.
 - A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.
 - While a panel has the keyboard, the focused monitor goes along when a row takes the focused window to the next monitor.
 - A tile that you drop on another canvas lies over no window when two canvases become one at that moment.

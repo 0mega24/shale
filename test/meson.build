@@ -472,6 +472,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': devices}
     contract_tests += {'name': 'overview_activation', 'prog': 'contract/overview_activation.py', 'bins': devices}
     contract_tests += {'name': 'overview_workspaces', 'prog': 'contract/overview_workspaces.py', 'bins': devices}
+    contract_tests += {'name': 'overview_switcher', 'prog': 'contract/overview_switcher.py', 'bins': devices}
     foreach direction : ['horizontal', 'vertical']
       foreach style : ['workspaces', 'windows']
         contract_tests += {'name': 'overview_table_@0@_@1@'.format(style, direction), 'prog': 'contract/overview_table.py',

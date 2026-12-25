@@ -189,7 +189,7 @@ everything. The other effects and the animation can be for a monitor or a worksp
 | `overview.min_scale` | number | `0.5` | The least size of a small workspace, as a part of its monitor (0.05 to 1). When all of them fit larger than this they are larger, so one workspace alone is as large as fits. When they do not fit, the ones at the ends are past the edge |
 | `overview.direction` | enum | `horizontal` | The small workspaces from left to right, or `vertical`: from top to bottom, with the names beside them |
 | `overview.empty_workspaces` | boolean | `false` | Show each empty workspace. Without it only the current one, and one after the last window as a place to drop a window |
-| `overview.filter` | enum | `all-workspaces` | `all-workspaces`, `current-workspace`, or `current-app` |
+| `overview.filter` | enum | `all-workspaces` | `all-workspaces`, `current-workspace`, or `current-app`. `current-workspace` is what each monitor shows, and in the style `switcher` only the workspace of the focused monitor |
 | `overview.animation` | animation name | `quick` | How the Overview opens and closes, and how its cards move |
 | `overview.blur` | boolean | `false` | Blur behind cards |
 | `overview.select_on_hover` | boolean | `true` | The pointer selects the card that it is on |
@@ -197,7 +197,7 @@ everything. The other effects and the animation can be for a monitor or a worksp
 | `overview.outer_gap` | integer px | `32` | Distance to the edge of the monitor, and to the bar |
 | `overview.inner_gap` | integer px | `20` | Gap between the windows, where they are not in their own places |
 | `overview.workspace_gap` | integer px | `32` | Gap between the workspaces |
-| `overview.workspace_label_height` | integer px | `40` | Room for the name of a workspace, which a shell draws ([`label`](stream.md#objects)) |
+| `overview.workspace_label_height` | integer px | `40` | Room for the name of a workspace, which a shell draws ([`label`](stream.md#objects)), and in the style `switcher` for that of a window below its card |
 | `overview.max_card_scale` | number | `1.0` | The largest scale of a window in the styles `windows` and `switcher` |
 | `overview.dim_color` | color | `#000000A0` | What darkens the wallpaper behind the cards; in the style `switcher`, the desktop |
 | `overview.selection_color` | color | `#5CC4C4FF` | The line around the selected card |
