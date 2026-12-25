@@ -22,4 +22,13 @@ end
 -- - An incognito window of Chromium or Chrome: its app id and its title are those of any other window.
 -- - A password manager that is an extension, and a password on a page: they are a part of the window of the browser.
 -- - What you copied: the clipboard is no window.
--- For these make the whole browser private: rule("chromium", {private = "black"}).
+-- For these make the whole browser private: rule("chromium", {private = "black"}). Or take this key, for the one window that
+-- has the focus. It wins over the rules until the same key takes it back or the window closes.
+bind("super+i", function()
+    local window = shale.get("window")[shale.get("focus").window]
+    if window and window.overrides.private then
+        shale.run("node", "--clear-override", "private")
+    elseif window then
+        shale.run("node", "--override", "private=black")
+    end
+end, {label = "Keep the window out of all pictures, or not"})

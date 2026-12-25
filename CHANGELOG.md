@@ -18,9 +18,10 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The config that shale has by itself is `contrib/init.lua`, installed in `share/shale` to copy, with keys for a terminal, a launcher,
   close, fullscreen, floating, focus, move, ten workspaces, the Overview, reload and quit. `share/shale` has the plugins and the
   file with every setting too.
-- Examples to add to a config, in `contrib/examples` and installed in `share/shale/examples`: other monitors, columns and the canvas, zoom,
-  media keys, a laptop, private windows, border states, three looks, scratchpads and plugins. `docs/keys.md` has all keys of the first config
-  and of each example. In the first config each key has a label, Quit takes Super+Shift+E twice, and Kill is on Super+Ctrl+Q.
+- Examples to add to a config, in `contrib/examples` and installed in `share/shale/examples`: other monitors, workspaces, columns and the canvas,
+  places for floating windows, zoom, media keys, a laptop, private windows, border states, three looks, scratchpads and plugins.
+  `docs/keys.md` has all keys of the first config and of each example. In the first config each key has a label, Quit takes
+  Super+Shift+E twice, and Kill is on Super+Ctrl+Q.
 - The configuration in Nix: `programs.shale` for NixOS and home-manager writes a checked `init.lua` from typed options.
 - BSP window tree from a tinywl base: split, rotate, flip, equalize, balance, circulate,
   preselection with visual feedback, slots, spacers, count split and monocle.

@@ -21,3 +21,7 @@ config({
 -- For a rule the first match wins, so films and pictures stand above the line for all.
 rule("mpv", {opacity = 1, blur = false})
 rule("*", {blur = true})
+
+-- For the window in front of you only: `shalec node --override opacity=1`, until `shalec node --clear-override`.
+-- A bar, a menu and a launcher have a rule by their namespace, and `shalec query --layer-surfaces` has the namespace of each:
+-- rule("waybar", {blur_strength = 3})
