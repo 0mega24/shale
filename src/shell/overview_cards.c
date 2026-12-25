@@ -506,6 +506,10 @@ struct card_place {
 	int radius;
 };
 
+int shale_overview_selection_width(struct shale_server *server) {
+	return clamp_int(shale_config_get_int(server, "overview.selection_width", 4), 1, 32);
+}
+
 /* What shale draws around and over the window, at the scale of the card. */
 static void place_effects(struct shale_overview_card *card, struct shale_toplevel *toplevel,
 			  const struct card_place *place) {
@@ -551,8 +555,10 @@ static void place_effects(struct shale_overview_card *card, struct shale_topleve
 	wlr_scene_rect_set_color(card->dim, color);
 
 	/* The mark comes with the Overview: at the start and the end the card is the window. */
-	int mark = clamp_int(shale_config_get_int(server, "overview.selection_width", 4), 1, 32);
-	mark = card == server->overview.selected ? (int)lround(mark * server->overview.shown) : 0;
+	int mark = 0;
+	if (card == server->overview.selected) {
+		mark = (int)lround(shale_overview_selection_width(server) * server->overview.shown);
+	}
 	shale_config_get_color(server, "overview.selection_color", color);
 	wlr_scene_rect_set_color(card->highlight, color);
 	place_ring(card->highlight, outer, mark, place->radius + width, place->limits);

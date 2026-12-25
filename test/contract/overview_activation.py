@@ -21,7 +21,7 @@ ROWS = [
     ('a click on the only card of a monitor',
      f'{PANELS} --filter current-workspace; move 1920 360; press; release', 'C', 'a *d'),
     ('the release of super after two steps',
-     f'node A -f; hand: key 125 1; {SWITCH}; {SWITCH}; hand: key 125 0', 'C', 'a *d'),
+     f'node B -f; node A -f; hand: key 125 1; {SWITCH}; {SWITCH}; hand: key 125 0', 'C', 'a *d'),
     ('escape from the switch', f'{SWITCH}; {ESCAPE}', 'C', 'a *d'),
     ('the selected window closes', f'{PANELS}; C: close C; look HEADLESS-1 0 0 1 1; {ENTER}', 'A', '*a d'),
     ('its monitor goes', f'ipc subspace -f d; C: open C; {PANELS}; {TAB}; monitors SIGHUP 1; {ESCAPE}', 'A', '*a'),

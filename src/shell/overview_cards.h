@@ -6,8 +6,9 @@
 
 struct shale_overview_card {
 	struct wl_list link;
-	uint32_t subspace_id, monitor_id;
-	uint32_t window_id; /* its content and its private mark are of this one; 0: none yet */
+	uint32_t subspace_id;
+	uint32_t monitor_id; /* with the card: in the switcher not that of the window */
+	uint32_t window_id;  /* its content and its private mark are of this one; 0: none yet */
 	struct wlr_scene_tree *tree, *preview;
 	struct wlr_scene_rect *highlight, *border, *dim;
 	struct fx_shadow *shadow;
@@ -97,6 +98,7 @@ bool shale_overview_center(struct shale_server *server, uint32_t subspace_id);
 /* The next one on this monitor, or the one before. */
 bool shale_overview_step(struct shale_server *server, shale_id monitor, int direction);
 
+int shale_overview_selection_width(struct shale_server *server);
 /* The corners of the box that are not cut off at the limits have this radius. */
 struct fx_corner_radii shale_overview_corners(struct wlr_box box, struct wlr_box limits,
 					      int radius);

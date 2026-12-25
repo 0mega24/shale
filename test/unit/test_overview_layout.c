@@ -153,6 +153,25 @@ static void test_filmstrip(void) {
 	assert_valid(items, 3, &base_options, true);
 	assert(items[0].target.x < items[1].target.x);
 	assert(items[1].target.x < items[2].target.x);
+
+	/* The name below the highest one has room also without a gap to the edge. */
+	struct shale_overview_layout_options options = base_options;
+	options.outer_gap = 0;
+	assert(shale_overview_layout_filmstrip(&items[2], 1, &options));
+	assert(items[2].target.y == options.workspace_label_height);
+	assert(items[2].target.height == 1080 - 2 * options.workspace_label_height);
+
+	/* Six widths that all round up. */
+	struct shale_overview_layout_item line[6];
+	for (size_t i = 0; i < 6; i++) {
+		line[i] = (struct shale_overview_layout_item){.source = {0, 0, 100, 50}};
+	}
+	options.outer_gap = 4;
+	options.inner_gap = 0;
+	options.bounds.width = 8 + 6 * 50 - 2;
+	assert(shale_overview_layout_filmstrip(line, 6, &options));
+	assert(line[0].target.x >= 4);
+	assert(line[5].target.x + line[5].target.width <= options.bounds.width - 4);
 }
 
 static uint32_t random_state = 0x51a1e123u;

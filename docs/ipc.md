@@ -350,7 +350,7 @@ shalec overview search TEXT
 |---|---|
 | `workspaces` | On each monitor its workspaces, each as a small copy of the monitor. The current one is in the middle |
 | `windows` | On each monitor the windows of all its workspaces, in lines |
-| `switcher` | One line of windows in the middle. Each call goes on by one, and the release of `overview.switcher_release_key` takes the selected one |
+| `switcher` | One line of windows in the middle of the focused monitor, by last use. The first `open` selects the window before the focused one, and each further `open` goes on by one, with `--reverse` the other way. `toggle` closes it. The release of `overview.switcher_release_key` takes the selected window, so a press and a release go back to the window before |
 
 A minimized window has a card too, and to take it shows it again. The windows of the scratchpad have
 none. The Overview also opens without a window, and stays when the last one closes.

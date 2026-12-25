@@ -242,7 +242,7 @@ config({
     ["overview.direction"] = "horizontal",
     -- boolean: Show each empty workspace. Without it only the current one, and one after the last window as a place to drop a window
     ["overview.empty_workspaces"] = false,
-    -- enum: `all-workspaces`, `current-workspace`, or `current-app`
+    -- enum: `all-workspaces`, `current-workspace`, or `current-app`. `current-workspace` is what each monitor shows, and in the style `switcher` only the workspace of the focused monitor
     ["overview.filter"] = "all-workspaces",
     -- integer px: Gap between the windows, where they are not in their own places
     ["overview.inner_gap"] = 20,
@@ -264,7 +264,7 @@ config({
     ["overview.switcher_release_key"] = "Super_L",
     -- integer px: Gap between the workspaces
     ["overview.workspace_gap"] = 32,
-    -- integer px: Room for the name of a workspace, which a shell draws (`label`)
+    -- integer px: Room for the name of a workspace, which a shell draws (`label`), and in the style `switcher` for that of a window below its card
     ["overview.workspace_label_height"] = 40,
 
     -- pointer

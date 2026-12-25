@@ -53,7 +53,8 @@ struct shale_overview_strip {
 double shale_overview_layout_strip(struct shale_overview_rect *thumbnails, size_t count,
 				   size_t current, const struct shale_overview_strip *strip);
 
-/* A centered, single-row switcher. The order is the one of the caller. */
+/* A centered, single-row switcher, with room for a name below each window. The order is the one of
+ * the caller. */
 bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, size_t count,
 				     const struct shale_overview_layout_options *options);
 
