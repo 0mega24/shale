@@ -492,8 +492,9 @@ class Table(Stage):
             assert self.look('HEADLESS-1', *self.at(name, *at), 8, 8) != color, f'the shadow of {name} at {at}'
 
     def size(self, name, *want):
-        box = self.windows()[name]['box']
-        assert [box['width'], box['height']] == [*map(int, want)], f'{name} has {box}'
+        """Soon: a commit can wait for that of another window."""
+        self.until(lambda: [self.windows()[name]['box'][key] for key in ('width', 'height')] == [*map(int, want)],
+                   lambda: f'{name} has {self.windows()[name]["box"]}')
 
     def underscan(self, *sizes):
         for edge, size in zip(('left', 'top', 'right', 'bottom'), sizes):

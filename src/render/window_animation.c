@@ -125,6 +125,13 @@ void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
 	}
 }
 
+void shale_toplevel_end_scale(struct shale_toplevel *toplevel) {
+	toplevel->anim.tracks &= ~SHALE_ANIM_TRACK_SCALE;
+	if (toplevel->anim.tracks == 0) {
+		shale_toplevel_finish_animation(toplevel);
+	}
+}
+
 /* It is in a tree, floating or in the scratchpad: not closed, and not an X11 popup. */
 bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel) { return toplevel->id != 0; }
 
@@ -151,8 +158,15 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	}
 	if (anim->tracks & (SHALE_ANIM_TRACK_SCALE)) {
 		struct wlr_box box = anim_frame_box(anim, eased, done);
+		if (done && toplevel->resize.waits) { /* it stands there until the others start */
+			anim->tracks = SHALE_ANIM_TRACK_SCALE;
+			anim->box_from = anim->box_to;
+			shale_toplevel_apply_animated_box(toplevel, box);
+			return;
+		}
 		if (done) {
 			anim->active = false; /* the last frame draws the content at rest */
+			shale_resize_release(toplevel);
 		}
 		shale_toplevel_apply_animated_box(toplevel, box);
 	}
@@ -329,20 +343,19 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 
 /* The from/to pairs keep the field order of struct shale_animation_state. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
-bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
-				      struct wlr_scene_node *source_root, struct wlr_box box_from,
-				      struct wlr_box box_to, uint32_t tracks, double opacity_from,
-				      double opacity_to, uint32_t duration_ms,
-				      struct shale_curve curve) {
+struct wlr_scene_tree *shale_scene_start_close_snapshot(
+    struct shale_server *server, struct wlr_scene_tree *parent, struct wlr_scene_node *source_root,
+    struct wlr_box box_from, struct wlr_box box_to, uint32_t tracks, double opacity_from,
+    double opacity_to, uint32_t duration_ms, struct shale_curve curve) {
 	if (server == NULL || parent == NULL || source_root == NULL || tracks == 0 ||
 	    duration_ms == 0 || opacity_from <= 0) {
-		return false;
+		return NULL;
 	}
 	struct shale_close_snapshot *snap = shale_xcalloc(1, sizeof(*snap));
 	snap->tree = wlr_scene_tree_create(parent);
 	if (snap->tree == NULL) {
 		free(snap);
-		return false;
+		return NULL;
 	}
 	struct close_snapshot_capture_ctx capture_ctx = {
 	    .snap = snap,
@@ -354,7 +367,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 		/* A surface closed before its first commit has no snapshot. */
 		wlr_scene_node_destroy(&snap->tree->node);
 		free(snap);
-		return false;
+		return NULL;
 	}
 	struct shale_toplevel *toplevel = source_root->data;
 	shale_private_mark(&snap->private_mark, &snap->tree->node,
@@ -371,7 +384,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 			snap->buffer_count == 1 ? "" : "s", box_from.x, box_from.y, box_from.width,
 			box_from.height);
 	shale_animation_kick(server);
-	return true;
+	return snap->tree;
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
@@ -439,6 +452,7 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 }
 
 void shale_animation_finish(struct shale_server *server) {
+	shale_resizes_end(server);
 	struct shale_toplevel *top, *tmp;
 	wl_list_for_each_safe(top, tmp, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_is_managed(top) && top->anim.active) {
@@ -581,12 +595,14 @@ struct wlr_box shale_anim_scaled_offset_box(struct wlr_box target,
 static struct shale_animation_state *replace_animation(struct shale_toplevel *toplevel,
 						       const struct shale_anim_kind_spec *spec,
 						       uint32_t tracks, struct wlr_box box) {
+	shale_resize_cancel(toplevel);
 	bool unplaced =
 	    shale_toplevel_scale_animating(toplevel) && !(tracks & SHALE_ANIM_TRACK_SCALE);
 	toplevel->anim = shale_animation_begin(tracks, spec->duration_ms, spec->curve);
 	if (unplaced) {
 		shale_toplevel_apply_animated_box(toplevel, box);
 	}
+	toplevel->anim.full = (struct shale_isize){box.width, box.height};
 	return &toplevel->anim;
 }
 

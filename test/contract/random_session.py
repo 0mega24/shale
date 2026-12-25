@@ -4,10 +4,12 @@ shale lists it exactly once, it has what its rule and the user gave it, the focu
 monitor or on none, a new window is in the focused subspace, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
 get the focus. A scene in which nothing changes draws no frame, also in the overview, in the move mode, with
-a mirror and while it is locked. Many steps run while three fingers pull another workspace in.
+a mirror and while it is locked. Many steps run while three fingers pull another workspace in, or while a client is stopped
+for longer than its neighbours wait for it.
 
 random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_CHECK_MODEL makes shale
 check its own model after each command, and the sanitizer build stops at the first memory error."""
+import contextlib
 import os
 import random
 import resource
@@ -16,6 +18,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -195,6 +198,21 @@ class Walk:
             return False
         self.fingers('swipe begin 3', f'swipe update {self.route.choice((-900, -500, 100, 900))} 0 100')
         return True
+
+    def pause(self):
+        """Stops a client now and then. It goes on by itself, as the step can need it."""
+        clients = [w.client.process.pid for w in self.windows.values()]
+        if not clients or self.route.random() < 0.6:
+            return None
+        pid = self.route.choice(clients)
+
+        def signal_client(number):
+            with contextlib.suppress(ProcessLookupError):  # the step closed it
+                os.kill(pid, number)
+        signal_client(signal.SIGSTOP)
+        timer = threading.Timer(self.route.choice((.02, .2)), signal_client, (signal.SIGCONT,))
+        timer.start()
+        return timer
 
     # --- the rules
     def draw_recorded(self):
@@ -738,6 +756,10 @@ class Walk:
                 self.take_out(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
+            full = any(w['state'] == 'fullscreen' and w['app_id'] != window.name and w['visible'] for w in self.listed())
+            if window.client.program == 'WAYLAND_CLIENT_BIN' and not full:  # no commit of it waits any more
+                window.client('draw', window.name)
+                self.session.wait(lambda w=window: w.client.take(f'frame {w.name}'), f'a frame of {window.name}')
             self.check_refocus(window)
         self.check_rest('a subspace')
         source, mirror, *_ = (m['name'] for m in self.monitors())  # a release build has names of its own
@@ -794,7 +816,10 @@ def main():
                 done.append(step.__name__)
                 drawn = walk.draw_recorded()
                 swipes = not MOVES and step is not Walk.click and walk.swipe()  # a click in a swipe is for no window
+                pause = walk.pause()
                 result = step(walk)
+                if pause:
+                    pause.join()
                 if swipes:
                     walk.fingers('swipe end 400')
                     time.sleep(.3)  # the workspace settles in at most 250 ms, at the end without a frame to wait for

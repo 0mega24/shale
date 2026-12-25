@@ -164,30 +164,17 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		box = shale_placement_drawn_box(toplevel, box);
 	}
 	bool box_changed = toplevel->has_outer_box && !wlr_box_equal(&toplevel->box, &box);
-	bool animate = box_changed;
-	if (animate) {
-		struct shale_anim_kind_spec spec =
-		    shale_animation_resolve(SHALE_ANIM_KIND_GEOMETRY, toplevel);
-		if (spec.duration_ms > 0 && (spec.tracks & SHALE_ANIM_TRACK_SCALE)) {
-			/* Retarget from current rendered geometry to avoid
-			 * snapping. */
-			struct wlr_box from =
-			    shale_toplevel_current_animated_box(toplevel, toplevel->box);
-			shale_toplevel_start_geometry_animation(toplevel, from, box,
-								spec.duration_ms, spec.curve);
-		} else {
-			animate = false;
-		}
-	}
-
+	/* A second layout in the same turn leaves the picture where it is. */
+	bool waits =
+	    box_changed ? shale_resize_wait(toplevel) : shale_toplevel_scale_animating(toplevel);
 	shale_xwayland_frame_extents(toplevel, bw);
 	toplevel->applied_border_width = bw;
 	toplevel->box = box;
 	shale_events_mark_window(toplevel);
 	struct wlr_box content = box_inset(box, bw);
-	if (!animate) {
-		if (box_changed) {
-			toplevel->anim.box_to = box; /* a running open must end at the new box */
+	if (!waits) {
+		if (box_changed && shale_toplevel_scale_animating(toplevel)) {
+			shale_toplevel_end_scale(toplevel);
 		}
 		shale_toplevel_place_content(toplevel, content);
 	}
@@ -201,6 +188,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		}
 	}
 	shale_toplevel_set_size(toplevel, asked.width, asked.height);
+	shale_resize_asked(toplevel);
 	toplevel->has_outer_box = true;
 	if (floats) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
@@ -216,6 +204,7 @@ void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, s
 	if (toplevel != NULL) {
 		fading =
 		    toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY);
+		shale_resize_cancel(toplevel);
 		if (toplevel->anim.active) {
 			shale_toplevel_finish_animation(toplevel); /* a hide disables the window */
 		}

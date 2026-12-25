@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Each frame of a change of size (shale-bf9.10). The windows of a layout change together, once the slowest one has drawn
+its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
+
+resize_frames.py together|limit|drag|ends"""
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from stage import RIGHT, Stage  # noqa: E402
+
+LIMIT, LATE = 150, 40  # ms
+OPEN, FADES = 'open', 'fades'
+W, H, ROW = 1280, 720, 360
+MINIMUM = 640  # of the window m
+CONFIG = '''config{["corner.radius"] = 0}
+profile("glide", {open = {duration_ms = 0}, close = {duration_ms = 0},
+                  geometry = {tracks = {"scale"}, duration_ms = 240, curve = "linear"}})
+workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"})
+'''
+
+
+class Frames(Stage):
+    def __init__(self):
+        super().__init__(CONFIG, WLR_HEADLESS_OUTPUTS='1')
+        self.watch_glass()
+        (self.path/'row').write_text(str(ROW))
+        self.log_rows = self.path/'HEADLESS-1.rows'
+
+    def open(self, name, *how):
+        client = self.named.get(name) or self.start(name)
+        client('stripes')
+        client('open', name, *how)
+        self.wait(lambda: name in self.windows(), f'the window {name}')
+
+    def close(self, name):
+        self.named.pop(name)('close', name)
+
+    def unmap(self, name):
+        self.named[name]('unmap', name)
+        self.until(lambda: name not in self.windows(), f'the end of {name}')
+
+    def locked(self):
+        self.wait(lambda: self.hand.take('locked'), 'the lock')
+
+    @staticmethod
+    def now():
+        return time.clock_gettime_ns(time.CLOCK_MONOTONIC) // 1000000
+
+    def last(self):
+        """The windows in the last frame."""
+        return self.frames(0)[-1][1]
+
+    def clear(self):
+        for name in list(self.named):  # also those in the scratchpad
+            self.close(name)
+        self.until(lambda: not self.windows(), 'the end of all windows')
+
+    def freeze(self, *names):
+        for name in names:
+            self.named[name]('freeze', name)
+
+    def thaw(self, *names):
+        for name in names:
+            self.named[name]('sync')  # it has the size that it answers
+            if name == 'm':  # it cannot be smaller
+                self.named[name]('take', name, str(MINIMUM), str(H))
+            else:
+                self.named[name]('thaw', name)
+
+    def frames(self, since):
+        """[(ms, {letter: (x, width, width of its content)}, ground, wrong)] of each frame since then."""
+        found = []
+        for line in self.log_rows.read_text().splitlines():
+            ms, *runs = line.split()
+            if int(ms) < since:
+                continue
+            x, windows, wrong, ground = 0, {}, [], []
+            parts = [(int(color, 16), int(width)) for color, width in (run.split(':') for run in runs)]
+            names = [chr(value >> 16) if value >> 16 else None for value, _ in parts]
+            for (value, width), before, name, after in zip(parts, [None, *names], names, [*names[1:], None]):
+                if name is None:
+                    ground.append((x, width))
+                else:
+                    left, wide, drawn = windows.get(name, (x, 0, (value & 255) * 8))
+                    if drawn != (value & 255) * 8:
+                        wrong.append(f'{name} has two pictures')
+                    if left + wide != x:
+                        wrong.append(f'{name} has a hole')
+                    windows[name] = left, x + width - left, drawn
+                    # Its first and its last stripe can be cut.
+                    if width > 8 or before == name == after and width < 8 and x + width < left + drawn:
+                        wrong.append(f'{name} is stretched: a stripe of {width}')
+                x += width
+            found.append((int(ms) - since, windows, ground, wrong))
+        return found
+
+    def prepare(self, before, profile):
+        """Alone on the monitor, at rest, and with the animation for what comes next."""
+        self.clear()
+        self.do(f'ipc config animation.profile none; {before}{"" if before.count("freeze") > before.count("thaw") else "; rest"}; still')
+        self.do(f'ipc config animation.profile {profile}')
+
+    def change(self, step, *late, after=LATE):
+        """The frames of a step. The late windows answer after so many ms; None: never."""
+        self.freeze(*late)
+        self.at_rest = self.last()
+        since = self.now()
+        step() if callable(step) else self.do(step)
+        if after is not None:
+            time.sleep(after / 1000)
+            self.thaw(*late)
+            self.thawed = self.now() - since
+        time.sleep(.5)
+        self.still()
+        return self.frames(since)
+
+
+# what is there, what changes, the windows that answer late. OPEN: the ground can be seen between the windows.
+# FADES: an old picture goes along below the windows, with other colors.
+CHANGES = {
+    'a split moves': ('open a; open b', 'node a -r 0.3', 'b'),
+    'both are late': ('open a; open b', 'node a -r 0.7', 'ab'),
+    'a neighbour closes': ('open a; open b; node b -p east; open c', 'close c', 'b', OPEN),
+    'a neighbour opens': ('open a; open b; node b -p east', 'open c', 'b'),
+    'a float becomes a tile': ('open a; open b; node b -t floating; node b -v 0 -100', 'node b -t tiled', 'ab', OPEN),
+    'a tile becomes fullscreen': ('open a; open b', 'node b -t fullscreen', 'b'),
+    'and comes back': ('open a; open b; node b -t fullscreen', 'node b -t tiled', 'b'),
+    'a program is wider than its tile': ('open a; open m; node a -r 0.3', 'node a -r 0.7', 'm'),
+    'two unequal tiles swap': ('open a; open b; node a -r 0.7; node a -f; node a -p south; node a -o 0.3; open c', 'node c -s b', 'b', FADES),
+    'its content is a surface of its own': ('open a gtk; open b gtk', 'node a -r 0.3', 'ab'),
+}
+
+
+def faults(frames, is_open):
+    """What is wrong in the pictures, each fault once with its first frame."""
+    seen = {}
+    for ms, windows, ground, wrong in frames:
+        gaps = [] if is_open else [f'a gap of {width} at {x}' for x, width in ground if width > 14]  # both pads
+        small = [f'{name} fills {wide} with {drawn}' for name, (x, wide, drawn) in windows.items() if wide > drawn + 7]
+        wrong = [fault for fault in wrong if not is_open or 'hole' not in fault]  # a floating window can lie over it
+        for fault in wrong + gaps + small:
+            seen.setdefault(' '.join(fault.split()[:2]), f'{fault} at {ms} ms')
+    return list(seen.values())
+
+
+def together(stage):
+    wrong = []
+    for profile in 'glide', 'none':
+        for what, (before, step, late, *is_open) in CHANGES.items():
+            for _ in range(4):
+                stage.prepare(before, profile)
+                frames = stage.change(step, *late)
+                print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
+                if stage.thawed < LIMIT - 40:  # else the machine was too busy, and the limit came first
+                    break
+            found = [] if is_open == [FADES] else faults(frames, is_open)
+            end = frames[-1][1]
+            changes = {name for name in end if name in stage.at_rest and stage.at_rest[name] != end[name]}
+            for name in changes:
+                places = [windows[name][0] for _, windows, _, _ in frames if name in windows]
+                if places[0] != end[name][0] in places and set(places[places.index(end[name][0]):]) != {end[name][0]}:
+                    found.append(f'{name} leaves its new place again: {places}')
+            if profile == 'none':  # all of it is old, or all of it is new
+                for ms, windows, _, _ in frames:
+                    now = {name: windows.get(name) for name in changes}
+                    if now not in ({name: stage.at_rest[name] for name in changes}, {name: end[name] for name in changes}) and what != 'a neighbour opens':
+                        found.append(f'at {ms} ms some are old and some are new: {now}')
+                        break
+            if found:
+                wrong.append(f'{profile}, {what}: ' + '; '.join(found))
+    return wrong
+
+
+def limit(stage):
+    """b never answers. The others wait for it once, and only for a change of its size."""
+    wrong = []
+    rows = [  # what, before, the change, when it may start
+        ('the first change', 'open a; open b', 'node a -r 0.3', (LIMIT - 5, LIMIT + 60)),
+        ('the next one', 'open a; open b; freeze b; node a -r 0.4; still', 'node a -r 0.3', (0, 60)),
+        ('after an answer', 'open a; open b; freeze b; node a -r 0.4; still; thaw b; rest', 'node a -r 0.3', (LIMIT - 5, LIMIT + 60)),
+        ('a window opens', 'open a; open b; node b -p east', 'open c', (0, 60)),
+        ('a floating window moves', 'open a; open b; node b -t floating', 'node b -v 100 0', (0, 60)),
+        ('a row of columns moves', 'ipc subspace -l scroll; open a; open b; open c; open d', 'node a -f', (0, 60)),
+    ]
+    for profile in 'glide', 'none':
+        for what, before, step, (first, last) in rows:
+            tries = []
+            for _ in range(4):  # a busy machine is late too
+                stage.prepare(before, profile)
+                frames = stage.change(step, 'b', after=None)
+                stage.do('ipc subspace -l tiled')
+                old = {name: place[:2] for name, place in stage.at_rest.items()}
+                starts = [ms for ms, windows, _, _ in frames if any(windows.get(name, (0, 0))[:2] != place for name, place in old.items())]
+                tries.append(starts[0] if starts else None)
+                if tries[-1] is None or tries[-1] <= last:
+                    break
+            stretched = [fault for fault in faults(frames, True) if 'stretched' in fault]
+            print(f'{profile}, {what}: starts after {tries} ms', flush=True)
+            if tries[-1] is None or not first <= tries[-1] <= last or stretched:
+                wrong.append(f'{profile}, {what}: starts after {tries} ms, not in {first} to {last}; {stretched}')
+    return wrong
+
+
+def drag(stage):
+    """The box is under the pointer in the next frame, also when a client never answers, and the picture is cut."""
+    wrong = []
+    for profile in 'glide', 'none':
+        for what, before, start, edge in (
+                ('a split', 'open a; open b', 630, lambda windows: sum(windows['a'][:2])),
+                ('a floating window', 'open a; open b; node b -t floating', 950, lambda windows: sum(windows['b'][:2]))):
+            stage.prepare(before, profile)
+            stage.freeze('b')
+            x = start
+            stage.do(f'hand modifiers 64; move {x} {ROW}; press {RIGHT}; hand sync')
+            reach = edge(stage.last()) - x
+            for step in -30, -30, 50, -40, 50:
+                old = edge(stage.last())
+                since = stage.now()
+                stage.pointer_by(str(step), '0')
+                x += step
+                stage.still()
+                frames = stage.frames(since)
+                edges = [edge(windows) for _, windows, _, _ in frames]
+                found = [fault for fault in faults(frames, True) if 'stretched' in fault]
+                # A ratio rounds. No frame is on the way there.
+                if not edges or any(edge != old and abs(edge - x - reach) > 3 for edge in edges) or edges[-1] == old or found:
+                    wrong.append(f'{profile}, {what}: {step} px moves the edge from {old} to {edges}, not {x + reach}; {found}')
+            stage.do(f'release {RIGHT}; hand modifiers 0')
+    return wrong
+
+
+def ends(stage):
+    """A client whose commit waits goes on in each end of the wait: it gets the frame that it asked for."""
+    wrong = []
+    rows = [
+        ('at the limit', 'still'),
+        ('its workspace is hidden and comes back', 'ipc subspace -f two; ipc subspace -f one'),
+        ('the session is locked', 'hand lock; locked; hand unlock'),
+        ('its monitor goes and comes', 'monitors SIGHUP 0; monitors SIGUSR2 1'),
+        ('the other window ends', 'close b'),
+        ('the Overview opens', 'ipc overview open; ipc overview close'),
+        ('it is minimized and comes back', 'node a -g hidden=on; node a -g hidden=off'),
+        ('it floats', 'node a -t floating'),
+        ('it goes to the scratchpad and comes back', 'ipc scratchpad move a; ipc scratchpad toggle a'),
+        ('somebody records it', 'hand capture a'),
+        ('it unmaps', 'unmap a; open a'),
+    ]
+    for profile in 'glide', 'none':
+        for what, steps in rows:
+            for ratio in '0.3', '0.7':  # it shrinks, it grows
+                stage.prepare('open a; open b', profile)
+                stage.freeze('b')
+                stage.do(f'node a -r {ratio}; a: sync; {steps}; a: sync')
+                a = stage.named['a']
+                a.events.clear()
+                a('draw', 'a')
+                try:
+                    stage.wait(lambda: a.take('frame a'), f'a frame of a')
+                except AssertionError as error:
+                    wrong.append(f'{profile}, {ratio}, {what}: {error}')
+                    return wrong
+                print(f'{profile}, {ratio}, {what}: goes on', flush=True)
+    return wrong
+
+
+def main():
+    with Frames() as stage:
+        wrong = globals()[sys.argv[1]](stage)
+    assert not wrong, '\n' + '\n'.join(wrong)
+
+
+main()

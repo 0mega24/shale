@@ -272,6 +272,7 @@ static void init_parts(struct shale_server *server) {
 	shale_session_lock_init(server);
 	shale_surface_init(server);
 	shale_animation_init(server);
+	shale_resizes_init(server);
 	shale_idle_init(server);
 	shale_seat_init(server);
 	shale_input_init(server);
@@ -344,6 +345,7 @@ static void finish(struct shale_server *server) {
 	shale_layer_shell_finish(server);
 	shale_session_lock_finish(server);
 	shale_capture_finish(server);
+	shale_resizes_finish(server);
 	wl_display_destroy(server->wl_display);
 	/* Last, so that nothing above can read a monitor or a subspace that is gone. */
 	shale_placement_finish(server);

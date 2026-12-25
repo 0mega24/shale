@@ -66,6 +66,7 @@ static void run_case(int margin, double opacity) {
 	wl_list_init(&surface.current_outputs);
 	wlr_addon_set_init(&surface.addons);
 	wl_signal_init(&surface.events.commit);
+	wl_signal_init(&surface.events.client_commit);
 	wl_signal_init(&surface.events.destroy);
 	pixman_region32_init(&surface.opaque_region);
 	pixman_region32_init_rect(&surface.input_region, 0, 0, width + 2 * margin,

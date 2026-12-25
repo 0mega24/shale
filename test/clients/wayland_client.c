@@ -27,10 +27,12 @@
  * - commit NAME: a commit with nothing new.
  * - size NAME WIDTH HEIGHT: as draw, in a size that the client chooses.
  * - full NAME: fullscreen on the first monitor of the registry, as Minecraft asks for it.
- * - alpha NAME opaque|clear: from the next draw on the pixels have a color and alpha 0, and the
- * opaque region is the whole window or empty.
+ * - alpha NAME opaque|part|clear: from the next draw on the pixels have a color and alpha 0, and
+ * the opaque region is the whole window, its upper 300 rows, or empty.
  * - gpu NAME [linear]: from the next draw on EGL draws the window, with alpha 0; linear: it is a
  * linear dmabuf in the memory of the CPU. Says no-dmabuf NAME when the server takes none.
+ * - stripes: from now on each window has stripes of 8 px. A pixel is NNSSWW: the first letter of
+ * the name, 80 in each second stripe, and the width of the window / 8.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
@@ -167,6 +169,7 @@ static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uin
 }
 
 static bool keeps_buffers; /* as most programs do, to draw in them again */
+static bool stripes;	   /* 8 px wide; the color has the name and the width of the window */
 
 static void buffer_release(UNUSED void *data, struct wl_buffer *buffer) {
 	if (!keeps_buffers) {
@@ -204,6 +207,10 @@ static void buffer_draw(struct window *w, struct wl_surface *surface, int margin
 	for (int i = 0; w->no_alpha && i < stride * (height + 2 * margin); i++) {
 		int row = i / stride;
 		pixels[i] = !w->bar ? 0x808080 : row < 32 ? 0xff808080 : row < 64 ? 0x40202020 : 0;
+	}
+	for (int i = 0; stripes && i < stride * (height + 2 * margin); i++) {
+		int column = (i % stride - margin) / 8;
+		pixels[i] = (uint32_t)(w->name[0] << 16 | (column & 1) << 15 | width / 8);
 	}
 	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
 		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
@@ -688,6 +695,8 @@ static bool cmd_alpha(UNUSED int argc, char **argv) {
 	struct wl_region *region = wl_compositor_create_region(compositor);
 	if (strcmp(argv[2], "opaque") == 0) {
 		wl_region_add(region, 0, 0, INT32_MAX, INT32_MAX);
+	} else if (strcmp(argv[2], "part") == 0) {
+		wl_region_add(region, 0, 0, INT32_MAX, 300);
 	}
 	wl_surface_set_opaque_region(drawn_surface(w), region);
 	wl_region_destroy(region);
@@ -697,6 +706,11 @@ static bool cmd_alpha(UNUSED int argc, char **argv) {
 
 static bool cmd_keep(UNUSED int argc, UNUSED char **argv) {
 	keeps_buffers = true;
+	return true;
+}
+
+static bool cmd_stripes(UNUSED int argc, UNUSED char **argv) {
+	stripes = true;
 	return true;
 }
 
@@ -1193,7 +1207,7 @@ static const struct command commands[] = {
     {"token", 3, cmd_token},	 {"size", 4, cmd_size},	      {"take", 4, cmd_take},
     {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},     {"gpu", 2, cmd_gpu},
     {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},   {"place", 4, cmd_place},
-    {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},
+    {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},	      {"stripes", 1, cmd_stripes},
 };
 
 static bool run_command(int argc, char **argv) {

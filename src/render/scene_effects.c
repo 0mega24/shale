@@ -319,6 +319,61 @@ static struct fx_corner_radii corners_in(struct wlr_box crop, struct wlr_box cli
 				left && bottom && fits >= r.bottom_left ? r.bottom_left : 0);
 }
 
+/* From a whole buffer at this place to the part of it that the clip and the limits leave. */
+static void cut_buffer(struct buffer_effects *effects, const struct shale_whole_buffer *whole,
+		       const pixman_region32_t *opaque_part, struct wlr_box crop,
+		       const struct wlr_box *limits) {
+	struct wlr_scene_buffer *buffer = effects->buffer;
+	const struct wlr_box bounds = {.width = whole->box.width, .height = whole->box.height};
+	struct wlr_fbox source = whole->source;
+	if (wlr_fbox_empty(&source)) {
+		source = (struct wlr_fbox){0, 0, buffer->buffer->width, buffer->buffer->height};
+	}
+	const struct wlr_box all = crop;
+	const struct fx_corner_radii corners = corners_in(crop, effects->clip, whole->corners);
+	effects->corners = whole->corners;
+	bool shows = limits == NULL || wlr_box_intersection(&crop, &all, limits);
+	effects->limited = !shows || !wlr_box_equal(&crop, &all);
+	if (effects->limited) {
+		effects->whole = (struct shale_whole_buffer){
+		    .box = {whole->box.x + all.x, whole->box.y + all.y, all.width, all.height},
+		    .source = crop_source(buffer, source, bounds, all),
+		    .corners = corners,
+		};
+	}
+	if (!shows) {
+		effects->hidden = buffer->node.enabled;
+		wlr_scene_node_set_enabled(&buffer->node, false);
+		return;
+	}
+	effects->original_box = whole->box;
+	effects->source = whole->source;
+	effects->crop = crop;
+	pixman_region32_copy(&effects->opaque, opaque_part);
+	wlr_scene_node_set_position(&buffer->node, whole->box.x + crop.x, whole->box.y + crop.y);
+	wlr_scene_buffer_set_dest_size(buffer, crop.width, crop.height);
+	/* A fully contained buffer needs only corner radii, not a source crop.
+	 * Preserve the helper's native source/destination state so ordinary
+	 * commits and effect refreshes don't toggle it and damage the buffer.
+	 */
+	const struct wlr_fbox part = wlr_box_equal(&crop, &bounds)
+					 ? whole->source
+					 : crop_source(buffer, source, bounds, crop);
+	wlr_scene_buffer_set_source_box(buffer, &part);
+	pixman_region32_t opaque;
+	pixman_region32_init(&opaque);
+	pixman_region32_copy(&opaque, &effects->opaque);
+	crop_region(&opaque, &crop);
+	fx_buffer_set_opaque(buffer, &opaque);
+	pixman_region32_fini(&opaque);
+	wlr_scene_buffer_set_corner_radii(buffer, corners);
+	fx_buffer_set_outside(buffer, (struct fx_sides){crop.x - all.x, crop.y - all.y,
+							all.x + all.width - crop.x - crop.width,
+							all.y + all.height - crop.y - crop.height});
+	/* Even without a source crop, restore the pre-clip corner selection. */
+	effects->cropped = true;
+}
+
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const struct wlr_box *clip,
 					const struct wlr_box *limits,
@@ -346,55 +401,34 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 		wlr_scene_node_set_enabled(&buffer->node, false);
 		return;
 	}
-	struct wlr_fbox source = buffer->src_box;
-	if (wlr_fbox_empty(&source)) {
-		source = (struct wlr_fbox){0, 0, buffer->buffer->width, buffer->buffer->height};
-	}
-	const struct wlr_box all = crop;
-	effects->corners = corners;
-	corners = corners_in(crop, effects->clip, corners);
-	bool shows = limits == NULL || wlr_box_intersection(&crop, &all, limits);
-	if (!shows || !wlr_box_equal(&crop, &all)) {
-		effects->limited = true;
-		effects->whole = (struct shale_whole_buffer){
-		    .box = {buffer->node.x + all.x, buffer->node.y + all.y, all.width, all.height},
-		    .source = crop_source(buffer, source, bounds, all),
-		    .corners = corners,
-		};
-	}
-	if (!shows) {
-		effects->hidden = buffer->node.enabled;
-		wlr_scene_node_set_enabled(&buffer->node, false);
+	cut_buffer(
+	    effects,
+	    &(struct shale_whole_buffer){.box = {buffer->node.x, buffer->node.y, width, height},
+					 .source = buffer->src_box,
+					 .corners = corners},
+	    fx_buffer_opaque(buffer), crop, limits);
+}
+
+void shale_scene_buffer_place(struct wlr_scene_buffer *buffer,
+			      const struct shale_whole_buffer *whole,
+			      const pixman_region32_t *opaque, const struct wlr_box *clip,
+			      const struct wlr_box *limits) {
+	struct buffer_effects *effects = get_effects(buffer);
+	const struct wlr_box bounds = {.width = whole->box.width, .height = whole->box.height};
+	struct wlr_box crop;
+	if (effects->cropped && buffer->buffer != NULL &&
+	    wlr_box_intersection(&crop, &bounds, clip)) {
+		effects->clip = *clip;
+		effects->cropped = false;
+		cut_buffer(effects, whole, opaque, crop, limits);
 		return;
 	}
-	/* A fully contained buffer needs only corner radii, not a source crop.
-	 * Preserve the helper's native source/destination state so ordinary
-	 * commits and effect refreshes don't toggle it and damage the buffer.
-	 */
-	bool needs_crop = !wlr_box_equal(&crop, &bounds);
-	effects->original_box = (struct wlr_box){buffer->node.x, buffer->node.y, width, height};
-	effects->source = buffer->src_box;
-	effects->crop = crop;
-	pixman_region32_copy(&effects->opaque, fx_buffer_opaque(buffer));
-	wlr_scene_node_set_position(&buffer->node, buffer->node.x + crop.x,
-				    buffer->node.y + crop.y);
-	wlr_scene_buffer_set_dest_size(buffer, crop.width, crop.height);
-	if (needs_crop) {
-		const struct wlr_fbox part = crop_source(buffer, source, bounds, crop);
-		wlr_scene_buffer_set_source_box(buffer, &part);
-	}
-	pixman_region32_t opaque;
-	pixman_region32_init(&opaque);
-	pixman_region32_copy(&opaque, &effects->opaque);
-	crop_region(&opaque, &crop);
-	fx_buffer_set_opaque(buffer, &opaque);
-	pixman_region32_fini(&opaque);
-	wlr_scene_buffer_set_corner_radii(buffer, corners);
-	fx_buffer_set_outside(buffer, (struct fx_sides){crop.x - all.x, crop.y - all.y,
-							all.x + all.width - crop.x - crop.width,
-							all.y + all.height - crop.y - crop.height});
-	/* Even without a source crop, restore the pre-clip corner selection. */
-	effects->cropped = true;
+	shale_scene_buffer_restore_clip(buffer);
+	wlr_scene_buffer_set_source_box(buffer, &whole->source);
+	wlr_scene_node_set_position(&buffer->node, whole->box.x, whole->box.y);
+	wlr_scene_buffer_set_dest_size(buffer, whole->box.width, whole->box.height);
+	fx_buffer_set_opaque(buffer, opaque);
+	shale_scene_buffer_set_corner_clip(buffer, clip, limits, whole->corners);
 }
 
 /* wlroots writes new content of a shm client into the texture that is there, unless somebody else

@@ -170,6 +170,15 @@ Shale computes opacity, scale and position for each frame; the renderer only dra
 profile of a window comes from its rule, else from `animation.profile`; a layer surface has
 `animation.layer.<namespace>`. A fullscreen window has no scale track.
 
+**A change of size** (`src/window/resize.c`). All clients of one layout change get their new size at once, and the picture stands
+until each window that grows has drawn it. Then all boxes start in the same frame, with the animation or without. A commit that comes
+early is held in wlroots until then. After 150 ms the others start without the late one, which nobody waits for again
+until it has answered. Content is never stretched: the box cuts it, and a window that shrinks in an animation keeps
+its old picture to the end. One that grows on one side and shrinks on the other, as in a swap of unequal tiles, has its new
+content at once, and its old picture goes along below it and fades. Only a window that comes or goes is drawn smaller as a whole. Nothing waits for a move, for a window
+that opens, or under the pointer: a dragged edge is where the pointer is, and it cuts what the client has. IPC, focus and
+input have the new boxes at once.
+
 **The colors of a border** (`src/render/border_paint.c`). A fade is a step of the same clock. A gradient that turns has a timer
 of its own, in at most 30 steps in a second, which ends when no pixel of the border is seen; the next frame of any monitor looks if it should run
 again. A border that only gets other colors damages its own pixels, not the window inside (`fx_rect_repaint`). With one

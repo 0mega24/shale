@@ -180,9 +180,14 @@ class Row(Stage):
 
     def compare(self, keys, want):
         want = ' '.join(want)
-        shown = [' '.join(map(str, part[:-1])) for part in self.shape(*keys)]
-        got = [f'({text})' if not part[-1] and '(' in want else text for text, part in zip(shown, self.shape(*keys))]
-        assert ', '.join(got) == want, f'the row is {", ".join(got)}, not {want}'
+
+        def got():
+            texts = [(' '.join(map(str, part[:-1])), part[-1]) for part in self.shape(*keys)]
+            return ', '.join(f'({text})' if not visible and '(' in want else text for text, visible in texts)
+        first = got()
+        if '(' not in want or first.replace('(', '').replace(')', '') != want.replace('(', '').replace(')', ''):
+            assert first == want, f'the row is {first}, not {want}'
+        self.until(lambda: got() == want, lambda: f'the row is {got()}, not {want}')  # a column goes out with the others
 
     def row(self, *want):
         self.compare(('x', 'width'), want)

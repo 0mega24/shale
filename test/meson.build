@@ -439,6 +439,12 @@ if wayland_client.found() and wlr_protocols.found()
     endforeach
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
+    if not bundled
+      foreach part : ['together', 'limit', 'drag', 'ends']
+        contract_tests += {'name': 'resize_frames_' + part, 'prog': 'contract/resize_frames.py', 'args': [part],
+                           'bins': devices + ['MONITOR_MEMORY_SO'], 'timeout': 120}
+      endforeach
+    endif
     contract_tests += {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': devices + ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': ['WAYLAND_CLIENT_BIN']}

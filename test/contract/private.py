@@ -19,7 +19,8 @@ BLACK, GREY, WHITE = '000000', '808080', 'ffffff'  # nothing, a Wayland client, 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 PART, KIND = (*sys.argv[1:], 'off')[:2]
 RULE, HIDDEN = ('capture=block', BLACK) if KIND == 'block' else ('capture=off', GREY)  # in a picture, over the grey background
-CONFIG = '''profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
+CONFIG = '''profile("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000}})
+profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
 profile("change", {show = {duration_ms = 300, curve = "linear"}})
 profile("long", {show = {duration_ms = 100000000, curve = "linear"}})
 config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] = 2,
@@ -413,6 +414,10 @@ def appears(stage, x):
 
 def moves(stage, x):
     """A recorder gets a copy of only what changed. The window moves while a cursor of 8x16 pixels blinks in another."""
+    stage.do('node x -t fullscreen; still; ipc config animation.profile stands; node x -t floating')
+    time.sleep(.3)  # its client has answered, and the old picture stays
+    stage.check('a window that shrinks', (100, 600, 20, 20), HIDDEN, WHITE)
+    stage.do('ipc config animation.profile none; node x -t fullscreen; node x -t floating')
     a = stage.open('a', fixed=True)
     stage.do('node a -v -300 -200; node x -f')
     recorder = stage.client()
