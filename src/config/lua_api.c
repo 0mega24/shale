@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "lua_internal.h"
@@ -239,6 +240,39 @@ static const struct lua_pending_profile *find_profile(const struct shale_lua_pen
 		}
 	}
 	return NULL;
+}
+
+static bool has_animation(const struct shale_lua_pending *pending, const char *name) {
+	struct shale_anim_profile_def def;
+	return name[0] == '\0' || find_profile(pending, name) != NULL ||
+	       shale_anim_profile_builtin_get(name, &def);
+}
+
+void shale_lua_check_animations(struct shale_lua_pending *pending) {
+	char err[768], name[256];
+	struct lua_pending_config *c, *tmp;
+	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
+		if (shale_config_is_animation(c->key) && !has_animation(pending, c->value)) {
+			snprintf(err, sizeof(err), "%s%s: no animation '%s'%s", c->where, c->key,
+				 c->value, ipc_renamed("animation", c->value));
+			shale_lua_report_error(pending, err);
+			wl_list_remove(&c->link);
+			free(c);
+		}
+	}
+	struct lua_pending_rule *r;
+	wl_list_for_each(r, &pending->rules, link) {
+		if (shale_rule_option_value(r->options, name, sizeof(name), "animation") &&
+		    !has_animation(pending, name)) {
+			snprintf(err, sizeof(err), "%srule('%s', ...): no animation '%s'%s",
+				 r->where, r->pattern, name, ipc_renamed("animation", name));
+			shale_lua_report_error(pending, err);
+			char *option = strstr(r->options, "animation=");
+			char *rest = option + strcspn(option, " ");
+			rest += *rest == ' ';
+			memmove(option, rest, strlen(rest) + 1);
+		}
+	}
 }
 
 static void keep_profile(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {

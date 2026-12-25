@@ -61,6 +61,7 @@ static const struct {
     NOW("layout", "scroll", "columns"),
     NOW("overview.style", "rows", "windows"),
     NOW("overview.style", "switch", "switcher"),
+    NOW("animation", "skippy", "quick"),
     NOW("window flag", "hidden", "minimized"),
     NOW("window flag", "locked", "protected"),
     NOW("filter", "hidden", "minimized"),

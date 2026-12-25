@@ -20,8 +20,8 @@ line is reported and skipped, and `shalec config` returns an error.
 | text | any value |
 
 An empty number or boolean is the default. The keys with a name of yours in them (`mirror.<monitor>`, `scratchpad.command.<name>`,
-`animation.layer.<namespace>`) take text. "Clamped" in the tables below means that a value outside the range counts as the
-nearest one in it.
+`animation.layer.<namespace>`) take text, the last one the name of an [animation](lua.md#animations). "Clamped" in the tables
+below means that a value outside the range counts as the nearest one in it.
 
 ## Keyboard and input devices
 

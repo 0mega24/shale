@@ -74,6 +74,8 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
+/* Whether the value is the name of an animation. */
+bool shale_config_is_animation(const char *key);
 /* Whether the setting is a list of names, as one text: "desk; laptop". */
 bool shale_config_is_list(const char *key);
 /* Takes the next name off the list, without the spaces around it. False at the end. */

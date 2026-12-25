@@ -155,6 +155,9 @@ workspace(5, {"G:H:I", "b", "c", "any"}) --> ==> 5[+]
 workspace("two", {"G:H:I"}, {"DP-1", "@"}) --> ==> two[+-]
 workspace("x", {"@"}, each("external", "@")) --> ==> x[+]
 monitor("@", {position={0, 1000001}}) --> monitor('@', ...): position y must be a number from -1000000 to 1000000
+config("animation.profile", "no_such") --> animation.profile: no animation 'no_such'
+config_for("base", "animation.layer.bar", "no_such") --> animation.layer.bar: no animation 'no_such'
+rule("x", {animation="no_such", opacity=0.5}) --> rule('x', ...): no animation 'no_such' ==> x{opacity=0.5}
 animation("x", {no_kind={}}) --> animation('x', ...): no kind 'no_kind'
 animation("x", {open={duration=5}}) --> animation('x', ...) open: no field 'duration'
 animation("x", {open={duration_ms="long"}}) --> animation('x', ...) open: duration_ms must be a number from 0 to 2147483647
@@ -243,8 +246,8 @@ error("boom") ;; local _, e = pcall(d, t) pcall(require, "bad") f() error(e) -->
 LIMITS = [
     ('bind("super+q", s)', 'a', 255), ('bind(s .. "a", "true")', '~', 254), ('rule(s, {state="floating"})', 'a', 255),
     ('rule("x", {workspace=s})', 'a', 501), ('config("scratchpad.default", s)', 'a', 255),
-    ('config{["scratchpad.default"] = s}', 'a', 255), ('config("animation.layer." .. s, "x")', 'a', 111),
-    ('config_for("A:B:" .. s, "border_width", 1)', 'a', 251), ('config_for("A:B:C", "animation.layer." .. s, "x")', 'a', 39),
+    ('config{["scratchpad.default"] = s}', 'a', 255), ('config("animation.layer." .. s, "none")', 'a', 111),
+    ('config_for("A:B:" .. s, "border_width", 1)', 'a', 251), ('config_for("A:B:C", "animation.layer." .. s, "none")', 'a', 39),
     ('animation(s, {})', 'a', 63), ('animation("p", {open={curve=s .. "linear"}})', ' ', 121),
     ('monitor("A:B:" .. s, {scale=1})', 'a', 251), ('monitor("A:B:C", {mode="1920x1080@60." .. s})', '0', 50),
     ('monitor("A:B:C", {name=s})', 'a', 63), ('workspace(s, {"any"})', 'a', 63), ('workspace("w", {"A:B:" .. s})', 'a', 251),
@@ -287,6 +290,8 @@ FILES = [
         # d has no monitor here and is there; each() has no other monitor yet, so e is not
         ('workspace("b", {"@"}) workspace("c", {"A:B:C"}, {"@"}) workspace("d", {"A:B:C"}) workspace("e", each("external")) '
          'workspace("a", {"@"})', '', 'builtin b[+] c[+-] d[-] a[+]')]),
+    ('an animation can stand below what names it', [
+        ('config("animation.layer.dunst", "mine") rule("x", {animation="mine"}) animation("mine", {})', '', 'animation.layer.dunst=mine builtin x{animation=mine}')]),
     ('an error that ends the file', [
         (A + 'config("border_width", 3) workspace("w", {"A:B:C"})', '', KEPT),
         ('config("border_width", 77) bind("super+c", "true")\nerror("boom")', 'init.lua:2: boom', KEPT),
@@ -756,7 +761,7 @@ class Table:
         """Each old name in the table of docs/removed.md is refused, and the error has the new one."""
         table = (HOME/'docs/removed.md').read_text().split('The old names\n')[1].split('These change without an error')[0]
         code = {'setting': 'config("{}", 1)', 'rule option': 'rule("x", {{{}=1}})', '`state` of a rule': 'rule("x", {{state="{}"}})',
-                '`overview.style`': 'config("overview.style", "{}")',
+                '`overview.style`': 'config("overview.style", "{}")', 'animation': 'config("overview.animation", "{}")',
                 '`monitor()`': 'monitor("A:B:C", {{{}={{1, 1}}}})', '`on()`, `shale.get()`': 'on("{}", print)', 'function': '{}'}
         lines, want = [], []
         for what, old, new in re.findall(r'^\| ([^|]+) \| `([^`]+)` \| `([^` ]+(?: --[a-z-]+)?)', table, re.M):
@@ -764,7 +769,7 @@ class Table:
                 lines.append(code[what].format(old))
                 want.append(new)
             words = {'flag': old.split(), 'filter': ['node', f'focused.{old}', '-f'], 'flag of `node -g`': ['node', '-g', old],
-                     'layout': ['subspace', '-l', old], 'rule option': ['rule', '-a', 'x', f'{old}=on'],
+                     'layout': ['subspace', '-l', old], 'animation': ['config', 'overview.animation', old], 'rule option': ['rule', '-a', 'x', f'{old}=on'],
                      '`state` of a rule': ['rule', '-a', 'x', f'state={old}']}.get(what)
             if words is None:
                 assert what in code, what
