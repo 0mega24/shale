@@ -4,9 +4,10 @@ What goes wrong around shale, and what helps. Bugs of shale itself are GitHub is
 
 ## Not checked on real hardware
 
-This version of shale is tested on the software renderer and on one RTX 5060. Nobody has run it on Intel or AMD graphics, with a real
-touchpad, pen or touch panel, for a full day of work, or on a monitor that shows HDR. The tests pretend these devices. If you try
-one, an issue that says how it went helps, also when all is well.
+This version of shale is tested on the software renderer and on one RTX 5060. Since 25 December 2026 its maintainer works in it on a
+laptop with Intel Iris Xe graphics and on a desktop with an NVIDIA card. Nobody has run it on AMD graphics, with a real pen or touch
+panel, or on a monitor that shows HDR. The tests pretend these devices. If you try one, an issue that says how it went helps, also when
+all is well.
 
 ## Bugs of shale
 
