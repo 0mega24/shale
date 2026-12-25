@@ -63,7 +63,11 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 	if (toplevel->xdg_toplevel != NULL) {
 		struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
 		const struct wlr_box *now = &xdg->base->geometry;
-		const struct shale_isize *answer = &toplevel->answer.size;
+		/* The map comes before its commit is noted as an answer: there it is one when it
+		 * has the size. */
+		const struct shale_isize wanted = {width, height};
+		bool noted = toplevel->answer.serial == xdg->base->current.configure_serial;
+		const struct shale_isize *answer = noted ? &toplevel->answer.size : &wanted;
 		/* wlroots sends each call to the client, and many clients answer with a frame. A
 		 * client can answer with another size, as a terminal with its cells; only one that
 		 * left its answer by itself is asked again. */

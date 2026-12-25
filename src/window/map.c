@@ -287,8 +287,22 @@ static void toplevel_reset_state(struct shale_toplevel *toplevel) {
 	}
 }
 
-/* The first configure has the size of the place that the window will get, so its first frame fits.
- * A dialog, and a window that shale places by its own size, chooses. */
+/* What shale_toplevel_map will decide, as far as it is known. A window that a rule follows to its
+ * workspace learns it after its map. */
+static bool will_get_focus(struct shale_toplevel *toplevel, shale_id d, bool by_rule) {
+	struct shale_server *server = toplevel->server;
+	const struct shale_toplevel *parent = shale_toplevel_parent(toplevel);
+	return d != 0 && shale_subspace_shown(server, d) &&
+	       (!by_rule || d == shale_focused_subspace(server)) && !server->session_locked &&
+	       !shale_layer_focus_exclusive(server) &&
+	       (parent == NULL || !shale_placement_is_scratch(parent) ||
+		shale_placement_is_visible(parent)) &&
+	       shale_toplevel_covered_by(toplevel, d) == NULL;
+}
+
+/* The first configure has the size of the place that the window will get, its bounds and its focus,
+ * so its first frame fits, and the client draws once. A dialog, and a window that shale places by
+ * its own size, chooses. */
 void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
@@ -298,7 +312,12 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	bool border = true;
 	shale_toplevel_rule_bool(server, toplevel, "border", &border);
 	toplevel_reset_state(toplevel);
-	if (d != 0 && shale_rule_match_state(server, toplevel, "scratch")) {
+	bool scratch = shale_rule_match_state(server, toplevel, "scratch");
+	shale_toplevel_set_activated(toplevel, !scratch && will_get_focus(toplevel, d, by_rule));
+	if (d != 0) {
+		shale_toplevel_update_bounds(toplevel, d);
+	}
+	if (d != 0 && scratch) {
 		box = box_inset(shale_scratchpad_box(toplevel),
 				shale_toplevel_border_width(toplevel));
 	} else if (d == 0 || toplevel_is_transient(toplevel) ||
@@ -409,7 +428,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	 * when a launcher gave it an activation token. */
 	bool unseen = shale_toplevel_subspace(toplevel) != 0 &&
 		      (shale_toplevel_is_hidden(toplevel) ||
-		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
+		       shale_toplevel_covered_by(toplevel, owner) != NULL);
 	if (allow_focus && !unseen && (owner == 0 || shale_toplevel_workspace_shown(toplevel)) &&
 	    !shale_layer_defer_activation(toplevel)) {
 		if (toplevel->server->session_locked) {

@@ -11,6 +11,8 @@ static void toplevel_map(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
 	(void)data;
 	shale_toplevel_map(toplevel);
+	/* The first configure can have promised it. */
+	shale_toplevel_set_activated(toplevel, toplevel == toplevel->server->focused_toplevel);
 }
 
 static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {

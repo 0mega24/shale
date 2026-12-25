@@ -690,9 +690,8 @@ void shale_tree_relayout_subspace(struct shale_server *server, shale_id d);
 void shale_tree_relayout_rows(struct shale_server *server, shale_id from, shale_id to);
 void shale_tree_relayout_part(struct shale_server *server, struct shale_part part);
 void shale_scene_restack(struct shale_server *server);
-/* The fullscreen window in front of toplevel on its subspace, or NULL. */
-struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
-						 struct shale_toplevel *toplevel);
+/* The fullscreen window in front of toplevel in the subspace d, or NULL. */
+struct shale_toplevel *shale_toplevel_covered_by(struct shale_toplevel *toplevel, shale_id d);
 /* A box of core in d with its gaps. `area` is the box of the whole subspace. */
 struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct wlr_box area,
 				 struct wlr_box box);
@@ -709,6 +708,7 @@ bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_t
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
+bool shale_toplevel_update_bounds(struct shale_toplevel *top, shale_id d);
 bool shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
 void shale_toplevel_demand(struct shale_toplevel *toplevel, int change);
 void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel, bool enabled,

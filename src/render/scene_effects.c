@@ -33,6 +33,7 @@ struct buffer_effects {
 	struct surface_form form;
 	struct shown_form shown;
 	bool form_valid, kept;
+	bool had_no_alpha; /* the buffer before this commit */
 	struct wlr_scene_buffer *buffer;
 	float opacity;
 	struct wlr_box clip, original_box, crop;
@@ -113,6 +114,7 @@ static void before_commit(struct wl_listener *listener, void *data) {
 	effects->kept = same && !effects->hidden && buffer->buffer != NULL &&
 			surface->buffer != NULL && uncropped.width == form->width &&
 			uncropped.height == form->height;
+	effects->had_no_alpha = buffer->WLR_PRIVATE.buffer_is_opaque;
 	if (!effects->kept) {
 		return;
 	}
@@ -162,6 +164,14 @@ static void after_commit(struct wl_listener *listener, void *data) {
 		return;
 	}
 	effects->cropped = false;
+	if (effects->had_no_alpha && !effects->buffer->WLR_PRIVATE.buffer_is_opaque) {
+		/* The helper looked at what is behind the window before it took the new buffer.
+		 * With another region in the field the setter looks again. */
+		pixman_region32_t *region = &effects->buffer->opaque_region;
+		pixman_region32_fini(region);
+		pixman_region32_init_rect(region, 0, 0, (unsigned)effects->form.width,
+					  (unsigned)effects->form.height);
+	}
 	fx_buffer_set_opaque(effects->buffer, &effects->form.opaque);
 	if (effects->hidden) {
 		wlr_scene_node_set_enabled(&effects->buffer->node, true);

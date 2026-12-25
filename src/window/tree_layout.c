@@ -405,17 +405,20 @@ bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_t
 	return toplevel == top || x != NULL || t != NULL;
 }
 
-struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
-						 struct shale_toplevel *toplevel) {
-	shale_id d = shale_toplevel_subspace(toplevel);
+struct shale_toplevel *shale_toplevel_covered_by(struct shale_toplevel *toplevel, shale_id d) {
+	struct shale_server *server = toplevel->server;
+	shale_id m = shale_toplevel_monitor(server, toplevel);
+	bool shown = shale_toplevel_workspace_shown(toplevel);
+	if (m == 0) { /* Its first configure comes before its place. */
+		m = shale_subspace_monitor(server, d);
+		shown = shale_subspace_shown(server, d);
+	}
 	struct shale_toplevel *top;
 	wl_list_for_each_reverse(top, &server->capture_toplevels, capture_link) {
 		/* It covers the whole monitor, also the subspaces beside its own. */
-		bool here =
-		    (shale_toplevel_subspace(top) == d ||
-		     (shale_toplevel_workspace_shown(toplevel) &&
-		      shale_toplevel_workspace_shown(top))) &&
-		    shale_toplevel_monitor(server, top) == shale_toplevel_monitor(server, toplevel);
+		bool here = (shale_toplevel_subspace(top) == d ||
+			     (shown && shale_toplevel_workspace_shown(top))) &&
+			    shale_toplevel_monitor(server, top) == m;
 		if (here && shale_toplevel_is_fullscreen(top) && !shale_toplevel_is_hidden(top)) {
 			return shale_toplevel_in_family_of(toplevel, top) ? NULL : top;
 		}
