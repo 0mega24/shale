@@ -33,6 +33,7 @@ COMMANDS = [
     ('and so does node -f, which starts at the last window', f'{LOW}; focus None; node focused -f; focus a; plane a 0 0 640 720, (b 1280 720 640 720); ipc subspace -v 0 1; focus None; '
      'node -f east; focus b; plane (a 0 -720 640 720), b 1280 0 640 720'),
     ('a swap of the two monitors would move no window', f'{FOUR}; refused would@move@no@window@in@it subspace -s HEADLESS-1/pair; row a 0 640, b 640 640, c 1280 640, d 1920 640'),
+    ('a swap puts a window where only the other monitor shows it', f'move 640 710; ipc subspace -f side; open s; ipc subspace -s {RIGHT}/pair; focus s; row_of pair s 640 640; seen {LEFT} 640-1280; seen {RIGHT}'),
     ('the second monitor shows another workspace, and comes back', f'{FIVE}; node c -f; ipc subspace -f side; row_of pair (a -640 640), b 0 640, c 640 640, (d 1280 640), (e 1920 640); '
      'ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
     ('fullscreen covers the monitor of the window', f'{FOUR}; node d -t fullscreen; box d 1280 0 1280 720; is_ a visible True; node d -t tiled; '

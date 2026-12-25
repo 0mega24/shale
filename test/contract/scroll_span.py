@@ -27,6 +27,7 @@ COMMANDS = [
      'node b -v west; row a 0 640, b 640 640, c 1280 640, d 1920 640'),
     ('the second monitor shows another workspace, and comes back', f'{FIVE}; node c -f; ipc subspace -f side; row_of pair (a -640 640), b 0 640, c 640 640, (d 1280 640), (e 1920 640); '
      'ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
+    ('a swap puts a window where only the other monitor shows it', f'move 640 710; ipc subspace -f side; open s; ipc subspace -s {RIGHT}/pair; focus s; row_of pair s 0 640; seen {LEFT} 0-640; seen {RIGHT}'),
     ('fullscreen covers the monitor of the column', f'{FOUR}; node d -t fullscreen; box d 1280 0 1280 720; is_ a visible True; node d -t tiled; '
      'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
     ('a floating window stays on its monitor', f'{FOUR}; node d -t floating; is_ d visible True; row a 0 640, b 640 640, c 1280 640; node d -t tiled; '

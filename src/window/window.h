@@ -524,8 +524,6 @@ shale_id shale_subspace_neighbour(struct shale_server *server, shale_id d, bool 
 shale_id shale_subspace_at(struct shale_server *server, double lx, double ly);
 struct wlr_box shale_subspace_layout_rect(const struct shale_server *server, shale_id d);
 struct wlr_box shale_subspace_full_rect(const struct shale_server *server, shale_id d);
-/* The windows of a subspace, not its borders in the tree. */
-void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool visible);
 /* Puts the subspace on its monitor, and new windows go there. The keyboard stays where it is, for a
  * caller that gives it to a window. False: the monitor is away. */
 bool shale_subspace_show(struct shale_server *server, shale_id d);
