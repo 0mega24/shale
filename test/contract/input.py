@@ -1111,7 +1111,9 @@ def keyboard():
         releases(stage)
         launcher(stage)
         stage.do('ipc wm --bind b -- /no/such/program; key 48')
-        stage.until(lambda: 'cannot run /no/such/program' in stage.log.read_text(errors='replace'), 'the reason why the binding does nothing')
+        stage.do('ipc wm --bind b -- sh -c no-such-terminal; key 48')
+        for reason in 'cannot run /no/such/program', 'found no program: no-such-terminal':
+            stage.until(lambda reason=reason: reason in stage.log.read_text(errors='replace'), f'the log to say: {reason}')
 
 
 # --- settings: what each device of fake_libinput.c has in effect. A step is the new init.lua, a list for shalec or

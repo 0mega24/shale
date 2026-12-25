@@ -41,7 +41,7 @@ static void test_terminate_orphaned_process_group(void) {
 	if (pid <= 0) {
 		return;
 	}
-	shale_child_watch(&children, pid);
+	shale_child_watch(&children, pid, "test");
 
 	for (int i = 0; i < 100 && !process_group_alive(pid); i++) {
 		usleep(10000);

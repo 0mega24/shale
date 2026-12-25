@@ -27,7 +27,7 @@ pid_t shale_spawn_command(struct shale_child **children, const char *cmd) {
 		execl("/bin/sh", "sh", "-c", cmd, (void *)NULL);
 		_exit(1);
 	} else if (pid > 0) {
-		shale_child_watch(children, pid);
+		shale_child_watch(children, pid, cmd);
 	}
 	return pid;
 }
@@ -55,11 +55,13 @@ bool shale_child_started(pid_t child, pid_t pid) {
 	return false;
 }
 
-void shale_child_watch(struct shale_child **children, pid_t pid) {
+void shale_child_watch(struct shale_child **children, pid_t pid, const char *command) {
 	if (pid <= 0) {
 		return;
 	}
-	struct shale_child *child = shale_xcalloc(1, sizeof(*child));
+	const size_t size = strlen(command) + 1;
+	struct shale_child *child = shale_xcalloc(1, sizeof(*child) + size);
+	memcpy(child->command, command, size);
 	child->pid = pid;
 	child->next = *children;
 	*children = child;
@@ -87,8 +89,13 @@ void shale_child_reap(struct shale_child **children) {
 	while (*link != NULL) {
 		struct shale_child *child = *link;
 		if (!child->exited) {
-			pid_t rv = waitpid(child->pid, NULL, WNOHANG);
+			int status = 0;
+			pid_t rv = waitpid(child->pid, &status, WNOHANG);
 			child->exited = rv == child->pid || (rv < 0 && errno == ECHILD);
+			/* What a shell answers for a name that is not on PATH. */
+			if (rv == child->pid && WIFEXITED(status) && WEXITSTATUS(status) == 127) {
+				shale_log_error("found no program: %s", child->command);
+			}
 		}
 		if (child->exited && !processes_alive(child->pid)) {
 			*link = child->next;

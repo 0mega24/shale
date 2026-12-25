@@ -10,12 +10,13 @@
 struct shale_child {
 	struct shale_child *next;
 	pid_t pid;
-	bool exited; /* its group can go on */
+	bool exited;	/* its group can go on */
+	char command[]; /* for the log */
 };
 
 /* child.c */
 void shale_child_reset_signals(void);
-void shale_child_watch(struct shale_child **children, pid_t pid);
+void shale_child_watch(struct shale_child **children, pid_t pid, const char *command);
 void shale_child_reap(struct shale_child **children);
 void shale_child_terminate_all(struct shale_child **children);
 pid_t shale_spawn_command(struct shale_child **children, const char *cmd);

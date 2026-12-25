@@ -7,7 +7,7 @@
 
 -- Runs the first of these programs that is installed. For only one: local terminal = "kitty"
 local function first(programs)
-    return "for p in " .. programs .. "; do command -v $p >/dev/null && exec $p; done; echo no " .. programs
+    return "for p in " .. programs .. "; do command -v $p >/dev/null && exec $p; done; exit 127" -- the log then has the line
 end
 local terminal = first("foot ghostty kitty alacritty konsole xterm")
 local launcher = first("fuzzel wmenu-run bemenu-run")

@@ -256,7 +256,8 @@ static void run_command(struct shale_server *server, struct shale_binding *b) {
 		shale_log_error("cannot run %s: %s", argv[0], strerror(errno));
 		_exit(1);
 	} else if (pid > 0) {
-		shale_child_watch(&server->children, pid);
+		/* The last word is the whole command of a shell. */
+		shale_child_watch(&server->children, pid, b->command_argv[b->command_argc - 1]);
 	}
 }
 
