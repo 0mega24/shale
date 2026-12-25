@@ -12,7 +12,7 @@ Workspace, subspace, monitor and node: the [style guide](STYLE_GUIDE.md#words) s
 
 ## Stages
 
-| Stage | Outcome | State, 2026-12-24 |
+| Stage | Outcome | State, 2026-12-25 |
 |---|---|---|
 | 0 Safe install | A bad build is never the next login. Portals, keyring and session parts come with shale | Built. Left: the switch of both machines, greetd on the laptop |
 | 1 Clean tree | One job per folder, clear names, no copied blocks, tests sized to risk | Done |
@@ -23,10 +23,10 @@ Workspace, subspace, monitor and node: the [style guide](STYLE_GUIDE.md#words) s
 | 5 Live Lua | Hooks, plugins, calm reloads | Done |
 | 6 Workspace model | Workspaces and subspaces replace desktops, groups and roles | Done. Left: a real dock |
 | 7 Expose | All windows at a glance, live, drawn only on demand | Done. Left: the owner's look at OBS |
-| 8 Old code leaves | Old socket, verbs and words are gone | Done. Left: hints of `node --pick-place` in the shell |
+| 8 Old code leaves | Old socket, verbs and words are gone | Done |
 | 9 Features | Each has an option that is off by default | See [the wishes](#what-the-owner-asked-for) |
 | 9a Effects | An effects renderer built for shale, in place of SceneFX | Done, checked on an RTX 5060. Left: Intel and AMD |
-| 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit done. Now: measurements and docs |
+| 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit, measurements and docs done. Now: 0.1.0-rc.1, then the hardware checks |
 
 Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost window or a click in the wrong window.
 
@@ -47,7 +47,7 @@ Each wish has a line here, so that none is lost between plans.
 | Gradient and moving borders, marks for a state | Done | shale-t26a.13, .18 |
 | Apps come back after a login | Done as a plugin | shale-t26a.12 |
 | Swipes that follow the finger, VRR, settings per device | Done. Left: a real touchpad | shale-t26a.3, shale-m0e, shale-484 |
-| Labels and hints in the shell, keys in shale | Labels done, hints of `node --pick-place` left | shale-p690.3 |
+| Labels and hints in the shell, keys in shale | Done | shale-p690.3 |
 | All of it in Nix | Done, each new option too | |
 | Desktop VMs with real monitors | Done, a nightly run waits for the owner | shale-d8ho |
 | Columns that are wider than the monitor | Done | shale-t26a.17 |
@@ -58,11 +58,16 @@ Each wish has a line here, so that none is lost between plans.
 | A canvas over the monitors of a workspace | Done. Left: real monitors | shale-t26a.21 |
 | HDR | Done, checked on an RTX 5060. Left: a look at a real HDR monitor | shale-t26a.14 |
 | Benchmarks against other compositors | Done for sway and swayfx, on an RTX 5060 | shale-y41.9.2 |
-| A picture that slides or fades at a change of workspace by key | In work | shale-9nc.12 |
-| All tiles change in the same frame | Planned | shale-bf9.10 |
+| A picture that slides or fades at a change of workspace by key | Done | shale-9nc.12 |
+| All tiles change in the same frame | Done | shale-bf9.10 |
+| Tabs: several windows in one cell | Done | shale-t26a.9 |
+| A floating window snaps to an edge | Done | shale-t26a.10 |
+| A key lets a window fill the monitor below the bars | Done | shale-t26a.22 |
+| A key map, and an example for each optional feature | Done | shale-nj1.26 |
+| Small gaps between Lua, `shalec`, the stream and the rules | In work | shale-t26a.26 |
 | Remote desktop with Sunshine and Moonlight | Waits for the owner | shale-azbh |
-| No border for a lone window | On hold (owner) | shale-t26a.9 |
-| Public release | In preparation | shale-nj1 |
+| No gap around a lone window | Done as a plugin. No border there: on hold (owner) | shale-t26a.6 |
+| Public release | In preparation, first 0.1.0-rc.1 | shale-nj1 |
 
 ## Decision record
 
