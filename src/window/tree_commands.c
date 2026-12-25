@@ -526,6 +526,7 @@ void shale_toplevel_shift(struct shale_toplevel *toplevel, struct shale_ipoint b
 		boxes[i]->x += by.x;
 		boxes[i]->y += by.y;
 	}
+	shale_events_changed_window(toplevel); /* out of view it can be at its new place already */
 }
 
 static struct shale_ipoint plane_origin(const struct shale_server *server, shale_id d) {

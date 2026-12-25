@@ -1214,9 +1214,12 @@ static void check_part_away(struct shale_model *model, shale_id subspace) {
 			    &model->now.windows[shale_id_row(window->id)];
 			const struct shale_window_place *then = &was[shale_id_row(window->id)];
 			/* One that fills a monitor goes back to that one, and when its own goes it
-			 * fills this one. */
-			const bool returns = (window->fullscreen != 0 || window->maximized != 0) &&
-					     window->filled_monitor != stays;
+			 * fills this one. A newer fullscreen one that comes here ends a fill. */
+			const bool returns =
+			    (window->fullscreen != 0 || window->maximized != 0) &&
+			    (window->filled_monitor != stays ||
+			     (window->maximized != 0 &&
+			      model->now.monitors[shale_id_row(stays)].cover != 0));
 			if (then->visible && then->monitor == stays && window->node != 0 &&
 			    !returns && !now->behind) {
 				struct shale_box box = now->box;
@@ -1306,7 +1309,8 @@ static void move_edge(struct shale_model *model, shale_id window, enum shale_dir
 	if (edge != 0 && by_function) {
 		int moved = shale_node_edge(model, edge, top_bottom) - was;
 		CHECK(model->now.subspaces[shale_id_row(subspace)].arranged);
-		CHECK((moved != 0) == moves && abs(moved) <= abs(delta) + 1);
+		/* A share is of whole pixels, so half of one grows with a small window. */
+		CHECK((moved != 0) == moves && abs(moved) <= abs(delta) * 3 / 2 + 1);
 		CHECK(!moves || (moved > 0) == (delta > 0));
 		edges_moved += moves;
 	}
@@ -1322,6 +1326,7 @@ static void check_covers_stay(const struct shale_model *model, const shale_id *m
 }
 
 static void change_size(struct shale_model *model, shale_id window) {
+	start_commands(model); /* two canvases can join, and a fullscreen window goes back */
 	shale_id monitors[WINDOWS_MAX + 1] = {0};
 	shale_for_each(struct shale_window, other, &model->windows) {
 		CHECK(shale_id_row(other->id) <= WINDOWS_MAX);
@@ -1363,7 +1368,8 @@ static void check_maximize_and_back(struct shale_model *model) {
 	shale_model_store_focus(model); /* a row can move when the first command stores it */
 	shale_model_update(model);
 	const struct shale_window *focus = shale_window_find(model, model->now.focus);
-	if (focus == NULL || focus->state == SHALE_WINDOW_SCRATCHPAD || focus->maximized != 0) {
+	if (focus == NULL || focus->state == SHALE_WINDOW_SCRATCHPAD || focus->maximized != 0 ||
+	    focus->snapped) { /* maximize ends the half */
 		return;
 	}
 	shale_for_each(struct shale_window, other, &model->windows) {

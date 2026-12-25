@@ -58,12 +58,15 @@ POINTER = [
      'ipc subspace -l tree; box a 0 0 1280 720; box b 1280 0 1280 720'),
     ('the view stands still at the bezel', f'{TWO}; {GRAB}; move 960 300; press; move 1277 300; sleep .3; move 1283 300; sleep .3; row a 0 640, b 640 640; move 960 300; release; {LOOSE}'),
     ('and goes along at the outer edge, on both monitors', f'{TWO}; {GRAB}; move 960 300; press; move 2557 300; west_of a -300; move 2300 300; release; {LOOSE}; focus b'),
+    ('and the windows that nobody sees go along', f'{FIVE}; {GRAB}; move 960 300; press; move 2557 300; west_of a -900; move 2300 300; release; {LOOSE}'),
 ]
 SWIPE = [
     ('both monitors follow the fingers', f'{FOUR}; node a -f; begin; pan -300 0 900; joint {LEFT} 340; joint {RIGHT} 340; fake swipe end 1200; '
      f'row a -300 640, b 340 640, c 980 640, d 1620 640; joint {LEFT} 340; joint {RIGHT} 340'),
     ('up and down too', f'{FOUR}; begin; pan 0 200 900; tint {LEFT} 300 80; tint {RIGHT} 300 80; fake swipe end 1200; plane a 0 200 640 720, b 640 200 640 720, c 1280 200 640 720, d 1920 200 640 720'),
     ('the window in the middle of the monitor of the focus gets it', f'{FOUR}; node a -f; begin; pan -700 0 900; fake swipe end 1200; focus c; row (a -700 640), b -60 640, c 580 640, d 1220 640'),
+    ('a window that comes back under the fingers and out of view goes along', f'{FIVE}; node a -g minimized=on; node e -f; begin; pan -100 0 900; node a -g minimized=off; fake swipe end 1200; '
+     'row (a -740 640), b -100 640, c 540 640, d 1180 640, e 1820 640'),
 ]
 
 

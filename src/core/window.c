@@ -210,6 +210,11 @@ static bool give_focus(struct shale_model *model, shale_id id, bool in_place) {
 		window->minimized = false;
 		shale_model_update(model);
 	}
+	if (window->maximized != 0 && !place_of(model, id)->maximized) {
+		/* It waits in its cell, and as the newest one it can fill another monitor. */
+		window->focused = ++model->clock;
+		shale_model_update(model);
+	}
 	const struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
 	bool covered = window->fullscreen == 0 && place_of(model, id)->covered;
 	/* Behind another one in monocle it is not visible, but its workspace shows already. */

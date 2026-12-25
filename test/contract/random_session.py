@@ -701,9 +701,11 @@ class Walk:
             left = {(subspace['name'], heights[monitor]) for w, subspace, monitor in tiled if w['visible'] and monitor and monitor not in [m.split()[0] for m in gone]}
             # One of another height was not in the row. Its subspace halves a monitor that is, and the widths are for the narrowest.
             guests = {(name, heights[monitor]) for name, monitor in shown if monitor in [m.split()[0] for m in gone]}
+            # For a scratchpad window unplug() gives the focus to a monitor, and a row goes along.
+            pads = any(w.in_scratchpad for w in self.windows.values())
             for w, subspace, monitor in tiled:
                 guest = any(name == subspace['name'] and height != heights.get(monitor) for name, height in guests)
-                if subspace['layout'] in ('columns', 'canvas') and (other_order or guest or (subspace['name'], heights.get(monitor)) not in left):
+                if subspace['layout'] in ('columns', 'canvas') and (other_order or guest or pads or (subspace['name'], heights.get(monitor)) not in left):
                     moved.pop(w['app_id'], None)
         assert not moved, f'not in their place after {gone} went and {back} came: {moved}'
         return gone, back
