@@ -21,6 +21,8 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
   was placed beside the other monitors, and moved aside when another monitor was placed over it.
 - Tools such as wlr-randr and kanshi now see a mirror's previous position instead of 0,0.
 - A refused `shalec node` command leaves a maximized window on its monitor, also in a workspace that spans two monitors.
+- `shalec subspace -v 1 0` moves the view of a canvas by exactly one view. Previously it went too far by the gap, so the next
+  window touched the edge of the monitor.
 
 ## [0.1.0-rc.2] - 2026-12-25
 

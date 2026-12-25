@@ -92,10 +92,13 @@ static struct ipc_response move_view(struct shale_server *server, shale_id targe
 	if (!shale_subspace_is_canvas(server, target)) {
 		return resp_err("only a canvas has a view to move");
 	}
-	const struct wlr_box view = shale_subspace_layout_rect(server, target);
+	/* Shares of what the sizes of the windows are shares of, so a whole view goes to the next
+	 * one. */
+	const struct shale_span_place *span =
+	    &server->model.now.subspaces[shale_id_row(target)].span;
 	if (!shale_tree_move_view(server, target,
-				  (struct shale_ipoint){(int)lround(act->d1 * view.width),
-							(int)lround(act->d2 * view.height)},
+				  (struct shale_ipoint){(int)lround(act->d1 * span->unit),
+							(int)lround(act->d2 * span->view.height)},
 				  false)) {
 		return resp_err("the view does not move");
 	}
