@@ -215,6 +215,10 @@ ROWS = [
      'ipc monitor HEADLESS-2 --mirror HEADLESS-1; bind m zwlr_output_manager_v1; expect m.head $h; expect $h.position 1280 0; expect m.head $i; expect m.done $serial; m.create_configuration c $serial; c.enable_head j $h; '
      'j.set_scale 1.5; c.enable_head k $i; c.apply; expect c.succeeded; ipc monitor HEADLESS-1 --position 100,0; ipc monitor HEADLESS-2 --mirror off; expect $h.position 1380 0; '
      'ipc monitor HEADLESS-1 --position 0,0; ipc monitor HEADLESS-2 --scale 1'),
+    # The other one has moved up meanwhile
+    ('zwlr_output_management: a monitor that is on again without a place goes beside the others', 'monitors SIGHUP 1; monitors SIGUSR2 2; monitors SIGUSR2 3; ipc monitor HEADLESS-2 --enabled false; '
+     'bind m zwlr_output_manager_v1; expect m.head $h; expect $h.position 1280 0; expect m.head $i; expect m.head $j; expect m.done $serial; m.create_configuration c $serial; '
+     'c.enable_head x $h; c.enable_head y $i; c.enable_head z $j; c.apply; expect $i.position 2560 0; expect c.succeeded; monitors SIGHUP 2; ipc monitor HEADLESS-1 --position 0,0'),
     ('zwp_input_method', f'{TYPING}; v.commit_string stale; v.commit 7; v.set_preedit_string x 0 1; v.commit_string 世界; '
      'v.delete_surrounding_text 1 0; v.commit 1; expect t.preedit_string x 0 1; expect t.commit_string 世界; '
      'expect t.delete_surrounding_text 1 0; expect t.done *; none t.*; '

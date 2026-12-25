@@ -569,7 +569,6 @@ void shale_window_restore_maximized(struct shale_model *model, const struct shal
 		return;
 	}
 	window->maximized = before->maximized;
-	window->filled_monitor = before->filled_monitor;
 	shale_model_update(model);
 }
 

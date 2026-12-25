@@ -558,8 +558,7 @@ bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fu
 /* A tile keeps its cell, its column and its spot. The other tiles there are not visible until the
  * user focuses one of them, which ends it. */
 bool shale_window_set_maximized(struct shale_model *model, shale_id id, bool maximized);
-/* Undoes the end of it, when nothing else has changed since: on the same monitor, no newer than
- * before. */
+/* Undoes the end of it, when nothing else has changed since: it is no newer than before. */
 void shale_window_restore_maximized(struct shale_model *model, const struct shale_window *before);
 /* A tiled window floats from then on. A window that comes from the scratchpad as a tile is sticky
  * again when it floats. */

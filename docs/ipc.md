@@ -192,6 +192,7 @@ A command is for the subspace named before the flags, or for the focused one; af
 - A focus on a monitor that is not in use (a subspace waits for it) fails with `the monitor is not in use`, and so does one on its
   subspaces and windows.
 - A monitor that lies over a larger one becomes a mirror of that region. `--position` moves it away again, `--mirror off` does not.
+  One that has a mirror of its whole picture cannot be a mirror: it goes beside the others.
 - A mirror takes a new mode, scale or place and stays a mirror. When its source is disabled or unplugged, it is a monitor again.
 - A monitor that was a mirror or disabled returns to its place, or to the one that it got since. One that nobody placed goes beside
   the others. The place in the config wins when the monitor is enabled again, and it is the only one that is left after an unplug.

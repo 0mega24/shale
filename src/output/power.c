@@ -45,7 +45,9 @@ static bool wake(struct shale_output *output) {
 		shale_output_management_update(output->server);
 	}
 	if (ok) {
-		shale_mirror_update_all(output->server); /* one that sleeps is not made a mirror */
+		/* One that sleeps is not made a mirror. */
+		shale_mirror_update_all(output->server);
+		shale_mirror_update_overlap(output->server);
 	}
 	return ok;
 }

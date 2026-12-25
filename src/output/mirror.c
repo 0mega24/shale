@@ -465,6 +465,26 @@ static int sort_by_size(struct shale_server *server, struct shale_output **order
 	return count;
 }
 
+/* They are not larger, so the loop comes to them later and finds what they lie over then. */
+static void release_parts(struct shale_output *output) {
+	struct shale_output *other;
+	wl_list_for_each(other, &output->server->outputs, link) {
+		if (other->mirror_source == output && other->mirror_region) {
+			leave_source(output->server, other);
+		}
+	}
+}
+
+/* When its source wakes, this is looked at again. */
+static bool waits_for_source(struct shale_output *output, const struct wlr_box *box) {
+	struct wlr_box source, overlap;
+	if (!output->mirror_region || output->mirror_source->wlr_output->enabled) {
+		return false;
+	}
+	overlap_box(output->mirror_source, &source);
+	return wlr_box_intersection(&overlap, box, &source);
+}
+
 void shale_mirror_update_overlap(struct shale_server *server) {
 	if (server->mirror_overlap_reconciling) {
 		return;
@@ -487,8 +507,12 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 				host = hosts[j];
 			}
 		}
-		if (host != NULL && output->mirror_region && output->mirror_source == host) {
+		if (host != NULL ? output->mirror_region && output->mirror_source == host
+				 : waits_for_source(output, &box)) {
 			continue;
+		}
+		if (host != NULL) {
+			release_parts(output);
 		}
 		char err[128];
 		if (host != NULL && shale_output_mirror(server, output, host, err, sizeof(err))) {
@@ -500,6 +524,7 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 		if (host != NULL) {
 			shale_log_error("%s overlaps %s: %s", output->wlr_output->name,
 					host->wlr_output->name, err);
+			wlr_output_layout_add_auto(server->output_layout, output->wlr_output);
 		}
 		if (output->mirror_region) {
 			shale_output_unmirror(server, output);
