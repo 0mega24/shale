@@ -157,6 +157,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- In the open Overview Tab with Super, Ctrl or Alt runs its bind, so `super+Tab` closes the Overview that it opened. Before, it moved the
+  selection. It still does so without a bind, and in the style `switcher`.
 - The Overview in the style `switcher` is on the focused monitor alone, not across the edge between two monitors. Its windows are in the order of
   the last use, so a press and a release go back to the window before, and `current-workspace` takes only the workspace of that monitor.
 - A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.

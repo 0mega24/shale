@@ -169,6 +169,10 @@ static bool use_key(struct shale_server *server, const struct shale_overview_key
 		}
 		break;
 	case XKB_KEY_Tab:
+		if (held != 0 && !is_switching(server) &&
+		    shale_bindings_want(server, key->modifiers, keysym)) {
+			return false;
+		}
 		if (key->modifiers & WLR_MODIFIER_SHIFT) {
 			shale_overview_select_next(server, -1);
 		} else {
