@@ -35,7 +35,7 @@ With the example `private.lua`, the password manager is black in a recording and
 
 After a time without input the monitors dim, then turn off, and a key wakes them. Then the session can lock, or a command of your own runs.
 
-<Clip name="idle" alt="After a time without input the monitors dim, then turn off; a key wakes them." shows={['lua:idle', 'lua:idle timeout_ms', 'lua:idle action', 'lua:idle power', 'setting:idle.dim_color', 'setting:idle.fade_ms', 'setting:idle.power_fade_ms', 'nix:programs.shale.idle']}>
+<Clip name="idle" alt="After a time without input the monitors dim, then go dark and the lock screen shows; a key brings the windows back." shows={['lua:idle', 'lua:idle timeout_ms', 'lua:idle action', 'lua:idle power', 'setting:idle.fade_ms', 'setting:idle.dim_color', 'setting:idle.power_fade_ms']}>
 
 ```lua
 idle({
@@ -43,7 +43,7 @@ idle({
     {timeout_ms = 330000, action = "off"},
     {timeout_ms = 900000, action = "systemctl suspend", power = "battery"},  -- only on battery
 })
-config("idle.fade_ms", 800)
+config({["idle.fade_ms"] = 800, ["idle.dim_color"] = "#00000090", ["idle.power_fade_ms"] = 500})
 ```
 
 </Clip>

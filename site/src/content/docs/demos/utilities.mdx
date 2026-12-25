@@ -36,13 +36,25 @@ Reads a config the way shale does and prints each error with its line, without s
 
 ## shale-session
 
-The launcher of a login: it sets the session environment, starts shale with a log in `$XDG_STATE_HOME`, and ends the session services afterwards. `shale -d -l FILE` writes a debug log.
+The launcher of a login: it sets the session environment, starts shale with a log in `$XDG_STATE_HOME`, and ends the session services afterwards. Run it from a text console, or choose Shale at the login screen:
 
-<Clip name="session" alt="shale-session starts from a text console, and a debug log fills next to it." shows={['program:shale-session', 'program:shale -d', 'program:shale -l', 'nix:programs.shale.extraSessionCommands', 'nix:programs.shale.extraPackages', 'nix:programs.shale.enable', 'nix:programs.shale.package']}>
+<Example shows={['program:shale-session']}>
 
 ```sh
-shale-session                # from a text console
-shale -d -l /tmp/shale.log   # a debug log of a nested session
+shale-session
+```
+
+</Example>
+
+## A debug log
+
+`shale -d -l FILE` writes a debug log, here of a nested session on the monitor named `desk`. Good to attach to a bug report.
+
+<Clip name="session" alt="A nested shale starts with a debug log, and its last lines are printed." shows={['program:shale -d', 'program:shale -l', 'program:shale -s']}>
+
+```sh
+shale -d -l shale.log -s desk &
+tail -n 5 shale.log
 ```
 
 </Clip>
@@ -51,7 +63,7 @@ shale -d -l /tmp/shale.log   # a debug log of a nested session
 
 Checks the parts of a session that shale does not start itself: portals, the keyring, the session bus. Good when screen sharing or a file dialog does not work.
 
-<Clip name="doctor" alt="shale-doctor prints its report on a working session, then again with the portal stopped." shows={['program:shale-doctor']}>
+<Clip name="doctor" alt="shale-doctor prints its report, PipeWire starts, and the next report has audio and screen share." shows={['program:shale-doctor']}>
 
 ```sh
 shale-doctor

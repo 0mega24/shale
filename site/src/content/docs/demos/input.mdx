@@ -17,12 +17,12 @@ Each input device can have its own settings. Shale recognizes a device by its ve
 
 Each keyboard can have layouts of its own: one types Russian while the other stays English, and a command switches between the layouts of a keyboard. Good for a second keyboard in another language.
 
-<Clip name="n_layout" alt="One keyboard types Russian while the other one stays English, and a command switches the layout." shows={['setting:keyboard.layout', 'setting:keyboard.variant', 'setting:keyboard.options', 'shalec:wm --keyboard-layout', 'lua:input']}>
+<Clip name="n_layout" alt="One keyboard types Russian while the other types English, a key switches the layout, and the bar shows its name." shows={['setting:keyboard.layout', 'setting:keyboard.options', 'shalec:wm --keyboard-layout', 'lua:input']}>
 
 ```lua
-config({["keyboard.layout"] = "us,de", ["keyboard.options"] = "caps:escape"})  -- every keyboard
-input("Keychron Keychron Q1", {layout = "ru"})  -- this one; shalec query --devices has the names
-bind("super+space", "shalec wm --keyboard-layout next")  -- us, de, us: the keyboards with these layouts
+config({["keyboard.layout"] = "us,ru", ["keyboard.options"] = "caps:escape"})  -- every keyboard
+input("Corne", {layout = "ru"})  -- this one; shalec query --devices has the names
+bind("super+space", "shalec wm --keyboard-layout next")  -- the next layout of the keyboards with two
 ```
 
 </Clip>
@@ -31,7 +31,7 @@ bind("super+space", "shalec wm --keyboard-layout next")  -- us, de, us: the keyb
 
 A circle drawn with a laptop's pen stays round on a monitor of another shape, or covers one part of the monitor at its actual size. Good for drawing on the large monitor with the laptop's pen.
 
-<Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.tablet_monitor', 'setting:input.map_keep_shape', 'setting:input.map_position', 'setting:input.map_size', 'shalec:wm --map-position', 'shalec:wm -i']}>
+<Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.map_keep_shape', 'setting:input.map_size', 'shalec:wm --map-position']}>
 
 ```lua
 input("type:tablet", {monitor = "DP-1", map_keep_shape = true})  -- a circle stays a circle
@@ -45,10 +45,10 @@ bind("super+shift+p", "shalec wm --map-position pointer")  -- that part of the m
 
 The touchpad stops while a mouse is plugged in and works again without it. Good against a palm on the touchpad while you use the mouse.
 
-<Clip name="n_touchpad" alt="The touchpad stops working when a mouse is plugged in, and works again when the mouse is unplugged." shows={['setting:input.disable_with_mouse', 'setting:input.enabled', 'setting:input.tap_to_click', 'setting:input.natural_scroll', 'setting:input.scroll_speed', 'shalec:config -i <DEVICE> <KEY> [VALUE]', 'hook:device']}>
+<Clip name="n_touchpad" alt="The touchpad stops working when a mouse is plugged in, and works again when the mouse is unplugged." shows={['setting:input.disable_with_mouse']}>
 
 ```lua
-input("type:touchpad", {disable_with_mouse = true, tap_to_click = true, natural_scroll = true})
+input("type:touchpad", {disable_with_mouse = true})
 ```
 
 </Clip>
@@ -97,6 +97,25 @@ config{["keyboard.repeat_delay_ms"] = 300, ["keyboard.repeat_rate"] = 30, ["keyb
 ```
 
 <FileCode path="site/outputs/query-devices.json" lang="json" title="shalec query --devices" />
+
+</Example>
+
+## Without a clip
+
+A setting for one device at runtime, a pen chosen by name, and a hook for devices:
+
+<Example shows={['shalec:config -i <DEVICE> <KEY> [VALUE]', 'shalec:wm -i', 'hook:device']}>
+
+```sh
+shalec config -i type:touchpad input.enabled false   # the touchpad off until it is set again
+shalec wm -i "Wacom Pen" --map-position pointer
+```
+
+```lua
+on("device", function(new, old)
+    if new and not old then shale.spawn("notify-send 'A device is connected'") end
+end)
+```
 
 </Example>
 

@@ -12,15 +12,15 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 Switch workspaces by key, by command, or with three fingers.
 
-## Switch, and take a window along
+## Switch workspaces
 
-Switch workspaces, take a window along, and choose how the change looks: at once, sliding or fading. Good for one workspace per task.
+Switch workspaces and choose how the change looks: at once, sliding or fading. Good for one workspace per task.
 
-<Clip name="works" alt="The workspace changes, a window moves along to the next one, then the change slides and fades." shows={['setting:animation.workspace_change', 'shalec:workspace --focus', 'shalec:workspace --close', 'shalec:subspace --focus', 'example:workspaces.lua', 'key:super+<i>', 'key:super+shift+<i>', 'hook:workspace', 'hook:subspace']}>
+<Clip name="works" alt="Super and a number change the workspace; the change is instant, fades or slides, as a command sets it." shows={['setting:animation.workspace_change', 'shalec:workspace --focus', 'example:workspaces.lua', 'key:super+<i>']}>
 
 ```lua
-config("animation.workspace_change", "slide")
-bind("super+bracketright", "shalec workspace -f next")
+config("animation.workspace_change", "slide")  -- or "fade", or "none"
+bind("super+2", "shalec workspace -f 2")
 ```
 
 </Clip>
@@ -37,6 +37,28 @@ gesture("swipe:4:up", "shalec overview open", {label = "Open the Overview"})
 ```
 
 </Clip>
+
+## Without a clip
+
+Close a whole workspace, focus one subspace, and react to both:
+
+<Example shows={['shalec:workspace --close', 'shalec:subspace --focus', 'hook:subspace', 'hook:workspace']}>
+
+```sh
+shalec workspace --close 3   # ask every window of workspace 3 to close
+shalec subspace -f 2         # focus subspace 2; the other monitors show the rest of its workspace
+```
+
+```lua
+on("subspace", function(new, old)
+    if new and new.shown and not (old and old.shown) then shale.spawn("logger -t shale subspace") end
+end)
+on("workspace", function(new, old)
+    if not new then shale.spawn("logger -t shale workspace-gone") end
+end)
+```
+
+</Example>
 
 ### Touchpad settings, swipes that follow the fingers, and a gesture of your own
 

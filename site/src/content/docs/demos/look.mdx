@@ -53,7 +53,7 @@ config({["shadow.enabled"] = true, ["shadow.blur_sigma"] = 14, ["shadow.offset_y
 
 A translucent terminal blurs the video behind it, and the blur follows what moves. A window needs the `blur` rule option too.
 
-<Clip name="look_blur" alt="A translucent terminal over the video: the blur turns on and each blur setting changes in turn." shows={['setting:blur.brightness', 'setting:blur.contrast', 'setting:blur.enabled', 'setting:blur.ignore_transparent', 'setting:blur.noise', 'setting:blur.passes', 'setting:blur.radius', 'setting:blur.saturation', 'setting:blur.strength', 'setting:blur.tiled_backdrop', 'setting:blur.xray', 'rule:blur', 'rule:blur_xray', 'rule:blur_strength', 'rule:blur_ignore_transparent']}>
+<Clip name="look_blur" alt="A translucent terminal over the video: the blur turns on, each blur setting changes in turn, and xray shows the wallpaper in place of the video." shows={['setting:blur.enabled', 'setting:blur.radius', 'setting:blur.passes', 'setting:blur.saturation', 'setting:blur.brightness', 'setting:blur.contrast', 'setting:blur.noise', 'setting:blur.strength', 'setting:blur.xray', 'rule:blur']}>
 
 ```lua
 config({["blur.enabled"] = true, ["blur.passes"] = 3, ["blur.radius"] = 6})
@@ -62,16 +62,14 @@ rule("foot", {opacity = 0.85, blur = true})
 
 </Clip>
 
-## Glass for the bar and the launcher
+## Blur, and an animation for the launcher
 
-The bar and the launcher get a blurred background and an animation of their own. A rule does it for anything a desktop shell draws.
+Blur turns on behind the windows, and the launcher slides up with an animation of its own. A setting does it for anything a desktop shell draws, by its namespace; `shalec query --layer-surfaces` lists them.
 
-<Clip name="glass" alt="The bar and the launcher get a blurred background and an animation of their own." shows={['setting:animation.layer.<name>', 'nix:programs.shale.layerAnimations', 'example:look-glass.lua']}>
+<Clip name="glass" alt="Blur turns on behind the windows, and the launcher slides up from the bottom with an animation of its own." shows={['setting:animation.layer.<name>', 'example:look-glass.lua']}>
 
 ```lua
-config("blur.enabled", true)
-rule("waybar", {blur = true})
-config("animation.layer.waybar", "appear")
+config({["blur.enabled"] = true, ["animation.layer.quickshell-launcher"] = "slide-up"})
 ```
 
 </Clip>
@@ -93,7 +91,7 @@ rule("mpv", {opacity = 1})
 
 The windows without focus turn darker, and the dimming follows the focus. Good to find the focused window at a glance.
 
-<Clip name="look_dim" alt="The windows without focus turn darker, and the dimming follows the focus." shows={['setting:dim_unfocused.color', 'setting:dim_unfocused.fade_ms', 'setting:dim_unfocused.strength', 'setting:dim_unfocused.urgent_color', 'rule:dim_unfocused']}>
+<Clip name="look_dim" alt="The windows without focus turn darker, the dimming follows the focus and takes a color, and an urgent window dims in yellow." shows={['setting:dim_unfocused.color', 'setting:dim_unfocused.fade_ms', 'setting:dim_unfocused.strength', 'setting:dim_unfocused.urgent_color']}>
 
 ```lua
 config({["dim_unfocused.strength"] = 0.25, ["dim_unfocused.fade_ms"] = 150})
@@ -129,7 +127,7 @@ The example `look-soft.lua`: gaps, rounded corners, a shadow and short animation
 
 The example `look-sunset.lua` puts light blue and coral on dark blue: on borders, gaps, corners, the shadow, tabs, the preselection, the drop preview and the Overview.
 
-<Clip name="look-sunset" alt="The example look-sunset.lua: light blue and coral on dark blue, on borders, tabs, the preselection and the Overview." shows={['example:look-sunset.lua']} />
+<Clip name="look-sunset" alt="The sunset look: light blue and coral borders on dark blue while windows open, take the focus and close." shows={['example:look-sunset.lua']} />
 
 Load it next to your config, or copy what you need:
 
@@ -202,6 +200,20 @@ bright5=c4b1fc
 bright6=9fd0e2
 bright7=e7eaef
 ```
+
+## Without a clip
+
+The rest of the blur settings, and rule options for blur and dimming:
+
+<Example shows={['setting:blur.tiled_backdrop', 'setting:blur.ignore_transparent', 'rule:blur_strength', 'rule:blur_xray', 'rule:blur_ignore_transparent', 'rule:dim_unfocused']}>
+
+```lua
+config({["blur.tiled_backdrop"] = "exact", ["blur.ignore_transparent"] = true})
+rule("waybar", {blur = true, blur_strength = 3, blur_xray = true})
+rule("foot", {blur_ignore_transparent = false, dim_unfocused = 0.4})
+```
+
+</Example>
 
 ### Gaps, a gradient border, rounded corners and shadows
 

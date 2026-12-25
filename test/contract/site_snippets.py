@@ -16,6 +16,8 @@ PAGES = Path(__file__).resolve().parents[2]/'site/src/content/docs'
 WORDS = re.compile(r"^(unknown|invalid)\b|\brequires\b|not one of")
 # What shalec does itself, without shale.
 OWN = {'watch'}
+# What would end this session before the other commands run.
+END = (['wm', '--quit'], ['wm', '-q'])
 
 
 def commands():
@@ -26,7 +28,7 @@ def commands():
                 re.findall(r'(?:bind|gesture)\([^,]+,\s*"(shalec [^"]*)"', code)
             for line in lines:
                 args = shlex.split(line, comments=True)[1:]
-                if args and args[0] not in OWN:
+                if args and args[0] not in OWN and args[:2] not in END:
                     yield page.relative_to(PAGES), args
 
 

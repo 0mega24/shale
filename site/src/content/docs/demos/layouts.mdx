@@ -32,7 +32,7 @@ bind("super+shift+v", "shalec node focused.parent -F vertical")
 
 Mark where the next window goes before you open it, keep an empty place for it, or split a cell into equal parts. Good for building a layout on purpose rather than in the order windows open.
 
-<Clip name="presel" alt="A colored area marks where the next window goes. A slot and a spacer keep empty places, and a cell splits into three." shows={['setting:preselect.color', 'setting:preselect.fill_alpha', 'shalec:node --preselect', 'shalec:node --preselect-ratio', 'shalec:node --insert-slot', 'shalec:node --split', 'shalec:subspace --add-spacer']}>
+<Clip name="presel" alt="A colored area marks where the next window goes, the new window takes 30 % of the height, and a cell splits into three." shows={['setting:preselect.color', 'setting:preselect.fill_alpha', 'shalec:node --preselect', 'shalec:node --preselect-ratio', 'shalec:node --insert-slot', 'shalec:node --split', 'shalec:subspace --add-spacer']}>
 
 ```sh
 shalec node -p south        # the next window opens below this one
@@ -48,7 +48,7 @@ shalec subspace --add-spacer
 
 Each window gets a column in a strip that scrolls to the focused one; a new column does not shrink the others. Good for many windows side by side on a wide monitor.
 
-<Clip name="columns" alt="Windows open as columns in a strip wider than the monitor. A key cycles the width of the focused column, and the strip scrolls to it." shows={['setting:columns.width', 'setting:columns.widths', 'setting:layout.default', 'shalec:subspace --layout']}>
+<Clip name="columns" alt="Windows open as columns in a strip wider than the monitor. A key cycles the width of the focused column, and the strip scrolls to it." shows={['setting:columns.width', 'setting:columns.widths', 'setting:layout.default']}>
 
 ```lua
 config("layout.default", "columns")
@@ -91,7 +91,7 @@ bind("super+l", "shalec subspace -l next")  -- to monocle, and back to the defau
 
 Several windows share one tile below a thin row of tabs, and a desktop shell can draw the row itself (`tabs.drawn_by`). Good for a browser and its docs, or terminals that need the full height.
 
-<Clip name="tabs" alt="A window is dragged into the tab row of another, moved along the row and taken out. An urgent tab shows its own color." shows={['setting:tabs.drawn_by', 'setting:tabs.enabled', 'setting:tabs.focused_color', 'setting:tabs.height', 'setting:tabs.hidden_color', 'setting:tabs.new_window', 'setting:tabs.shown_color', 'setting:tabs.urgent_color', 'shalec:node --tab', 'shalec:node --untab', 'shalec:node --tab-show', 'shalec:node --tab-order']}>
+<Clip name="tabs" alt="A window is dragged into the tab row of another, moved along the row and taken out. An urgent tab shows its own color." shows={['setting:tabs.drawn_by', 'setting:tabs.enabled', 'setting:tabs.focused_color', 'setting:tabs.height', 'setting:tabs.hidden_color', 'setting:tabs.new_window', 'setting:tabs.shown_color', 'setting:tabs.urgent_color', 'shalec:node --tab', 'shalec:node --untab', 'shalec:node --tab-show']}>
 
 ```lua
 config("tabs.enabled", true)
@@ -106,7 +106,7 @@ bind("super+bracketright", "shalec node --tab-show next")
 
 Hold the modifier and drag: the left button moves, the right one resizes at a corner, the middle one at a side, and a colored area shows where a tile lands. Good when your hand is on the mouse anyway.
 
-<Clip name="mouse" alt="A tile is dragged onto each edge of another, and a colored area shows where it will land. Corners and sides resize." shows={['setting:pointer.left_drag', 'setting:pointer.middle_drag', 'setting:pointer.modifier', 'setting:pointer.right_drag', 'setting:drop_preview.color', 'setting:drop_preview.duration_ms', 'setting:drop_preview.empty_fill_alpha', 'setting:drop_preview.empty_scale', 'setting:drop_preview.fade_duration_ms', 'setting:drop_preview.fill_alpha', 'shalec:node --drop']}>
+<Clip name="mouse" alt="A tile is dragged onto each edge of another, and a colored area shows where it will land. Corners and sides resize." shows={['setting:pointer.left_drag', 'setting:pointer.middle_drag', 'setting:pointer.modifier', 'setting:pointer.right_drag', 'setting:drop_preview.color', 'setting:drop_preview.duration_ms', 'setting:drop_preview.empty_fill_alpha', 'setting:drop_preview.empty_scale', 'setting:drop_preview.fade_duration_ms', 'setting:drop_preview.fill_alpha']}>
 
 ```lua
 config({["pointer.modifier"] = "super", ["drop_preview.fill_alpha"] = 0.25})
@@ -118,7 +118,7 @@ config({["pointer.modifier"] = "super", ["drop_preview.fill_alpha"] = 0.25})
 
 The first key, a direction, picks the window to place yours next to, and the second the side. Shale draws no letters: a desktop shell such as Lattice shows them, from the event stream. Good for moving a window across a busy monitor without the mouse.
 
-<Clip name="chord" alt="Letters appear on the windows. The first key picks a window, the second the side where the moved window goes." shows={['shalec:node --pick-place', 'hook:pick_place']}>
+<Clip name="chord" alt="Letters appear on the windows. The first key picks a window, the second the side where the moved window goes." shows={['shalec:node --pick-place']}>
 
 ```lua
 bind("super+p", "shalec node --pick-place")
@@ -130,13 +130,35 @@ bind("super+p", "shalec node --pick-place")
 
 A new window that would make a tile smaller than the minimum opens floating instead. Good on a small laptop monitor.
 
-<Clip name="min_size" alt="Windows open until a new tile would be too small. The next window opens floating." shows={['setting:layout.min_window_height', 'setting:layout.min_window_height_ratio', 'setting:layout.min_window_width', 'setting:layout.min_window_width_ratio']}>
+<Clip name="min_size" alt="Windows open until a new tile would be too small. The next window opens floating." shows={['setting:layout.min_window_width', 'setting:layout.min_window_height']}>
 
 ```lua
 config({["layout.min_window_width"] = 400, ["layout.min_window_height"] = 300})
 ```
 
 </Clip>
+
+## Without a clip
+
+These do what a clip above shows, by command or by setting:
+
+<Example shows={['shalec:subspace --layout', 'shalec:node --tab-order', 'shalec:node --drop', 'setting:layout.min_window_width_ratio', 'setting:layout.min_window_height_ratio', 'hook:pick_place']}>
+
+```sh
+shalec subspace -l columns        # the layout of the focused subspace
+shalec node --tab-order next      # the focused tab one place on in its row
+shalec node -D 12 east            # the focused tile beside window 12, as a drag drops it
+```
+
+```lua
+config({["layout.min_window_width_ratio"] = 0.2, ["layout.min_window_height_ratio"] = 0.2})  -- a share of the monitor
+-- pick_place: the two keys of --pick-place are in progress; a shell draws its letters from it.
+on("pick_place", function(new, old)
+    if new and not old then shale.spawn("logger -t shale pick-place") end
+end)
+```
+
+</Example>
 
 ### Columns on one workspace, wider gaps on one monitor
 

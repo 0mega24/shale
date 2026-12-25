@@ -17,7 +17,7 @@ Most of these clips show one monitor and switch to the other when something happ
 
 Unplug a monitor and its workspace moves to the next monitor in its list; reconnect it and the workspace returns. Good for a laptop that you dock and undock.
 
-<Clip name="m_unplug" alt="The right monitor is unplugged and its workspace moves to the left one. When it is reconnected, the workspace returns." shows={['lua:workspace', 'nix:programs.shale.workspaces', 'hook:monitor']}>
+<Clip name="m_unplug" alt="The right monitor is unplugged and its workspace moves to the left one. When it is reconnected, the workspace returns." shows={['lua:workspace']}>
 
 ```lua
 monitor("DEL:U2720Q:ABC123", {name = "desk"})
@@ -91,7 +91,7 @@ bind("super+alt+s", "shalec subspace -s east")
 
 One monitor shows the image of another. Good for a projector in a meeting room.
 
-<Clip name="m_mirror" alt="The right monitor shows the same image as the left one." shows={['shalec:monitor --mirror', 'setting:mirror.<name>', 'nix:programs.shale.mirrors']}>
+<Clip name="m_mirror" alt="The right monitor shows the same image as the left one." shows={['shalec:monitor --mirror']}>
 
 ```sh
 shalec monitor HDMI-A-1 --mirror eDP-1
@@ -159,7 +159,7 @@ A screen recording shows the image without the tilt, so this clip was made anoth
 
 The monitor zooms in steps and the view follows the pointer. Good for reading small text, or showing a detail to others.
 
-<Clip name="zoom" alt="The monitor zooms in steps and the view glides after the pointer; with smoothing off it follows at once." shows={['setting:zoom.curve', 'setting:zoom.duration_ms', 'setting:zoom.follow', 'setting:zoom.max', 'setting:zoom.smoothing', 'shalec:monitor --zoom', 'example:zoom.lua']}>
+<Clip name="zoom" alt="The monitor zooms in steps and the view follows the pointer." shows={['setting:zoom.max', 'setting:zoom.follow', 'shalec:monitor --zoom', 'example:zoom.lua']}>
 
 ```lua
 config({["zoom.max"] = 8, ["zoom.follow"] = "center"})
@@ -184,9 +184,9 @@ config_for("DEL:U2720Q:ABC123", "sdr_brightness", 203)
 
 ## Border states of the monitors
 
-A window that is recorded, private, maximized, holding all keys, keeping the computer awake or not responding gets a border color of its own. Each is unset until you set it.
+A window that is recorded, private, maximized or keeping the computer awake gets a border color of its own. Each is unset until you set it.
 
-<Clip name="m_states" alt="Border colors for a window that is recorded, private, next on the other monitor, maximized, holding all keys, keeping the computer awake, or not responding." shows={['setting:recording_border_color', 'setting:private_border_color', 'setting:monitor_focused_border_color', 'setting:maximized_border_color', 'setting:keyboard_grabbed_border_color', 'setting:keeps_awake_border_color', 'setting:unresponsive_border_color']}>
+<Clip name="m_states" alt="Border colors for a window that is recorded, private, maximized, or keeping the computer awake." shows={['setting:recording_border_color', 'setting:private_border_color', 'setting:maximized_border_color', 'setting:keeps_awake_border_color']}>
 
 ```lua
 config({recording_border_color = "#F43F5E", private_border_color = "#A78BFA"})
@@ -206,6 +206,23 @@ monitor("DEL:U2720Q:ABC123", {vrr = "fullscreen"})
 ```
 
 <FileCode path="site/outputs/watch-once.json" lang="json" title="shalec watch --once" />
+
+</Example>
+
+## Without a clip
+
+Settings of the clips above that do not show in them:
+
+<Example shows={['setting:monitor_focused_border_color', 'setting:keyboard_grabbed_border_color', 'setting:unresponsive_border_color', 'setting:mirror.<name>', 'setting:zoom.duration_ms', 'setting:zoom.curve', 'setting:zoom.smoothing', 'hook:monitor']}>
+
+```lua
+config({monitor_focused_border_color = "#9FD0E2", keyboard_grabbed_border_color = "#F43F5E", unresponsive_border_color = "#FACC15"})
+config("mirror.HDMI-A-1", "primary")  -- a projector shows what the primary monitor shows
+config({["zoom.duration_ms"] = 150, ["zoom.curve"] = "ease-out", ["zoom.smoothing"] = 80})
+on("monitor", function(new, old)
+    if new and not old then shale.spawn("notify-send 'A monitor is connected'") end
+end)
+```
 
 </Example>
 

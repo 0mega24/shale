@@ -17,7 +17,7 @@ The default key bindings, what you bind yourself, and what happens when the conf
 
 Without a config of your own these keys open a terminal and the launcher, move the focus and windows, switch workspaces, and open the Overview; [Keys](../../docs/keys/) lists them all.
 
-<Clip name="keys" alt="The default config: a terminal, the launcher, focus and move by direction, workspaces, the Overview, reload and quit." shows={['key:super+Return', 'key:super+d', 'key:super+q', 'key:super+ctrl+q', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t', 'key:super+o', 'key:super+<key>', 'key:super+shift+<key>', 'key:super+<i>', 'key:super+shift+<i>', 'key:super+shift+r', 'key:super+shift+e;super+shift+e', 'shalec:wm --quit']} />
+<Clip name="keys" alt="The default config: a terminal, the launcher, focus and move by direction, a window sent to another workspace, the Overview, windows closed, and the quit key waiting for its second press." shows={['key:super+Return', 'key:super+d', 'key:super+q', 'key:super+o', 'key:super+<key>', 'key:super+shift+<key>', 'key:super+<i>', 'key:super+shift+<i>', 'key:super+shift+e;super+shift+e']} />
 
 ## Keep the computer awake
 
@@ -37,10 +37,11 @@ rule("mpv", {idle_inhibit = "fullscreen"})
 
 The Play key pauses a video while the session is locked; all other keys wait for the unlock. Good for music while you are away.
 
-<Clip name="n_lock" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." shows={['shalec:wm --while-locked', 'lua:bind while_locked', 'hook:session']}>
+<Clip name="n_lock" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." shows={['shalec:wm --while-locked', 'lua:bind while_locked']}>
 
 ```lua
 bind("XF86AudioPlay", "playerctl play-pause", {while_locked = true})
+-- at runtime: shalec wm --bind XF86AudioPlay --while-locked -- playerctl play-pause
 ```
 
 </Clip>
@@ -61,10 +62,11 @@ shale --check-config ~/.config/shale/init.lua
 
 Each binding can have a label, for a panel that shows what a key does. Good for remembering the keys you rarely use.
 
-<Clip name="n_labels" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." shows={['shalec:wm --label', 'lua:bind label']}>
+<Clip name="n_labels" alt="A window lists the key bindings with their labels, then a video goes fullscreen and the Overview opens." shows={['shalec:wm --label', 'lua:bind label']}>
 
 ```lua
 bind("super+b", "firefox", {label = "Browser"})
+-- at runtime: shalec wm --bind super+b --label Browser -- firefox
 ```
 
 </Clip>
@@ -91,6 +93,18 @@ bind("super+w;s", "shalec subspace -l columns")
 bind("super+w:h", "shalec node -z west -40 0")
 bind("super+Right", "shalec node -f east", {repeat_delay_ms = 200, repeat_interval_ms = 30})
 bind("super+Return", "foot", {repeats = false})  -- held down, it opens one terminal
+```
+
+</Example>
+
+## End the session
+
+The default config runs this on Super+Shift+E pressed twice:
+
+<Example shows={['shalec:wm --quit']}>
+
+```sh
+shalec wm --quit
 ```
 
 </Example>

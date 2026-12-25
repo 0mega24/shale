@@ -17,12 +17,17 @@ The same Lua calls work in your config and in a Lua plugin. [Lua](../../docs/lua
 
 A hook makes the video fullscreen when it opens, and another pauses it when the session locks. Each hook gets the state before and after the change.
 
-<Clip name="hook" alt="A hook makes the video fullscreen when it opens, and another pauses it when the session locks." shows={['lua:on', 'hook:window', 'lua:shale.run', 'lua:shale.spawn', 'nix:programs.shale.hooks']}>
+<Clip name="hook" alt="A hook makes the video fullscreen when it opens, and another pauses it when the session locks." shows={['lua:on', 'hook:window', 'hook:session', 'lua:shale.run', 'lua:shale.spawn']}>
 
 ```lua
 on("window", function(new, old)
     if new and not old and new.app_id == "mpv" then
         shale.run("node", new.id, "-t", "fullscreen")
+    end
+end)
+on("session", function(new, old)
+    if new.locked and not (old and old.locked) then
+        shale.spawn("playerctl pause")
     end
 end)
 ```
@@ -31,35 +36,35 @@ end)
 
 ## Your own commands
 
-A command written in Lua runs from a key and from a terminal, and prints its answer. Good for a small tool that knows the session.
+A command written in Lua runs from a terminal or a key, and prints its answer. Good for a small tool that knows the session.
 
-<Clip name="command_lua" alt="A command written in Lua runs from a key and from a terminal, and prints its answer." shows={['lua:command', 'shalec:lua NAME [ARGS...]', 'nix:programs.shale.commands']}>
+<Clip name="command_lua" alt="A command written in Lua sets the gap from a terminal and prints its answer." shows={['lua:command', 'shalec:lua NAME [ARGS...]']}>
 
 ```lua
-command("count", function()
-    local n = 0
-    for _ in pairs(shale.get("window")) do n = n + 1 end
-    return n .. " windows"
+command("gap", function(args)
+    shale.run("config", "outer_gap", args[1])
+    shale.run("config", "inner_gap", args[1])
+    return "the gap is " .. args[1]
 end)
-bind("super+c", "shalec lua count")
+bind("super+g", "shalec lua gap 0")
 ```
 
 </Clip>
 
-## A mistake costs one line
+## Change the config while it runs
 
-A config with a typo reloads: the line with the typo is reported and skipped, and the next line applies.
+Edit the config, save it and reload: each change applies to the running session, and the windows stay. Only what changed is applied.
 
-<Clip name="reload" alt="A config with a typo reloads. The typo is reported and skipped, and the next line applies." shows={['key:super+shift+r']} />
+<Clip name="reload" alt="A config file is edited, saved and reloaded: the gap, the corners and the border color change, and the windows stay." shows={['key:super+shift+r']} />
 
 ## The event stream
 
-A terminal prints the full state once, then one line for each change. Good for a bar or a script that reacts to the session.
+The event stream sends the full state once, then one message for each change; here `jq` keeps the windows of each change. Good for a bar or a script that reacts to the session.
 
-<Clip name="stream" alt="A terminal prints the full state once, then one line for each change while windows open, move and close." shows={['shalec:watch', 'stream:full', 'stream:patch']}>
+<Clip name="stream" alt="A terminal prints one line for each change of a window while a video opens, floats, moves and closes." shows={['shalec:watch', 'stream:patch']}>
 
 ```sh
-shalec watch
+shalec watch | jq -c --unbuffered 'select(.type == "patch") | .windows // empty | .[] | {title, state, box}'
 ```
 
 </Clip>
