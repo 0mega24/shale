@@ -186,7 +186,8 @@ static bool create_renderer(struct shale_server *server) {
 
 	server->renderer = fx_renderer_create(server->backend);
 	if (server->renderer == NULL) {
-		shale_log_error("failed to create wlr_renderer");
+		shale_log_error("shale cannot draw: there is no graphics card that it can use. "
+				"WLR_RENDERER_FORCE_SOFTWARE=1 draws without one");
 		return false;
 	}
 	/* The v5 dmabuf global below owns advertisement; the combined helper
@@ -206,7 +207,8 @@ static bool create_renderer(struct shale_server *server) {
 
 	server->allocator = wlr_allocator_autocreate(server->backend, server->renderer);
 	if (server->allocator == NULL) {
-		shale_log_error("failed to create wlr_allocator");
+		shale_log_error("shale cannot draw: there is no memory for pictures. Without a "
+				"graphics card it needs /dev/udmabuf");
 		return false;
 	}
 	return true;
@@ -300,6 +302,11 @@ static bool start(struct shale_server *server) {
 	}
 
 	shale_headless_start(server);
+	if (shale_output_none_draws(server)) {
+		shale_log_error(
+		    "shale cannot draw in a window of this session: that needs a graphics card");
+		return false;
+	}
 
 	shale_lua_init(server);
 	/* No client has seen the globals yet. */

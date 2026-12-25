@@ -11,6 +11,19 @@ and fixes to a security boundary are Security.
 
 ## [Unreleased]
 
+### Added
+
+- **The first terminal** opens by itself in a session without a config, with the keys to begin with and the way to a config of your own.
+  `shale-keys` prints them. When no terminal is installed, `shale-session` says so and names those that shale looks for.
+- The log has `found no program` for a key or an `autostart()` whose program is not installed.
+- `programs.shale.extendFirstConfig` for NixOS and home-manager: the first config with its keys, below your own options.
+
+### Fixed
+
+- `shalec` says that shale does not run, and ends each answer with a newline.
+- A shale that cannot draw says why and ends with 1. Before, a shale in a window of another session ran on without a picture when there is no GPU.
+- `shale-doctor` names a program for the notifications that are missing.
+
 ## [0.1.0-rc.1] - 2026-12-25
 
 The first release of shale, to try before 0.1.0. Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for the

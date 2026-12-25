@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <stdbool.h>
@@ -39,7 +40,7 @@ static int connect_to_shale(void) {
 		return -1;
 	}
 	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-		perror("connect");
+		fprintf(stderr, "shalec: shale does not run: %s: %s\n", path, strerror(errno));
 		close(fd);
 		return -1;
 	}
@@ -80,7 +81,12 @@ static int print_answer(yyjson_val *message) {
 		return -1;
 	}
 	if (yyjson_is_true(yyjson_obj_get(message, "ok"))) {
-		fputs(text_of(message, "output"), stdout);
+		const char *output = text_of(message, "output");
+		size_t length = strlen(output);
+		fputs(output, stdout);
+		if (length > 0 && output[length - 1] != '\n') {
+			putchar('\n');
+		}
 		return fflush(stdout) == 0 ? 0 : 1;
 	}
 	fprintf(stderr, "%s\n", text_of(message, "error"));

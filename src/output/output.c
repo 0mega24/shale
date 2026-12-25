@@ -76,6 +76,19 @@ bool shale_output_in_use(const struct shale_output *output) {
 	return output->wlr_output->enabled || output->monitor != 0 || output->mirror_source != NULL;
 }
 
+/* The kernel can refuse a monitor for a moment, and the next input tries again. A window that gets
+ * no buffer never will. */
+bool shale_output_none_draws(const struct shale_server *server) {
+	const struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (server->session != NULL || output->wlr_output->enabled ||
+		    wlr_output_is_headless(output->wlr_output)) {
+			return false;
+		}
+	}
+	return !wl_list_empty(&server->outputs);
+}
+
 void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output) {
 	if (output->monitor == 0) {
 		return;

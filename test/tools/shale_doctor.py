@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix='shale-doctor-') as temp:
             ('foreign backend', {'NAMES': ' '.join(NAMES + [PORTAL + 'hyprland'])}, f'warning: {PORTAL}hyprland', 0),
             ('no keyring', {'LOCKED': ''}, 'warning: keyring', 0),
             ('locked keyring', {'LOCKED': 'true'}, 'warning: keyring', 0),
-            ('no notifications', without('org.freedesktop.Notifications'), 'missing: notifications', 1),
+            ('no notifications', without('org.freedesktop.Notifications'), 'missing: notifications: no program shows them; start one, such as mako', 1),
             ('no tray', without('org.kde.StatusNotifierWatcher'), 'warning: tray', 0),
             ('no audio', {'XDG_RUNTIME_DIR': '/nonexistent'}, 'missing: audio', 1),
             ('target not active', {'TARGET': '3'}, 'missing: shale-session.target', 1),

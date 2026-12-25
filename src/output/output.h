@@ -332,6 +332,8 @@ void shale_output_put_primary_first(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_handle_session_resume(struct shale_server *server);
 bool shale_output_in_use(const struct shale_output *output);
+/* At the start, in a window of another session: none of them can show a picture. */
+bool shale_output_none_draws(const struct shale_server *server);
 struct shale_output *shale_output_from_wlr(struct shale_server *server,
 					   const struct wlr_output *wlr_output);
 /* Its place or its size in the layout is new: the monitor and all on it follow. */

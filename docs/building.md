@@ -28,6 +28,7 @@ version and goes into the binary, so an update of the system does not change an 
 | `bin/shale`, `bin/shalec` | The compositor and its command line |
 | `bin/shale-session`, `share/wayland-sessions/shale.desktop` | The start from a console and from a login manager |
 | `bin/shale-doctor` | Says what a session misses |
+| `bin/shale-keys` | Says the first keys, in the terminal that opens without a config |
 | `share/shale/` | The first config, the examples, a file with every setting, and the plugins |
 | `share/man/man1/` | The manual pages `shale` and `shalec` |
 | `share/xdg-desktop-portal/`, `lib/systemd/user/` | Which portals the session uses, and its target for systemd |
@@ -85,7 +86,7 @@ Make these links once. They go through `current`, so they never change:
 ```sh
 opt=~/.local/opt/shale/current
 mkdir -p ~/.local/bin ~/.local/share/xdg-desktop-portal ~/.local/share/systemd/user
-ln -sf "$opt"/bin/{shale,shalec,shale-doctor} ~/.local/bin/
+ln -sf "$opt"/bin/{shale,shalec,shale-doctor,shale-keys} ~/.local/bin/
 ln -sf "$opt"/share/xdg-desktop-portal/shale-portals.conf ~/.local/share/xdg-desktop-portal/
 ln -sf "$opt"/lib/systemd/user/shale-session.target ~/.local/share/systemd/user/   # with systemd
 sudo ln -sf "$opt"/share/wayland-sessions/shale.desktop /usr/share/wayland-sessions/shale.desktop
@@ -153,20 +154,10 @@ programs.shale = {
 | `hooks`, `commands` | `on()` and `command()` |
 | `plugins` | `plugin()`: folders of Lua by name |
 | `extraLua`, `luaModules` | Lua at the end of `init.lua`, and files beside it |
+| `extendFirstConfig` | `dofile()` of the first config, above all others |
 
 **The keys:** with one bind of your own, also one from an example, only your binds are there, and none of the first config: no key for a
-terminal, to close a window or to quit. To keep them, load the first config in `extraLua`. It runs after the other options and wins over
-them, so what you want in another way comes after it, as Lua:
-
-```nix
-{ config, ... }: {
-  programs.shale.extraLua = ''
-    dofile("${config.programs.shale.package}/share/shale/init.lua")
-    config("outer_gap", 12)
-    bind("super+Return", "ghostty")
-  '';
-}
-```
+terminal, to close a window or to quit. `extendFirstConfig = true` keeps the first config, and your settings and binds win over it.
 
 An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the result. A reload
 (`SIGUSR1`) reads only the file of the user, so a change of the NixOS one needs a new login.

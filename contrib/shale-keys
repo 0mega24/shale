@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
+# What the first terminal says in a session without a config: the keys to begin with, as the running shale has them,
+# and how to get a config of your own.
+set -eu
+first=$(readlink -f -- "$(dirname -- "$(readlink -f -- "$0")")/../share/shale/init.lua" || true)
+config=${XDG_CONFIG_HOME:-$HOME/.config}/shale/init.lua
+
+printf 'This is shale. The keys to begin with:\n\n'
+shalec wm --binds | awk -F'"' -v RS='{' '
+	match($0, /"label":"(Terminal|Launcher|Close the window|Load the config again|Quit)"/) {
+		label = substr($0, RSTART + 9, RLENGTH - 10)
+		chords = split($4, chord, ";")
+		count = split(chord[1], part, /[+]/)
+		keys = ""
+		for (i = 1; i <= count; i++) {
+			name = part[i] == "Return" ? "Enter" : toupper(substr(part[i], 1, 1)) substr(part[i], 2)
+			keys = keys (i > 1 ? "+" : "") name
+		}
+		printf "    %-24s%s%s\n", label, keys, (chords > 1 ? ", twice within a second" : "")
+	}'
+[ -e "$config" ] || cat <<EOF
+
+For all other keys, and to change them, make a config of your own. With it, this terminal opens no more:
+
+    install -Dm644 $first $config
+EOF

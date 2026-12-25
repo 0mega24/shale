@@ -26,4 +26,11 @@ if [ -z "${SHALE_LOG_FILE:-}" ]; then
         set -- -l "$shale_state_dir/shale.log" "$@"
     fi
 fi
+# Without a config, shale opens the first terminal of this list. Its log names them too.
+shale_first="$shale_session_bindir/../share/shale/init.lua"
+if [ -r "$shale_first" ] && [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/shale/init.lua" ] && [ ! -e /etc/xdg/shale/init.lua ]; then
+    shale_terminals=$(sed -n 's/^local terminals = "\(.*\)"$/\1/p' "$shale_first")
+    (for shale_terminal in $shale_terminals; do command -v "$shale_terminal" >/dev/null && exit; done; exit 1) ||
+        echo "shale-session: no terminal is installed. Shale looks for: $shale_terminals" >&2
+fi
 exec "$shale_session_bindir/shale" "$@"

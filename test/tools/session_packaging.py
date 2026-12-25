@@ -34,6 +34,7 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     # The first config, for a person to copy, with the list of all settings and the plugins beside it.
     first = next(p for p in paths if p.name == 'init.lua' and p.parts[-3:-1] == ('share', 'shale'))
     subprocess.run([str(launcher.with_name('shale')), '--check-config', str(first)], check=True)
+    assert os.access(launcher.with_name('shale-keys'), os.X_OK) and launcher.parents[1] == first.parents[2]  # it finds the config
     assert (first.parent / 'reference-config.lua').is_file()
     assert (first.parent / 'plugins/even_columns/init.lua').is_file()
     assert (first.parent / 'examples/zoom.lua').is_file()

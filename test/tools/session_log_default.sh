@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
 # shale-session must log to $XDG_STATE_HOME/shale/shale.log by default, let a caller's -l win,
-# and leave the core dump limit alone. Runs the launcher with a stub shale that records its argv.
+# leave the core dump limit alone, and say when there is no terminal for the first config. Runs the launcher with a stub shale that records its argv.
 set -eu
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -53,5 +53,19 @@ $tmp/mine.log"
 SHALE_LOG_FILE="$tmp/env.log" sh "$bin/shale-session" -s start
 [ "$(cat "$SHALE_TEST_ARGS")" = "-s
 start" ] || fail "SHALE_LOG_FILE is overridden"
+
+# Without a config, and with none of the terminals that the first config looks for. It starts all the same.
+mkdir -p "$tmp/share/shale" "$tmp/path"
+cp "$(dirname "$SHALE_SESSION_LAUNCHER")/init.lua" "$tmp/share/shale/"
+for tool in sh dirname readlink mkdir sed; do ln -s "$(command -v $tool)" "$tmp/path/"; done
+said() { rm -f "$SHALE_TEST_ARGS"; PATH="$tmp/path" XDG_CONFIG_HOME="$tmp/config" sh "$bin/shale-session" 2>&1; }
+want="shale-session: no terminal is installed. Shale looks for: foot ghostty kitty alacritty konsole xterm"
+[ "$(said)" = "$want" ] || fail "no terminal: got $(said)"
+[ -e "$SHALE_TEST_ARGS" ] || fail "no start without a terminal"
+ln -s "$(command -v sh)" "$tmp/path/xterm"
+[ -z "$(said)" ] || fail "xterm is there: got $(said)"
+rm "$tmp/path/xterm"
+mkdir -p "$tmp/config/shale" && : > "$tmp/config/shale/init.lua"
+[ -z "$(said)" ] || fail "an own config: got $(said)"
 
 echo "session log default OK"

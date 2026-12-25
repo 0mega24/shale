@@ -6,10 +6,12 @@
 -- files of examples/, also beside it: docs/keys.md has the keys of each.
 
 -- Runs the first of these programs that is installed. For only one: local terminal = "kitty"
-local function first(programs)
-    return "for p in " .. programs .. "; do command -v $p >/dev/null && exec $p; done; echo no " .. programs
+local terminals = "foot ghostty kitty alacritty konsole xterm"
+local function first(programs, arguments)
+    return "for p in " .. programs .. "; do command -v $p >/dev/null && exec $p " .. (arguments or "") ..
+        "; done; exit 127" -- the log then has the line
 end
-local terminal = first("foot ghostty kitty alacritty konsole xterm")
+local terminal = first(terminals)
 local launcher = first("fuzzel wmenu-run bemenu-run")
 
 config({
@@ -56,4 +58,8 @@ bind("super+shift+e;super+shift+e", "shalec wm -q", {label = "Quit"})
 
 -- What runs from the start. Take the dashes away for what you have installed.
 -- autostart({"waybar", "swaybg -i ~/wallpaper.png"})
+-- Without a config of your own, a terminal with the first keys opens. In a copy of this file these lines do nothing.
+if ... == "no config" then
+    autostart({first(terminals, "-e sh -c 'shale-keys; exec ${SHELL:-sh}'")})
+end
 -- idle({{timeout_ms = 300000, action = "swaylock -f"}, {timeout_ms = 600000, action = "off"}})

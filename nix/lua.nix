@@ -55,6 +55,7 @@ let
 
   init = lib.concatStrings [
     "-- Written by Nix (programs.shale).\n"
+    (lib.optionalString cfg.extendFirstConfig (call "dofile" [ "${shale}/share/shale/init.lua" ]))
     # The config overrules a plugin: the first rule that matches wins, and the last value of the rest.
     (lib.concatMapStrings (
       r:
