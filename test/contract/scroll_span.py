@@ -110,13 +110,7 @@ class Span(Row):
                 if w['state'] == 'tiled' and state.subspaces[str(w['subspace']['id'])]['name'] == name]
 
     def row_of(self, workspace, *want):
-        shape = self.shape('x', 'width', workspace=workspace)
-        got = ', '.join(f'{name} {x} {w}' if seen else f'({name} {x} {w})' for name, x, w, seen in shape)
-        assert got == ' '.join(want), f'the row is {got}, not {" ".join(want)}'
-
-    def row(self, *want):
-        state = self.state()
-        self.row_of(state.subspaces[str(state.focus['subspace'])]['name'], *want)
+        self.row(*want, workspace=workspace)
 
     def joint(self, monitor, x):
         """Two columns meet at this place of the monitor, and 640 further."""
