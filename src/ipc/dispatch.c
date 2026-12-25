@@ -10,7 +10,9 @@
 #include "ipc.h"
 #include "strbuf.h"
 
-static struct ipc_response resp_ok(char *payload) { return (struct ipc_response){true, payload}; }
+static struct ipc_response resp_ok(char *payload) {
+	return (struct ipc_response){.ok = true, .payload = payload};
+}
 
 static struct ipc_response resp_err(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -20,7 +22,13 @@ static struct ipc_response resp_err(const char *fmt, ...) {
 	va_start(ap, fmt);
 	vsnprintf(buf, 256, fmt, ap);
 	va_end(ap);
-	return (struct ipc_response){false, buf};
+	return (struct ipc_response){.payload = buf};
+}
+
+/* The error of a command that can never work, as in a bind with a typing mistake. */
+static struct ipc_response wrong_words(struct ipc_response error) {
+	error.wrong_words = true;
+	return error;
 }
 
 static struct ipc_response exec_node(struct shale_server *server,
@@ -474,7 +482,7 @@ static struct ipc_response exec_config_device(struct shale_server *server,
 		value = cmd->value;
 	}
 	if (!shale_config_check((struct shale_config_kv){key, value}, err, sizeof(err))) {
-		return resp_err("%s", err);
+		return wrong_words(resp_err("%s", err));
 	}
 	if (cmd->has_value) {
 		shale_config_set(server, key, value);
@@ -527,17 +535,18 @@ static struct ipc_response set_config(struct shale_server *server,
 				: "",
 		 cmd->key);
 	if (!shale_config_check((struct shale_config_kv){key, cmd->value}, err, sizeof(err))) {
-		return resp_err("%s", err);
+		return wrong_words(resp_err("%s", err));
 	}
 	int built_in;
 	if (strcmp(cmd->key, "layout.default") == 0 &&
 	    !ipc_value_of(ipc_layouts, cmd->value, &built_in) &&
 	    !shale_lua_has_layout(server, cmd->value)) {
-		return resp_err("no layout '%s'%s", cmd->value, ipc_renamed("layout", cmd->value));
+		return wrong_words(
+		    resp_err("no layout '%s'%s", cmd->value, ipc_renamed("layout", cmd->value)));
 	}
 	if (shale_config_is_animation(cmd->key) && !has_animation(server, cmd->value)) {
-		return resp_err("no animation '%s'%s", cmd->value,
-				ipc_renamed("animation", cmd->value));
+		return wrong_words(resp_err("no animation '%s'%s", cmd->value,
+					    ipc_renamed("animation", cmd->value)));
 	}
 	if (cmd->has_scope) {
 		return set_scoped_config(server, cmd, scope);
@@ -581,7 +590,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 		value = shale_config_get(server, cmd->key);
 	}
 	return value != NULL ? resp_ok(strdup(value))
-			     : resp_err("unknown config key '%s'", cmd->key);
+			     : wrong_words(resp_err("unknown config key '%s'", cmd->key));
 }
 
 static struct ipc_response exec_wm(struct shale_server *server, const struct ipc_wm_command *cmd) {
@@ -730,7 +739,7 @@ struct ipc_response shale_ipc_run(struct shale_server *server, int argc, char **
 	struct ipc_command command;
 	char error[256];
 	if (!ipc_parse(argc, argv, &command, error, sizeof(error))) {
-		return resp_err("%s", error);
+		return wrong_words(resp_err("%s", error));
 	}
 	return ipc_exec(server, &command);
 }

@@ -97,6 +97,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A window has the `pid` of its process in the event stream, in `shale.get` and in the hooks.
 - `label` for `bind()`, `gesture()` and `wm --bind`: what a key does, in words for people. `wm --binds` and `chain` in the event stream
   have it, so a panel says `Terminal` and not the command.
+- The errors of `config` in the event stream, which a shell shows, have also a bind whose command can never work, and a line for
+  a monitor or a mirror that a new monitor refuses. Before, they were only in the log.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed

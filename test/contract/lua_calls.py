@@ -208,6 +208,18 @@ def main():
         session.ipc('wm', '--bind', 'F1', '--', 'shalec', 'node', '-f', 'nothing')
         press.tap(F1)
         assert "bind('F1'): " in session.tail(), 'nobody tells why the command failed'
+        assert session.config_errors() == [], session.config_errors()  # there was only no such window now
+        # Words that can never work are in the list for the shell, once, and as long as the file stays.
+        for words, why in (('nod -f west', "unknown subject 'nod'"), ('node -f', None), ('config outer_gapp 5', "unknown config key 'outer_gapp'"),
+                           ('config outer_gap wide', "invalid value 'wide' for outer_gap"), ('config -i mouse outer_gap 5', "'outer_gap' is not a setting of one device"),
+                           ('config layout.default grid', "no layout 'grid'"), ('config animation.profile soft', "no animation 'soft'"),
+                           ('lua gone', "no command 'gone': no command() in the config")):
+            save(f'bind("F1", "shalec {words}")')
+            press.tap(F1)
+            press.tap(F1)
+            assert session.config_errors() == ([f"bind('F1'): {why}"] if why else []), (words, session.config_errors())
+        save()
+        assert session.config_errors() == []
         save('bind("F1", "shalec wm --unbind F1")')
         press.tap(F1)
         assert 'F1' not in session.ipc('wm', '--binds')

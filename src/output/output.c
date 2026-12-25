@@ -246,7 +246,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	char err[256];
 	if (shale_lua_output_config(output, &config) &&
 	    !shale_output_configure(server, output, &config, err, sizeof(err))) {
-		shale_log_error("monitor(): %s", err);
+		char identity[SHALE_MONITOR_IDENTITY_SIZE];
+		shale_output_identity_string(wlr_output, identity, sizeof(identity));
+		shale_config_report_error(server, "monitor('%s'): %s", identity, err);
 	}
 	shale_lua_output_bound(output);
 	shale_fx_blur_output_create(output);

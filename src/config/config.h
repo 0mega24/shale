@@ -46,8 +46,8 @@ struct shale_config {
 
 #define SHALE_MAX_CONFIG_ERRORS 32
 
-/* What the last init.lua load reported, in order. text holds the first SHALE_MAX_CONFIG_ERRORS,
- * count is all of them. */
+/* What the last init.lua load reported, and what failed since, in order. text holds the first
+ * SHALE_MAX_CONFIG_ERRORS, count is all of them. */
 struct shale_config_errors {
 	char text[SHALE_MAX_CONFIG_ERRORS][512];
 	int count;
@@ -157,6 +157,11 @@ bool shale_lua_has_layout(const struct shale_server *server, const char *name);
  * error of the config, once for each function. */
 bool shale_lua_arrange(void *config, const struct shale_layout_question *question,
 		       struct shale_box *boxes);
+
+/* lua_errors.c. A line of the config or a bind that fails after the load: for the list of errors
+ * that a shell shows. The same error is there once. */
+void shale_config_report_error(struct shale_server *server, const char *fmt, ...)
+    __attribute__((format(printf, 2, 3)));
 
 /* lua_load.c */
 void shale_lua_init(struct shale_server *server);

@@ -52,6 +52,19 @@ void shale_lua_report_error(struct shale_lua_pending *pending, const char *messa
 	}
 }
 
+void shale_config_report_error(struct shale_server *server, const char *fmt, ...) {
+	char text[sizeof(server->config_errors.text[0])];
+	va_list args;
+	va_start(args, fmt);
+	vsnprintf(text, sizeof(text), fmt, args);
+	va_end(args);
+	if (server->lua_applied != NULL) {
+		shale_lua_report_error(server->lua_applied, text);
+	} else { /* no file is read yet */
+		shale_log_error("%s", text);
+	}
+}
+
 /* Pushes "file:line: " of the innermost Lua code that runs, also below pcall and C functions. */
 void shale_lua_push_where(lua_State *L) {
 	lua_Debug ar;

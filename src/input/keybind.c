@@ -234,7 +234,10 @@ static void run_command(struct shale_server *server, struct shale_binding *b) {
 		char combo[sizeof(b->combo)];
 		memcpy(combo, b->combo, sizeof(combo));
 		struct ipc_response response = shale_ipc_run(server, count, words);
-		if (!response.ok) {
+		if (response.wrong_words) {
+			shale_config_report_error(server, "bind('%s'): %s", combo,
+						  response.payload);
+		} else if (!response.ok) {
 			shale_log_error("bind('%s'): %s", combo, response.payload);
 		}
 		free(response.payload);

@@ -31,8 +31,9 @@ static bool wake(struct shale_output *output) {
 	bool with_mode = output->wake_width > 0;
 	bool ok = commit_enabled(output, true, with_mode);
 	if (!ok && with_mode) {
-		shale_log_error("mode %dx%d rejected for %s", output->wake_width,
-				output->wake_height, output->wlr_output->name);
+		shale_config_report_error(output->server, "monitor %s refuses the mode %dx%d",
+					  output->wlr_output->name, output->wake_width,
+					  output->wake_height);
 		ok = commit_enabled(output, true, false);
 	}
 	if (ok) {

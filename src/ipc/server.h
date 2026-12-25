@@ -8,7 +8,8 @@
 
 struct ipc_response {
 	bool ok;
-	char *payload; /* the output or the error, NULL for none; caller frees */
+	char *payload;	  /* the output or the error, NULL for none; caller frees */
+	bool wrong_words; /* the error is in the command: it can never work */
 };
 
 /* names.c */

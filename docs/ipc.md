@@ -252,7 +252,9 @@ one for its type, then the global one; the device does not have to be connected.
 | `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a label has `label`, and one with a repeat of its own `repeat_delay_ms` and `repeat_interval_ms` too |
 
 **A plain `shalec` command.** Shale runs `shalec node -f west` itself, with no shell, no process and no `shalec` on the `PATH`:
-the key has done its work before the next one. The output is dropped and an error is in the log. With anything in it for a
+the key has done its work before the next one. The output is dropped. A command that can never work, such as one with an unknown flag, is in the errors of
+[`config`](stream.md) in the event stream, so a shell can show it; a command that fails this time, as when there is no window
+on that side, is only in the log. With anything in it for a
 shell (a quote, `$`, `|`, `;`, `*`, ...), and for `watch` or an option such as `--version`, the command is a process.
 
 **Chains and tables.** A bind has up to eight chords. `;` between them makes a chain that runs once, and `:` a

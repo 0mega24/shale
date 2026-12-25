@@ -412,7 +412,8 @@ void shale_mirror_update_all(struct shale_server *server) {
 		if (shale_output_mirror(server, output, source, err, sizeof(err))) {
 			output->mirror_from_config = true;
 		} else {
-			shale_log_error("mirror.%s: %s", output->wlr_output->name, err);
+			shale_config_report_error(server, "mirror.%s: %s", output->wlr_output->name,
+						  err);
 		}
 	}
 }
