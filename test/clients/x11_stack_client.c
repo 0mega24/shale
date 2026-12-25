@@ -338,7 +338,7 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *monitor, int argc, char 
 	xcb_create_window(c, XCB_COPY_FROM_PARENT, win, monitor->root, 40, 50, 200, 120, 0,
 			  XCB_WINDOW_CLASS_INPUT_OUTPUT, monitor->root_visual, XCB_CW_BACK_PIXEL,
 			  &background);
-	const char wm_class[] = "XStep\0XStep";
+	const char wm_class[] = "step\0XStep";
 	xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 8,
 			    sizeof(wm_class), wm_class);
 	for (int i = 0; i < argc; i++) {

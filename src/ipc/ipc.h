@@ -78,6 +78,7 @@ enum ipc_node_action_kind {
 	NACT_WIDTH, /* ivalue: the next step, else the one before */
 	NACT_MOVE,
 	NACT_MOVE_DIR,
+	NACT_PLACE, /* str: as shale_place_parse */
 	NACT_DROP,
 	NACT_PICK_PLACE,
 	NACT_RESIZE,
@@ -142,7 +143,7 @@ enum ipc_monitor_action_kind {
 enum { IPC_FULLSCREEN = SHALE_WINDOW_SCRATCHPAD + 1, IPC_MAXIMIZED };
 
 struct ipc_query_command {
-	bool tree, effects, perf, blur, devices;
+	bool tree, effects, perf, blur, devices, layer_surfaces;
 	bool has_m_sel, has_w_sel, has_n_sel;
 	struct ipc_selector m_sel, w_sel, n_sel;
 };
@@ -264,6 +265,7 @@ struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_comma
 
 char *ipc_json_tree(struct shale_server *server, struct shale_node_ref root);
 char *ipc_json_devices(struct shale_server *server);
+char *ipc_json_layer_surfaces(struct shale_server *server, shale_id m); /* 0: of all monitors */
 char *ipc_json_blur(struct shale_server *server);
 char *ipc_json_effects(struct shale_server *server, shale_id d);
 char *ipc_json_perf(struct shale_server *server);

@@ -109,9 +109,8 @@ struct shale_lua_pending *shale_lua_need_call(lua_State *L, const char *name) {
 	return config;
 }
 
-/* shale.run("node", "-f", "west"): the words of shalec. Returns the answer, or raises the error. */
-int shale_lua_call_run(lua_State *L) {
-	struct shale_lua_pending *config = shale_lua_need_call(L, "shale.run");
+/* The words of shalec are on the stack. Pushes the answer, or raises the error. */
+static int run_words(lua_State *L, struct shale_lua_pending *config) {
 	int argc = lua_gettop(L);
 	if (argc < 1 || argc > IPC_MAX_ARGV) {
 		return luaL_error(L, "shale.run takes 1 to %d words", IPC_MAX_ARGV);
@@ -140,6 +139,22 @@ int shale_lua_call_run(lua_State *L) {
 		lua_concat(L, 2);
 		return lua_error(L);
 	}
+	return 1;
+}
+
+/* shale.run("node", "-f", "west") */
+int shale_lua_call_run(lua_State *L) { return run_words(L, shale_lua_need_call(L, "shale.run")); }
+
+/* shale.query("-T"): the answer of shalec query as a table. */
+int shale_lua_call_query(lua_State *L) {
+	struct shale_lua_pending *config = shale_lua_need_call(L, "shale.query");
+	luaL_checkstack(L, 1, "query");
+	lua_pushliteral(L, "query");
+	lua_insert(L, 1);
+	run_words(L, config);
+	size_t length;
+	const char *text = lua_tolstring(L, -1, &length);
+	shale_lua_push_json(L, text, length);
 	return 1;
 }
 

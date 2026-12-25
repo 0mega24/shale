@@ -39,7 +39,7 @@ static const char *layer_resolve_profile(struct shale_layer_surface *surface) {
 	return "default";
 }
 
-static struct wlr_box layer_current_box(struct shale_layer_surface *surface) {
+struct wlr_box shale_layer_box(struct shale_layer_surface *surface) {
 	struct wlr_layer_surface_v1 *layer = surface->layer_surface;
 	struct wlr_surface *wl_surface = layer != NULL ? layer->surface : NULL;
 	int width = 1;
@@ -86,7 +86,7 @@ static void layer_surface_start_open_animation(struct shale_layer_surface *surfa
 	surface->anim.opacity_from = 0.0;
 	surface->anim.opacity_to = 1.0;
 	if (tracks & SHALE_ANIM_TRACK_SCALE) {
-		struct wlr_box target = layer_current_box(surface);
+		struct wlr_box target = shale_layer_box(surface);
 		surface->anim.box_from = shale_anim_scaled_offset_box(target, spec);
 		surface->anim.box_to = target;
 	}
@@ -172,7 +172,7 @@ static void layer_surface_start_close_snapshot(struct shale_layer_surface *surfa
 	if (spec == NULL) {
 		return;
 	}
-	struct wlr_box box_from = layer_current_box(surface);
+	struct wlr_box box_from = shale_layer_box(surface);
 	struct wlr_box box_to = (tracks & SHALE_ANIM_TRACK_SCALE)
 				    ? shale_anim_scaled_offset_box(box_from, spec)
 				    : box_from;
@@ -375,6 +375,18 @@ static bool has_size(const struct wlr_layer_surface_v1 *layer, struct wlr_box bo
 
 /* As wlr_scene_layer_surface_v1_configure, but that one sends a size also when nothing is new, and
  * a client draws for each. */
+shale_id shale_layer_monitor(const struct shale_layer_surface *surface) {
+	const struct wlr_layer_surface_v1 *layer = surface->layer_surface;
+	const struct shale_output *output;
+	wl_list_for_each(output, &surface->server->outputs, link) {
+		if (layer != NULL && layer->surface->mapped &&
+		    output->wlr_output == layer->output) {
+			return output->monitor;
+		}
+	}
+	return 0;
+}
+
 static void place_layer(struct shale_layer_surface *surface, const struct wlr_box *full_area,
 			struct wlr_box *usable_area) {
 	struct wlr_layer_surface_v1 *layer = surface->layer_surface;
@@ -403,10 +415,10 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 		/* One that came while there was no monitor belongs to the first that it shows on.
 		 */
 		surface->layer_surface->output = output->wlr_output;
-		struct wlr_box before = layer_current_box(surface);
+		struct wlr_box before = shale_layer_box(surface);
 		place_layer(surface, full_area, usable_area);
 		/* Another surface's exclusive zone can move this one without its own commit. */
-		struct wlr_box after = layer_current_box(surface);
+		struct wlr_box after = shale_layer_box(surface);
 		bool moves = !wlr_box_equal(&before, &after);
 		if (moves) {
 			shale_pointer_schedule_lookup(server);

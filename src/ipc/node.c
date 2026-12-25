@@ -375,6 +375,20 @@ static const char *nudge_node(struct node_run *run) {
 	return NULL;
 }
 
+static const char *place_node(struct node_run *run) {
+	struct shale_length place[4];
+	if (run->target.id == 0) {
+		return no_node;
+	}
+	if (run->window == NULL || !shale_toplevel_is_floating(run->window)) {
+		return "--place only applies to floating nodes";
+	}
+	(void)shale_place_parse(run->act->str, place); /* parse.c did it before */
+	place_floating(run->window, shale_floating_resolve_place(run->window, place));
+	run->moved_any = true;
+	return NULL;
+}
+
 static const char *move_node_dir(struct node_run *run) {
 	struct shale_toplevel *window = run->window;
 	if (window == NULL) {
@@ -583,6 +597,7 @@ static const char *(*const node_actions[])(struct node_run *run) = {
     [NACT_WIDTH] = step_width,
     [NACT_MOVE] = nudge_node,
     [NACT_MOVE_DIR] = move_node_dir,
+    [NACT_PLACE] = place_node,
     [NACT_DROP] = drop_node,
     [NACT_PICK_PLACE] = begin_pick_place,
     [NACT_RESIZE] = resize_node,
@@ -600,7 +615,7 @@ static const char *(*const node_actions[])(struct node_run *run) = {
 static bool ends_maximized(int kind) {
 	return kind == NACT_SWAP || kind == NACT_RATIO || kind == NACT_WIDTH || kind == NACT_MOVE ||
 	       kind == NACT_MOVE_DIR || kind == NACT_DROP || kind == NACT_PICK_PLACE ||
-	       kind == NACT_RESIZE;
+	       kind == NACT_RESIZE || kind == NACT_PLACE;
 }
 
 static const char *run_actions(struct node_run *run, const struct ipc_action_command *cmd) {

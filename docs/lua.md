@@ -24,8 +24,8 @@ everything else until it returns. These rules keep a mistake from costing the se
   or write a file that is no plain file. `os.exit` too. `shale.spawn` starts a program.
 - **Loading:** `bind`, `config` and the other [calls](configuration.md#the-calls), and a first `require` of a module, work only
   while the config loads.
-- **Reading:** `shale.get` has the windows, monitors and workspaces. The tree, the input devices and the effects are in
-  `shalec query`, as JSON: Lua has no reader for it, so a program is the better place for them.
+- **Reading:** `shale.get` has the windows, monitors and workspaces. `shale.query` has the rest, such as the tree, the bars and
+  the input devices, as a table: `shale.query("-T", "-m", "DP-1")` takes the words of `shalec query`.
 - `ffi`, `jit` and `debug.sethook` are not there, also not in the load: they go around the time limit.
 
 Known gap: the limit counts Lua steps, and one call of a string function is one step. A pattern with

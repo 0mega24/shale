@@ -765,6 +765,11 @@ struct wlr_box shale_box_resize(struct wlr_box box, const struct shale_length si
 				struct wlr_box bounds);
 struct wlr_box shale_box_move(struct wlr_box box, const struct shale_length position[2],
 			      struct wlr_box bounds);
+/* X,Y,WIDTHxHEIGHT: the position and then the size. */
+bool shale_place_parse(const char *text, struct shale_length place[4]);
+/* As the options size and position of a rule, but it can reach over the edge. */
+struct wlr_box shale_floating_resolve_place(struct shale_toplevel *toplevel,
+					    const struct shale_length place[4]);
 bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]);
 bool shale_rule_get_position(struct shale_toplevel *toplevel, struct shale_length position[2]);
 /* The box of a window that floats or is a scratchpad, after its rules. No rule: as it is. */

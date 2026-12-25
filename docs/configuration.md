@@ -197,6 +197,7 @@ the connector of a monitor that is not there. `shale.monitors()` returns an empt
 | `shale.monitors` | `shale.monitors()` | The identities of the monitors that are plugged in, as a list. |
 | `shale.run` | `shale.run(word, ...)` | Runs a command of `shalec` inside shale and returns its answer as text. A refused command is a Lua error. A number that names a window is its `id`, as in the [event stream](stream.md#commands). Only in a [function](lua.md#functions). |
 | `shale.get` | `shale.get(kind)` | Returns the objects of a kind as a table by `id`, or the one of `focus`, `stack`, `session`, `overview` and `pick_place`. The last two are `nil` while there is none. They are as at the end of the last change, so without what the running function did. Only in a function. |
+| `shale.query` | `shale.query(word, ...)` | Runs [`shalec query`](ipc.md#query--what-the-event-stream-does-not-have) inside shale and returns its answer as a table, such as `shale.query("-T")` for the tree. Only in a function. |
 | `shale.after` | `shale.after(ms, function() ... end)` | Calls the function once, after 10 ms to a day, and returns a function that stops it: [later](lua.md#later). |
 | `shale.spawn` | `shale.spawn(shell_command)` | Starts a program and does not wait for it. Only in a function. |
 
