@@ -121,6 +121,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   and the focused monitor go along. Before, the windows stayed where they were and the event stream had other monitors for them.
 - A window of such a row or canvas that leaves fullscreen comes back on its monitor, with the focus. Before, it could come back on the
   next monitor, below a fullscreen window there.
+- A row over several monitors stands where it was after `window_gap` changed and changed back. It went 1 px to the left when the focused
+  column ended where two monitors meet.
+- `node -r` with the width that a window of a canvas has already is no error.
 - A window that is hidden while it changes its size does not keep its program waiting.
 - A bar or a panel gets its size once, and again when it changes. Each other one that opened sent it again, a Qt shell drew all of its
   windows for that, and it could stand still for a second when the Overview opened.

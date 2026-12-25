@@ -140,6 +140,10 @@ struct shale_scroll {
 	shale_id monitor; /* that showed its part of the row, 0 = none */
 	int rank;	  /* in a row over several monitors, while one of them is away */
 	int view_width;	  /* of the view that the share is exact for */
+
+	/* Where it was last, in pixels of a view this wide: the share can be rounded there, and
+	 * each monitor of a row must give the same place. */
+	int at, at_width;
 };
 
 struct shale_subspace {

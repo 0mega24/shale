@@ -192,8 +192,11 @@ static struct kept_row find_kept(const struct shale_model *model, const struct s
 			holds = SHALE_KEPT_SHOWN; /* it was the newest one of fewer monitors */
 		}
 		if (part != NULL && column != NULL && (!found || holds > best.kept)) {
-			best.start = part->from + (int)lround(scroll.x * span->unit) -
-				     result->nodes[shale_id_row(column->id)].along;
+			const int at = scroll.at_width == span->unit
+					   ? scroll.at
+					   : (int)lround(scroll.x * span->unit);
+			best.start =
+			    part->from + at - result->nodes[shale_id_row(column->id)].along;
 			best.kept = holds;
 			found = true;
 		}
@@ -336,28 +339,28 @@ shale_id shale_row_last_monitor(const struct shale_model *model, const struct sh
 	return monitor;
 }
 
-/* Where the column is now, from the left side of the monitor of the subspace. */
-static double now_at(const struct shale_model *model, const struct shale_subspace *subspace,
-		     const struct shale_node *column) {
+/* It stands so far beside where the column is now. */
+static void keep_place(const struct shale_model *model, struct shale_subspace *subspace,
+		       const struct shale_node *column, int beside) {
 	const struct shale_span_place *span =
 	    &model->now.subspaces[shale_id_row(subspace->id)].span;
-	return (double)(model->now.nodes[shale_id_row(column->id)].along - span->from) / span->unit;
+	struct shale_scroll *scroll = &subspace->scroll;
+	scroll->at = model->now.nodes[shale_id_row(column->id)].along - span->from + beside;
+	scroll->at_width = scroll->view_width = span->unit;
+	scroll->x = (double)scroll->at / span->unit;
 }
 
 static void keep_column(const struct shale_model *model, struct shale_subspace *subspace,
 			const struct shale_node *column, shale_id cell, enum shale_kept kept) {
 	struct shale_scroll *scroll = &subspace->scroll;
-	const int unit = model->now.subspaces[shale_id_row(subspace->id)].span.unit;
-	const double x = now_at(model, subspace, column);
-	/* Of a row over several monitors each member must give the same place. */
-	bool same = !shale_subspace_is_joined(model, &model->now, subspace->id) ||
-		    lround(scroll->x * unit) == lround(x * unit);
-	if (scroll->cell != cell || scroll->kept != kept || !same ||
-	    !shale_scroll_is_rounded(scroll->x, x, unit, scroll->view_width)) {
-		scroll->cell = cell;
-		scroll->x = x;
-		scroll->view_width = unit;
+	const struct shale_scroll was = *scroll;
+	keep_place(model, subspace, column, 0);
+	if (was.cell == cell && was.kept == kept &&
+	    shale_scroll_is_rounded(was.x, scroll->x, scroll->at_width, was.view_width)) {
+		scroll->x = was.x;
+		scroll->view_width = was.view_width;
 	}
+	scroll->cell = cell;
 	scroll->kept = kept;
 }
 
@@ -434,7 +437,11 @@ void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subs
 		next = shale_row_neighbor(model, column, true);
 		if (next == NULL) { /* else the next one comes to its place */
 			next = shale_row_neighbor(model, column, false);
-			other->scroll.x = next != NULL ? now_at(model, other, next) : 0;
+			if (next != NULL) {
+				keep_place(model, other, next, 0);
+			} else {
+				other->scroll.x = other->scroll.at_width = 0;
+			}
 		}
 		other->scroll.cell = next != NULL ? other_cell(model, next->id, 0) : 0;
 	}
@@ -581,7 +588,7 @@ bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, i
 	struct shale_subspace *holds = shale_subspace_find(
 	    model, shale_span_member_on(model, now, subspace->id, place->monitor));
 	holds->scroll.cell = other_cell(model, column->id, 0);
-	holds->scroll.x = now_at(model, holds, column);
+	keep_place(model, holds, column, 0);
 	holds->scroll.kept = SHALE_KEPT_HELD;
 	shale_span_set_rest(model, subspace->id, shale_span_newest(model, now, span->lead));
 	column->width = width / unit.width;
@@ -615,7 +622,7 @@ void shale_span_uncover(struct shale_model *model, const struct shale_window *wi
 			return;
 		}
 		holds->scroll.cell = window->node;
-		holds->scroll.x = now_at(model, holds, column) + (double)by / span->unit;
+		keep_place(model, holds, column, by);
 		holds->scroll.kept = SHALE_KEPT_HELD;
 	}
 	shale_span_set_rest(model, holds->id, window);
