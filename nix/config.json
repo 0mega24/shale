@@ -411,10 +411,22 @@
    "help": "The touchpad does nothing while you type"
   },
   {
+   "key": "input.disable_with_mouse",
+   "type": "bool",
+   "default": "false",
+   "help": "The device does nothing while a mouse is plugged in or connected. A mouse itself has no such option"
+  },
+  {
    "key": "input.drag_lock",
    "type": "bool",
    "default": "",
    "help": "A drag that began with a tap goes on for a moment after the finger lifts"
+  },
+  {
+   "key": "input.enabled",
+   "type": "bool",
+   "default": "true",
+   "help": "A mouse, a touchpad, a touch screen or a tablet works"
   },
   {
    "key": "input.left_handed",

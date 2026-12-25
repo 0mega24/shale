@@ -206,7 +206,7 @@ uses `shalec watch --once`.
 | Flag | Args | Description |
 |---|---|---|
 | `-T`, `--tree` | | the selected part of the tree as JSON |
-| `--devices` | | the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
+| `--devices` | | the input devices as JSON: `name`, `identity`, `type`, the `settings` in effect without their `input.` or `keyboard.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
 | `--effects` | | the settings of the effects as JSON |
 | `--perf` | | the times of the frames as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each monitor by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that monitor changes, how many frames were refused (`commits_refused`, see [known issues](known-issues.md)) and how often the next one came a refresh late (`refreshes_missed`). A mirror has there the connector of its source (`mirror_of`), whether it shows the picture (`mirror_showing`), its own frames (`mirror_frames`) and the part of the source that it shows (`mirror_region`, `null` for all). `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
@@ -232,13 +232,13 @@ the border also change windows that are open.
 shalec config <KEY> [VALUE]           # get or set, at once
 shalec config -m <SEL> <KEY> [VALUE]  # for one monitor
 shalec config -w <SEL> <KEY> [VALUE]  # for one workspace
-shalec config -i <DEVICE> <KEY> [VALUE] # an input.* key for an input device: its name, or type:TYPE
+shalec config -i <DEVICE> <KEY> [VALUE] # for an input device: its identity, its name, or type:TYPE
 ```
 
 The keys are in the [configuration reference](settings.md). Its column **Also for** says which of them `-m` and `-w` take; any
 other is refused there. A value for a
-workspace wins over one for the monitor, then the global one. One for the name of an input device wins over
-one for its type, then the global one; the device does not have to be connected.
+workspace wins over one for the monitor, then the global one. One for the identity of an [input device](settings.md#keyboard-and-input-devices) wins over
+one for its name, then its type, then the global one; the device does not have to be connected.
 
 ### `wm` — shale itself
 

@@ -54,6 +54,7 @@
             libxkbcommon
             luajit
             pixman
+            udev
             libGL
             wayland
             wayland-protocols

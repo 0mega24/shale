@@ -173,6 +173,8 @@ static void append_device(struct strbuf *sb, struct input_record *record) {
 	}
 	sb_append(sb, "{\"name\":");
 	json_escape_append(sb, name);
+	sb_append(sb, ",\"identity\":");
+	json_escape_append(sb, record->identity);
 	sb_appendf(sb, ",\"type\":\"%s\",\"settings\":{", shale_input_device_type(record->device));
 	struct shale_input_setting setting;
 	const char *comma = "";

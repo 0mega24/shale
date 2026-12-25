@@ -60,7 +60,7 @@ rule("ghostty", {focused_border_color = "#98C379,#5CC4C4,90deg"})
 - `border.fade_ms` counts for each change of the colors: the focus, the urgent mark, a flag or a setting. The angle does not fade.
 - `border.turn_ms` turns the gradient of the focused window, in at most 30 steps in a second. Each step draws only the
   pixels of the border. It stands still while no pixel of the border is seen, while the session is locked or idle,
-  in the Overview, on a text console, and on battery. Shale looks for the battery every 10 s.
+  in the Overview, on a text console, and on battery.
 
 ### States in the border
 

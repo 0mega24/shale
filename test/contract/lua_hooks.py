@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
-KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows', 'tab': 'tabs',
+KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows', 'tab': 'tabs', 'device': 'devices',
          'focus': 'focus', 'stack': 'stack', 'session': 'session', 'card': 'cards', 'overview': 'overview',
          'thumbnail': 'thumbnails', 'pick_place': 'pick_place'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.

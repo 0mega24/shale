@@ -167,7 +167,7 @@ struct ipc_config_command {
 	bool has_scope;
 	bool scope_is_monitor;
 	struct ipc_selector scope;
-	char device[128]; /* the name or the type of an input device, or empty */
+	char device[SHALE_MONITOR_IDENTITY_SIZE]; /* an input device, or empty */
 };
 
 enum ipc_wm_verb {

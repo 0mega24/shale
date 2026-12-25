@@ -101,6 +101,24 @@ const char *shale_config_get(const struct shale_server *server, const char *key)
 	return e->value;
 }
 
+/* Whether the keyboards take the new value of the key. */
+static bool apply_keyboard(struct shale_server *server, const char *key) {
+	const char *base = key;
+	if (strncmp(key, SHALE_DEVICE_SCOPE, strlen(SHALE_DEVICE_SCOPE)) == 0) {
+		base = strrchr(key, ':') + 1;
+		char match[sizeof(((struct shale_config_entry *)NULL)->key)];
+		snprintf(match, sizeof(match), "%.*s",
+			 (int)(base - 1 - key - strlen(SHALE_DEVICE_SCOPE)),
+			 key + strlen(SHALE_DEVICE_SCOPE));
+		/* It can be for a keyboard that is not there. */
+		if (shale_config_is_keymap_key(base) &&
+		    !shale_input_keymap_compiles(server, match)) {
+			return false;
+		}
+	}
+	return strncmp(base, "keyboard.", 9) != 0 || shale_input_apply_keyboard(server);
+}
+
 static bool config_set(struct shale_server *server, const char *key, bool from_lua,
 		       const char *value) {
 	char err[128];
@@ -108,7 +126,8 @@ static bool config_set(struct shale_server *server, const char *key, bool from_l
 		return false;
 	}
 	struct shale_config_entry *e = find_entry(server, key);
-	if (e == NULL) {
+	bool is_new = e == NULL;
+	if (is_new) {
 		e = entry_create(server, key);
 	}
 	char previous[sizeof(e->value)];
@@ -118,14 +137,16 @@ static bool config_set(struct shale_server *server, const char *key, bool from_l
 	e->from_lua = from_lua;
 	bool device_key = strncmp(key, "input.", 6) == 0 ||
 			  strncmp(key, SHALE_DEVICE_SCOPE, strlen(SHALE_DEVICE_SCOPE)) == 0;
-	if (device_key && !server->config.defer_input) {
-		shale_input_configure_devices(server);
-	}
-	if (strncmp(key, "keyboard.", 9) == 0 && !server->config.defer_input &&
-	    !shale_input_apply_keyboard(server)) {
+	if (!server->config.defer_input && !apply_keyboard(server, key)) {
 		snprintf(e->value, sizeof(e->value), "%s", previous);
 		e->from_lua = previous_lua;
+		if (is_new) {
+			entry_destroy(server, e);
+		}
 		return false;
+	}
+	if (device_key && !server->config.defer_input) {
+		shale_input_configure_devices(server);
 	}
 	if (strcmp(key, "monitor.primary") == 0) {
 		shale_events_changed(server, SHALE_EVENTS_MONITORS);
@@ -213,8 +234,14 @@ void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match,
 const char *shale_config_get_for_device(struct shale_server *server,
 					struct shale_config_device device, const char *key) {
 	char scoped[SHALE_SCOPED_KEY_SIZE];
-	shale_config_device_key(scoped, device.name, key);
-	const char *value = shale_config_get(server, scoped);
+	const char *const matches[] = {device.identity, device.name, device.board};
+	const char *value = NULL;
+	for (size_t i = 0; i < sizeof(matches) / sizeof(matches[0]) && value == NULL; i++) {
+		if (matches[i] != NULL) {
+			shale_config_device_key(scoped, matches[i], key);
+			value = shale_config_get(server, scoped);
+		}
+	}
 	if (value == NULL && device.type != NULL) {
 		snprintf(scoped, sizeof(scoped), SHALE_DEVICE_SCOPE "type:%s:%s", device.type, key);
 		value = shale_config_get(server, scoped);

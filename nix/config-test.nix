@@ -64,6 +64,7 @@ let
       tap_to_click = false;
       scroll_method = "edge";
     };
+    inputs."1d50:615e:ZMK Project Corne:0A1B2C3D".layout = "de";
     mirrors.HDMI-A-1 = "primary";
     scratchpads.notes = ''sh -c "echo 'a\\b' ]]"'';
     layerAnimations."lattice-*" = "none";
@@ -155,6 +156,11 @@ let
       {
         timeout_ms = 300000;
         action = "dim";
+      }
+      {
+        timeout_ms = 600000;
+        action = "off";
+        power = "battery";
       }
     ];
     plugins = {

@@ -99,6 +99,8 @@ config_for("DEL:U2720Q:ABC123", "zoom.max", 2) --> config: zoom.max is only for 
 config_for("base", "mirror.DP-1", "primary") --> config: mirror.DP-1 is only for all of shale
 idle({5}) --> idle(): stages must be tables
 idle({{timeout_ms=5}}) --> idle(): stage without an action
+idle({{timeout_ms=5, action="dim", power="ac"}}) --> idle(): power must be 'battery' or 'plugged_in', not 'ac'
+idle({{timeout_ms=5, action="dim", power=1}}) --> idle(): power must be 'battery' or 'plugged_in', not '1'
 monitor("G:H:I", {mode="wide"}) --> monitor('G:H:I', ...): invalid mode 'wide'
 rule("x", {[1]=true}) --> rule('x', ...): option keys must be strings ==> x{}
 config_for("", "outer_gap", 1) --> config_for scope is empty

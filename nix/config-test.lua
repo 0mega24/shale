@@ -38,6 +38,9 @@ config({
   ["scratchpad.command.notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
   ["sticky_border_color"] = ""
 })
+input("1d50:615e:ZMK Project Corne:0A1B2C3D", {
+  ["layout"] = "de"
+})
 input("type:touchpad", {
   ["scroll_method"] = "edge",
   ["tap_to_click"] = false
@@ -102,6 +105,11 @@ idle({
   {
     ["action"] = "dim",
     ["timeout_ms"] = 300000
+  },
+  {
+    ["action"] = "off",
+    ["power"] = "battery",
+    ["timeout_ms"] = 600000
   }
 })
 require('extra').setup()

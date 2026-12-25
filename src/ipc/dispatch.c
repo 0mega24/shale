@@ -535,10 +535,14 @@ static struct ipc_response exec_config_device(struct shale_server *server,
 		return wrong_words(resp_err("%s", err));
 	}
 	if (cmd->has_value) {
-		shale_config_set(server, key, value);
+		if (!shale_config_set(server, key, value)) {
+			return resp_err("the keyboard settings of '%s' make no keymap (%s '%s')",
+					cmd->device, strrchr(key, '.') + 1, value);
+		}
 		return resp_ok(NULL);
 	}
-	struct shale_config_device device = {cmd->device, shale_input_type_of(server, cmd->device)};
+	const struct shale_config_device device =
+	    shale_input_find_config_device(server, cmd->device);
 	return resp_ok(strdup(shale_config_get_for_device(server, device, cmd->key)));
 }
 

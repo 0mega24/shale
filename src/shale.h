@@ -196,6 +196,8 @@ struct shale_server {
 	    *lua_applied; /* the items of init.lua that the last load applied */
 
 	struct shale_idle_state idle;
+	struct shale_battery battery;
+	bool lid_closed, tablet_mode;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;

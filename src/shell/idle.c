@@ -124,23 +124,44 @@ static void run_stage(struct shale_server *server, int stage) {
 	}
 }
 
+/* Of the stages that did not run and that count now, the first one; -1: none is left. */
+static int next_stage(const struct shale_server *server) {
+	const struct shale_idle_state *idle = &server->idle;
+	const enum shale_idle_power now =
+	    server->battery.in_use ? SHALE_IDLE_ON_BATTERY : SHALE_IDLE_PLUGGED_IN;
+	for (int i = 0; i < idle->entry_count; i++) {
+		if ((idle->ran & (1U << i)) == 0 &&
+		    (idle->entries[i].power == SHALE_IDLE_ANY_POWER ||
+		     idle->entries[i].power == now)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/* A zero delay disarms the timer; equal timeouts run back to back instead of stalling the rest. */
+static void wait_for_stage(struct shale_server *server) {
+	struct shale_idle_state *idle = &server->idle;
+	int next = next_stage(server), delay = 0;
+	if (next >= 0) {
+		uint32_t timeout = idle->entries[next].timeout_ms;
+		delay = timeout > idle->reached_ms ? (int)(timeout - idle->reached_ms) : 1;
+	}
+	wl_event_source_timer_update(idle->timer, delay);
+}
+
 static int idle_timer_cb(void *data) {
 	struct shale_server *server = data;
 	struct shale_idle_state *idle = &server->idle;
 	if (shale_protocols_idle_inhibited(server)) {
 		return 0;
 	}
-	int next = idle->current_stage + 1;
-	if (next >= idle->entry_count) {
-		return 0;
-	}
-	run_stage(server, next);
-	if (next + 1 < idle->entry_count) {
-		uint32_t delay =
-		    idle->entries[next + 1].timeout_ms - idle->entries[next].timeout_ms;
-		/* A zero delay disarms the timer; equal timeouts run back to
-		 * back instead of stalling the remaining stages. */
-		wl_event_source_timer_update(idle->timer, delay > 0 ? (int)delay : 1);
+	int next = next_stage(server);
+	if (next >= 0) {
+		idle->ran |= 1U << next;
+		idle->reached_ms = idle->entries[next].timeout_ms;
+		run_stage(server, next);
+		wait_for_stage(server);
 	}
 	return 0;
 }
@@ -184,6 +205,7 @@ void shale_idle_set_entries(struct shale_server *server, const struct shale_idle
 	bool same = entry_count == idle->entry_count;
 	for (int i = 0; same && i < entry_count; i++) {
 		same = entries[i].timeout_ms == idle->entries[i].timeout_ms &&
+		       entries[i].power == idle->entries[i].power &&
 		       strcmp(entries[i].action, idle->entries[i].action) == 0;
 	}
 	if (same) {
@@ -204,13 +226,22 @@ void shale_idle_notify_activity(struct shale_server *server) {
 		shale_border_turn_start(server);
 	}
 	shale_output_wake_again(server, 500); /* a mouse moves a thousand times a second */
-	if (idle->timer == NULL) {
-		return;
+	idle->ran = 0;
+	idle->reached_ms = 0;
+	if (idle->timer != NULL) {
+		wait_for_stage(server);
 	}
-	if (idle->entry_count > 0) {
-		uint32_t first = idle->entries[0].timeout_ms;
-		wl_event_source_timer_update(idle->timer, first > 0 ? (int)first : 1);
-	} else {
-		wl_event_source_timer_update(idle->timer, 0);
+}
+
+/* Nobody is there, so what is dim or asleep stays so. The time of the other stages starts now. */
+void shale_idle_power_changed(struct shale_server *server) {
+	struct shale_idle_state *idle = &server->idle;
+	bool differs = false;
+	for (int i = 0; i < idle->entry_count; i++) {
+		differs = differs || idle->entries[i].power != SHALE_IDLE_ANY_POWER;
+	}
+	if (differs && idle->timer != NULL) {
+		idle->reached_ms = 0;
+		wait_for_stage(server);
 	}
 }

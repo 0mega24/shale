@@ -18,7 +18,7 @@ struct shale_config_kv {
 #define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
 
 struct shale_config_entry {
-	char key[130]; /* "workspace:", a name, ":" and 55 bytes */
+	char key[256]; /* "device:", the identity of a keyboard, ":" and 40 bytes */
 	char value[256];
 	bool from_lua;
 	struct wl_list link;
@@ -56,13 +56,22 @@ struct shale_config_errors {
 /* Reads one config value for a check that runs before the value is stored. */
 typedef const char *(*shale_setting_get)(void *ctx, const char *key);
 
-/* "workspace:NAME:KEY" with the longest name and key. The store takes keys up to 129 bytes. */
+/* "workspace:NAME:KEY" with the longest name and key. The store takes keys up to 255 bytes. */
 #define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 138)
 
+/* What the settings of a device can be for, the first one that has the setting counts. Each but
+ * the name can be NULL. */
 struct shale_config_device {
+	const char *identity;
 	const char *name;
-	const char *type; /* or NULL */
+	const char *board; /* the name without the word that the kernel adds for a part of it */
+	const char *type;
 };
+
+/* These make one keymap. A keyboard can have its own. */
+#define SHALE_KEYMAP_KEYS 5
+extern const char *const shale_keymap_keys[SHALE_KEYMAP_KEYS];
+bool shale_config_is_keymap_key(const char *key);
 
 /* config.c */
 void shale_config_init(struct shale_server *server);
@@ -76,9 +85,10 @@ void shale_config_applied(struct shale_server *server, const char *key);
  * none. Returns true if there was one. */
 bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
 				  size_t count);
-/* The key of a setting for one input device. match is its name, or "type:" and its type. */
+/* The key of a setting for one input device. match is its identity, its name, or "type:" and its
+ * type. */
 void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key);
-/* The value for the name, else for the type, else the global one. */
+/* The value for the identity, the name or the type, else the global one. */
 const char *shale_config_get_for_device(struct shale_server *server,
 					struct shale_config_device device, const char *key);
 const char *shale_config_get_for_monitor(const struct shale_server *server, shale_id m,

@@ -36,6 +36,15 @@ void shale_input_rest(struct shale_server *s, struct wlr_seat *seat) {
 	shale_idle_notify_activity(s);
 }
 static const char *config_value(void *ctx, const char *key) { return shale_config_get(ctx, key); }
+/* The settings that one keyboard gets. */
+struct device_values {
+	struct shale_server *server;
+	struct shale_config_device device;
+};
+static const char *device_value(void *ctx, const char *key) {
+	const struct device_values *values = ctx;
+	return shale_config_get_for_device(values->server, values->device, key);
+}
 static const char *xkb_option(shale_setting_get get, void *ctx, const char *key) {
 	const char *value = get(ctx, key);
 	return value && value[0] ? value : NULL;
@@ -88,6 +97,31 @@ bool shale_input_settings_valid(shale_setting_get get, void *ctx) {
 	xkb_keymap_unref(keymap);
 	return ok;
 }
+bool shale_input_keymap_compiles(struct shale_server *server, const char *match) {
+	struct device_values values = {server, {.name = match}};
+	struct xkb_keymap *keymap = keymap_from(device_value, &values);
+	xkb_keymap_unref(keymap);
+	return keymap != NULL;
+}
+
+/* The keymap of its own settings, else the one of all keyboards. The caller unrefs it. */
+static struct xkb_keymap *keymap_of(const struct input_record *record, struct xkb_keymap *common) {
+	struct shale_server *server = record->server;
+	struct device_values values = {server, shale_input_config_device(record)};
+	bool own = false;
+	for (size_t i = 0; i < SHALE_KEYMAP_KEYS; i++) {
+		own = own || device_value(&values, shale_keymap_keys[i]) !=
+				 shale_config_get(server, shale_keymap_keys[i]);
+	}
+	struct xkb_keymap *keymap = own ? keymap_from(device_value, &values) : NULL;
+	if (own && keymap == NULL) {
+		shale_log_error("input: the keyboard settings of '%s' make no keymap, so it has "
+				"those of all keyboards",
+				values.device.name);
+	}
+	return keymap != NULL ? keymap : xkb_keymap_ref(common);
+}
+
 void shale_input_update_capabilities(struct shale_server *s) {
 	if (!s->input_state) {
 		return;
@@ -135,6 +169,8 @@ static void record_destroyed(struct wl_listener *listener, void *data) {
 	wl_list_remove(&record->link);
 	shale_gestures_forget_device(s, record->device);
 	free(record);
+	shale_events_changed(s, SHALE_EVENTS_DEVICES);
+	shale_input_update_active(s);
 	shale_input_update_capabilities(s);
 }
 void shale_input_configure_devices(struct shale_server *s) {
@@ -143,6 +179,7 @@ void shale_input_configure_devices(struct shale_server *s) {
 		wl_list_for_each(record, &s->input_state->devices, link) {
 			shale_input_device_configure(record);
 		}
+		shale_input_update_active(s);
 	}
 }
 bool shale_input_apply_keyboard(struct shale_server *s) {
@@ -162,10 +199,12 @@ bool shale_input_apply_keyboard(struct shale_server *s) {
 			// the user's own.
 			struct wlr_keyboard_modifiers *m = &keyboard->wlr_keyboard->modifiers;
 			uint32_t locked = m->locked, layout = m->group;
-			wlr_keyboard_set_keymap(keyboard->wlr_keyboard, keymap);
+			struct xkb_keymap *own = keymap_of(keyboard->record, keymap);
+			wlr_keyboard_set_keymap(keyboard->wlr_keyboard, own);
 			wlr_keyboard_notify_modifiers(
 			    keyboard->wlr_keyboard, m->depressed, m->latched, locked,
-			    keymap != NULL && layout < xkb_keymap_num_layouts(keymap) ? layout : 0);
+			    layout < xkb_keymap_num_layouts(own) ? layout : 0);
+			xkb_keymap_unref(own);
 		}
 		wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, rate, delay);
 		shale_events_changed(s, SHALE_EVENTS_SESSION);
@@ -438,19 +477,24 @@ void shale_input_apply_startup_numlock(struct shale_server *server) {
 	}
 }
 
-static void server_new_keyboard(struct shale_server *server, struct wlr_input_device *device) {
+static void server_new_keyboard(struct input_record *record) {
+	struct shale_server *server = record->server;
+	struct wlr_input_device *device = record->device;
 	struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
 	struct shale_keyboard *keyboard = shale_xcalloc(1, sizeof(*keyboard));
 	keyboard->server = server;
 	keyboard->wlr_keyboard = wlr_keyboard;
+	keyboard->record = record;
 
 	if (!wlr_input_device_get_virtual_keyboard(device)) {
-		struct xkb_keymap *keymap = keymap_from(config_value, server);
+		struct xkb_keymap *common = keymap_from(config_value, server);
+		struct xkb_keymap *keymap = keymap_of(record, common);
 		if (keymap) {
 			wlr_keyboard_set_keymap(wlr_keyboard, keymap);
 			xkb_keymap_unref(keymap);
 		}
+		xkb_keymap_unref(common);
 		// Only when the keyboard appears: a reload must not undo the user's own toggle.
 		if (shale_config_get_bool(server, "keyboard.numlock", false)) {
 			keyboard_lock_numlock(wlr_keyboard);
@@ -523,9 +567,16 @@ void shale_input_press_ended(struct shale_server *server) {
 }
 
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device) {
+	struct input_record *record = shale_xcalloc(1, sizeof(*record));
+	record->server = server;
+	record->device = device;
+	record->id = ++server->input_state->last_id;
+	record->active = true;
+	record->is_virtual = shale_protocols_is_virtual(server, device);
+	shale_input_device_identify(record);
 	switch (device->type) {
 	case WLR_INPUT_DEVICE_KEYBOARD:
-		server_new_keyboard(server, device);
+		server_new_keyboard(record);
 		break;
 	case WLR_INPUT_DEVICE_POINTER:
 	case WLR_INPUT_DEVICE_TOUCH:
@@ -543,13 +594,12 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 	default:
 		break;
 	}
-	struct input_record *record = shale_xcalloc(1, sizeof(*record));
-	record->server = server;
-	record->device = device;
 	shale_input_device_configure(record);
 	record->destroy.notify = record_destroyed;
 	wl_signal_add(&device->events.destroy, &record->destroy);
 	wl_list_insert(&server->input_state->devices, &record->link);
+	shale_events_changed(server, SHALE_EVENTS_DEVICES);
+	shale_input_update_active(server);
 	shale_input_update_capabilities(server);
 }
 

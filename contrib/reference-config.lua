@@ -180,8 +180,12 @@ config({
     ["input.click_method"] = "",
     -- boolean: The touchpad does nothing while you type
     ["input.disable_while_typing"] = "",
+    -- boolean: The device does nothing while a mouse is plugged in or connected. A mouse itself has no such option
+    ["input.disable_with_mouse"] = false,
     -- boolean: A drag that began with a tap goes on for a moment after the finger lifts
     ["input.drag_lock"] = "",
+    -- boolean: A mouse, a touchpad, a touch screen or a tablet works
+    ["input.enabled"] = true,
     -- boolean: Swap the left and the right button
     ["input.left_handed"] = "",
     -- boolean: The left and the right button together are the middle button

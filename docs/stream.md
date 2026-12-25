@@ -34,7 +34,8 @@ shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"
          "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tree","shown":false}},
          "windows":{},"tabs":{},"cards":{},"thumbnails":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
          "stack":{"windows":[]},"overview":null,"pick_place":null,
-         "session":{"locked":false,"lock_program":"none","xwayland_hangs":0,"idle":null,"held_awake":false,"stay_awake":false,"keyboard":null,"chain":null,"config":{"loads":1,"errors":[],"error_count":0}}}
+         "session":{"locked":false,"lock_program":"none","xwayland_hangs":0,"idle":null,"held_awake":false,"stay_awake":false,"keyboard":null,"lid_closed":false,"tablet_mode":false,"on_battery":false,"chain":null,"config":{"loads":1,"errors":[],"error_count":0}},
+         "devices":{}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[65536],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
@@ -152,6 +153,11 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `box` | its field in the row, where it rests. Its width is `0` with `tabs.height` `0` |
 | `shown` | `true` for the one tab of the row that shows |
 
+| Device | An input device. Those that a program makes, such as the keyboard of `wtype`, are not in the stream |
+|---|---|
+| `name`, `identity`, `type` | as in [`query --devices`](ipc.md), and for `input()`. All devices of one keyboard have the same identity |
+| `active` | `false` while [`input.enabled` or `input.disable_with_mouse`](settings.md#keyboard-and-input-devices) turns it off |
+
 | Focus | |
 |---|---|
 | `window` | the one with the keyboard. `null` when there is none, or when a bar, a menu of X11 or the lock has it |
@@ -170,6 +176,8 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `held_awake` | `true` while something holds the session awake: a window with `keeps_awake`, a bar that asks for it, or the command. A lock ends it for its time |
 | `stay_awake` | `true` after [`wm --stay-awake on`](ipc.md#wm--shale-itself), also under a lock |
 | `keyboard` | `{"layout":"German","layouts":["English (US)","German"],"capslock":false,"numlock":true}` of the keyboard with the last key, or `null` when there is none. Virtual keyboards do not count |
+| `lid_closed`, `tablet_mode` | how the laptop stands. `false` where nothing tells it |
+| `on_battery` | `true` while the machine has a battery and is not plugged in. The battery of a mouse does not count |
 | `chain` | a [chain or a table](ipc.md#wm--shale-itself) that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command","label"}`. `command` is as in `wm --binds`, and `null` when more keys follow. `label` is what the bind says that it does, or `null` |
 | `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one, and those since then of a bind, of a Lua function and of a line for a monitor that was plugged in, each once: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
 

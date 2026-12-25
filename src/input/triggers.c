@@ -181,6 +181,7 @@ bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_ax
 
 struct switch_device {
 	struct shale_server *server;
+	bool lid, tablet_mode; /* what it told of: it can be both */
 	struct wl_listener toggle, destroy;
 };
 
@@ -189,15 +190,24 @@ static void switch_toggled(struct wl_listener *listener, void *data) {
 	const struct wlr_switch_toggle_event *event = data;
 	bool on = event->switch_state == WLR_SWITCH_STATE_ON;
 	if (event->switch_type == WLR_SWITCH_TYPE_LID) {
+		device->lid = true;
+		device->server->lid_closed = on;
 		shale_bindings_run_alone(device->server, TRIGGER_LID_OPEN + on);
 	} else if (event->switch_type == WLR_SWITCH_TYPE_TABLET_MODE) {
+		device->tablet_mode = true;
+		device->server->tablet_mode = on;
 		shale_bindings_run_alone(device->server, TRIGGER_TABLET_OFF + on);
 	}
+	shale_events_changed(device->server, SHALE_EVENTS_SESSION);
 }
 
 static void switch_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct switch_device *device = wl_container_of(listener, device, destroy);
+	struct shale_server *server = device->server;
+	server->lid_closed = server->lid_closed && !device->lid;
+	server->tablet_mode = server->tablet_mode && !device->tablet_mode;
+	shale_events_changed(server, SHALE_EVENTS_SESSION);
 	wl_list_remove(&device->toggle.link);
 	wl_list_remove(&device->destroy.link);
 	free(device);

@@ -6,6 +6,7 @@
 #include <wlr/types/wlr_output.h>
 
 #include "events.h"
+#include "input/input_devices.h"
 
 void *shale_records_add(struct shale_records *records, uint32_t id) {
 	if (records->count == records->capacity) {
@@ -264,6 +265,9 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	r->lock_program = !server->session_locked ? 0 : server->session_lock != NULL ? 1 : 2;
 	r->held_awake = shale_protocols_idle_inhibited(server);
 	r->stay_awake = shale_protocols_held_by_command(server);
+	r->lid_closed = server->lid_closed;
+	r->tablet_mode = server->tablet_mode;
+	r->on_battery = server->battery.in_use;
 	r->x11_hangs = server->x11_hangs;
 	r->keyboard = shale_keyboard_shown(server);
 	r->idle_stage = server->idle.current_stage;
@@ -349,6 +353,24 @@ static void collect_tabs(struct shale_server *server, const struct shale_records
 	}
 }
 
+static void collect_devices(struct shale_server *server, const struct shale_records *was,
+			    struct shale_records *now) {
+	(void)was;
+	const struct input_record *record;
+	if (server->input_state == NULL) {
+		return;
+	}
+	wl_list_for_each_reverse(record, &server->input_state->devices, link) {
+		if (!record->is_virtual) {
+			struct shale_device_record *r = shale_records_add(now, record->id);
+			r->name = record->device->name != NULL ? record->device->name : "";
+			r->identity = record->identity;
+			r->type = shale_input_device_type(record->device);
+			r->active = record->active;
+		}
+	}
+}
+
 static const struct ipc_name lock_programs[] = {
     {0, "none"}, {1, "running"}, {2, "gone"}, {0, NULL}};
 static const struct ipc_name pick_place_steps[] = {{0, "target"}, {1, "edge"}, {0, NULL}};
@@ -430,6 +452,9 @@ static const struct shale_record_field session_fields[] = {
     FIELD(session, held_awake, BOOL),
     FIELD(session, stay_awake, BOOL),
     FIELD(session, keyboard, KEYBOARD),
+    FIELD(session, lid_closed, BOOL),
+    FIELD(session, tablet_mode, BOOL),
+    FIELD(session, on_battery, BOOL),
     NAMED(session, chain_changes, CHAIN, "chain"),
     NAMED(session, config_changes, CONFIG, "config"),
 };
@@ -454,6 +479,12 @@ static const struct shale_record_field pick_place_fields[] = {
     WORDS(pick_place, next, NEXT, pick_place_keys),
 };
 
+static const struct shale_record_field device_fields[] = {
+    FIELD(device, name, TEXT),
+    FIELD(device, identity, TEXT),
+    FIELD(device, type, TEXT),
+    FIELD(device, active, BOOL),
+};
 static const struct shale_record_field tab_fields[] = {
     FIELD(tab, group, ID),
     FIELD(tab, order, NUMBER),
@@ -479,4 +510,5 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_STACK] = TYPE(stack, true, collect_stack),
     [SHALE_RECORD_PICK_PLACE] = TYPE(pick_place, true, collect_pick_place),
     [SHALE_RECORD_TAB] = TYPE(tab, false, collect_tabs),
+    [SHALE_RECORD_DEVICE] = TYPE(device, false, collect_devices),
 };

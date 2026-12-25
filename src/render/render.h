@@ -433,8 +433,6 @@ struct shale_border_turn {
 	struct wl_event_source *timer;
 	uint32_t last_ms;
 	bool runs;
-	bool battery, battery_known;
-	uint32_t battery_ms; /* the time of the last look */
 };
 
 /* Takes the colors that the rules have for the window. */

@@ -108,6 +108,7 @@ struct shale_keyboard {
 	struct wl_list link;
 	struct shale_server *server;
 	struct wlr_keyboard *wlr_keyboard;
+	const struct input_record *record;
 
 	uint32_t group, locked; /* what the event stream knows of */
 	uint8_t forwarded_keycodes[32];
@@ -249,6 +250,8 @@ void shale_input_press_ended(struct shale_server *server);
  * compiles: the same checks shale_input_apply_keyboard makes. */
 bool shale_input_settings_valid(shale_setting_get get, void *ctx);
 bool shale_input_apply_keyboard(struct shale_server *server);
+/* Those of one device, by any of its names. It can be one that is not there. */
+bool shale_input_keymap_compiles(struct shale_server *server, const char *match);
 void shale_input_configure_devices(struct shale_server *server);
 void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
@@ -414,6 +417,9 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges);
 /* protocols.c */
 bool shale_protocols_update_idle(struct shale_server *server); /* true: it changed */
 bool shale_protocols_idle_inhibited(struct shale_server *server);
+
+/* A keyboard or a pointer that a program moves. */
+bool shale_protocols_is_virtual(struct shale_server *server, struct wlr_input_device *device);
 
 /* `wm --stay-awake`. As with a window, a lock lets the idle time go on. */
 void shale_protocols_hold_awake(struct shale_server *server, bool hold);

@@ -46,6 +46,8 @@ static const struct default_kv defaults[] = {
     {"keyboard.repeat_delay_ms", "600", CONFIG_INT},
     {"keyboard.numlock", "false", CONFIG_BOOL},
     {"input.monitor", "", CONFIG_STRING},
+    {"input.enabled", "true", CONFIG_BOOL},
+    {"input.disable_with_mouse", "false", CONFIG_BOOL},
     {"input.tablet_monitor", "", CONFIG_STRING},
     {"input.tap_to_click", "true", CONFIG_BOOL},
     {"input.drag_lock", "", CONFIG_BOOL},
@@ -577,10 +579,23 @@ bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen
 	return false;
 }
 
+const char *const shale_keymap_keys[SHALE_KEYMAP_KEYS] = {
+    "keyboard.rules", "keyboard.model", "keyboard.layout", "keyboard.variant", "keyboard.options"};
+
+bool shale_config_is_keymap_key(const char *key) {
+	for (size_t i = 0; i < SHALE_KEYMAP_KEYS; i++) {
+		if (strcmp(shale_keymap_keys[i], key) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* The key inside a device key, or NULL with the reason in err. A name can hold ':'. */
 static const char *device_base(const char *key, char *err, size_t errlen) {
 	const char *base = strrchr(key, ':') + 1;
-	if (strncmp(base, "input.", 6) != 0 || strcmp(base, "input.tablet_monitor") == 0) {
+	if ((strncmp(base, "input.", 6) != 0 && !shale_config_is_keymap_key(base)) ||
+	    strcmp(base, "input.tablet_monitor") == 0) {
 		snprintf(err, errlen, "'%s' is not a setting of one device", base);
 		return NULL;
 	}

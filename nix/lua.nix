@@ -147,7 +147,7 @@ let
       ]
     ) cfg.layouts)
     (lib.optionalString (cfg.autostart != [ ]) (call "autostart" [ cfg.autostart ]))
-    (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
+    (lib.optionalString (cfg.idle != [ ]) (call "idle" [ (map clean cfg.idle) ]))
     (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")
   ];
   plugins = lib.filterAttrs (_: p: p.enable) cfg.plugins;

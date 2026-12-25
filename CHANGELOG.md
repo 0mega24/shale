@@ -99,6 +99,12 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   have it, so a panel says `Terminal` and not the command.
 - `while_locked` for `bind()` and `--while-locked` for `wm --bind`: a key such as the volume runs its bind while the session is locked.
   No other bind does, and the lock program gets every other key.
+- `input()` gives one keyboard its own `layout`, `variant`, `options`, `model` and `rules`. It takes the `identity` of a device too, which
+  is in `query --devices`: one line reaches all devices of a keyboard, and two of one model differ by their serial number.
+- `lid_closed`, `tablet_mode` and `on_battery` in the session of the event stream. A stage of `idle()` with `power = "battery"` or
+  `"plugged_in"` counts only then. Shale hears of the battery from udev, and no longer looks for it every 10 s. This needs libudev.
+- `input.enabled` turns a touchpad or another input device off, and `input.disable_with_mouse` while a mouse is there. The event stream
+  has the devices, and `on("device", ...)` runs when one comes, goes or is turned off.
 - `input.monitor`, for `input()`: the monitor that a touch screen or a tablet belongs to. With several monitors a touch screen that
   names none did nothing; the log says so now.
 - `wm --keyboard-layout next|prev|NAME` changes the layout of the keyboards. `keyboard` in the session of the event stream has the

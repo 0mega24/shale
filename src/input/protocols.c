@@ -269,6 +269,22 @@ static void primary_selection(struct wl_listener *listener, void *data) {
 	}
 }
 
+bool shale_protocols_is_virtual(struct shale_server *server, struct wlr_input_device *device) {
+	if (device->type == WLR_INPUT_DEVICE_KEYBOARD) {
+		return wlr_input_device_get_virtual_keyboard(device) != NULL;
+	}
+	const struct wlr_virtual_pointer_v1 *pointer;
+	if (server->protocols != NULL) {
+		wl_list_for_each(
+		    pointer, &server->protocols->virtual_pointer_manager->virtual_pointers, link) {
+			if (&pointer->pointer.base == device) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 static void new_virtual_pointer(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, new_virtual_pointer);
 	struct wlr_virtual_pointer_v1_new_pointer_event *event = data;

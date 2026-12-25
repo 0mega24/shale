@@ -96,15 +96,17 @@ struct xkb_keymap *shale_keyboard_shown_keymap(struct shale_server *server) {
 }
 
 /* The place of a name of the keymap, or of a code of keyboard.layout such as `us`. */
-static bool find_layout(struct shale_server *server, struct xkb_keymap *keymap, const char *name,
+static bool find_layout(const struct shale_keyboard *keyboard, const char *name,
 			xkb_layout_index_t *index) {
+	struct xkb_keymap *keymap = keyboard->wlr_keyboard->keymap;
 	xkb_layout_index_t count = xkb_keymap_num_layouts(keymap);
 	for (*index = 0; *index < count; (*index)++) {
 		if (strcmp(layout_name(keymap, *index), name) == 0) {
 			return true;
 		}
 	}
-	const char *codes = shale_config_get(server, "keyboard.layout");
+	const char *codes = shale_config_get_for_device(
+	    keyboard->server, shale_input_config_device(keyboard->record), "keyboard.layout");
 	if (codes == NULL || codes[0] == '\0') {
 		codes = getenv("XKB_DEFAULT_LAYOUT");
 	}
@@ -155,7 +157,7 @@ bool shale_keyboard_choose_layout(struct shale_server *server, const char *name,
 			return false;
 		}
 		layout = (user->wlr_keyboard->modifiers.group + (next ? 1 : count - 1)) % count;
-	} else if (!find_layout(server, keymap, name, &layout)) {
+	} else if (!find_layout(user, name, &layout)) {
 		char names[512];
 		list_layouts(keymap, names, sizeof(names));
 		snprintf(err, errlen, "the keyboard has no layout '%s'; it has %s", name, names);

@@ -41,6 +41,41 @@ input("Logitech G Pro", {accel_profile = "flat", natural_scroll = false})
 input("ELAN Touchscreen", {monitor = "eDP-1"})
 ```
 
+The first word is one of these. The first one that has the option counts:
+
+1. The identity, `VENDOR:PRODUCT:NAME:SERIAL`, as `identity` in `shalec query --devices`. A device without a serial number has
+   none at the end. Over Bluetooth it is the address.
+2. The `name` in the same list.
+3. The name without what the kernel adds for a part of a keyboard, such as `Consumer Control`. The identity has this name too.
+4. `type:` and the type.
+
+A keyboard can have its own `layout`, `variant`, `options`, `model` and `rules`. What it does not set is that of `keyboard.*`:
+
+```lua
+config("keyboard.layout", "us")
+input("3434:0100:Keychron Keychron Q1", {layout = "de"})
+input("ZMK Project Corne", {layout = "us,es", options = "grp:alt_shift_toggle"}) -- over USB
+input("Corne", {layout = "us,es", options = "grp:alt_shift_toggle"})             -- the same over Bluetooth
+```
+
+- One keyboard is often several devices: with QMK the letters come from another one when more than six keys are down. The
+  identity and the short name reach all of them.
+- All keyboards with ZMK have the same vendor and product number, so the name tells them apart. Over Bluetooth such a keyboard
+  has another name and another serial number than over USB. It needs a line for each.
+- Two keyboards of one model have a line each when they have a serial number, else they share one. With QMK they have one when
+  the firmware sets `SERIAL_NUMBER` or `SERIAL_NUMBER_USE_HARDWARE_ID`.
+
+`input.enabled = false` turns a device off, and `input.disable_with_mouse` only while a mouse is there. A device with keys stays
+on, also a mouse whose receiver is a keyboard too. A keyboard with mouse keys counts as a mouse. This key turns the touchpad off
+and on:
+
+```lua
+bind("XF86TouchpadToggle", function()
+    local off = shale.run("config", "-i", "type:touchpad", "input.enabled") == "false"
+    shale.run("config", "-i", "type:touchpad", "input.enabled", tostring(off))
+end)
+```
+
 The types are `keyboard`, `pointer`, `touchpad`, `touch`, `tablet`, `tablet_pad` and `switch`; a pointer that knows taps
 is a `touchpad`. `shalec query --devices` has the name and the type of each device. An option of `input()` that the
 device lacks is in its `unsupported` list, and once in the log.
@@ -70,6 +105,8 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `input.middle_emulation` | boolean | empty | - | The left and the right button together are the middle button |
 | `input.disable_while_typing` | boolean | empty | - | The touchpad does nothing while you type |
 | `input.monitor` | monitor name | empty | - | The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet |
+| `input.enabled` | boolean | `true` | - | A mouse, a touchpad, a touch screen or a tablet works |
+| `input.disable_with_mouse` | boolean | `false` | - | The device does nothing while a mouse is plugged in or connected. A mouse itself has no such option |
 | `gestures.follow_fingers` | boolean | `false` | - | Three fingers to the side pull the next workspace in, or move the [columns](windows.md#the-columns) or the view of a [canvas](windows.md#the-canvas); see [gestures](ipc.md) |
 | `input.tablet_monitor` | monitor name | empty | - | The monitor that a tablet draws on, by its name, its connector or its identity; empty: all of them |
 | `cursor.theme` | XCursor theme | empty | - | The theme of the cursor. Programs that start later get it as `XCURSOR_THEME`. Empty: the default of libxcursor |

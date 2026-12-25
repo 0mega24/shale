@@ -353,7 +353,7 @@ if wayland_client.found() and wlr_protocols.found()
                         'LINEAR_CURSOR_SO': shared_library('linear_cursor', 'support/linear_cursor.c', dependencies: [wlroots, wayland_server, libdrm, egl.partial_dependency(compile_args: true, includes: true)]),
                         'GPU_RESET_SO': shared_library('gpu_reset', 'support/gpu_reset.c', dependencies: [wlroots, wayland_server, dependency('egl'), dependency('glesv2')]),
                         'MONITOR_MEMORY_SO': shared_library('monitor_memory', 'support/monitor_memory.c', dependencies: [wlroots, wayland_server]),
-                        'FAKE_INPUT_SO': shared_library('fake_input', 'support/fake_input.c', 'support/fake_libinput.c', dependencies: [wlroots, wayland_server, libinput.partial_dependency(compile_args: true, includes: true)])}
+                        'FAKE_INPUT_SO': shared_library('fake_input', 'support/fake_input.c', 'support/fake_libinput.c', dependencies: [wlroots, wayland_server, libudev.partial_dependency(compile_args: true, includes: true), libinput.partial_dependency(compile_args: true, includes: true)])}
       contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
                          'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
       contract_tests += {'name': 'cursor_plane', 'prog': 'contract/cursor_plane.py', 'bins': ['WAYLAND_CLIENT_BIN', 'LINEAR_CURSOR_SO', 'GPU_RESET_SO']}
@@ -391,7 +391,7 @@ if wayland_client.found() and wlr_protocols.found()
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
     if not bundled
-      foreach part : ['keyboard', 'monitor']
+      foreach part : ['keyboard', 'monitor', 'use', 'laptop', 'boards']
         contract_tests += {'name': 'devices_' + part, 'prog': 'contract/devices.py', 'args': [part], 'bins': devices}
       endforeach
     endif
@@ -491,7 +491,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
     contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}
-    foreach part : ['gradient', 'states', 'fade', 'dim', 'turn', 'battery'] + (bundled ? [] : ['places', 'shown', 'unplugged', 'answers'])
+    foreach part : ['gradient', 'states', 'fade', 'dim', 'turn'] + (bundled ? [] : ['battery', 'places', 'shown', 'unplugged', 'answers'])
       contract_tests += {'name': 'border_colors_' + part, 'prog': 'contract/border_colors.py', 'args': [part],
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
