@@ -574,7 +574,32 @@ def changes(stage, x):
     recorder.kill()
 
 
-PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, border, ends, changes)}
+def covered(stage, x):
+    """A window changes or goes away below a private one that covers it, so the monitor shows no change. The next picture does."""
+    red, green, wrong = 'ff0000', '00ff00', []
+    for state in 'floating', 'fullscreen':
+        for what, step, color in (('hides', 'node k -g hidden=on', GREY), ('goes to another workspace', 'node k -w away', GREY),
+                                  ('closes', 'k: close k', GREY), ('moves', 'node k -v 0 300; node x -f', GREY), ('draws', f'k: color k {green}', green)):
+            stage.node('x', '-t', 'floating')
+            stage.open('k', program='X11_TEST_CLIENT_BIN', fixed=True)  # as large as x, and in the same place
+            place = stage.box('k', 40, 30)
+            stage.do(f'k: color k {red}')
+            stage.check('a window over x', place, red)
+            stage.do(f'node x -f; node x -t {state}; rest')
+            stage.check(f'{state}: before it {what}', place, HIDDEN if KIND == 'block' else red, WHITE)
+            stage.still()
+            stage.do(step)
+            stage.still()
+            got, want = stage.pictures(LEFT, *place), HIDDEN if KIND == 'block' else color
+            if set(got.values()) != {want}:
+                wrong.append(f'{state}: a window below {what}: {got}, not {want}')
+            if what != 'closes':
+                stage.do('k: close k')
+            stage.until(lambda: 'k' not in stage.windows(), 'the end of the window')
+    assert not wrong, '\n'.join(wrong)
+
+
+PARTS = {part.__name__: part for part in (rules, copies, matrix, appears, moves, edge, border, ends, changes, covered)}
 
 
 def main(stage, part):
