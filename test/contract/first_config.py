@@ -12,7 +12,7 @@ from session import Keyboard, Session  # noqa: E402
 KEYS = {'Return': 28, 'space': 57, 'Left': 105, 'Down': 108, 'Up': 103, 'Right': 106,
         **{str(i): i + 1 for i in range(1, 10)}, '0': 11, **{letter: 16 + i for i, letter in enumerate('qwertyuiop')},
         **{letter: 30 + i for i, letter in enumerate('asdfghjkl')}}
-SHIFT, SUPER = 1, 64
+SHIFT, CTRL, SUPER = 1, 4, 64
 # Each program of the config, as a client that opens one window with its name.
 PROGRAM = '''#!/bin/sh
 mkfifo "$XDG_RUNTIME_DIR/words.$$" && exec 3<>"$XDG_RUNTIME_DIR/words.$$"
@@ -59,7 +59,7 @@ def run(text, errors, settings):
 
         def tap(keys):
             *modifiers, key = keys.split('+')
-            send.tap(KEYS[key], SUPER + SHIFT * ('shift' in modifiers))
+            send.tap(KEYS[key], SUPER + SHIFT * ('shift' in modifiers) + CTRL * ('ctrl' in modifiers))
 
         def after(keys, what, condition):
             """Taps the keys, and waits for what they do."""
@@ -100,7 +100,7 @@ def run(text, errors, settings):
         for i in '34567890':
             after('shift+' + i, 'the window is there', lambda windows, *_: windows['foot2'][2] == i)
             after(i, 'the workspace', lambda windows, focus, workspace, _: (focus, workspace) == ('foot2', i))
-        after('shift+q', 'it is killed', lambda windows, *_: windows.keys() == {'foot1'})
+        after('ctrl+q', 'it is killed', lambda windows, *_: windows.keys() == {'foot1'})
 
         # The first own config: two lines are enough, and its values are the only ones.
         session.init.write_text(MORE)
@@ -111,6 +111,8 @@ def run(text, errors, settings):
         session.init.write_text(MORE.split(' bind')[0])
         session.signal(10)
         assert (session.ipc('config', 'border_width'), session.ipc('config', 'outer_gap')) == ('7', '0')
+        tap('shift+e')  # once is a slip of the finger
+        assert session.state().session['chain'], 'the first of two'
         session.quit = lambda: send(f'modifiers {SUPER + SHIFT}', f'key {KEYS["e"]} 1')
     print(f'{"an empty home" if text is None else "a broken config"} PASS')
 

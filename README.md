@@ -57,7 +57,7 @@ on a text console. Without a config of your own you have these keys, and more in
 | Super+H, J, K, L or an arrow | focus the window on that side; with Shift, move the window there |
 | Super+1 to 9, and 0 | go to a workspace; with Shift, move the window there |
 | Super+O | the Overview |
-| Super+Shift+E | quit |
+| Super+Shift+E, twice | quit |
 
 `make run` in a clone opens shale as a window inside your present session, to try it first.
 
