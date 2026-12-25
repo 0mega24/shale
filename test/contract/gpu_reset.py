@@ -225,6 +225,7 @@ def dark(stage):
     lit([False, True], 'the left monitor refuses again')
     stage.reset(5)
     stage.move(550, 300)
+    stage.do('c: draw c')  # on the right monitor: the left one draws nothing
     stage.until(lambda: stage.log.read_text().count('no new renderer after a reset of the GPU, try 1') > 2, 'a reset')
     idle('off')
     lit([False, False], 'the idle time while it refuses')

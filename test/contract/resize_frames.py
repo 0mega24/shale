@@ -12,6 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import RIGHT, Stage  # noqa: E402
 
 LIMIT, LATE = 150, 40  # ms
+# limit() makes the limit so many times slower, and divides what it measures: a busy machine is late by some ms, and not by a part of
+# the limit. What waits for the limit costs the test all of it, and what does not wait starts at once.
+WAITS, AT_ONCE = 20, 100
 OPEN = 'open'
 W, H, ROW = 1280, 720, 360
 MINIMUM = 640  # of the window m
@@ -108,16 +111,18 @@ class Frames(Stage):
         self.do(f'ipc config animation.profile none; {before}{"" if before.count("freeze") > before.count("thaw") else "; rest"}; still')
         self.do(f'ipc config animation.profile {profile}')
 
-    def change(self, step, *late, after=LATE):
-        """The frames of a step. The late windows answer after so many ms; None: never."""
+    def change(self, step, *late, after=LATE, until=None, most=0):
+        """The frames of a step. The late windows answer after so many ms; None: never. until: what has to be there before the end, for so many ms at most."""
         self.freeze(*late)
         self.at_rest = self.last()
-        since = self.now()
+        since = self.since = self.now()
         step() if callable(step) else self.do(step)
         if after is not None:
             time.sleep(after / 1000)
             self.thaw(*late)
             self.thawed = self.now() - since
+        while until and until() is None and self.now() < since + most:
+            time.sleep(.05)
         time.sleep(.5)
         self.still()
         return self.frames(since)
@@ -186,7 +191,13 @@ def together(stage):
 
 def limit(stage):
     """b never answers. The others wait for it once, and only for a change of its size."""
-    wrong = []
+    wrong, slow = [], stage.path/'slow'
+
+    def start():
+        """When the first window has another place, in ms of a machine with the right limit."""
+        old = {name: place[:2] for name, place in stage.at_rest.items()}
+        return next((ms / times for ms, windows, _, _ in stage.frames(stage.since)
+                     if any(windows.get(name, (0, 0))[:2] != place for name, place in old.items())), None)
     rows = [  # what, before, the change, when it may start
         ('the first change', 'open a; open b', 'node a -r 0.3', (LIMIT - 5, LIMIT + 60)),
         ('the next one', 'open a; open b; freeze b; node a -r 0.4; still', 'node a -r 0.3', (0, 60)),
@@ -198,16 +209,16 @@ def limit(stage):
     ]
     for profile in 'glide', 'none':
         for what, before, step, (first, last) in rows:
-            tries = []
+            tries, times = [], WAITS if first > 0 else AT_ONCE
             for _ in range(4):  # a busy machine is late too
                 stage.prepare(before, profile)
-                frames = stage.change(step, 'b', after=None)
+                slow.write_text(f'{LIMIT} {times}')
+                frames = stage.change(step, 'b', after=None, until=start, most=2 * LIMIT * times)
+                slow.unlink()
                 stage.do('ipc subspace -l tiled')
-                old = {name: place[:2] for name, place in stage.at_rest.items()}
-                starts = [ms for ms, windows, _, _ in frames if any(windows.get(name, (0, 0))[:2] != place for name, place in old.items())]
-                tries.append(starts[0] if starts else None)
-                if tries[-1] is None or tries[-1] <= last:
-                    break
+                tries.append(start())
+                if tries[-1] is None or tries[-1] <= last or last < LIMIT <= tries[-1]:
+                    break  # after the limit: that is no busy machine
             stretched = [fault for fault in faults(frames, True) if 'stretched' in fault]
             print(f'{profile}, {what}: starts after {tries} ms', flush=True)
             if tries[-1] is None or not first <= tries[-1] <= last or stretched:
@@ -255,6 +266,8 @@ def ends(stage):
         ('the Overview opens', 'ipc overview open; ipc overview close'),
         ('it is minimized and comes back', 'node a -g hidden=on; node a -g hidden=off'),
         ('it floats', 'node a -t floating'),
+        ('it floats, its client chooses the size, and it moves', 'ipc config floating.width_ratio 0.53; node a -t floating; a: sync; node a -v 10 10'),
+        ('and it is hidden', 'node a -t floating; a: sync; ipc subspace -f two; ipc subspace -f one'),
         ('it goes to the scratchpad and comes back', 'ipc scratchpad move a; ipc scratchpad toggle a'),
         ('somebody records it', 'hand capture a'),
         ('it unmaps', 'unmap a; open a'),
