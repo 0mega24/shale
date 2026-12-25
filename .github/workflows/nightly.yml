@@ -8,33 +8,38 @@ on:
 permissions:
   contents: read
 
+env: # as in ci.yml
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 15
+
 jobs:
   check-full:
-    runs-on: [self-hosted, nixmox, big]
+    runs-on: &big [self-hosted, nixmox, big]
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - &checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - &machine
+        uses: ./.github/actions/machine # zizmor: ignore[self-repository] actionlint 1.7.12 does not know $/
       - run: scripts/ci-phase.sh check-full make check-full
 
   # Also the unit suite in the Nix build sandbox, which has only the tools that flake.nix names.
   nix-check:
-    runs-on: [self-hosted, nixmox, big]
+    runs-on: *big
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
+      - *checkout
+      - *machine
       - run: scripts/ci-phase.sh nix-check make nix-check
 
   # Early warning of what the next pin needs. It may fail: the pins still build.
   newest-deps:
-    runs-on: [self-hosted, nixmox, big]
+    runs-on: *big
     timeout-minutes: 15
     continue-on-error: true
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
+      - *checkout
+      - *machine
       - run: scripts/ci-phase.sh newest-deps make check-deps ARGS=--build
