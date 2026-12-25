@@ -53,6 +53,10 @@ def covers(box, x, y):
     return box['x'] <= x < box['x'] + box['width'] and box['y'] <= y < box['y'] + box['height']
 
 
+def meets(box, other):
+    return all(box[at] < other[at] + other[size] and other[at] < box[at] + box[size] for at, size in (('x', 'width'), ('y', 'height')))
+
+
 def lua(value):
     return f'"{value}"' if isinstance(value, str) else str(value).lower()
 
@@ -121,6 +125,14 @@ class Window:
         self.level = rule.get('level', 'normal')
         self.opacity = rule.get('opacity', 1.0)
         self.corner = rule.get('corner', 0)
+        self.rule = {'opacity': self.opacity, 'corner': self.corner, 'border': rule.get('border', 'on')}
+
+    def dress(self, **options):
+        """The options of a rule that count now."""
+        self.opacity = options.get('opacity', self.opacity)
+        self.corner = options.get('corner', self.corner)
+        if 'border' in options:
+            self.flags = self.flags - {'borderless'} | ({'borderless'} if options['border'] == 'off' else set())
 
 
 class Walk:
@@ -154,6 +166,10 @@ class Walk:
     def shown(self):
         """The windows that shale must list."""
         return sorted(w.name for w in self.windows.values() if not w.in_scratchpad)
+
+    def pads(self):
+        """The windows in the scratchpad, with their ids."""
+        return {w['app_id']: str(w['id']) for w in self.session.state().windows.values() if w['state'] == 'scratchpad'}
 
     def pick(self):
         """A window outside the scratchpad, and its id."""
@@ -297,7 +313,10 @@ class Walk:
         assert not subspace or subspace['monitor'] == focus['monitor'] and subspace['shown'], (focus, subspace)
         self.here = focus['subspace'] if live else self.here
         window = self.stream.windows.get(str(focus['window']))
-        if window and window['state'] != 'scratchpad':
+        if window and window['state'] == 'scratchpad':
+            assert window['scratchpad_monitor'] == focus['monitor'], (focus, window)
+            assert meets(window['box'], self.stream.monitors[str(focus['monitor'])]['box']), f'{window} is off its monitor'
+        elif window:
             seen = self.stream.subspaces[str(window['subspace'])]
             # A sticky one stays in one part of a workspace, also when the user goes to another part, and that is empty.
             beside = 'sticky' in window['flags'] and (seen['monitor'], seen['workspace']) == (subspace['monitor'], subspace['workspace'])
@@ -349,9 +368,9 @@ class Walk:
         return name
 
     def is_alone(self, name, at):
-        """The only tile of a monitor that shows the same workspace, or a column of the same row."""
+        """The only tile of a monitor that shows the same workspace, or a window of the same row or canvas."""
         part, here = (self.stream.subspaces[str(id)] for id in (at, self.here))
-        if part['workspace'] == here['workspace'] and part['layout'] == here['layout'] == 'columns':
+        if part['workspace'] == here['workspace'] and part['layout'] == here['layout'] in ('columns', 'canvas'):
             return True
         tiles = [w['app_id'] for w in self.listed() if w['kind'] == 'tiled' and w['visible'] and w['monitor']['id'] == part['monitor']]
         return part['workspace'] == here['workspace'] and part['monitor'] != here['monitor'] and set(tiles) <= {name}
@@ -518,11 +537,75 @@ class Walk:
             window.in_scratchpad = True
         return window.name
 
+    def pad(self):
+        """A command takes a window of the scratchpad by its id, also while it hides."""
+        pads = {} if self.locker or not self.plugged else self.pads()
+        if not pads:
+            return False
+        name = self.rng.choice(sorted(pads))
+        window, node, before = self.windows[name], pads[name], self.stream.focus['window']
+        place = [self.rng.choice(['0', '-20', '50%', '100%', '900', '3000', '-5000']) for _ in 'xy']
+        size = [self.rng.choice(['50%', '100%', '304', '2000', '1']) for _ in 'xy']
+        command = self.rng.choice([*[('-f',), ('--place', f'{",".join(place)},{"x".join(size)}')] * 3, ('-g', 'marked'), ('-w', self.subspace()),
+                                   ('-w', self.subspace(), '-t', 'floating'), ('-m', self.monitor()), ('-c',), ('-k', '-f')])
+        done = self.try_ipc('node', node, *command)
+        if command[0] == '-f':
+            assert done and self.has_focus(name), f'{name} does not get the focus: {self.stream.focus}'
+        elif command[0] == '-g':
+            assert done
+            window.flags ^= {'marked'}
+        elif command[0] in ('-w', '-m'):
+            window.in_scratchpad = name in self.pads()
+            now = self.stream.focus['window']
+            assert before in (None, now, int(node)), f'the focus goes from {before} to {now}'
+        elif command[0] == '-c':
+            self.session.wait(lambda: window.client.take(f'closed {name}'), 'the client to close')
+            del self.windows[name]
+        elif command[0] == '-k':
+            for gone in [w.name for w in self.windows.values() if w.client is window.client]:
+                del self.windows[gone]
+        return name, command, done
+
+    def dress(self):
+        """An option of a rule for one window alone, or the rule again."""
+        ids = {**self.ids(), **self.pads()}
+        if not ids:
+            return False
+        name = self.rng.choice(sorted(ids))
+        option, value = self.rng.choice([('opacity', 0.25), ('opacity', 1.0), ('corner', 9), ('corner', 0), ('border', 'off'), ('border', 'on')])
+        window = self.windows[name]
+        if self.rng.random() < 0.6:
+            command, options = ('--override', f'{option}={value}'), {option: value}
+        elif self.rng.random() < 0.5:
+            command, options = ('--clear-override', option), {option: window.rule[option]}
+        else:
+            command, options = ('--clear-override',), window.rule
+        if self.try_ipc('node', ids[name], *command):
+            window.dress(**options)
+        return name, command
+
+    def all_windows(self):
+        """All windows of a workspace hide or close."""
+        name = self.rng.choice([*self.session.state().workspaces.values()])['name']
+        inside = [self.windows[w['app_id']] for w in self.listed() if w['subspace']['name'] == name]
+        command = self.rng.choice(['--minimize', '--minimize', '--close'])
+        if not self.try_ipc('workspace', command, name):
+            assert command == '--minimize' or not inside, f'{name} keeps {[w.name for w in inside]}'
+            return False
+        for window in inside:
+            if command == '--minimize':
+                window.flags |= {'minimized'}
+            else:
+                self.session.wait(lambda w=window: w.client.take(f'closed {w.name}'), 'the client to close')
+                del self.windows[window.name]
+        return name, command
+
     def take_out(self, window):
         # One that moved there has its own name as profile, as one that opened there.
         # One that opened just now can still be on its way, and a toggle also hides.
-        self.session.wait(lambda: self.try_ipc('scratchpad', 'toggle', window.name) and self.has_focus(window.name),
-                          f'{window.name} in the scratchpad')
+        if not self.has_focus(window.name):
+            self.session.wait(lambda: self.try_ipc('scratchpad', 'toggle', window.name) and self.has_focus(window.name),
+                              f'{window.name} in the scratchpad')
         self.ipc('scratchpad', 'move')
         window.in_scratchpad = False
 
@@ -652,8 +735,8 @@ class Walk:
             if last not in names:  # a release build has only HEADLESS-n: the newest one has the highest n
                 last = max(names, key=lambda name: (len(name), name))
             self.session.ipc('monitor', last, '-f')
-            self.ipc('scratchpad', 'toggle', pad)
-            self.session.wait(lambda: self.has_focus(pad), f'the focus for {pad}')
+            self.ipc('node', self.pads()[pad], '-f')
+            assert self.has_focus(pad), f'{pad} does not get the focus: {self.stream.focus}'
         self.session.signal(signal.SIGHUP)
         gone = self.plugged.pop()
         if pad and self.plugged:
@@ -757,10 +840,11 @@ class Walk:
         return text.split('\n')[1:]
 
     def workspace(self):
-        """Shows all subspaces of a workspace at once."""
+        """Shows all subspaces of a workspace at once, or the one beside it."""
         name = self.rng.choice([*self.session.state().workspaces.values()])['name']
-        self.ipc('workspace', '-a', name)
-        return name
+        command = self.rng.choice([('-a', name), ('-f', self.rng.choice(['next', 'prev', 'last']))])
+        self.try_ipc('workspace', *command)
+        return command
 
     def record(self):
         """A window capture, frame after frame. A lock ends it."""
@@ -841,7 +925,7 @@ class Walk:
 
 
 STEP_WEIGHTS = {Walk.open: 6, Walk.open_away: 2, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.tab: 6, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
-                Walk.scratchpad: 2, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
+                Walk.scratchpad: 2, Walk.pad: 4, Walk.dress: 2, Walk.all_windows: 1, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
                 Walk.lock: 1, Walk.record: 3, **({Walk.rush: 6} if MOVES else {})}
 
