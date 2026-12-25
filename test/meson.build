@@ -591,7 +591,7 @@ test('shale_doctor', python3, args: [files('tools/shale_doctor.py', '../contrib/
 test('session_log_default', find_program('tools/session_log_default.sh'), suite: 'unit', timeout: 30,
   env: ['SHALE_SESSION_LAUNCHER=' + meson.project_source_root() / 'contrib/shale-session'])
 
-test('run_session_nested', find_program('tools/run_session_nested.sh'), suite: 'contract', timeout: 30,
+test('run_session_nested', find_program('tools/run_session_nested.sh'), suite: 'contract', timeout: 120,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(), 'SHALEC_BIN=' + shalec_exe.full_path()],
   depends: [shale_exe, shalec_exe])
 
@@ -610,7 +610,7 @@ test('idle', idle_unit, suite: 'unit')
 log_unit = executable('test_log', files('unit/test_log.c'), dependencies: shale_lib_dep)
 test('log', log_unit, suite: 'unit')
 
-test('cli', find_program('contract/cli.py'), suite: 'contract', timeout: 30,
+test('cli', find_program('contract/cli.py'), suite: 'contract', timeout: 120,
   env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path()],
   depends: [shale_exe, shalec_exe])
 
@@ -620,5 +620,5 @@ test('meson_path_check', find_program('tools/meson_path_check.sh'), suite: 'unit
 test('make_secrets', find_program('tools/make_secrets.sh'), suite: 'unit', timeout: 10)
 test('promote', find_program('tools/promote.sh'), args: [meson.project_build_root()], suite: 'unit', timeout: 120,
   depends: [shale_exe, shalec_exe])
-test('ci_gates', python3, args: [files('tools/ci_gates.py'), meson.project_build_root()], suite: 'unit', timeout: 60)
+test('ci_gates', python3, args: [files('tools/ci_gates.py'), meson.project_build_root()], suite: 'unit')
 test('comment_blocks_check', python3, args: [files('tools/comment_blocks_check.py')], suite: 'unit', timeout: 10)

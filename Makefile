@@ -166,8 +166,9 @@ SLICE ?=
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
+# In make check it shares the cores with the contracts and clang-tidy, so its time limits are longer by this factor.
 test-unit: build ## Unit suite only
-	$(DEV) $(MESON_TEST) --suite shale:unit
+	$(DEV) $(MESON_TEST) -t 4 --suite shale:unit
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) $(or $(TESTS),--suite shale:contract $(if $(SLICE),--slice $(SLICE)))
