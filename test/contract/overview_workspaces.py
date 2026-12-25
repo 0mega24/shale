@@ -103,6 +103,7 @@ def clicks():
         assert stage.home('w4') == 'a4' and stage.stream.overview and stage.cards() == before, stage.cards()
         # A finger does the same as the pointer, and one that shale takes away leaves the card where it was.
         for end, home in (('cancel', 'a4'), ('up', 'a3')) if FAKES else ():
+            stage.look('HEADLESS-1', 0, 0, 1, 1)  # as in to_middle: the next finger finds the card where it is drawn
             stage.fake('panel HEADLESS-1')
             for step in 'down', 'motion':
                 box = stage.cards()['w4'] if step == 'down' else stage.thumbnails()['a3']
