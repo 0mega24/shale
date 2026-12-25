@@ -1,10 +1,23 @@
 # Build and install
 
-Three ways lead to a login entry **Shale**: the [NixOS module](#nixos), an install [for all users](#without-nix), and one [for your own
-login](#install-for-your-own-login) that you can roll back. After that, read the [first steps](first-steps.md).
+Four ways lead to a login entry **Shale**: a [package for Arch](#arch), the [NixOS module](#nixos), an install [for all users](#without-nix),
+and one [for your own login](#install-for-your-own-login) that you can roll back. After that, read the [first steps](first-steps.md).
 
 Take a [release](https://github.com/0mega24/shale/releases), a tag `vX.Y.Z`: it gets its page there after a green run of all tests. `main` is
 the development version, for those who work on shale, and it can be broken at any time.
+
+## Arch
+
+In an empty folder:
+
+```sh
+curl -O https://raw.githubusercontent.com/0mega24/shale/main/contrib/arch/PKGBUILD
+makepkg -si
+```
+
+This builds the newest release and installs it as the package `shale`, with the pinned wlroots in the binary. pacman then names
+the optional packages: a terminal, a launcher, and what sound, screen sharing and X11 programs need. Install those that you want with
+`pacman -S --asdeps`. After a new release the same two commands update it, and `pacman -Rs shale` takes it away.
 
 ## Without Nix
 
@@ -175,7 +188,7 @@ A release build has it in the binary, so an update of the system does not change
 
 wlroots has one patch, `nix/wlroots-viewport-buffer-scale.patch` (the reason is in the
 [decision record](roadmap.md#decision-record)). An installed wlroots does not have it, so a debug build outside Nix
-closes a client with an odd buffer size. When a new pin has the fix, the build fails: then delete the patch,
+closes a client with an odd buffer size. `make check-deps` says when a new pin has the fix: then delete the patch,
 `scripts/patch-wlroots.sh` and their callers.
 
 The renderer of shale uses some private fields of the wlroots scene. `src/render/fx/handover.c` lists them, and the unit
