@@ -401,24 +401,80 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 	return answer;
 }
 
+/* The windows of the workspace on all its monitors, without the protected and the sticky ones. The
+ * focused one is the last, so that the focus does not go through the others. */
+static struct ipc_response clear_workspace(struct shale_server *server, const char *name,
+					   bool close) {
+	shale_id workspace = shale_subspace_workspace(server, shale_placement_find(server, name));
+	struct shale_toplevel *toplevel, *next, *focused = NULL;
+	int done = 0, kept = 0;
+	wl_list_for_each_safe(toplevel, next, &server->capture_toplevels, capture_link) {
+		shale_id d = shale_toplevel_subspace(toplevel);
+		if (d == 0 || shale_subspace_workspace(server, d) != workspace ||
+		    shale_toplevel_window(toplevel)->sticky || (!close && toplevel->minimized)) {
+			continue;
+		}
+		if (toplevel->flags & SHALE_WINDOW_FLAG_PROTECTED) {
+			kept++;
+			continue;
+		}
+		done++;
+		if (close) {
+			shale_toplevel_close(toplevel);
+		} else if (shale_toplevel_is_focused(server, toplevel)) {
+			focused = toplevel;
+		} else {
+			shale_toplevel_set_minimized(toplevel, true);
+		}
+	}
+	if (focused != NULL) {
+		shale_toplevel_set_minimized(focused, true);
+	}
+	if (done > 0) {
+		return resp_ok(NULL);
+	}
+	return kept > 0 ? resp_err("each window of the workspace '%s' is protected and stays", name)
+			: resp_err("the workspace '%s' has no window to %s", name,
+				   close ? "close" : "minimize");
+}
+
 static struct ipc_response exec_workspace(struct shale_server *server,
 					  const struct ipc_action_command *cmd) {
 	for (int i = 0; i < cmd->action_count; i++) {
-		const char *name = cmd->actions[i].str;
-		bool done;
-		if (cmd->actions[i].kind == WACT_FOCUS) {
-			struct ipc_selector sel = {.present = true, .ref = SEL_NAME};
-			snprintf(sel.name, sizeof(sel.name), "%s", name);
-			shale_id d = ipc_selector_resolve_subspace(server, &sel);
-			if (d != 0 && !shale_focus_subspace(server, d)) {
-				return resp_err("the monitor is not in use");
-			}
-			done = d != 0;
-		} else {
-			done = shale_workspace_show_all(server, name);
+		const struct ipc_action *act = &cmd->actions[i];
+		const char *word = act->str, *found = word;
+		bool forward = strcmp(word, "next") == 0, last = strcmp(word, "last") == 0,
+		     steps = forward || last || strcmp(word, "prev") == 0;
+		if (word[0] == '\0') {
+			found = shale_subspace_name(server, shale_focused_subspace(server));
+		} else if (last) {
+			shale_id d = shale_placement_last_subspace(server);
+			found = d != 0 ? shale_subspace_name(server, d) : NULL;
+		} else if (steps) {
+			found = shale_workspace_name_beside(server, forward);
 		}
-		if (!done) {
+		if (found == NULL) {
+			return resp_err("there is no %s workspace", word);
+		}
+		char name[SHALE_NAME_SIZE]; /* a show can change the list */
+		snprintf(name, sizeof(name), "%s", found);
+		shale_id d = shale_placement_find(server, name);
+		if (d == 0) {
 			return resp_err("no such workspace '%s'", name);
+		}
+		if (act->kind == WACT_CLOSE || act->kind == WACT_MINIMIZE) {
+			struct ipc_response answer =
+			    clear_workspace(server, name, act->kind == WACT_CLOSE);
+			if (!answer.ok) {
+				return answer;
+			}
+			continue;
+		}
+		if (act->kind == WACT_SHOW || steps) {
+			shale_workspace_show_all(server, name);
+		}
+		if (act->kind == WACT_FOCUS && !shale_focus_subspace(server, d)) {
+			return resp_err("the monitor is not in use");
 		}
 	}
 	return resp_ok(NULL);

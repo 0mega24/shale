@@ -808,6 +808,47 @@ bool shale_placement_show_workspace(struct shale_server *server, const char *nam
 	return true;
 }
 
+/* A monitor in use shows it, or can. */
+static bool is_reachable(const struct shale_server *server, shale_id workspace) {
+	const struct shale_model *model = &server->model;
+	shale_id d =
+	    shale_subspace_find_for(model, &model->now, workspace, server->focused_monitor);
+	return d != 0 && (model->now.subspaces[shale_id_row(d)].monitor != 0 ||
+			  shale_placement_is_unopened(server, d));
+}
+
+/* A workspace has its place in the config from its first subspace. */
+static uint32_t config_order(const struct shale_model *model, shale_id workspace) {
+	uint32_t order = UINT32_MAX;
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		if (subspace->workspace == workspace && subspace->order < order) {
+			order = subspace->order;
+		}
+	}
+	return order;
+}
+
+const char *shale_workspace_name_beside(struct shale_server *server, bool forward) {
+	const struct shale_model *model = &server->model;
+	shale_id focused = shale_subspace_workspace(server, shale_focused_subspace(server));
+	const uint32_t from = config_order(model, focused);
+	const struct shale_workspace *beside = NULL;
+	uint32_t least = 0;
+	shale_for_each(struct shale_workspace, workspace, &model->workspaces) {
+		if (workspace->id == focused || !is_reachable(server, workspace->id)) {
+			continue;
+		}
+		/* The way to it, round the end. */
+		uint32_t order = config_order(model, workspace->id);
+		uint32_t way = forward ? order - from : from - order;
+		if (beside == NULL || way < least) {
+			beside = workspace;
+			least = way;
+		}
+	}
+	return beside != NULL ? beside->name : NULL;
+}
+
 shale_id shale_placement_find(struct shale_server *server, const char *name) {
 	shale_id workspace = workspace_named(server, name);
 	return workspace != 0 ? shale_subspace_find_for(&server->model, &server->model.now,

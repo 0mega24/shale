@@ -122,6 +122,8 @@ enum ipc_subspace_action_kind {
 enum ipc_workspace_action_kind {
 	WACT_SHOW,  /* on its monitors; the focus stays */
 	WACT_FOCUS, /* as subspace -f */
+	WACT_CLOSE, /* its windows, or those of the focused one without a name */
+	WACT_MINIMIZE,
 };
 
 enum ipc_monitor_action_kind {

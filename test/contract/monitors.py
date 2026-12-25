@@ -77,6 +77,17 @@ GONE = [
      'open d; focus -; monitors SIGUSR2 1; at a 1/home; at d 1/home; focus d; node d -c; gone d; focus a'),
     ('another monitor comes than the one that went last', f'lines home:1+2,any; {SECOND}; open a; ipc monitor HEADLESS-1 --enabled false; '
      'monitors SIGHUP 0; focus -; ipc monitor HEADLESS-1 --enabled true; at a 1/home; focus a; ' + f'{ON}; at a 2/home'),
+    ('the next, the previous and the last workspace on all monitors', 'lines b:1+2 a:1+2 only:2 gone:9; ipc workspace -f b; shows b b; '
+     f'ipc workspace -f next; shows a a; {HERE}; ipc workspace -f next; shows a only; {THERE}; ipc workspace -f next; shows b b; {THERE}; '
+     'ipc workspace -f prev; shows b only; ipc workspace -f prev; shows a a; ipc workspace -f last; shows a only; ipc workspace -f last; shows a a; '
+     f'{FIRST}; ipc workspace -a next; shows a only; {HERE}; lines b:1+2; refused there_is_no_next_workspace workspace -f next; '
+     'refused there_is_no_last_workspace workspace -f last; refused requires_a_workspace_NAME,_next workspace -f'),
+    ('all windows of a workspace close or are minimized', 'lines work:1+2 home:1; ipc workspace -f work; open a; open b; node b -t floating; open keep; '
+     f'node keep -g protected; {SECOND}; open c; open stay; node stay -g sticky; {FIRST}; ipc workspace -f home; open h; '
+     'ipc workspace --minimize work; node a -f; focus a; node c -f; focus c; ipc workspace --minimize; focus stay; '
+     'ipc workspace --close work; gone a; gone b; gone c; refused is_protected_and_stays workspace --close work; '
+     'refused is_protected_and_stays workspace --minimize work; node keep -f; focus keep; ipc workspace -f home; ipc workspace --close; gone h; '
+     'refused has_no_window_to_close workspace --close; refused no_such_workspace workspace --close nope'),
     ('a workspace shows on all its monitors, and waits', 'lines first:1 side:2 both:1+2 lost:9 free:any; shows first side; ipc workspace -a both; '
      f'shows both both; by_monitor first,both side,both; refused no_such_workspace workspace -a none; {OFF}; by_monitor first,both'),
 ]

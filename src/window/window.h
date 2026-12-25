@@ -455,6 +455,9 @@ void shale_placement_relayout(struct shale_server *server);
 bool shale_placement_show_workspace(struct shale_server *server, const char *name);
 /* The subspace of the workspace on the focused monitor, else on another one, else a parked one. */
 shale_id shale_placement_find(struct shale_server *server, const char *name);
+/* The workspace after or before the focused one in the order of the config, round the end. NULL:
+ * there is no other one. */
+const char *shale_workspace_name_beside(struct shale_server *server, bool forward);
 /* Nobody used it so far, so it is on no monitor, and opens on the focused one. */
 bool shale_placement_is_unopened(const struct shale_server *server, shale_id d);
 /* Before a window goes to d: an unopened one opens, but no monitor shows it yet. */
