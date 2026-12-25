@@ -64,10 +64,13 @@ help: ## Show this help
 RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
 # With these the steps of test-core take less than half the time. Meson finds gcc-ar for LTO by itself, but the Nix shell names ar.
 CORE = -Doptimization=2 -Db_lto=true
-%/build.ninja:
-	$(DEV) $(if $(filter %-core,$*),env AR=gcc-ar) meson setup $* $(if $(findstring release,$*),$(RELEASE)) $(if $(filter %-core,$*),$(CORE))
+# Meson refuses a build dir of another Meson version, so such a dir is set up again. It keeps its options.
+# Without build.ninja, the next make repeats a setup that failed: Meson has noted its new version by then.
+%/build.ninja: FORCE
+	@$(DEV) bash -euc '[ ! -e $@ ] || ! grep -qsF "\"full\": \"$$(meson --version)\"" $*/meson-info/meson-info.json || exit 0; \
+	  set -x; rm -f $@; $(if $(filter %-core,$*),AR=gcc-ar) meson setup --reconfigure $* $(if $(findstring release,$*),$(RELEASE)) $(if $(filter %-core,$*),$(CORE))'
 
-.PHONY: build build-release run run-release promote rollback release clean
+.PHONY: FORCE build build-release run run-release promote rollback release clean
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
 	$(DEV) meson compile -C $(B)
 
