@@ -53,9 +53,13 @@ export function inventory() {
 		const href = `docs/ipc/#${slugOf(m[1])}`;
 		for (const [first, , what] of tableAfter(section, m[0])) {
 			const names = codes(first);
-			if (names[0]?.startsWith('-')) add('shalec', `${m[2]} ${names.at(-1)}`, what, href);
+			if (!names[0]?.startsWith('-')) continue;
+			// `-f`, `--focus` name one flag twice; `-m`, `-w`, `-n` are three flags.
+			for (const name of names.every((n) => /^-\w$/.test(n)) ? names : [names.at(-1)]) add('shalec', `${m[2]} ${name}`, what, href);
 		}
 		for (const [, rest, what] of section.matchAll(/^shalec \w+ ([^#\n]*?)\s*(?:#\s*(.*))?$/gm)) add('shalec', `${m[2]} ${rest}`, what, href);
+		// Flags on the lines below a usage line: `    [--reverse]`.
+		for (const [, flag] of section.matchAll(/^ +\[(--[\w-]+)/gm)) add('shalec', `${m[2]} ${flag}`, '', href);
 		if (m[2] === 'overview') {
 			for (const [style, what] of tableAfter(section, '| Style', 1)) add('shalec', `overview --style ${codes(style)[0]}`, what, href);
 		}
@@ -67,12 +71,27 @@ export function inventory() {
 	for (const [call, , what] of calls) add('lua', codes(call)[0], what, 'docs/configuration/#the-calls');
 	const on = calls.find(([call]) => call === '`on`');
 	for (const kind of codes(on[2]).filter((k) => /^[a-z_]+$/.test(k))) add('hook', kind, '', 'docs/lua/#hooks');
+	for (const [, kind] of on[2].matchAll(/on\("(\w+)"/g)) add('hook', kind, '', 'docs/lua/#hooks');
+	// The options in the tables of a call, as its row writes them: bind(..., {label="...", repeats=false}).
+	for (const [call, form] of calls) {
+		for (const [, key] of form.matchAll(/[{,]\s*(\w+)=/g)) {
+			if (!['key', 'option'].includes(key)) add('lua', `${codes(call)[0]} ${key}`, '', 'docs/configuration/#the-calls');
+		}
+	}
+	// What an animation() definition has: a table for each kind of change, and the fields of each table.
+	const api = read('src/config/lua_api.c');
+	for (const kind of codes(api.match(/names\[\] = \{("open"[^}]*)\}/)[1].replaceAll('"', '`'))) add('lua', `animation ${kind}`, '', 'docs/lua/#animations');
+	for (const [, field] of api.matchAll(/KIND_FIELD\((\w+), KIND_/g)) add('lua', `animation ${field}`, '', 'docs/lua/#animations');
 
 	for (const m of new Set([...read('docs/stream.md').matchAll(/"type":"(\w+)"/g)].map((m) => m[1]))) {
 		add('stream', m, '', 'docs/stream/#messages');
 	}
 	const plugins = new Map(tableAfter(read('docs/lua.md'), '### Included plugins').map(([p, what]) => [codes(p)[0], what]));
-	for (const p of readdirSync(join(root, 'contrib/plugins')).sort()) add('plugin', p, plugins.get(p), 'docs/lua/#included-plugins');
+	for (const p of readdirSync(join(root, 'contrib/plugins')).sort()) {
+		add('plugin', p, plugins.get(p), 'docs/lua/#included-plugins');
+		const href = new RegExp(`^### ${p}$`, 'm').test(read('docs/lua.md')) ? `docs/lua/#${p}` : 'docs/lua/#included-plugins';
+		for (const [, option] of read(`contrib/plugins/${p}/init.lua`).matchAll(/\boptions\.(\w+)/g)) add('plugin', `${p} ${option}`, '', href);
+	}
 	for (const f of readdirSync(join(root, 'contrib/examples')).sort()) {
 		const head = read(`contrib/examples/${f}`).match(/^-- (?!SPDX)(.+)$/m)?.[1] ?? '';
 		add('example', f, head, `demos/examples/#${slugOf(f)}`);
@@ -120,7 +139,9 @@ export function shown() {
 	for (const f of readdirSync(dir, { recursive: true })) {
 		if (!f.endsWith('.mdx')) continue;
 		const page = f.replace(/(index)?\.mdx$/, '');
-		for (const [, list] of readFileSync(join(dir, f), 'utf8').matchAll(/shows=\{\[(.*?)\]\}/g)) {
+		// Without comments: a list in {/* */} or <!-- --> shows nothing.
+		const text = readFileSync(join(dir, f), 'utf8').replace(/\{\/\*[\s\S]*?\*\/\}|<!--[\s\S]*?-->/g, '');
+		for (const [, list] of text.matchAll(/shows=\{\[(.*?)\]\}/g)) {
 			for (const [, p] of list.matchAll(/'([^']+)'/g)) patterns.push({ p, page });
 		}
 	}

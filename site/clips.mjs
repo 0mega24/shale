@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Lists the clips and stills that the pages name and that are missing: in a folder, or by default on the branch media. A
-// clip NAME needs NAME-web.av1.mp4, NAME-web.mp4 and NAME-still.jpg; a picture (still) only NAME-still.jpg.
+// clip NAME needs NAME-web.av1.mp4, NAME-web.mp4 and NAME-still.jpg; a picture (the attribute still) only NAME-still.jpg.
+// An empty file counts as missing.
 // Usage: node site/clips.mjs [dir]. Exits 1 when one is missing. With --sizes DIR: the MB of the media of each page.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -16,7 +17,7 @@ for (const f of readdirSync(src, { recursive: true })) {
 		// A literal name only: DemoCards has the tag in a regular expression.
 		const name = tag.match(/name="([\w.-]+)"/)?.[1];
 		if (!name) continue;
-		const files = [`${name}-still.jpg`, ...(/\bstill\b/.test(tag) ? [] : [`${name}-web.av1.mp4`, `${name}-web.mp4`])];
+		const files = [`${name}-still.jpg`, ...(/\sstill(?=[\s/>])/.test(tag) ? [] : [`${name}-web.av1.mp4`, `${name}-web.mp4`])];
 		for (const file of files) named.add(file);
 		pageFiles.set(f, [...(pageFiles.get(f) ?? []), ...files]);
 	}
@@ -33,7 +34,7 @@ if (process.argv[2] === '--sizes') {
 }
 const dir = process.argv[2];
 const there = dir
-	? (name) => existsSync(join(dir, name))
+	? (name) => existsSync(join(dir, name)) && statSync(join(dir, name)).size > 0
 	: ((list) => (name) => list.has(name))(
 			new Set(execFileSync('git', ['ls-tree', '--name-only', 'origin/media'], { encoding: 'utf8' }).split('\n')),
 		);

@@ -9,7 +9,8 @@ import { themes } from './src/code-themes.mjs';
 const docs = (...items) => items.map(([label, slug]) => ({ label, slug: slug ? `docs/${slug}` : 'docs' }));
 
 export default defineConfig({
-	site: process.env.SITE_URL,
+	// An empty value, as from a workflow step that did not run, means none.
+	site: process.env.SITE_URL || undefined,
 	base: process.env.SITE_BASE || '/',
 	trailingSlash: 'always',
 	// No typographic quotes or dashes: "--" stays as in the docs, and so do the heading ids that GitHub makes from it.

@@ -11,9 +11,14 @@ self:
 }:
 let
   cfg = config.services.shale-site;
-  # The host serves the site at /, and with clips of its own the pages load them from /media/ of this host.
+  # The host serves the site at /, under its own address, and with clips of its own the pages load them from /media/ of
+  # this host. Without an address the pages name none: no canonical link and no sitemap.
   root = cfg.package.override (
-    { base = "/"; } // lib.optionalAttrs (cfg.media != null) { localMedia = true; }
+    {
+      base = "/";
+      url = if cfg.url == null then "" else cfg.url;
+    }
+    // lib.optionalAttrs (cfg.media != null) { localMedia = true; }
   );
 in
 {
@@ -23,7 +28,7 @@ in
       type = lib.types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.docs;
       defaultText = lib.literalExpression "shale.packages.\${system}.docs";
-      description = "The site to serve, at /. It must take the arguments `base` and `localMedia`, as the default does.";
+      description = "The site to serve, at /. It must take the arguments `base`, `url` and `localMedia`, as the default does.";
     };
     media = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
@@ -33,6 +38,12 @@ in
         A folder or package with the clips (NAME-web.av1.mp4, NAME-web.mp4, NAME-still.jpg), served at /media/. With
         null the pages load the clips from the branch media of the shale repository on GitHub.
       '';
+    };
+    url = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "https://docs.example.org";
+      description = "The public address of the site, for its canonical links and its sitemap. With null the pages name none.";
     };
     hostName = lib.mkOption {
       type = lib.types.str;
@@ -68,7 +79,11 @@ in
             inherit (cfg) port;
           }
         ];
-        extraConfig = "error_page 404 /404.html;";
+        # absolute_redirect off: /demos goes to /demos/ on the same address, also behind a proxy or another port.
+        extraConfig = ''
+          error_page 404 /404.html;
+          absolute_redirect off;
+        '';
         # Hashed names: they never change.
         locations."/_astro/".extraConfig =
           ''add_header Cache-Control "public, max-age=31536000, immutable";'';

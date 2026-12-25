@@ -34,6 +34,12 @@ in
     machine.succeed("grep -q 'src=\"/media/readme-work-1080p-still.jpg\"\\|poster=\"/media/readme-work-1080p-still.jpg\"' /tmp/body")
     assert get("/docs/settings/") == "200"
     machine.succeed("grep -q 'id=\"setting-outer_gap\"' /tmp/body")
+    # No address set: no canonical link that names another host.
+    machine.fail("grep -q 'rel=\"canonical\"' /tmp/body")
+    # A folder without its slash goes to the same host and port.
+    assert get("/demos") == "301"
+    location = machine.succeed(f"curl -sI {site}/demos | grep -i '^location:'").strip()
+    assert location.lower() == "location: /demos/", location
     assert get("/no/such/page/") == "404"
     machine.succeed("grep -q '<title>404' /tmp/body")
     assert get("/media/tiles-web.mp4", "-r 0-99") == "206"

@@ -110,6 +110,7 @@ compositor's module, so a server gets no compositor:
   imports = [ inputs.shale.nixosModules.site ];
   services.shale-site = {
     enable = true;
+    url = "https://docs.example.org";
     hostName = "docs.example.org";
     listenAddress = "0.0.0.0";
     port = 80;
@@ -123,6 +124,7 @@ compositor's module, so a server gets no compositor:
 | `enable` | `false` | Serve the site |
 | `package` | the site of this flake | The site to serve |
 | `media` | `null` | A folder with the clips, served at `/media/`; with `null` the pages load them from GitHub |
+| `url` | `null` | The public address, such as `https://docs.example.org`, for canonical links and the sitemap; with `null` the pages name none |
 | `hostName` | `localhost` | The name of the nginx virtual host |
 | `listenAddress` | `127.0.0.1` | The address that nginx listens on |
 | `port` | `8080` | The port that nginx listens on |
