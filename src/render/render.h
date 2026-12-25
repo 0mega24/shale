@@ -471,6 +471,27 @@ void shale_layer_animation_apply(struct shale_layer_surface *surface);
 double shale_toplevel_render_opacity(struct shale_toplevel *toplevel);
 void shale_animation_init(struct shale_server *server);
 bool shale_animation_tick(struct shale_server *server);
+void shale_animation_defer_watchdog(struct shale_server *server, bool any_active);
+void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box);
+bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel);
+struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok);
+void shale_toplevel_start_open_animation(struct shale_toplevel *toplevel);
+void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
+
+/* What window_picture.c needs of an animation. The frame at a time: how far it is, with its curve,
+ * and done at the end, which is exactly at the target. An opacity stays within 0 and 1, also when
+ * the target of a profile does not. */
+double shale_anim_eased(const struct shale_animation_state *anim, uint32_t now, bool *done);
+struct wlr_box shale_anim_frame_box(const struct shale_animation_state *anim, double eased,
+				    bool done);
+double shale_anim_frame_opacity(const struct shale_animation_state *anim, double eased, bool done);
+/* Where a window waits while it takes its new size: it moves first along an axis on which it grows,
+ * and last along one on which it shrinks. So it never reaches over its old and its new box, which
+ * would draw a frame on the monitor beside it. */
+struct shale_ipoint shale_anim_resize_position(const struct shale_animation_state *anim,
+					       struct shale_ipoint from, struct shale_ipoint to);
+
+/* window_picture.c */
 /* Animates a retained buffer snapshot in parent-relative coordinates. The
  * snapshot self-destructs. False: there is none, as with zero tracks or duration. */
 bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
@@ -485,12 +506,8 @@ void shale_toplevel_place_picture(struct shale_toplevel *toplevel, struct shale_
 				  struct shale_isize content, const struct wlr_box *limits,
 				  int radius);
 void shale_scene_close_snapshots_finish(struct shale_server *server);
-void shale_animation_defer_watchdog(struct shale_server *server, bool any_active);
-void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box);
-bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel);
-struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok);
-void shale_toplevel_start_open_animation(struct shale_toplevel *toplevel);
-void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
+/* False: none is there any more. */
+bool shale_close_snapshots_tick(struct shale_server *server, uint32_t now);
 
 /* window_effects.c */
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
