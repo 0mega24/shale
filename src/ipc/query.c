@@ -17,6 +17,55 @@
 #include "strbuf.h"
 #include "render/fx/scene.h"
 
+/* A cell without a window shows the settings of its subspace. */
+static void append_effects(struct strbuf *sb, struct shale_server *server,
+			   struct shale_node_ref part, struct shale_toplevel *window) {
+	shale_id d = shale_node_ref_subspace(server, part);
+	const char *animation_profile = "default";
+	double opacity = subspace_effective_opacity(server, d);
+	int corner = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
+	if (window != NULL) {
+		animation_profile = shale_toplevel_resolved_profile(window);
+		opacity = shale_toplevel_effective_opacity(window);
+		corner = shale_toplevel_effective_corner_radius(window);
+	}
+	sb_appendf(sb,
+		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
+		   "\"animation\":{\"profile\":",
+		   opacity, positive_or_zero(corner),
+		   shale_toplevel_effective_blur(window) ? "true" : "false");
+	json_escape_append(sb, animation_profile);
+	sb_append(sb, "}},");
+}
+
+static void append_window(struct strbuf *sb, struct shale_toplevel *window) {
+	sb_append(sb, "\"window\":{\"app_id\":");
+	const char *app_id = shale_toplevel_app_id(window);
+	if (app_id == NULL) {
+		app_id = "";
+	}
+	json_escape_append(sb, app_id);
+	sb_append(sb, ",\"title\":");
+	const char *title = shale_toplevel_title(window);
+	if (title == NULL) {
+		title = "";
+	}
+	json_escape_append(sb, title);
+	sb_append(sb, "}");
+	/* What the client committed last. Shale scales it to fit the box
+	 * without the borders, so another size is a distortion. */
+	int width = 0, height = 0;
+	struct wlr_surface *surface = shale_toplevel_surface(window);
+	if (window->xdg_toplevel != NULL) {
+		width = window->xdg_toplevel->base->geometry.width;
+		height = window->xdg_toplevel->base->geometry.height;
+	} else if (surface != NULL) {
+		width = surface->current.width;
+		height = surface->current.height;
+	}
+	sb_appendf(sb, ",\"content_size\":{\"width\":%d,\"height\":%d}", width, height);
+}
+
 /* `share`: of the split above, for a child of one that is in the answer. */
 static void append_part(struct strbuf *sb, struct shale_server *server, struct shale_node_ref part,
 			const double *share) {
@@ -49,24 +98,7 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 		   window != NULL && shale_toplevel_is_fullscreen(window) ? "true" : "false",
 		   window != NULL && shale_toplevel_is_maximized(window) ? "true" : "false",
 		   ipc_name_of(ipc_levels, level, "normal"));
-	/* A cell without a window shows the settings of its subspace. */
-	shale_id d = shale_node_ref_subspace(server, part);
-	const char *animation_profile = "default";
-	double opacity = subspace_effective_opacity(server, d);
-	int corner = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
-	if (window != NULL) {
-		animation_profile = shale_toplevel_resolved_profile(window);
-		opacity = shale_toplevel_effective_opacity(window);
-		corner = shale_toplevel_effective_corner_radius(window);
-	}
-	sb_appendf(sb,
-		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
-		   "\"animation\":{\"profile\":",
-		   opacity, positive_or_zero(corner),
-		   shale_toplevel_effective_blur(window) ? "true" : "false");
-	json_escape_append(sb, animation_profile);
-	sb_append(sb, "}},");
-
+	append_effects(sb, server, part, window);
 	sb_append(sb, "\"flags\":[");
 	bool first = true;
 	for (const struct ipc_name *f = ipc_node_flags; f->name != NULL; f++) {
@@ -83,32 +115,7 @@ static void append_part(struct strbuf *sb, struct shale_server *server, struct s
 	if (part.kind != SHALE_NODE_REF_SPLIT) {
 		sb_append(sb, "\"type\":\"cell\",");
 		if (window != NULL) {
-			sb_append(sb, "\"window\":{\"app_id\":");
-			const char *app_id = shale_toplevel_app_id(window);
-			if (app_id == NULL) {
-				app_id = "";
-			}
-			json_escape_append(sb, app_id);
-			sb_append(sb, ",\"title\":");
-			const char *title = shale_toplevel_title(window);
-			if (title == NULL) {
-				title = "";
-			}
-			json_escape_append(sb, title);
-			sb_append(sb, "}");
-			/* What the client committed last. Shale scales it to fit the box
-			 * without the borders, so another size is a distortion. */
-			int width = 0, height = 0;
-			struct wlr_surface *surface = shale_toplevel_surface(window);
-			if (window->xdg_toplevel != NULL) {
-				width = window->xdg_toplevel->base->geometry.width;
-				height = window->xdg_toplevel->base->geometry.height;
-			} else if (surface != NULL) {
-				width = surface->current.width;
-				height = surface->current.height;
-			}
-			sb_appendf(sb, ",\"content_size\":{\"width\":%d,\"height\":%d}", width,
-				   height);
+			append_window(sb, window);
 		} else {
 			sb_append(sb, "\"window\":null");
 		}
