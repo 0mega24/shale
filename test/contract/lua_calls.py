@@ -39,8 +39,9 @@ BAD = [
     ('no such command', 'shale.run("fly")', "unknown subject 'fly'"),
     ('a command that fails', 'shale.run("node", "-f", "west")', 'init.lua:LINE: '),
     ('a word that is no text', 'shale.run("node", "\\255")', 'word 2 is not UTF-8 text'),
-    ('no words', 'shale.run()', '1 to 64 words'),
-    ('no words of a query', 'shale.query()', 'query requires one of'),
+    ('no words', 'shale.run()', 'shale.run takes 1 to 64 words'),
+    ('no words of a query', 'shale.query()', 'shale.query takes 1 to 63 words'),
+    ('a word of a query that is no text', 'shale.query("-T", "\\255")', 'word 2 is not UTF-8 text'),
     ('a query that fails', 'shale.query("--forest")', "init.lua:LINE: unknown query flag '--forest'"),
     ('a stream', 'shale.run("stream")', 'init.lua:LINE: '),
 ]
