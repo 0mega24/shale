@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The Overview in the event stream: each card, the selection, the filter and the search are what the picture shows.
 A client sets the selection and the search. Shale keeps no record of it while nobody follows the stream."""
 import sys

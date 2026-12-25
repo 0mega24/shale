@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The layout canvas with layout.span: one plane goes over the monitors of its workspace (shale-t26a.21).
 
 canvas_span.py commands|pointer|swipe|change|overview|stream|edge|private"""

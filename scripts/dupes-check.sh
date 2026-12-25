@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Fails when more of src/ and shalec/ is copied code than scripts/dupes-cap allows (percent, lizard).
 # Lower the cap when a cleanup merges.
 set -euo pipefail

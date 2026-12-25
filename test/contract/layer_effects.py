@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A rule or a setting that changes while a bar is mapped reaches the bar at once. In the scale animation of a layer
 surface its subsurface scales with it, from its own place and size, and at the end both have their own (shale-3me)."""
 import sys

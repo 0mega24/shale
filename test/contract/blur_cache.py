@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The blur of the background is drawn once and kept (shale-9nc.16, shale-tzy.1.21): what changes it draws it again, and
 nothing else does. While no window needs it, it is off (shale-04bn)."""
 import os

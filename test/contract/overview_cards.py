@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A card of the Overview shows the whole window, also after the animation that hid it, and follows what its client draws
 (shale-2cc.3). The chosen one has a ring around it with nothing over the content. Without a change shale draws nothing."""
 import sys

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Random clients of the event stream: they come and go, read a few bytes at a time, send commands and read
 nothing, stop in a line or send nonsense. Those that stay end with the state of a new client and with one answer
 for each command, in order. Shale ends with no more sockets than it had, and on the sanitizer build with no

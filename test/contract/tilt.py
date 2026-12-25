@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The tilt of a monitor: the glass shows the picture turned, a finger and a pen reach what is under them there, and each
 picture of the monitor is straight (shale-ihjz.5)."""
 import math

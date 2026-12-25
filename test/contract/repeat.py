@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A binding that repeats while its key is held (shale-43k.6). The function of the binding counts in shale, so no
 command is on its way, and an idle timer of shale is the clock: a repeat of 50 ms comes before it, however late the
 machine is (shale-sdvi)."""

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """What shale promises a script: each row is commands, and what they answer and change. A name in a row stands for the id
 of the window, also in `a.parent`. A row starts on the empty subspace `home`; `far` is behind it."""
 import json

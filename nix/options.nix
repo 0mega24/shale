@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # The options that become init.lua, the same for NixOS and home-manager. Settings and rule options come
 # from config.json, which scripts/gen-reference.py writes from the tables of the settings.
 { lib, ... }:

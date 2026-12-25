@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """No pixel of what was there before stays on a monitor, at any scale (shale-qmib). After a switch the memory of the
 monitor is bit for bit that of the same windows drawn into a new buffer, also when a client draws the same again,
 around a small fullscreen window, and beside a column that ends at the edge of its subspace."""

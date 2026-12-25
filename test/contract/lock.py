@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """While the session is locked nothing reaches a window, and no picture shows one. Each way in is tried on
 the open session, where the window must get it, and then in each state of the lock."""
 import os

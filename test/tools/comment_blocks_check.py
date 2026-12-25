@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Cases for scripts/check-comment-blocks.py: each source gives the expected finding lines."""
 import importlib.util
 import sys

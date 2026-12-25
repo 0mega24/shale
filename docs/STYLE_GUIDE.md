@@ -72,6 +72,7 @@ Function bodies and initializers are free.
 
 ## Code
 
+- A source file starts with the SPDX line of its license, after `#!`. `make licenses` finds one without it.
 - Return early. No new `goto`.
 - No ternary in a ternary: write `if` and `else`.
 - Merge a copy only when both must always do the same. `make dupes-check` has a cap on copied code.

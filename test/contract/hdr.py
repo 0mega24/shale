@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A monitor in HDR: the memory of the monitor has PQ and BT.2020 in 10 bit, and a mirror and all programs that take a picture see the
 desktop as before (shale-t26a.14)."""
 import os

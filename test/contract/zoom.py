@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
 and the lock ends it (shale-t26a.16)."""
 import os

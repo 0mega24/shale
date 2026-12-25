@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A mirror leaves the layout and shows its source; it is never the primary monitor, and it stays one through a lock.
 A monitor that is placed over another one mirrors that part. When it is a monitor again, or its source is
 unplugged, each name, subspace and window is where it was. The pictures of a mirror are in zoom.py and private.py."""

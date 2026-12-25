@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """What a rule or the user gives a window goes along when the window changes its place (shale-abk6.6)."""
 import sys
 from pathlib import Path

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The pointer has its own plane on a card like NVIDIA, whose plane takes only what the renderer cannot draw (shale-ihjz.7,
 test/support/linear_cursor.c). Its picture is right on turned and scaled monitors, a move draws no frame, and a busy GPU stops
 nothing."""

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The palettes, menus and games of X11 programs: what the monitor shows of them, to the pixel, and where a click arrives."""
 import subprocess
 import sys

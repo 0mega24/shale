@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # The window model. Only src/window/placement.c talks to it.
 libm = cc.find_library('m', required: false)
 shale_core = static_library('shale_core',

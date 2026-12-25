@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # A shale session exports SHALE_STREAM. A test must never reach that live compositor.
 # Each test runs through isolate.sh, with its own X displays.
 isolate = find_program('support/isolate.sh')

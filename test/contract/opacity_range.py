@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """wlroots aborts on an opacity outside 0 to 1. An animation whose curve overshoots, and one that ends at an opacity
 outside, stay within it."""
 import sys

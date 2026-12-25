@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Each frame of a change of size (shale-bf9.10). The windows of a layout change together, once the slowest one has drawn
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Compare the names in the code with those in the docs, and generate the files that list every setting.
 
 The parser, the defaults and each `shale_config_get*` call in src/ are the truth. A table is found by its name, in any file.

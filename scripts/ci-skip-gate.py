@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Reject each test skip in a Meson JSON log: a missing tool or device is a fault of the runner."""
 
 import json

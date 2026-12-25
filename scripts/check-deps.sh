@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Report newer versions of wlroots, and whether each wlroots patch is still needed.
 # usage: check-deps.sh [--build]
 # --build also compiles a release build of HEAD with the newest versions, in a temporary folder.

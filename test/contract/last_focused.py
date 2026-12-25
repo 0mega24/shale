@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The selector `last` of a subspace and of a monitor is the one that had the focus before (docs/ipc.md 4)."""
 import signal
 import sys

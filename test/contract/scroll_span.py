@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The layout scroll with layout.span: one row of columns goes over the monitors of its workspace (shale-t26a.20).
 
 scroll_span.py commands|pointer|swipe|change|overview|stream|edge|scale|private"""

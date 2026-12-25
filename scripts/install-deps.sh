@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Usage: scripts/install-deps.sh [--dry-run]
 # Installs what the build and the tests need, and what a session needs. Prints the optional packages.
 set -euo pipefail

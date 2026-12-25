@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A capture of a monitor or a window: it works while nothing draws, a hidden window draws for it, and it ends with its
 window. capture_hidden.py has the window that hides during a capture, private.py what is in the picture."""
 import os

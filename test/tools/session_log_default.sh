@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
 # shale-session must log to $XDG_STATE_HOME/shale/shale.log by default, let a caller's -l win,
 # and leave the core dump limit alone. Runs the launcher with a stub shale that records its argv.
 set -eu

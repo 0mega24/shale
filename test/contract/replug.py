@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Four monitors, with windows of each kind on each of them, go and come back: nothing else has changed.
 
 Two sessions get the same steps of a user, and only one of them the steps of a dock. Once all monitors are back, both

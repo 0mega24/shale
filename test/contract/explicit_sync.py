@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Explicit sync: a buffer shows once its acquire point is reached, and its release point comes when shale and the GPU are done
 with it. Clients of NVIDIA use it all the time. It needs a DRM device with timelines, so it is no part of `make check`:
 

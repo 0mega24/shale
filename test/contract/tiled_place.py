@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A tiled window that was fullscreen or floating returns to its place in the tree (shale-4lg3), whatever
 the other windows did in between. A | B over C on one output. Fullscreen keeps the space of the window,
 floating gives it to the others."""

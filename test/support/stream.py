@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 """A client of the event stream that keeps the state as a shell does."""
 import json
 import select

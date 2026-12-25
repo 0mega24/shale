@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Random steps on a live shale. After each step, for each window of a client that lives:
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
 monitor or on none, a new window is in the focused subspace, a window that somebody records goes on drawing, and a client of the event stream knows

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """layout() in init.lua: a Lua function gives the tiled windows of a subspace their boxes (shale-t26a.8).
 
 lua_layouts.py commands|pointer|errors|reload"""

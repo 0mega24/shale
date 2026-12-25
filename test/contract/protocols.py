@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """What shale promises a client, one row for each protocol: requests and the events that must come (wire.py). Each row
 is a new client with one window a. Afterwards the client dies with its objects, and no window may be left."""
 import os

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """An app that does not read its events for a moment keeps its connection (shale-aanb). libwayland drops a
 client whose event buffer is full, and the default of 4096 bytes is full after some seconds of pointer
 motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded.

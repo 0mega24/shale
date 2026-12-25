@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Each event of a device reaches the window that the user means, at the right place, and no other.
 
 input.py TABLE. A row is a name, steps (Stage.do) and what each client gets; a client without an entry

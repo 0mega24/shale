@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 """A session with two monitors and a hand: it moves the devices, and the clients say what reaches them."""
 import os
 import signal

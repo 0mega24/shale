@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Check comment placement in C definition blocks (docs/STYLE_GUIDE.md, Comments).
 
 A definition block is a run of members with no blank line between them: struct

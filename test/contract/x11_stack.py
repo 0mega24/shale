@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The X server has the windows in the order that the monitor shows, so a click goes to the window that
 is seen (shale-19l, shale-fzi, shale-6lb, shale-1p4), also when X is late or hangs.
 

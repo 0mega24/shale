@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """monitor.primary is a list: the first connected monitor of it is the primary one, else the top-left one. The stream, a
 query and the prompt of a lock agree about it, and the windows of a monitor that left go to the one of the list."""
 import sys

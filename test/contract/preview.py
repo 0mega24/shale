@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A window on a hidden workspace draws only while something asks for it (shale-8u6h.2). The Overview asks
 for each card, on all monitors, and gets at most preview.max_fps frames, also from a client that paces itself
 with FIFO. A recording asks too and has no such limit. While the session is locked nobody can ask."""

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """shale beside sway, and shale with effects beside swayfx: the same windows of the same client on a headless
 monitor, in turns. `make compare` runs it; docs/performance.md explains the numbers. A report, not a gate.
 

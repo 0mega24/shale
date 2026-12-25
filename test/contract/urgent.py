@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """An urgent window that gets the focus without a choice of the user keeps its mark and shows it, until a key, a button, the wheel
 or a move of the pointer goes to it, or a command names it (shale-t26a.23).
 

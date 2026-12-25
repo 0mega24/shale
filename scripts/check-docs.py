@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Check the docs: each link and heading in it exists, docs/README.md lists each page, each script has a caller."""
 import re
 import subprocess

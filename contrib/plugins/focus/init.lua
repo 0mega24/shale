@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: BSD-2-Clause
 -- Quiet time: `shalec lua focus 25` gives 25 minutes. The windows without the focus are dimmed, and a new one waits on the
 -- workspace `later`, which the config declares: `workspace("later", {"any"})`. At the end, or with a second call, all of
 -- them come back.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # Builds an example config with both modules: what they write, what they refuse, and shale's own check
 # of the result. `nix flake check` runs it.
 { pkgs, self }:

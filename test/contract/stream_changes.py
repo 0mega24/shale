@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """What one step changes in the event stream: exactly these fields of these objects. A command goes over the
 stream too, and its answer comes when the client has the whole change. A `stack`, a `node` and an `identifier` are left
 out, because the random walk compares them. So are the boxes in ROWS, not in the other tables."""

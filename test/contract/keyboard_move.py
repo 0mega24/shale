@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A window moves by a command and by a chord as a drag with the pointer moves it.
 
 `node -v DIR` drops a tiled window on the near edge of its neighbour, swaps the two when they are in that

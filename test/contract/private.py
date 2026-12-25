@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A window with the rule capture is on the monitor and in no picture of it: capture=off shows what is behind it, and
 capture=block is black (shale-t26a.7, shale-8u6h.7).
 

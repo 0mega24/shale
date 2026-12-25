@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """An X11 client that shale starts by itself, its capture, its change of role, and Xwayland after a restart, and
 its display for other programs."""
 import os

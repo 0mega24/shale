@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A reset of the GPU takes the renderer with all textures: shale makes a new one, and each monitor looks as before
 (shale-n3o7)."""
 import os

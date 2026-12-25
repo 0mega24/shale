@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The colors of a border. `gradient`: each pixel has the color of its place, at each scale, on a turned monitor and with
 each angle, and a gradient is as wide as one color. `states`: the focus, the flags and the rules give the colors, also in
 the Overview. `fade`: the way from one color to the next. `dim`: the same for the dimming. `turn`: how much a gradient that turns draws, and what stops it. `places`: below other windows and

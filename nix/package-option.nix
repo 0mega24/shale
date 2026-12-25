@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # The package option of the NixOS and the home-manager module.
 self:
 { lib, pkgs, ... }:

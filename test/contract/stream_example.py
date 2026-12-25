@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The example in docs/stream.md is what shale says, and `shalec watch` prints the same lines."""
 import json
 import os

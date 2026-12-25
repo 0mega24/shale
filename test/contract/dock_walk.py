@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A walk over dock, undock, lid and reload steps with three outputs (shale-h5c). Each workspace has a subspace on
 each output, and the lines say where it goes while that is away.
 After each step every window is there, a window is home when its output is on, a visible one is on its

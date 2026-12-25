@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Regression for shale-ljo: meson writes the whole environment to testlog.txt, so the make targets
 # that run meson must drop the secrets first. A fake meson checks planted names, never real values.
 set -euo pipefail

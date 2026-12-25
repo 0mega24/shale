@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Xwayland hangs. wlroots waits for its answer inside an event, so shale would stand for good: it ends Xwayland after
 about 10 s, and all but the X11 programs lives. It ends no Xwayland that nothing waits for, and none that goes on in time."""
 import os

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A key and shalec lua can call a Lua function. One that loops, fails or would block costs only that call: shale tells
 what is wrong, and the next one works."""
 import json

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Print every file in test/ and its folders with its class. Exit 1 when a file has no class.
 #   registered  named in a meson.build of test/ or src/ (derived, not listed here)
 #   helper      imported or run by a registered test (listed below, with the user)

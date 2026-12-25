@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Install a build into its own folder and make it the next login, or go back to the one before.
 # usage: promote.sh BUILD_DIR VERSION | promote.sh --rollback
 # $SHALE_INSTALL_ROOT (default ~/.local/opt/shale) holds one folder for each version, and the links

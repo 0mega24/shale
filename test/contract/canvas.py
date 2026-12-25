@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The layout canvas: the windows of a subspace lie on a plane without an end, and it shows a part of it (shale-t26a.19).
 
 canvas.py commands|pointer|swipe|overview|x11|edges|leaves"""

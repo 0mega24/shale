@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A client says that its window is opaque and leaves alpha at 0 in its pixels, as Minecraft does. The screen shows
 its colors, the same as without alpha, up to the edge of the corners and after any number of frames (shale-n7aa). A
 window that does not say so stays transparent, and one can say it of a part. On a GPU a row draws with EGL, and with SHALE_LINEAR=1 one more has a

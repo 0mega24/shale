@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* A monitor and workspace() lines for a unit test. */
 #ifndef SHALE_TEST_LINES_H
 #define SHALE_TEST_LINES_H

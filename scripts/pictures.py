@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Pictures of each effect at five scales, to compare two builds or two renderers. A report, not a gate.
 
 pictures.py BUILD_DIR FOLDER: draws them into FOLDER, one PNG for each effect and scale

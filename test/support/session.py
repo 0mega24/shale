@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 """One headless shale for a test, with its clients. A test never sleeps: `wait` looks again after each
 event of shale and each line of a client, and HANG is the only limit on time."""
 import json

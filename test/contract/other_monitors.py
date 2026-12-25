@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """What happens on one monitor draws no frame on the others (shale-uhce.3), and an animation goes on when a step
 changes no pixel. A window is told its size when it has to change it, and only then."""
 import sys

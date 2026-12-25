@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
 # Apply the one wlroots patch to the source of the wrap. meson.build runs it at each configure.
 # When a new pin has the fix, git apply fails: delete the patch and what uses it.
 set -eu
