@@ -188,7 +188,7 @@ A release build has it in the binary, so an update of the system does not change
 
 wlroots has one patch, `nix/wlroots-viewport-buffer-scale.patch` (the reason is in the
 [decision record](roadmap.md#decision-record)). An installed wlroots does not have it, so a debug build outside Nix
-closes a client with an odd buffer size. When a new pin has the fix, the build fails: then delete the patch,
+closes a client with an odd buffer size. `make check-deps` says when a new pin has the fix: then delete the patch,
 `scripts/patch-wlroots.sh` and their callers.
 
 The renderer of shale uses some private fields of the wlroots scene. `src/render/fx/handover.c` lists them, and the unit
