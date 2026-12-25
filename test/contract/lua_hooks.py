@@ -246,23 +246,25 @@ def main():
                      lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
                      lambda: session.ipc('overview', 'close')):
             step()
-            calls = hooks.lines()
-            stream.do('query', '-T')
-            assert calls
-            for call in calls:
-                kind, new, old = call['kind'], call.get('new'), call.get('old')
-                told.add((kind, new is not None, old is not None))
-                awake |= kind == 'window' and new is not None and new['keeps_awake']
-                if KINDS[kind] == kind:
-                    assert old == seen[kind], (old, seen[kind])
-                    seen[kind] = new
-                else:
-                    key = str((new or old)['id'])
-                    assert old == seen[kind].pop(key, None), (old, key)
-                    if new is not None:
-                        seen[kind][key] = new
-            for kind, name in KINDS.items():
-                assert seen[kind] == plain(getattr(stream, name)), (kind, seen[kind], getattr(stream, name))
+            calls, late = [], True
+            while late:  # a window that leaves the screen is hidden a moment after the command
+                more = hooks.lines()
+                calls += more
+                stream.do('query', '-T')
+                assert more, late
+                for call in more:
+                    kind, new, old = call['kind'], call.get('new'), call.get('old')
+                    told.add((kind, new is not None, old is not None))
+                    awake |= kind == 'window' and new is not None and new['keeps_awake']
+                    if KINDS[kind] == kind:
+                        assert old == seen[kind], (old, seen[kind])
+                        seen[kind] = new
+                    else:
+                        key = str((new or old)['id'])
+                        assert old == seen[kind].pop(key, None), (old, key)
+                        if new is not None:
+                            seen[kind][key] = new
+                late = [(kind, seen[kind], getattr(stream, name)) for kind, name in KINDS.items() if seen[kind] != plain(getattr(stream, name))]
             last = {call['kind']: call.get('all') for call in calls}  # an earlier turn had another state
             assert last == {kind: seen[kind] for kind in last}, last
         assert awake
