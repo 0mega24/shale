@@ -30,7 +30,7 @@ static int run(char *argv[]) {
 		}
 	}
 	if (pid > 0 && WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM) {
-		shale_log_error("%s did not end in %d s", argv[0], LIMIT_S);
+		shale_log_error("%s did not exit within %d s", argv[0], LIMIT_S);
 		return HANGS;
 	}
 	if (pid < 0 || !WIFEXITED(status)) {

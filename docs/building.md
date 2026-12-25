@@ -92,8 +92,8 @@ programs.shale = {
 | `extendFirstConfig` | `dofile()` of the default config, before everything else |
 
 **Key bindings:** once you define a single bind (one from an example counts), none of the default key bindings apply,
-including the ones that open a terminal, close a window and quit. Set `extendFirstConfig = true` to keep the default config;
-your settings and binds take precedence over it.
+including the ones that open a terminal, close a window and quit. Only Super+Tab still opens the Overview. Set
+`extendFirstConfig = true` to keep the default config; your settings and binds take precedence over it.
 
 An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the result. A reload
 (`SIGUSR1`) reads only the user's file, so a change to the NixOS config takes effect at the next login.

@@ -28,7 +28,7 @@ LINES = [
     ([SHALEC], 2, '$', 'usage: '),
     ([SHALEC, 'watch', 'more'], 2, '$', '.*watch takes only --once'),
     ([SHALEC, 'watch', '--once', 'more'], 2, '$', '.*watch takes only --once'),
-    ([SHALEC, 'query', '-T'], 1, '$', 'shalec: shale does not run: '),  # nobody listens yet
+    ([SHALEC, 'query', '-T'], 1, '$', 'shalec: shale is not running: '),  # nobody listens yet
     (['env', '-u', 'SHALE_STREAM', '-u', 'XDG_RUNTIME_DIR', SHALEC, 'query', '-T'], 1, '$', '.*XDG_RUNTIME_DIR is not set'),
     # No output: the socket would get its number, and a watch would never end
     (['sh', '-c', 'exec "$0" "$@" >&-', SHALEC, 'query', '-T'], 1, '$', '.*stdout is closed'),

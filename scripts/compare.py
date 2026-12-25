@@ -475,7 +475,7 @@ def group(kinds, shim, size, count, report, idle):
                 turns(['key to focus, ms', 'open a window, ms', 'key to focus through `shalec`, ms',
                        'key to the Overview, ms (wanted: at most 100)'], Desk.answers, 2)
                 time.sleep(REST_SECONDS)
-                turns(['key to focus, the card at rest, ms'], lambda desk: desk.presses(0, 100, 'F1', 'F2'), 2)
+                turns(['key to focus, GPU at rest, ms'], lambda desk: desk.presses(0, 100, 'F1', 'F2'), 2)
             for desk in desks:
                 desk.rate(60)
             turns([None, None, 'every window: missed at 60 Hz, %'], lambda desk: desk.frames(desk.names, rate=60), 2)

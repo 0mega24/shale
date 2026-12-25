@@ -10,6 +10,11 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 
 ## [Unreleased]
 
+### Changed
+
+- Many log and error messages are reworded, and the documentation uses one name for each feature. No command, setting or event
+  changed. A script that searches the log needs the new text, for example `program not found` for `found no program`.
+
 ### Fixed
 
 - A monitor that was a mirror or disabled now returns to its previous position, or to the one it was given since. Previously it
@@ -78,7 +83,7 @@ the problems of individual applications.
 
 ### Untested on real hardware
 
-The tests run on the software renderer, and single features were checked on one RTX 5060 with the NVIDIA driver. When this
+The tests run on the software renderer, and selected features were also tested on one RTX 5060 with the NVIDIA driver. When this
 release was made, nobody had yet tested:
 
 - Any run on Intel or AMD graphics.
@@ -88,7 +93,7 @@ release was made, nobody had yet tested:
 - Screen sharing with OBS, a browser and a video call.
 - A full day of work, and a session with three monitors on NVIDIA.
 
-Please open an issue with your results, also when everything works.
+Please open an issue with your results, even if everything works.
 
 ## [0.1.0-rc.1] - 2026-12-25
 
@@ -143,7 +148,7 @@ the problems of individual applications.
 
 ### Untested on real hardware
 
-The tests run on the software renderer, and single features were checked on one RTX 5060 with the NVIDIA driver. When this
+The tests run on the software renderer, and selected features were also tested on one RTX 5060 with the NVIDIA driver. When this
 release was made, nobody had yet tested:
 
 - Any run on Intel or AMD graphics.
@@ -153,4 +158,4 @@ release was made, nobody had yet tested:
 - Screen sharing with OBS, a browser and a video call.
 - A full day of work, and a session with three monitors on NVIDIA.
 
-Please open an issue with your results, also when everything works.
+Please open an issue with your results, even if everything works.

@@ -184,11 +184,11 @@ def main():
         # Refused in the test, or only in the commit: the frame comes without it, one line in the log, one try.
         for way, tried in (('on', ['test on refused']), ('commit', ['test on ok', 'commit on refused'])):
             refuse.write_text(way)
-            told = session.log.read_text().count('refuses a variable refresh rate')
+            told = session.log.read_text().count('rejected a variable refresh rate')
             monitors.set('on')
             assert monitors.changes() == tried and monitors.changes() == [], way
             assert monitors.now() == {**on, 'active': False}
-            assert session.log.read_text().count('refuses a variable refresh rate') == told + 1
+            assert session.log.read_text().count('rejected a variable refresh rate') == told + 1
             refuse.write_text('')
             assert monitors.changes() == []  # no new try, until the setting or the mode changes
             monitors.set('on')

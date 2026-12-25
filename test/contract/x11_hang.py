@@ -58,7 +58,7 @@ class Hang(Stage):
         self.x('go')
         self.settle()
         assert servers() == [self.xwayland] and {'W', 'P'} <= self.windows().keys(), (servers(), self.windows().keys())
-        assert self.state().session['xwayland_hangs'] == 0 and 'Xwayland hangs' not in self.log.read_text(errors='replace')
+        assert self.state().session['xwayland_hangs'] == 0 and 'Xwayland did not respond' not in self.log.read_text(errors='replace')
 
 
 def freed(stage, count):
@@ -66,7 +66,7 @@ def freed(stage, count):
     took = stage.took()
     assert LIMIT[0] < took < LIMIT[1], f'shale stands for {took:.1f} s'
     stage.wait(lambda: stage.state().session['xwayland_hangs'] == count, f'hang {count} in the stream')
-    assert stage.log.read_text(errors='replace').count('Xwayland hangs') == count
+    assert stage.log.read_text(errors='replace').count('Xwayland did not respond') == count
     stage.wait(lambda: stage.windows().keys() == {'W'}, 'the end of the X11 windows')
     stage.wait(lambda: not servers(), 'the end of Xwayland')
     stage.move(*stage.at('W'))

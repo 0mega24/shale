@@ -140,13 +140,13 @@ A box is `{"x","y","width","height"}` in logical pixels of the whole layout.
 | `instance` | For an X11 window, the first part of `WM_CLASS`, which an application uses to name one of its windows. Empty for a Wayland window |
 | `identifier` | The window's handle in `ext-foreign-toplevel-list-v1`, as `grim -T` accepts it. It stays the same until the window closes. Empty for a window that a rule made a scratchpad, until it first leaves the scratchpad |
 | `subspace`, `monitor` | Where the window is. Both are `null` for a scratchpad window, even while it shows; `scratchpad_monitor` says where. `monitor` is `null` while no monitor is available for the window. With [columns that span several monitors](#columns-over-several-monitors), the monitor can differ from the subspace's |
-| `parent` | The window that this one is a dialog of, or `null`. When the parent closes, its own parent takes its place |
+| `parent` | The dialog's parent window, or `null`. When the parent closes, the parent's parent takes its place |
 | `state` | `tiled`, `pseudo_tiled`, `floating` or `scratchpad`. A fullscreen or maximized window reports the state it returns to |
 | `scratchpad` | The name of the scratchpad that holds the window, or `null` |
 | `scratchpad_monitor` | The monitor that this scratchpad shows on now, or `null` while it is hidden |
 | `fullscreen`, `maximized` | Both can be `true`: the window is then maximized again after fullscreen |
 | `visible` | On a monitor now, also while its hide animation runs. Another window can still cover it. A tile on a monitor filled by a maximized window is not visible. In the columns and canvas layouts, a window out of view is not visible, and its box then lies beside the subspace |
-| `box` | Where the window belongs, including its borders. An animation does not change it. While its subspace is hidden, this is the box it will show with |
+| `box` | Where the window belongs, including its borders. An animation does not change it. While its subspace is hidden, this is the box it will have when the subspace shows |
 | `level` | `below`, `normal` or `above` |
 | `flags` | A list with any of `minimized`, `sticky`, `protected`, `marked`, `urgent`, `borderless` |
 | `overrides` | The options that `node --override` set for this window alone, such as `{"opacity": "0.8"}`, with the command's values as strings. Empty for none |

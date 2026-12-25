@@ -286,7 +286,7 @@ config({
     ["overview.selection_color"] = "#5CC4C4FF",
     -- integer px: Width of the outline around the selected window card in the Overview, clamped to 1–32
     ["overview.selection_width"] = 4,
-    -- enum: Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key (images of each)
+    -- enum: Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key. Each window appears as a card, a live preview of the window (images of each)
     ["overview.style"] = "workspaces",
     -- keysym: Releasing this key switches to the selected window in the `switcher` style of the Overview
     ["overview.switcher_release_key"] = "Super_L",

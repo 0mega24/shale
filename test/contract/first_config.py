@@ -178,7 +178,7 @@ def run_nested():
     with Session() as session:
         inside = session.env | {'WLR_BACKENDS': 'wayland', 'WAYLAND_DISPLAY': session.env['WAYLAND_DISPLAY']}
         nested = subprocess.run([os.environ['SHALE_BIN']], env=inside, capture_output=True, text=True, timeout=30)
-        assert nested.returncode == 1 and 'shale cannot draw in a window' in nested.stderr, (nested.returncode, nested.stderr[-800:])
+        assert nested.returncode == 1 and 'shale cannot run nested without a GPU' in nested.stderr, (nested.returncode, nested.stderr[-800:])
     print('nested without a GPU PASS')
 
 

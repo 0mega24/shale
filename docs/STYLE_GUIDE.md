@@ -13,7 +13,7 @@ such as screenshot, GPU or default.
 |---|---|---|
 | monitor | A display that a person sees. Shale recognizes it by its identity (make, model and serial number), also while it is unplugged. It has a name | `screen`, `mon`, `role` |
 | output | Code only: the wlroots object, and the Wayland interfaces with this name. Docs and messages say monitor | |
-| workspace | A group of windows that you switch to as a whole, for example with a number key. It has one subspace or more | `group` |
+| workspace | A set of windows that you switch to as a whole, for example with a number key. It has one subspace or more | `group` |
 | subspace | The part of a workspace on one monitor, with its own tiled windows and layout | `section`, `desktop`, `desk` |
 | window | One application window, Wayland or X11 | `tl` |
 | node | A cell of the split tree, or a split. Nothing else | |
@@ -30,7 +30,7 @@ The other terms that docs and messages use for shale's concepts:
 | view | The part of a canvas that a monitor shows. You pan it to reach other windows. |
 | tile | A tiled window's place in a layout. |
 | spanning workspace | A workspace that covers several monitors as one area (`layout.span`). |
-| Overview | Always capitalized: "the Overview". A full-screen display of all workspaces, with live previews of their windows. |
+| Overview | Always capitalized: "the Overview". A full-screen view of your workspaces and windows, with live previews. |
 | thumbnail | A workspace in the Overview. |
 | card | A window in the Overview. Not for GPUs. |
 | scratchpad | A window that one key shows above all others and hides again, such as a drop-down terminal. |
@@ -124,8 +124,8 @@ to you.
 ## Comments
 
 A comment explains why, in one or two lines of full sentences. It describes the code as it is, not how it was before. A
-longer reason goes in [the architecture page](architecture.md), with a short pointer in the code. Always keep a reason that
-protects safety: the order of a teardown, a protocol workaround, a cause that is not proven.
+longer reason goes in [the architecture page](architecture.md), with a short pointer in the code. Always keep a comment that
+gives a safety reason: the order of a teardown, a protocol workaround, a cause that is not proven.
 
 ### Definition blocks
 

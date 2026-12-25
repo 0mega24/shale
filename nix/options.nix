@@ -183,11 +183,14 @@ let
       "flipped-180"
       "flipped-270"
     ]) "Rotation, optionally flipped.";
-    vrr = optional (types.enum [
-      "off"
-      "on"
-      "fullscreen"
-    ]) "Variable refresh rate. `fullscreen` turns it on only while a fullscreen window is on the monitor.";
+    vrr =
+      optional
+        (types.enum [
+          "off"
+          "on"
+          "fullscreen"
+        ])
+        "Variable refresh rate. `fullscreen` turns it on only while a fullscreen window is on the monitor.";
     enabled = optional types.bool "Whether the monitor is enabled.";
   };
 
@@ -299,7 +302,9 @@ in
           "type:touchpad".disable_while_typing = true;
         }
         "`input()`: `settings.input` for one input device, selected by its identity, its name, or `type:` followed by its type. A keyboard can have its own keymap.";
-    mirrors = set types.str { HDMI-A-1 = "primary"; } "Mirrored monitors: each monitor named here shows the image of the given monitor.";
+    mirrors = set types.str {
+      HDMI-A-1 = "primary";
+    } "Mirrored monitors: each monitor named here shows the image of the given monitor.";
     scratchpads = set types.str {
       notes = "ghostty -e nvim ~/notes.md";
     } "The command that starts each named scratchpad.";
@@ -338,9 +343,12 @@ in
         workspace = "2";
       }
     ] "`rule()`: window and layer rules, in this order.";
-    binds = set (orCommand bind) {
-      "super+Return" = "ghostty";
-    } "`bind()`: key bindings, a shell command or a Lua function for each key, mouse button, scroll direction or switch.";
+    binds =
+      set (orCommand bind)
+        {
+          "super+Return" = "ghostty";
+        }
+        "`bind()`: key bindings, a shell command or a Lua function for each key, mouse button, scroll direction or switch.";
     gestures = set (orCommand (fields (action // { inherit label; }))) {
       "swipe:3:left" = "shalec subspace -f next";
     } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";

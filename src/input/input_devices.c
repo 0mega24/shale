@@ -481,8 +481,9 @@ void shale_input_device_configure(struct input_record *record) {
 		record->lacks |= 1U << i;
 		if ((record->told & (1U << i)) == 0 &&
 		    !is_for_board(record, options[i].key, text)) {
-			shale_log_warn("input: '%s' has no %s = %s%s", device.name, options[i].key,
-				       text, lacks_size ? ": it does not say its size in mm" : "");
+			shale_log_warn("input: '%s' does not support %s = %s%s", device.name,
+				       options[i].key, text,
+				       lacks_size ? ": it does not report its size in mm" : "");
 		}
 	}
 	record->told = record->lacks;
@@ -593,8 +594,8 @@ void shale_input_touch_is_lost(struct shale_server *server, const struct wlr_inp
 	struct input_record *record = shale_input_record(server, device);
 	if (record != NULL && !record->lost_touch) {
 		record->lost_touch = true;
-		shale_log_warn("input: '%s' is dead: there are several monitors, and none is known "
-			       "for it; input.monitor of the device names it",
+		shale_log_warn("input: '%s' is ignored: there are several monitors and none is "
+			       "assigned to it; set input.monitor for this device",
 			       device->name != NULL ? device->name : "");
 	}
 }

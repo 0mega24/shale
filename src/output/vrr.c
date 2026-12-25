@@ -70,7 +70,7 @@ bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *stat
 		return false; /* so it was not the refresh rate */
 	}
 	output->vrr_refused = true;
-	shale_log_warn("monitor %s refuses a %s refresh rate, and keeps the other one",
+	shale_log_warn("monitor %s rejected a %s refresh rate and keeps the current one",
 		       wlr_output->name, output->vrr_wanted ? "variable" : "fixed");
 	return true;
 }

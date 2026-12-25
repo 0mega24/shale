@@ -159,10 +159,9 @@ static void handle_client_destroy(struct wl_listener *listener, void *data) {
 	pthread_join(watch->thread, NULL);
 	eventfd_t ended = 0;
 	if (eventfd_read(watch->ended, &ended) == 0) {
-		shale_log_error(
-		    "xwayland: Xwayland hangs, and shale waited %d s for it. It is ended, "
-		    "with all X11 programs; the next one starts a new Xwayland",
-		    LOOKS * LOOK_MS / 1000);
+		shale_log_error("xwayland: Xwayland did not respond for %d s; shale stopped it and "
+				"all X11 programs. The next X11 program starts a new Xwayland",
+				LOOKS * LOOK_MS / 1000);
 		server->x11_hangs++;
 		shale_events_changed(server, SHALE_EVENTS_SESSION);
 	}

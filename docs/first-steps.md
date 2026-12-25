@@ -4,7 +4,7 @@ This page is for your first session in shale. It assumes shale is [installed](bu
 your login manager or ran `shale-session` on a text console (TTY).
 
 Until you have a config of your own, shale opens a terminal that lists the default key bindings. The rest of the screen stays
-black. Shale only manages windows; the wallpaper, bar and notifications come from programs you choose, as described below.
+black. Shale only manages and draws windows; the wallpaper, bar and notifications come from programs you choose, as described below.
 
 ## Default keys
 
@@ -125,6 +125,6 @@ rule("*", {blur = true})
 ## Troubleshooting
 
 - `shale-doctor` reports what is missing for screen sharing, passwords and X11 applications ([session setup](session-integration.md)).
-- If a key starts no program, search the log for `found no program`. That line names the programs that shale tried.
+- If a key starts no program, search the log for `program not found`. That line names the programs that shale tried.
 - The log is `~/.local/state/shale/shale.log`. `shalec watch --once` lists config errors under `config`.
 - [Known issues](known-issues.md) lists known problems with drivers and applications. For anything else, open an issue.

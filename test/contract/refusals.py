@@ -91,14 +91,14 @@ node nope --tab A ==> no matching node
 node --tab nope ==> no matching node to join
 node EMPTY --tab TAB ==> {CELL}
 node FLOAT --tab TAB ==> --tab needs two tiled windows
-node B --tab A ==> tabs.enabled is false there
+node B --tab A ==> tabs.enabled is false for this workspace
 node --tab-show both ==> --tab-show requires next|prev
-node --tab-show next ==> the window is in no row of tabs
+node --tab-show next ==> the window is not in a tab row
 node --tab-order ==> --tab-order requires a number from 0, next or prev
 node --tab-order -1 ==> --tab-order requires a number from 0, next or prev, got '-1'
-node --tab-order 1 ==> the window is in no row of tabs
+node --tab-order 1 ==> the window is not in a tab row
 node TAB --tab-order prev ==> the tab is at that end of its row
-node --untab ==> the window is in no row of tabs
+node --untab ==> the window is not in a tab row
 node FRONT --untab ==> a fullscreen window stays in its row
 node TAB --untab ==> no room for two windows there
 node -s ==> -s requires a selector
@@ -126,7 +126,7 @@ node EMPTY -t floating ==> {CELL}
 node -p ==> -p requires [~]DIR
 node -p up ==> invalid direction 'up'
 node nope -p east ==> no matching node
-node FLOAT -p east ==> node is not tiled
+node FLOAT -p east ==> the node is not tiled
 node -o ==> -o requires a ratio
 node -o 2 ==> -o requires a number from 0 to 1, got '2'
 node nope -o 0.5 ==> no matching node
@@ -134,7 +134,7 @@ node -r ==> -r requires a ratio, next or prev
 node -r 0.5x ==> -r requires a number from 0 to 1, got '0.5x'
 node nope -r 0.5 ==> no matching node
 node nope -r next ==> no matching node
-node FLOAT -r 0.5 ==> node is in no split
+node FLOAT -r 0.5 ==> the node is not in a split
 node -r next ==> -r next|prev steps the width of a column: the node is in no subspace with the layout columns
 node BIG -r next ==> -r next|prev steps the width of a column: the node is in no subspace with the layout columns
 node -v 5 ==> -v requires DX DY or west|east|north|south
@@ -171,7 +171,7 @@ node BIG -z top 5 5 ==> no tiled split boundary on top side
 node -F ==> -F requires horizontal|vertical
 node -F both ==> invalid flip 'both'
 node nope -F vertical ==> no matching node
-node FLOAT -E ==> node is in no split
+node FLOAT -E ==> the node is not in a split
 node -C ==> -C requires forward|backward
 node -C left ==> invalid circulate direction 'left'
 node nope -C forward ==> no matching node
@@ -198,8 +198,8 @@ node EMPTY --override opacity=0.5 ==> {CELL}
 node --clear-override ==> the window has no override
 node --clear-override opacity ==> the window has no override of opacity
 node A.parent -c ==> only -r, -F, -E and -B act on a split
-node PAD -g minimized ==> a scratchpad window is not minimized: scratchpad hide hides it
-node PAD -g sticky ==> a scratchpad window is on no workspace: it shows on each one
+node PAD -g minimized ==> a scratchpad window cannot be minimized; use scratchpad hide
+node PAD -g sticky ==> a scratchpad window belongs to no workspace; it shows on every one
 node PAD -w nope ==> no such workspace
 node PAD -m nope ==> no such monitor
 node PAD -v 5 5 ==> a scratchpad window has a place of its own: --place sets it
@@ -282,8 +282,8 @@ config -w nope outer_gap 1 ==> no such workspace
 config -i ==> -i requires the name of an input device or type:TYPE
 config -i '' outer_gap ==> the name of the input device is empty
 config -i mouse outer_gap 1 ==> 'outer_gap' is not a setting of one device
-config -i board keyboard.layout nope ==> the keyboard settings of 'board' make no keymap (layout 'nope')
-config keyboard.layout nope ==> the keyboard settings make no keymap (keyboard.layout 'nope')
+config -i board keyboard.layout nope ==> the keyboard settings of 'board' do not produce a valid keymap (layout 'nope')
+config keyboard.layout nope ==> the keyboard settings do not produce a valid keymap (keyboard.layout 'nope')
 config layout.default nope ==> no layout 'nope'
 config animation.profile nope ==> no animation 'nope'
 
@@ -296,7 +296,7 @@ wm --map-position nope ==> --map-position requires pointer|window|config, not 'n
 wm --map-position window ==> no touch screen or tablet has an input.map_size
 wm --bind a b ==> {BIND}
 wm --bind a --nope -- b ==> {BIND}
-wm --bind a --label '' -- b ==> --label takes a text of 1 to 127 bytes
+wm --bind a --label '' -- b ==> --label requires 1 to 127 bytes of text
 wm --bind a --repeat-delay soon -- b ==> --repeat-delay must be an integer of 0 or more
 wm --bind a --repeat-interval -1 -- b ==> --repeat-interval must be an integer of 0 or more
 wm --bind a --{' b' * 17} ==> --bind takes at most 16 CMD arguments

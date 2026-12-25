@@ -257,7 +257,7 @@ cells are children of one split. `node -r` no longer sets the first child's shar
 Use instead: `children`, each with a `share`. `-r` sets the share of the node that you name: `node 12 -r 0.3` gives window 12
 three tenths of its split. In a split of two, the old `-r 0.3` on the second child is now `-r 0.7`. `node 12.parent -r`
 changed the most: it was the share of the first child of the split that window 12 is in, and is now the share of that split in
-the split above it. For the top split it is an error, `node is in no split`. The old `12.parent -r 0.3` is now `-r 0.3` on the
+the split above it. For the top split it is an error, `the node is not in a split`. The old `12.parent -r 0.3` is now `-r 0.3` on the
 first child.
 Config change: none. The setting `split_ratio` remains: it applies to a new window, which still splits one cell in two.
 Names: `first_child` `second_child`
@@ -418,7 +418,7 @@ Use instead: `workspace()` (see [workspaces and monitors](monitors.md#workspaces
 | `collapse` without a fallback | `{"desk", "any"}` |
 | `group("1", {desk = "1", laptop = "1"})` | `workspace("1", {"desk"}, {"laptop"})`, one list for each member |
 | `monitor(ID, {desktop = {"1", "2"}})` | `workspace("1", {ID})` and `workspace("2", {ID})` |
-| `config_for("ROLE", KEY, VALUE)` | the same with the monitor's name |
+| `config_for("ROLE", KEY, VALUE)` | `config_for("MONITOR", KEY, VALUE)`, with the monitor's `name` |
 | `shalec config -r ROLE KEY VALUE` | `shalec config -m MONITOR KEY VALUE` |
 | `shalec group -r`, `--policy`, `--fallback`, `-g` | the lines above and a reload |
 | `shalec group -m ROLE MONITOR`, `monitor -s`, `desktop -m` | change the lists and reload. `subspace A -s B` swaps the windows of two subspaces |
@@ -524,10 +524,11 @@ Names: `Enter, Space or a click takes it`
 
 Decision: roadmap.md, 2026-12-23. Last commit with them: 4d8bc83.
 Removed: the policy `move_to_fallback` left a role's desktops on the fallback monitor after their own monitor was reconnected.
-It now behaves like `collapse`. A collapse no longer puts windows into the other desktop's tree: the two desktops are side by
-side. The event `role_move_to_fallback` is no longer sent.
-Use instead: change the lists in `workspace()`.
-Config change: none.
+From then on it behaved like `collapse`, and a collapse no longer put windows into the other desktop's tree: the two desktops
+were side by side. The event `role_move_to_fallback` is no longer sent. Roles and their policies were removed later, on the same
+day.
+Use instead: a list with the own monitor first and the fallback second, as in `workspace("1", {"desk", "laptop"})`.
+Config change: none at the time; today see Roles, groups and desktop lists.
 Names: `EVENT_ROLE_MOVE_TO_FALLBACK` `"role_move_to_fallback` `shale_monitor_hand_over` `shale_monitor_restore_home` `adopt_placeholders`
 
 ## 2026-12-23 Overview: the workspace carousel and the Activities view

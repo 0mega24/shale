@@ -40,7 +40,7 @@ static int connect_to_shale(void) {
 		return -1;
 	}
 	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-		fprintf(stderr, "shalec: shale does not run: %s: %s\n", path, strerror(errno));
+		fprintf(stderr, "shalec: shale is not running: %s: %s\n", path, strerror(errno));
 		close(fd);
 		return -1;
 	}

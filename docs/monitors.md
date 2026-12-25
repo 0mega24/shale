@@ -10,7 +10,8 @@ or more subspaces, and each subspace is shown on one monitor at a time.
 monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
 ```
 
-The first argument is the monitor's identity, `MAKE:MODEL:SERIAL`, read from its EDID. It stays the same on any connector.
+The first argument is the monitor's identity, `MAKE:MODEL:SERIAL`, read from its EDID. It stays the same on any connector. A monitor
+without a serial number has its connector in place of `SERIAL`, so its identity changes with the port.
 `shalec watch --once` shows the identity of each connected monitor. `name` is a name of your own, which all other lines and commands
 can use. The options:
 
@@ -70,7 +71,7 @@ there are the workspaces `1` to `9` and `0`, each `{"any"}`.
 - A rule with a monitor or a workspace takes precedence over all of this.
 - `node -f DIR` moves on to the next monitor of the workspace, and `node -B` and `subspace -l` act on all of its monitors.
 - Each monitor keeps a tree of its own, because monitors differ in size, scale and position, and every tile must stay whole when one
-  monitor is disconnected. So no tile lies across the frame between two monitors. The exception is the columns layout: there
+  monitor is disconnected. So no tile lies across the bezel between two monitors. The exception is the columns layout: there
   [the columns](windows.md#columns-over-several-monitors) run across all the monitors, and a new window opens beside the focus.
 
 ### Workspace change animation

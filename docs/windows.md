@@ -6,8 +6,9 @@ subspaces.
 
 ## Window states
 
-Every window is in one of these states. [`shalec node`](ipc.md#node--windows-and-the-cells-of-the-tree) changes them, and the
-[rule](#rules) `state` sets the state a window opens in.
+A window is tiled, floating or pseudo-tiled. Fullscreen and maximized apply on top of that state and keep it.
+[`shalec node`](ipc.md#node--windows-and-the-cells-of-the-tree) changes the states, and the [rule](#rules) `state` sets the state a
+window opens in.
 
 | State | What the window does | How to set it |
 |---|---|---|
@@ -19,8 +20,10 @@ Every window is in one of these states. [`shalec node`](ipc.md#node--windows-and
 
 - A tiled window returns to its tile after fullscreen or floating, and a window that floated before floats there again.
 - A window that floats for the first time gets `floating.width_ratio` and `floating.height_ratio` of the subspace, or the rule `size`.
-- `node -t maximized` again, another state, or focusing another tile on that monitor ends maximize. While a window is maximized,
-  the other tiles on its monitor are hidden and floating windows stay above it.
+- `node -t maximized` again, `node -t` with any state except `fullscreen`, or focusing another tile on that monitor ends maximize.
+  A maximized window that leaves fullscreen is maximized again.
+- A maximized tile hides the other tiles on its monitor, and floating windows stay above it. A maximized floating window hides
+  nothing.
 
 Flags add to the state: `sticky` makes a window float on every subspace that its monitor shows, and `minimized` hides it until it
 is focused again, for example from the Overview. A scratchpad is a window that one key shows above all others and hides again,
@@ -39,8 +42,9 @@ A layout arranges the tiled windows of a subspace. Floating windows are not part
 | a name | A [`layout()`](lua.md#layouts) function in the config, or one from a plugin such as `master_stack` |
 
 `config("layout.default", ...)` sets the layout, and `config_for` sets it for one workspace. `shalec subspace -l LAYOUT` switches one
-subspace; `subspace -l next` and `prev` switch between `monocle` and the layout of `layout.default`. With `layout.span` the switch
-applies to all subspaces of the workspace. No layout change loses a window: each layout keeps its own places.
+subspace; `subspace -l next` and `prev` switch between `monocle` and the layout of `layout.default`, or `tree` when that is
+`monocle`. With `layout.span` the switch applies to all subspaces of the workspace. No layout change loses a window: each layout
+keeps its own places.
 
 ### Tree layout
 
@@ -49,8 +53,10 @@ space side by side or one above the other, and each child, a window or another s
 
 - A new window splits the focused tile in two along its longer side: one above the other when the tile is taller than wide,
   otherwise side by side. The new window goes to the right or below. `split_ratio` (default `0.5`) is the share of the first window.
-- To choose the side, preselect it: `node -p DIR` reserves space on that side of the focused window, drawn in `preselect.color`, and
-  `node -o RATIO` sets its share. `node -p ~DIR` cancels it.
+  If the focused tile is too small, shale splits the next tile with enough room, and without one the new window floats.
+- To choose the side, preselect it: `node -p DIR` reserves space on that side of the focused window, drawn in `preselect.color`.
+  `node -o RATIO` sets the share of the left or upper part: after `node -p east`, `-o 0.75` leaves the new window a quarter.
+  `node -p ~DIR` cancels the preselection.
 - An empty slot (`node -i`, `node --split`) takes the next new window. A spacer (`subspace --add-spacer`) stays empty until you focus or
   remove it.
 - When a window closes, the other windows of its split share its space in proportion.
@@ -102,8 +108,8 @@ side of one monitor to the left side of the next, in the order in which the moni
 - `node -f west` and `east`, `node -v` and three-finger swipes move along all columns, and all monitors scroll together. A new
   window opens to the right of the focused one, even when the next monitor is empty.
 - When one of the monitors switches to another workspace or is unplugged, the others keep what they show. The columns that were
-  on it stay out of view, and focus or a swipe brings them in. When that monitor is reconnected or shows the workspace again, it shows its part
-  again.
+  on it stay out of view, and focus or a swipe brings them in. When that monitor is reconnected or shows the workspace again, it
+  shows its part again.
 - After the last column, a three-finger swipe changes the workspace of the focused monitor only.
 - A width is a share of the narrowest monitor of the workspace, so every column fits on every monitor.
 - A fullscreen window covers the monitor where its column was. A floating window stays on its monitor. While that monitor is
@@ -136,10 +142,10 @@ it, the view. For one workspace only: `config_for("mail", "layout.default", "can
   `node -D` puts one beside another.
 - A drag puts a window at the free place nearest to where you release it, and the preview shows that place. At the monitor edge
   the view follows the drag.
-- With `canvas.free_placement` a window stays exactly where you release it, with as much space around it as you like, and so
-  does the view:
+- With `canvas.free_placement` you can leave gaps between windows, and a drag leaves the window and the view where you release
+  them, with two exceptions:
   - Within 8 px of the edge of a neighboring window, or of the view, the window snaps to that edge.
-  - An occupied place gives the nearest free one, so windows never overlap.
+  - If the place overlaps another window, the window moves to the nearest free place, so windows never overlap.
   - `node -v DX DY` moves the window by pixels. It goes to the free place nearest to where it would land, and can pass a window
     that is in the way. `node --place X,Y,WIDTHxHEIGHT` gives it a box in the view.
   - A move by key brings the whole window into view, and a drag leaves the view where you put it.
@@ -155,10 +161,10 @@ it, the view. For one workspace only: `config_for("mail", "layout.default", "can
 
 #### One canvas over several monitors
 
-With `layout.span` the monitors that show a workspace show one canvas, each a part of it. The canvas continues on the next
-monitor, and the bezel takes no space. What [Columns over several monitors](#columns-over-several-monitors) says applies here too:
-which monitors share the canvas, that the focused window is fully on one monitor, what stays when a monitor is unplugged or shows
-another workspace, and that a size is a share of the narrowest monitor. Everything else works as on one monitor, with these
+With `layout.span`, the monitors that show a workspace display adjacent parts of one canvas. The canvas continues on the next
+monitor, and the bezel takes no space. The rules of [Columns over several monitors](#columns-over-several-monitors) apply here
+too: which monitors share the canvas, that the focused window is fully on one monitor, what stays when a monitor is unplugged or
+shows another workspace, and that a size is a share of the narrowest monitor. Everything else works as on one monitor, with these
 differences:
 
 - The view moves on all monitors at once, by a swipe, by `subspace -v` or by the focus. A drag moves it only at the outer edges.

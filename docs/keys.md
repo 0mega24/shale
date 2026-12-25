@@ -27,8 +27,9 @@ cp /usr/local/share/shale/examples/zoom.lua ~/.config/shale/
 require("zoom") -- at the end of init.lua
 ```
 
-If an example has an error, shale reports it and drops what that file sets; the rest of your config still applies. On a reload the
-last working version of the file stays in effect ([configuration](configuration.md) has the details). With Nix:
+Shale reports each error in an example. A bad value skips only its item. An error that stops the file while it loads drops what
+the file set before it; the rest of your config still applies, and on a reload the last working version of the file stays in
+effect ([errors in the config](configuration.md#errors-in-the-config)). With Nix:
 
 ```nix
 programs.shale = {
@@ -38,8 +39,9 @@ programs.shale = {
 };
 ```
 
-`extendFirstConfig` keeps the key bindings of the default config, which otherwise disappear
-[as soon as another file calls `bind()`](building.md#the-configuration-in-nix). Leave it out when your config binds every key you need.
+`extendFirstConfig` keeps the key bindings of the default config. Without it they disappear
+[as soon as another file calls `bind()`](building.md#the-configuration-in-nix), and only Super+Tab stays. Leave it out when your
+config binds every key you need.
 
 ## Default keys: init.lua
 
@@ -48,7 +50,7 @@ programs.shale = {
 | Super+Enter | Terminal |
 | Super+D | Launcher |
 | Super+Q | Close the window |
-| Super+Ctrl+Q | Kill the application |
+| Super+Ctrl+Q | Kill the application; unsaved work is lost |
 | Super+F | Toggle fullscreen |
 | Super+M | Toggle maximize |
 | Super+Space | Make the window float |
@@ -73,8 +75,8 @@ Border colors that show a window's state: recorded, private, protected, sticky a
 
 | Key | What it does |
 |---|---|
-| Super+A | Toggle sticky |
-| Super+P | Toggle protected |
+| Super+A | Toggle sticky: show on all workspaces |
+| Super+P | Toggle protected from closing |
 
 ## [floating.lua](../contrib/examples/floating.lua)
 
@@ -172,7 +174,7 @@ The Lua plugins that come with shale, and keys for two more layouts.
 
 ## [private.lua](../contrib/examples/private.lua)
 
-Private windows: left out of screenshots, recordings and screen sharing, but shown as usual on your monitor.
+Private windows: hidden in supported screenshots, recordings and screen sharing, but shown as usual on your monitor.
 
 | Key | What it does |
 |---|---|

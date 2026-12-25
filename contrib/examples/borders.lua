@@ -20,5 +20,5 @@ config({
 })
 
 -- Two of the states have no other key.
-bind("super+a", "shalec node -g sticky=toggle", {label = "Toggle sticky"})
-bind("super+p", "shalec node -g protected=toggle", {label = "Toggle protected"})
+bind("super+a", "shalec node -g sticky=toggle", {label = "Toggle sticky: show on all workspaces"})
+bind("super+p", "shalec node -g protected=toggle", {label = "Toggle protected from closing"})

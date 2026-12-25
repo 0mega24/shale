@@ -364,7 +364,7 @@ static int recover(void *data) {
 	if (!fx_renderer_replace(server->renderer, server->backend)) {
 		uint32_t n = ++uploads->refusals;
 		if ((n & (n - 1)) == 0) {
-			shale_log_error("no new renderer after a reset of the GPU, try %u", n);
+			shale_log_error("GPU reset: no new renderer yet (attempt %u)", n);
 		}
 		wl_event_source_timer_update(uploads->recovery, RECOVERY_MS);
 		return 0;
@@ -390,7 +390,7 @@ static int recover(void *data) {
 	/* The only call that gives each output the picture of the cursor again. */
 	wlr_cursor_attach_output_layout(server->cursor, server->output_layout);
 	shale_transient_seats_cursor_reload(server);
-	shale_log_info("a new renderer after a reset of the GPU");
+	shale_log_info("GPU reset: renderer recreated");
 	uploads->asks_to_draw = true; /* the timer ends in both cases */
 	wl_event_source_timer_update(uploads->recovery, ASK_MS);
 	return 0;
@@ -405,7 +405,7 @@ static void handle_lost(struct wl_listener *listener, void *data) {
 		return;
 	}
 	if (fx_get_renderer(server->renderer) == NULL) {
-		shale_log_error("a reset of the GPU, and this renderer cannot be replaced");
+		shale_log_error("GPU reset: this renderer cannot be recreated");
 		return;
 	}
 	uploads->recovery =

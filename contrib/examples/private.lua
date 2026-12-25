@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- Private windows: left out of screenshots, recordings and screen sharing, but shown as usual on your monitor.
+-- Private windows: hidden in supported screenshots, recordings and screen sharing, but shown as usual on your monitor.
 -- "black": viewers see that a window is there. "hide": they see what is behind it.
 
 -- A password manager has its own app ID, so each of its windows is private from its first frame.

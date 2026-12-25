@@ -1,6 +1,6 @@
 # Security policy
 
-This page explains how to report a security problem in shale, and which problems count as one.
+This page explains which security problems in shale this policy covers, and how to report one privately.
 
 ## Supported versions
 

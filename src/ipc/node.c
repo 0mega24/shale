@@ -43,7 +43,7 @@ static const char *presel_refusal(struct shale_node_ref part) {
 		return "no matching node";
 	}
 	if (part.node == 0) {
-		return "node is not tiled";
+		return "the node is not tiled";
 	}
 	if (part.kind == SHALE_NODE_REF_PRESELECTION) {
 		return "node is the space of a preselection";
@@ -172,7 +172,7 @@ static const char *send_to_monitor(struct node_run *run) {
 		return no_window;
 	}
 	shale_id dest = shale_placement_open_blank(run->server, monitor);
-	return dest != 0 ? move_to_subspace(run, dest) : "monitor has no subspace";
+	return dest != 0 ? move_to_subspace(run, dest) : "the monitor has no subspace";
 }
 
 static const char *send_to_node(struct node_run *run) {
@@ -199,7 +199,7 @@ static const char *send_to_node(struct node_run *run) {
 	return NULL;
 }
 
-static const char no_tab[] = "the window is in no row of tabs";
+static const char no_tab[] = "the window is not in a tab row";
 
 static const char *join_tabs(struct node_run *run) {
 	struct shale_server *server = run->server;
@@ -217,7 +217,7 @@ static const char *join_tabs(struct node_run *run) {
 		return "--tab needs two tiled windows";
 	}
 	if (!shale_subspace_has_tabs(server, shale_node_ref_subspace(server, other))) {
-		return "tabs.enabled is false there";
+		return "tabs.enabled is false for this workspace";
 	}
 	/* False: it is there already. */
 	run->moved_any = shale_tree_move_toplevel_to_tabs(server, run->window, other.window, -1);
@@ -381,7 +381,7 @@ static const char *set_ratio(struct node_run *run) {
 		return no_node;
 	}
 	if (!shale_node_set_ratio(&run->server->model, run->target.id, run->act->d1)) {
-		return "node is in no split";
+		return "the node is not in a split";
 	}
 	shale_tree_relayout_part(run->server, run->target);
 	return NULL;
@@ -400,7 +400,7 @@ static const char *step_width(struct node_run *run) {
 static const char *moved_on_canvas(struct node_run *run, enum shale_put put) {
 	if (put != SHALE_PUT_MOVED) {
 		return put == SHALE_PUT_TOO_FAR ? "that is too far away on the canvas"
-						: "the window is at the nearest free place already";
+						: "the window is already at the nearest free place";
 	}
 	shale_focus_moved_toplevel(run->server, run->window);
 	run->moved_any = true;
@@ -526,7 +526,7 @@ static const char *resize_tile(struct node_run *run, int edge) {
 	int delta = (int)(sideways ? run->act->d1 : run->act->d2);
 	if (shale_subspace_is_monocle(run->server,
 				      shale_node_ref_subspace(run->server, run->target))) {
-		return "monocle shows no split to resize";
+		return "monocle has no split to resize";
 	}
 	if (!shale_tree_resize_tiled(run->server, dirs[edge], run->target, delta)) {
 		snprintf(run->error, sizeof(run->error), "no tiled split boundary on %s side",
@@ -580,7 +580,7 @@ static const char *change_split(struct node_run *run) {
 			    ? balance_node(run->server, run->target)
 			    : shale_node_flip(model, id, (enum shale_axis)run->act->ivalue);
 	if (!in_split) {
-		return "node is in no split";
+		return "the node is not in a split";
 	}
 	shale_tree_relayout(run->server);
 	return NULL;
@@ -616,8 +616,7 @@ static const char *kill_node(struct node_run *run) {
 	if (run->window == NULL) {
 		return no_node;
 	}
-	return shale_toplevel_kill(run->window) ? NULL
-						: "the process of the window cannot be reached";
+	return shale_toplevel_kill(run->window) ? NULL : "cannot signal the window's process";
 }
 
 static const char *insert_slot(struct node_run *run) {
@@ -727,10 +726,10 @@ static const char *act_on_scratchpad(struct node_run *run) {
 		int flag = 0;
 		ipc_value_of(ipc_node_flags, act->str, &flag);
 		if (flag == SHALE_WINDOW_FLAG_MINIMIZED) {
-			return "a scratchpad window is not minimized: scratchpad hide hides it";
+			return "a scratchpad window cannot be minimized; use scratchpad hide";
 		}
 		if (flag == SHALE_WINDOW_FLAG_STICKY) {
-			return "a scratchpad window is on no workspace: it shows on each one";
+			return "a scratchpad window belongs to no workspace; it shows on every one";
 		}
 		run->target.id = run->window->id;
 		return set_flag(run);
@@ -749,7 +748,7 @@ static const char *act_on_scratchpad(struct node_run *run) {
 		shale_id m = ipc_selector_resolve_monitor(server, &act->sel);
 		shale_id d = m != 0 ? shale_placement_open_blank(server, m) : 0;
 		return d != 0	? take_out(run, d)
-		       : m != 0 ? "monitor has no subspace"
+		       : m != 0 ? "the monitor has no subspace"
 				: "no such monitor";
 	}
 	case NACT_MOVE:

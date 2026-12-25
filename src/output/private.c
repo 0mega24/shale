@@ -81,7 +81,7 @@ void shale_private_update(struct shale_server *server) {
 		if (privacy != SHALE_PRIVATE_NO) {
 			shale_toplevel_capture_destroy(toplevel);
 		} else if (!shale_toplevel_capture_create(toplevel)) {
-			shale_log_error("the picture of a window: its scene is not back in place");
+			shale_log_error("window capture: cannot recreate the window's scene");
 		}
 	}
 	if (changed) {
@@ -300,7 +300,8 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 	pixman_region32_fini(&region);
 	pixman_region32_fini(&changed);
 	if (!ok && !output->private_black) {
-		shale_log_error("monitor %s: private windows are black in the pictures", wo->name);
+		shale_log_error("monitor %s: private windows are shown black in captures",
+				wo->name);
 	}
 	return ok;
 }
@@ -405,7 +406,8 @@ static void give_picture(struct shale_output *output, struct wlr_output_event_co
 	if (paint_picture(output, frame, behind ? state.buffer : NULL, region)) {
 		output->private_state.buffer = output->private_picture;
 	} else {
-		shale_log_error("monitor %s: no picture without its private windows",
+		shale_log_error("monitor %s: cannot render a capture without its "
+				"private windows",
 				output->wlr_output->name);
 		output->private_state.committed &= ~(uint32_t)WLR_OUTPUT_STATE_BUFFER;
 		output->private_state.buffer = NULL;

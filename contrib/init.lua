@@ -27,7 +27,7 @@ config({
 bind("super+Return", terminal, {label = "Terminal"})
 bind("super+d", launcher, {label = "Launcher"})
 bind("super+q", "shalec node -c", {label = "Close the window"})
-bind("super+ctrl+q", "shalec node -k", {label = "Kill the application"}) -- unsaved work is lost
+bind("super+ctrl+q", "shalec node -k", {label = "Kill the application; unsaved work is lost"})
 bind("super+f", "shalec node -t fullscreen", {label = "Toggle fullscreen"})
 bind("super+m", "shalec node -t maximized", {label = "Toggle maximize"})
 bind("super+space", "shalec node -t floating", {label = "Make the window float"})

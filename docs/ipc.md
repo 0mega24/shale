@@ -41,7 +41,8 @@ length. A value or a list that is too long is an error; shale never truncates a 
 
 ## 3. Version
 
-Each JSON answer has a `version` field, currently **6**. It increases when a field or a flag is removed or changes its
+The JSON objects from `query -T`, `--effects`, `--perf` and `--blur` have a `version` field, currently **6**. `query --devices`,
+`query --layer-surfaces` and `wm --binds` return arrays without one. The version increases when a field or a flag is removed or changes its
 meaning. A new field does not raise it, so ignore fields that you do not know.
 
 ## 4. Selectors
@@ -75,11 +76,11 @@ Each part after a dot adds a filter: `next.local.cell.!minimized` is the next ce
 A filter with no word before it applies to the focused node: `~floating` is the focused node, if it does not float.
 
 The filters are `floating`, `tiled`, `minimized`, `urgent`, `cell`, `window`, `sticky`, `protected` and `marked`. A
-scratchpad window is in no tree, so no node selector finds it.
+scratchpad window is in no tree, so only its numeric ID selects it, or no selector while it has the focus.
 
 A split has no ID of its own. Select it through a window in it, as in `node 12.parent -F horizontal`. Only `-r`, `-F`, `-E`,
 `-B` and `query -T -n` accept a split. On a window or an empty cell, `-F`, `-E` and `-B` apply to the split that it is in,
-while `-r` sets the node's own share in the split above it. A node that is in no split returns `node is in no split`.
+while `-r` sets the node's own share in the split above it. A node that is in no split returns `the node is not in a split`.
 
 A monitor can also be selected by its connector (`HDMI-A-1`) or by its identity, `<MAKE>:<MODEL>:<SERIAL>`. The identity stays
 the same on any connector. A monitor without a usable EDID has the identity `unknown:unknown:<connector>`, and one without a
@@ -110,7 +111,7 @@ serial number `<MAKE>:<MODEL>:<connector>`; on another connector, these count as
 | `--place` | `X,Y,WIDTHxHEIGHT` | Give a floating window an exact box, including its borders, in one step. Each part is in pixels or `%`, as in the rule options `size` and `position`: measured from the top left of the subspace without the bars, with a negative `X` or `Y` counted from the right or the bottom. `0,0,50%x100%` is the left half and `100%,0,50%x100%` the right half. The box may lie partly outside the monitor. With [`canvas.free_placement`](windows.md#canvas-layout) this also works for a window on a canvas, which goes to the nearest free place and is at most as large as the view |
 | `-D`, `--drop` | `SEL north\|south\|east\|west` | Drop a tiled node on that edge of a tiled target, exactly as a drag does, so that it goes beside the target. Refused when it is already there, when no split fits, or when the target is in a Lua layout. To drop on the middle, use `-s` |
 | `-z`, `--resize` | `SIDE DX DY` | Resize a floating window on that side, or move the tile edge on that side so that only the two tiles at that edge change size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the columns layout only the left column changes. On a canvas only this window changes, and it pushes what is in its way. In a [Lua layout](lua.md#layouts) all windows at that edge change. An edge stops at the minimum window size. Refused for a tile in `monocle`, which shows no edge |
-| `-F`, `--flip` | `horizontal\|vertical` | Reverse the order of the children of a split and of all splits below it. Each child keeps its share |
+| `-F`, `--flip` | `horizontal\|vertical` | Reverse the order of the children in the split and in all splits below it that have this direction, as `split` in [`query -T`](#query--t) names it: `horizontal` reverses top and bottom, `vertical` left and right. A preselection of that direction turns to the other side. Each child keeps its share |
 | `-E`, `--equalize` | | Give all children of a split the same share, and do the same in all splits below it. `.parent` up to the top split covers the whole subspace |
 | `-B`, `--balance` | | Give every cell below a split the same area. With `layout.span` this covers all monitors of the workspace |
 | `-C`, `--circulate` | `forward\|backward` | Rotate the order of the windows on the node's subspace without changing the splits |
@@ -162,7 +163,8 @@ A window that takes the space leaves no empty cell behind. The preselected space
 
 1. The first key (`h`, `j`, `k`, `l` or an arrow) selects the target: the nearest tiled window on that side, or else the next
    monitor. The drag preview highlights its middle.
-2. The second key selects the place there: a direction for that edge, or `Space` or `Enter` to swap with the target.
+2. The second key selects the place there: a direction for that edge, `Space` or `Enter` to swap with the target, or `t` to join
+   the target's [tab row](windows.md#tabs) when tabs are enabled.
 
 `BackSpace` goes back to the first key, and `Escape` cancels. With `DIR`, the target is already selected and one key is left.
 Shale draws no key letters; a desktop shell draws them from [`pick_place`](stream.md#objects) in the event stream.
@@ -203,7 +205,7 @@ focused one; after `-f`, it applies to the subspace that `-f` shows.
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | Focus a subspace. The other monitors show the rest of its workspace. A subspace that has never been opened opens on the focused monitor |
 | `-s`, `--swap` | `SEL` | Swap the windows of two subspaces. The names, the order and the layouts stay. Refused for two subspaces that share their columns or one canvas, where no window would move |
-| `-l`, `--layout` | `tree\|monocle\|columns\|canvas\|NAME\|next\|prev` | Set the subspace's layout. `NAME` is the name of a [`layout()`](lua.md#layouts) in the config. `next` and `prev` switch between `monocle` and the layout in `layout.default`. With `layout.span`, this applies to all subspaces of the workspace |
+| `-l`, `--layout` | `tree\|monocle\|columns\|canvas\|NAME\|next\|prev` | Set the subspace's layout. `NAME` is the name of a [`layout()`](lua.md#layouts) in the config. `next` and `prev` switch between `monocle` and the layout in `layout.default`, or `tree` when that is `monocle`. With `layout.span`, this applies to all subspaces of the workspace |
 | `-v`, `--pan` | `DX DY` | Show another part of a [`canvas`](windows.md#canvas-layout): `DX` view widths to the right and `DY` view heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen or a maximized window, and when the view is at its end |
 | `--add-spacer` | `[NODE_SEL]` | Put a spacer beside the selected node, or beside the subspace's focused node. Refused without room for two |
 
@@ -256,7 +258,7 @@ focused one; after `-f`, it applies to the subspace that `-f` shows.
 | `-f`, `--focus` | `NAME` | Go to the workspace: show it and focus it. Equivalent to `subspace -f NAME` |
 | `-f`, `--focus` | `next\|prev\|last` | Go to the next or previous workspace in config order, or back to the last one, and show it on all its monitors. `subspace -f next` changes only one monitor. `-a` accepts these words too |
 | `--close` | `[NAME]` | Ask the applications to close all windows of the workspace, on all its monitors, including minimized ones. Without a name, the focused workspace. Protected and sticky windows stay. Refused when no window can close |
-| `--minimize` | `[NAME]` | Minimize all windows of the workspace, with the same exceptions as `--close` |
+| `--minimize` | `[NAME]` | Minimize all windows of the workspace, on all its monitors. Without a name, the focused workspace. Protected, sticky and already minimized windows stay as they are. Refused when no window can be minimized |
 
 `workspace()` in the [configuration](monitors.md#workspaces-and-monitors) defines which workspaces exist and on which
 monitors. No command changes that.
@@ -290,8 +292,8 @@ in the tree shows in no query. `query -T -n <ID>` includes it.
   per 16 MB).
 - `monitors`, by connector:
   - `frames_rendered`, which stays still while nothing on that monitor changes;
-  - `commits_refused`, the number of frames the kernel refused (see [known issues](known-issues.md));
-  - `refreshes_missed`, how often the next frame came one refresh late.
+  - `commits_refused`, the number of failed frame commits (see [known issues](known-issues.md));
+  - `refreshes_missed`, how often the frame after a failed commit showed later than the next refresh.
   - A mirror also has `mirror_of` (its source's connector), `mirror_showing` (whether it shows the image), `mirror_frames` (its
     own frames) and `mirror_region` (the part of the source it shows, `null` for all of it).
 - `windows`, keyed by the `id` from the [event stream](stream.md#objects): `commits`, how often each window has sent new state,
@@ -342,7 +344,7 @@ name, then its type, then the global one. The device does not have to be connect
 | `-q`, `--quit` | | End the session |
 | `--bind` | `COMBO [--label TEXT] [--while-locked] [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | Add a key binding, which shale runs itself |
 | `--label` | `TEXT` | With `--bind`: a description of the binding for people, 1 to 127 bytes, such as `Terminal`. A shell panel that lists key bindings shows it |
-| `--while-locked` | | With `--bind`: the binding also runs [while the session is locked](#a-bind-that-works-under-the-lock) |
+| `--while-locked` | | With `--bind`: the binding also runs [while the session is locked](#key-bindings-that-work-while-the-session-is-locked) |
 | `--repeat-delay` | `MS` | With `--bind`: the time before the first repeat; `0` turns repeat off |
 | `--repeat-interval` | `MS` | With `--bind`: the time between two repeats |
 | `--unbind` | `COMBO` | Remove a key binding |
@@ -404,7 +406,8 @@ monitor's next or previous workspace in, following the fingers one to one:
 
 - The switch completes when the fingers lift past the halfway point, or after a fast swipe; otherwise the workspace springs
   back. Adding or lifting a finger counts as a release.
-- After the last workspace comes one that is not open yet, if there is one. Where there is none, the windows give a little.
+- After the last workspace comes one that is not open yet, if there is one. If there is none, the windows move slightly and
+  spring back.
 - The workspace's parts on other monitors slide in at the same time. Sticky windows and scratchpads stay in place.
 - The focus, the bars and the event stream change once, at the end. A lock, the Overview, an unplug or a command that changes
   the workspace cancels the swipe and returns to the start. A key or a click after the release reaches the new workspace.
@@ -423,7 +426,7 @@ window has inhibited shortcuts, buttons and scrolling work without bindings.
 A binding fires once per press, unless `bindings.repeat_delay_ms` is above 0. `--repeat-delay` and `--repeat-interval` set the
 repeat of one binding, and `--repeat-delay 0` turns it off. Any key release, Escape in a key table, and the lock stop a repeat.
 
-#### A bind that works under the lock
+#### Key bindings that work while the session is locked
 
 While the session is locked, the lock program receives every key and no key binding runs. A binding with
 `while_locked = true` runs anyway, for volume, brightness and media keys:
@@ -466,8 +469,8 @@ shalec scratchpad move [NAME]
   is in front, `move` makes that window a scratchpad, under the name it had before, or else its app ID.
 - `node` selects a scratchpad window by its `id` from the event stream, and without a selector selects the one in front, as for
   any focused window. `-f` shows it, `-c` and `-k` close it, `-g` sets `protected`, `marked` and `urgent`, `-w` and `-m` move it
-  out to a workspace or a monitor, and `--place` gives it a box that it keeps as a scratchpad. The other flags return an error
-  that explains why they do nothing.
+  out to a workspace or a monitor, and `--place` gives it a box that it keeps as a scratchpad. `--override` and `--clear-override`
+  work as on any window. The other flags return an error that explains why they do nothing.
 - Without a selector, `-p`, `-o`, `-r`, `-F`, `-E`, `-B`, `-C`, `-i` and `--split` apply to the tile behind it.
 
 ### `overview` — all windows at a glance
@@ -542,7 +545,7 @@ errors. `ARGS` have no limit of their own.
 
 ## 6. JSON
 
-Each answer has `version` and `type` at its root.
+Each object below has `version` and `type` at its root.
 
 ### `query -T`
 

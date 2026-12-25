@@ -25,9 +25,8 @@ void shale_output_handle_session_resume(struct shale_server *server) {
 		    shale_monitor_live(server, monitor)) {
 			shale_events_changed(server,
 					     SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
-			shale_log_info("session resume: monitor %s did not "
-				       "return; applying "
-				       "disconnect policy",
+			shale_log_info("session resume: monitor %s did not reconnect; "
+				       "treating it as unplugged",
 				       shale_monitor_identity(server, monitor));
 			shale_monitor_unbind_output(server, monitor);
 		}
@@ -46,8 +45,8 @@ static void handle_session_active(struct wl_listener *listener, void *data) {
 			wl_event_source_remove(server->session_resume_idle);
 			server->session_resume_idle = NULL;
 		}
-		shale_log_info("session inactive: preserving monitor subspace "
-			       "rings for VT switch");
+		shale_log_info("session inactive: keeping each monitor's subspaces "
+			       "for the VT switch");
 		shale_session_lock_maybe_acknowledge(server);
 		return;
 	}

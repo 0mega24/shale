@@ -197,7 +197,7 @@ def shape():
 
         assert complaints() == [], complaints()
         stage.fake('size 0 0')
-        assert "'fake tablet' does not say its size in mm" in stage.refused('config', '-i', 'fake tablet', 'input.map_keep_shape', 'true')
+        assert "'fake tablet' does not report its size in mm" in stage.refused('config', '-i', 'fake tablet', 'input.map_keep_shape', 'true')
         for _ in range(2):
             stage.ipc('config', 'input.map_keep_shape', 'true')  # each one reads the settings again
         reaches('a device without a size', '.5 .5', '640 360')
@@ -236,7 +236,7 @@ def part():
         assert info()['map'] is None and info()['settings']['map_size'] == '', info()
         assert 'covers its whole monitor' in stage.refused('wm', '-i', 'fake tablet', '--map-position', 'pointer')
         assert 'input.map_size' in stage.refused('wm', '--map-position', 'pointer')
-        assert 'does not say its size in mm' in stage.refused('config', '-i', 'fake tablet', 'input.map_size', 'actual')
+        assert 'does not report its size in mm' in stage.refused('config', '-i', 'fake tablet', 'input.map_size', 'actual')
         assert 'actual, or a size' in stage.refused('config', '-i', 'fake tablet', 'input.map_size', 'big')
 
         stage.fake('size 160 100')
@@ -460,7 +460,7 @@ LAYOUTS = [
     ('a command', ['config', '-i', CORNE, 'keyboard.layout', 'es'], None),
     ('a command that takes it back', ['config', '-i', CORNE, 'keyboard.variant', ''], [DE] * 3 + [ES] + [DE] * 3),
     ('a layout that does not exist', ['config', '-i', CORNE, 'keyboard.layout', 'nowhere'],
-     f"the keyboard settings of '{CORNE}' make no keymap (layout 'nowhere')"),
+     f"the keyboard settings of '{CORNE}' do not produce a valid keymap (layout 'nowhere')"),
     ('the last one stays', '', None),
     ('nor in the file', f'input("{CORNE}", {{layout = "de"}})', [US] * 3 + [DE] + [US] * 3),
     ('which keeps the last one too', f'input("{CORNE}", {{layout = "nowhere"}}) input("{Q1}", {{layout = "fr"}})', [FR] * 3 + [DE] + [US] * 3),
@@ -501,7 +501,7 @@ def boards():
             if isinstance(want, list) and (got := layouts()) != want:
                 wrong.append(f'{what}: {got}, not {want}')
         errors = stage.stream.session['config']['errors']
-        assert len(errors) == 1 and f"the keyboard settings of '{CORNE}' make no keymap (layout 'nowhere')" in errors[0], errors
+        assert len(errors) == 1 and f"the keyboard settings of '{CORNE}' do not produce a valid keymap (layout 'nowhere')" in errors[0], errors
         assert not wrong, '\n' + '\n'.join(wrong)
 
         # Each has the choice of its own layouts, and keeps it over a change for another one.

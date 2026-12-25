@@ -51,7 +51,7 @@ NODE = [
      'tree (c/0.7/b)|a; node a.parent -F horizontal; node a.parent -F vertical; tree a|(b/0.3/c); '
      'node a.parent -B; tree a|0.33|(b/c); node a.parent -E; tree a|(b/c)'),
     ('the split above a window', f'{ABC}; node c.parent -F horizontal; tree a|(c/b); node b -F horizontal; tree a|(b/c); '
-     'node focused.parent -r 0.7; tree a|0.3|(b/c); refused node_is_in_no_split node c.parent.parent -r 0.4; node b -r 0.6; tree a|0.3|(b/0.6/c); '
+     'node focused.parent -r 0.7; tree a|0.3|(b/c); refused the_node_is_not_in_a_split node c.parent.parent -r 0.4; node b -r 0.6; tree a|0.3|(b/0.6/c); '
      'node c -E; tree a|0.3|(b/c); node a -B; tree a|0.33|(b/c); node a -E -F vertical; tree (b/c)|a; '
      'get query -T -n c.parent; has root.type split; has root.box.width 640; node c -p east; node c -r 0.2; '
      'tree (b/(c|0.2|.))|a; node east -r 0.8; tree (b/(c|0.2|.))|a; node c.parent -r 0.5; tree (b/(c|0.2|.))|a; node c.parent -F vertical; tree (b/(.|0.8|c))|a; node c.parent.parent -F horizontal; tree ((.|0.8|c)/b)|a'),
@@ -61,7 +61,7 @@ NODE = [
      'refused comes_last node c.parent.cell -E; refused no_such_subspace subspace -f home.parent; '
      'refused no_such_monitor monitor -f HEADLESS-1.parent; node a -t floating; refused no_matching_node node a.parent -E; tree b/c'),
     ('a window in no split', f'{AB}; node b -t floating; ' + '; '.join(
-        f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
+        f'refused the_node_is_not_in_a_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
     ('circulate on the subspace of the node', f'{ABC}; ipc subspace -f far; open x; open y; node a -C forward; tree x|y; '
      'refused no_matching_node node 0xffffff -C forward; tree x|y; ipc subspace -f home; tree c|(a/b)'),
@@ -120,7 +120,7 @@ NODE = [
      'open a; is a private False; node a --override private=hide; is a private True; node a --clear-override private; is a private False; '
      'ipc rule -a a private=black; is a private True; node a --override private=false; is a private False'),
     ('the focused window is minimized', f'{AB}; node b -f; node b -g minimized=on; focus a; node b -f; focus b; node -g minimized=toggle; focus a'),
-    ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
+    ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_has_no_split_to_resize node a -z right 40 0; '
      'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
      'node a -z right 9000 0; box a 0 0 1152 720; box b 1152 0 128 720'),
     # the place of a floating window
@@ -134,7 +134,7 @@ NODE = [
      'node a -t tiled; refused --place_is_for_floating_windows node a --place 0,0,640x400; box a 0 20 1280 700'),
     ('why a window of a canvas does not move', f'{AB}; ipc subspace -l canvas; ipc config canvas.free_placement true; node b -t fullscreen; '
      'refused window_is_fullscreen node b -v 30 30; refused window_is_fullscreen node b --place 0,0,640x400; node b -t fullscreen; '
-     'refused too_far_away node b -v 1000000 1000000; refused nearest_free_place_already node b -v 0 0; node b -t maximized; node b -v 0 30; is b maximized False'),
+     'refused too_far_away node b -v 1000000 1000000; refused already_at_the_nearest_free_place node b -v 0 0; node b -t maximized; node b -v 0 30; is b maximized False'),
     # flags and layers
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),
@@ -305,7 +305,7 @@ SCRATCHPAD = [
     ('a sticky one comes out of it and floats', 'open c; open a; node a -g sticky -t floating; ipc scratchpad move; '
      'node @a -w far -t floating; is a visible True; node a -f; focus a'),
     ('what it can not do has a reason', f'open c; {SCRATCH_AB}; scratch a; node @a -f; '
-     'refused scratchpad_hide_hides_it node -g minimized; refused shows_on_each_one node @a -g sticky; refused --place_sets_it node -v 5 5; '
+     'refused use_scratchpad_hide node -g minimized; refused it_shows_on_every_one node @a -g sticky; refused --place_sets_it node -v 5 5; '
      'refused --place_sets_it node @a -v west; refused --place_sets_it node @a -z left 5 5; refused -w_takes_it_out node -t floating; '
      'refused -w_takes_it_out node @a -s c; refused -w_takes_it_out node -l above; refused -w_takes_it_out node @a -n c; seen a'),
     ('kill the one in front', 'open c; open k; ipc scratchpad move; ipc scratchpad toggle last; seen k; ipc node -k; seen -; focus c; '

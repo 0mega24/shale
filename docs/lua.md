@@ -236,7 +236,7 @@ programs.shale.plugins.smart_gaps.src = "${config.programs.shale.package}/share/
 | `centered_master` | A layout of the same name: the first window in the middle, and the others alternately on its right and left. Option `ratio` (0.5): the width of the first window as a share of the monitor. |
 | [`quiet`](#quiet) | A focus timer that dims other windows and holds new ones back. |
 | [`swallow`](#swallow) | A program started from a terminal takes the terminal's place until it closes. |
-| [`restore`](#restore) | Starts the programs of the last session again and puts their windows back. |
+| [`restore`](#restore) | Starts the applications of the last session again and puts their windows back. |
 
 ### quiet
 
@@ -274,25 +274,25 @@ terminal's place in the row. In columns or on a canvas, the view can move to sho
 
 ### restore
 
-After a login, the programs of the last session start again, and each window returns to its workspace with its window state and,
-if it floats, its box. [Tabs](windows.md#tabs) return to their row in their order. Reopening what a program had open is up to the
-program. The splits and ratios of the tiles do not come back: the programs start in the order their windows had in the tree, and
-the first window to appear takes the first place.
+After a login, the applications of the last session start again, and each window returns to its workspace with its window state
+and, if it floats, its box. [Tabs](windows.md#tabs) return to their row in their order. Reopening what an application had open is
+up to the application. The splits and ratios of the tiles do not come back: the applications start in the order their windows had
+in the tree, and the first window to appear takes the first place.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `programs` | empty | `{["app-id"] = "command"}`, for a program without an `APP-ID.desktop` file, or one that runs in a terminal |
-| `skip` | empty | `{"app-id"}`, for programs that `autostart` or systemd starts: their windows get their places, and no second copy starts |
-| `wait` | `3` | Seconds during which programs that start on their own take their places first |
-| `give_up` | `60` | Seconds until it stops waiting for a program that does not appear |
+| `programs` | empty | `{["app-id"] = "command"}`, for an application without an `APP-ID.desktop` file, or one that runs in a terminal |
+| `skip` | empty | `{"app-id"}`, for applications that `autostart` or systemd starts: their windows get their places, and no second copy starts |
+| `wait` | `3` | Seconds during which applications that start on their own take their places first |
+| `give_up` | `60` | Seconds until it stops waiting for an application that does not appear |
 
-- Each program starts once, and again only if a place is still free 5 s after its window appeared. A browser opens all of its
+- Each application starts once, and again only if a place is still free 5 s after its window appeared. A browser opens all of its
   windows itself. When its first window closes and another one appears, that window takes the place. So does a window that you open
   yourself in the first minute.
 - It writes `$XDG_STATE_HOME/shale/restore` 2 s after each change: for each window the app ID, workspace, monitor, window state and
   box, but no title. Only you can read the file. Dialogs and the scratchpad are left out.
-- If the last session crashed during its restore, or less than a minute after it, no program starts, so a program that crashes
-  shale does not do so at every login. The log says so.
+- If the last session crashed during its restore, or less than a minute after it, no application starts, so an application that
+  crashes shale does not do so at every login. The log says so.
 - A logout is not a crash. On exit the plugin writes nothing, because a logout can close the windows before it ends shale, so
   changes from the last 2 s are lost. A logout that closes the windows and then takes longer than 2 s still saves the shortened
   list.

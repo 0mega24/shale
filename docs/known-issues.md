@@ -6,10 +6,10 @@ this release is listed under [Bugs in shale](#bugs-in-shale).
 
 ## Hardware coverage
 
-The automated tests run on the software renderer, and single features were checked on one RTX 5060. Since 25 December 2026 the
+The automated tests run on the software renderer, and selected features were also tested on one RTX 5060. Since 25 December 2026 the
 maintainer has used shale for daily work on a laptop with Intel Iris Xe graphics and on a desktop with an NVIDIA GPU. Shale has
 not been run on AMD graphics, with a physical pen or touchscreen, or on an HDR monitor; the tests simulate these devices. If you
-try one of them, please open an issue with the result, also when everything works.
+try one of them, please open an issue with the result, even if everything works.
 
 ## Bugs in shale
 
@@ -22,7 +22,7 @@ try one of them, please open an issue with the result, also when everything work
 
 - **On NVIDIA, a window can show stale pixels.** This happens when an application writes a linear dmabuf with the CPU
   (udmabuf) and the data is still in the CPU cache.
-  Workaround: the application must flush the CPU cache before it submits the buffer. shale's test client does this;
+  Workaround: the application must flush the CPU cache before it submits the buffer, as shale's test client does.
   `DMA_BUF_IOCTL_SYNC` does not help.
   Cause: the GPU reads RAM, not the CPU cache (RTX 5060, driver 620.73.04). A small EGL program without shale shows the problem
   40 times out of 40, and never when it flushes the cache first.
@@ -63,14 +63,14 @@ try one of them, please open an issue with the result, also when everything work
 - **On Intel graphics a frame is occasionally refused with "Device or resource busy"**, several times an hour and in bursts, so a
   frame can come one refresh late. This was seen with an older version of shale (i915).
   Workaround in shale: shale retries after 1 ms, which is most likely in time.
-  To report it: `shalec query --perf` shows for each monitor how many frames were refused (`commits_refused`) and how often the
-  next frame came a refresh late (`refreshes_missed`). The log has a line for the first refusal of each burst, `the kernel is busy
+  To report it: `shalec query --perf` shows for each monitor how many commits failed (`commits_refused`) and how often the next
+  frame showed later than the next refresh (`refreshes_missed`). The log has a line for the first refusal of each burst, `the kernel is busy
   and refuses a commit`, with what the commit contained, whether the cursor plane was on, and how long ago the last page flip
   was. A refusal with the cursor plane on has a different cause from this one.
   Cause: in the first commit after a page flip, while no pointer shows on that monitor's cursor plane, wlroots disables the plane
   again. The kernel treats the plane as busy until its commit worker runs after the flip, and if shale commits before that, the
   commit is refused. This comes from reading the sources of wlroots 0.20.3 and Linux 6.18 and 7.3, and is not proven on
-  hardware.
+  hardware. [Architecture](architecture.md#busy-cursor-plane-on-i915) has the details and an untested workaround.
 - **A second monitor of the same model, never connected before, can take over the first one's windows** when it is plugged in
   while a text console (TTY) shows. This needs two monitors with identical EDIDs, serial number included. Two monitors that
   shale has already seen side by side are told apart by their ports.
@@ -84,9 +84,9 @@ try one of them, please open an issue with the result, also when everything work
 - **On NVIDIA, the image can be wrong after suspend until each window draws again**, when the driver does not preserve video
   memory (`NVreg_PreserveVideoMemoryAllocations`). Shale has no code for this case. This comes from reading the sources and has
   not been tested.
-- **Without a GPU, recording a window can crash shale** when the window's width or height is not a multiple of 4. A monitor
-  needs such a size as well, or shale can crash even without a recording: 1280x720 and 1920x1080 are fine, 1366x768 and
-  1680x1050 are not.
+- **Without a GPU, recording a window can crash shale** when the window's width or height is not a multiple of 4. A monitor's
+  width and height must be multiples of 4 as well, or shale can crash even without a recording: 1280x720 and 1920x1080 are fine,
+  1366x768 and 1680x1050 are not.
   Workaround: record the monitor instead of the window. With a GPU none of this happens.
   Cause: Mesa's software renderer (llvmpipe 26.3.2) draws in blocks of 4x4 pixels, and wlroots allocates its buffers without
   room for a whole last block (`render/allocator/udmabuf.c`). Fixes are open in

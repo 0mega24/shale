@@ -48,7 +48,7 @@ bool fx_texture_resize(struct fx_texture *texture, int width, int height) {
 	texture->width = width;
 	texture->height = height;
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-		shale_log_error("no texture of %dx%d for a blur", width, height);
+		shale_log_error("cannot create a %dx%d texture for a blur", width, height);
 		fx_texture_drop(texture);
 		return false;
 	}

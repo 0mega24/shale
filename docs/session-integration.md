@@ -80,5 +80,6 @@ black, look for a portal process left over from an earlier session, end it, and 
 
 ### Capture permissions
 
-Sandboxed applications cannot see the capture protocols, so they must go through the portal and its chooser. Applications
-outside a sandbox that run as the same user can capture the screen without asking, as on other wlroots compositors.
+Shale hides the capture protocols from sandboxed applications that connect through `security-context-v1`, so they must go
+through the portal and its chooser. Other applications that run as the same user can capture the screen without asking, as on
+other wlroots compositors.

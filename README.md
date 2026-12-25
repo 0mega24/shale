@@ -1,25 +1,25 @@
 # shale
 
-Shale is a tiling Wayland compositor for Linux: it draws your windows and arranges them side by side without overlap, so you
-can move, resize and switch between them mostly from the keyboard. Shale is built on wlroots 0.20, draws its own effects
+Shale is a tiling Wayland compositor for Linux: it draws your windows and arranges them in tiles, so you can
+move, resize and switch between them mostly from the keyboard. Shale is built on wlroots 0.20, draws its own effects
 (blur, rounded corners and shadows), and reads its config from a Lua file.
 
 ![A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2.](https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true)
 
 ## Layouts
 
-Each workspace has its own layout, and you can switch it while windows are open:
+Each workspace has its own layout, on each monitor it covers, and you can switch it while windows are open:
 
-- **Tree layout** (the default). Each new window splits the space of an existing tile, horizontally or vertically. You can
-  resize the tiles by hand.
+- **Tree layout** (the default). Each new window splits a tile in two, by default the focused tile along its longer side. You
+  can choose the side and resize the tiles by hand.
 - **Columns layout** (scrolling columns). Each window gets a column in a strip that can extend past the edges of the monitor.
   A new column does not shrink the others, and the strip scrolls to bring the focused column into view.
 - **Canvas.** Windows sit on a surface larger than the monitor. The monitor shows one part of it, the view, which you pan in
   any direction.
 - **Monocle** shows one window at a time, and a **Lua layout** is a function you write that places the windows.
 
-In every layout, several windows can share one tile as tabs, and a floating window can snap to either half of the monitor.
-Both are settings that you turn on.
+In every layout, several windows can share one tile as tabs, and a floating window can snap to the left, right, top or bottom
+half of the monitor. Both are settings that you turn on.
 
 ![The same three windows shown as scrolling columns, then on a canvas, then in the tree layout. One window is dragged below another, made floating, and snapped to half of the monitor.](https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.webp?raw=true)
 
@@ -27,19 +27,19 @@ Both are settings that you turn on.
 
 | If you use | What is different in shale |
 |---|---|
-| sway | The tree layout splits windows by hand, as in sway. Each workspace can also switch to columns, a canvas or a Lua layout. The config is a Lua file. |
+| sway | As in sway, you can choose the direction of each split. By default, a new window splits the focused tile along its longer side. Each workspace can also switch to columns, a canvas or a Lua layout. The config is a Lua file. |
 | Hyprland | Blur, rounded corners, shadows and animations are built in, as in Hyprland. Extensions are Lua plugins and programs on the event stream; there is no interface for compiled plugins. |
-| niri | The columns layout scrolls as in niri. It is one layout among several, chosen per workspace, and a workspace can span several monitors. |
+| niri | The columns layout scrolls as in niri. It is one layout among several, chosen per workspace and monitor, and a workspace can span several monitors. |
 | bspwm | The `shalec` commands and selectors are modeled on `bspc`. Shale runs on Wayland and draws its own effects, so there is no separate program for them such as picom. |
 
 ## Features
 
-- **Monitors.** Shale recognizes each monitor by its make, model and serial number, so it keeps its settings on any port. A
-  spanning workspace covers several monitors. When you unplug a monitor, its workspaces move to another monitor and return
-  when you reconnect it.
-- **Overview.** Live previews of every workspace. Search for a window, select it, or drag it to another workspace.
-- **Private windows.** You see them as usual. In supported screenshots, recordings and screen sharing, shale hides them or
-  blacks them out. X11 applications and separate dialogs are exceptions; see [Windows](docs/windows.md).
+- **Monitors.** Shale recognizes each monitor by its make, model and serial number, so a monitor with a serial number keeps its
+  settings on any port. A spanning workspace covers several monitors. When you unplug a monitor, its windows move to the next
+  monitor in the workspace's list, or wait until you reconnect it.
+- **Overview.** Live previews of your workspaces and windows. Search for a window, switch to it, or drag it to another workspace.
+- **Private windows.** You see them as usual. Supported screenshots, recordings and screen sharing leave them out or show black
+  in their place; see the [limits](docs/windows.md#limits-of-private-windows).
 - **Effects.** Blur, shadows, rounded corners, gradient borders and animations. Each can be tuned or turned off.
 - **Lua config.** A reload applies only the settings that changed. Hooks react to changes in the session, and Lua plugins add
   features.
@@ -64,7 +64,7 @@ not been tested with a pen, a touchscreen or an HDR monitor. [Known issues](docs
 Install a [release](https://github.com/0mega24/shale/releases) (tags `vX.Y.Z`). The `main` branch is under development and can
 break at any time.
 
-**Arch Linux:** in an empty folder,
+**Arch Linux:** run these commands in an empty folder:
 
 ```sh
 curl -O https://raw.githubusercontent.com/0mega24/shale/main/contrib/arch/PKGBUILD
@@ -111,7 +111,7 @@ Without a config of your own, shale opens a terminal that lists these default ke
 | Super+H, J, K, L or an arrow key | Focus the window in that direction; add Shift to move the window there |
 | Super+1 to Super+9, Super+0 | Go to that workspace; add Shift to move the window there |
 | Super+O | Open the Overview |
-| Super+Shift+E, twice | Quit |
+| Super+Shift+E twice within one second | Quit shale; this closes all windows |
 
 The [key reference](docs/keys.md) lists every default binding. It also covers the [examples](contrib/examples): short files
 that each add one feature and its keys.
@@ -131,7 +131,7 @@ shale --check-config       # reports mistakes; Super+Shift+R reloads the file
 
 If you installed with Nix, the default config is elsewhere: see [First steps](docs/first-steps.md#your-own-config).
 
-Here an editor tells shale to reload the config on every save:
+In this clip, an editor saves `init.lua` and shale reloads the config each time:
 
 ![An editor changes init.lua. On each save, the gaps, rounded corners, borders and layout change in the running session.](https://github.com/0mega24/shale/blob/media/readme-config-1080p.webp?raw=true)
 

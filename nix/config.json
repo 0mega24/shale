@@ -802,7 +802,7 @@
    "key": "overview.style",
    "type": "choice",
    "default": "workspaces",
-   "help": "Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key (images of each)",
+   "help": "Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key. Each window appears as a card, a live preview of the window (images of each)",
    "choices": [
     "workspaces",
     "windows",
