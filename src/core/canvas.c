@@ -539,11 +539,12 @@ static void store_plane(struct shale_model *model, const struct shale_span *span
 		const bool same =
 		    span->member_count == 1 || (lround(plane->x * span->unit) == from_x &&
 						lround(plane->y * span->height) == from_y);
-		if (!same || !shale_pan_is_rounded(plane->x, x, span->unit, plane->width) ||
-		    !shale_pan_is_rounded(plane->y, y, span->height, plane->height)) {
+		if (!same || !shale_pan_is_rounded(plane->x, x, span->unit, plane->width)) {
 			plane->x = x;
-			plane->y = y;
 			plane->width = span->unit;
+		}
+		if (!same || !shale_pan_is_rounded(plane->y, y, span->height, plane->height)) {
+			plane->y = y;
 			plane->height = span->height;
 		}
 	}

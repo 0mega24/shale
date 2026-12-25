@@ -152,6 +152,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - With `layout.span` a new window goes to the monitor of a canvas that shows no window, also when windows of its subspace are out of view
   or on the next monitor.
 - Two canvases that become one, as when a monitor comes back, move no window by a pixel.
+- A canvas that had half of its monitor while another one was away does not come back a pixel off.
 - A window that you put beside another one on a canvas touches it also when two canvases become one at that moment.
 - `subspace -v` is refused for a part of a canvas that no monitor shows.
 - With very many tiles in a small space each tile keeps a pixel. The last one could get none.

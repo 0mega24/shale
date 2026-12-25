@@ -2453,6 +2453,10 @@ static const struct test_case SPAN_CASES[] = {
      "show 4; span; open a; width a 1; open b; width b 0.7; open c; width c 0.7; fullscreen c; "
      "monitor primary",
      "primary 4: a -400,0 1000x600, *b 600,0 700x600; secondary 4: c 1000,0 1000x600"},
+    {"a canvas that had half of its monitor is back at the same pixel", "pair",
+     "show 4; canvas; open s 4/secondary; open a; open b; open c; width c 0.671; unplug secondary; "
+     "focus c; plug secondary",
+     "primary 4: b -171,0 500x600, *c 329,0 671x600; secondary 4: s 1000,0 1000x600; hidden a"},
     {"also when another monitor is in the place of its own", "other",
      "show 4; unplug reference; span; open a; open b; open c; open d; fullscreen c; unplug "
      "secondary; plug reference DP-3 600; focus a; width a 1; width b 1",
