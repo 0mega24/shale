@@ -434,9 +434,9 @@ def laptop():
             time.sleep(.1)
             stage.session_is('a stage runs once in an idle time', idle='true')
             assert ran.read_text().splitlines() == ['lock'], ran.read_text()
-            stage.key(30)
+            stage.hand('key', '30', '1')  # without the release: each input starts an idle time, and a stage can run between the two
             stage.session_is('the next idle time', idle='true or false')
-            stage.wait(lambda: ran.read_text().splitlines() == ['lock'] * 2, 'the first stage again')
+            stage.until(lambda: ran.read_text().splitlines() == ['lock'] * 2, lambda: f'the first stage again: {ran.read_text().split()}')
 
 
 Q1, CORNE, CORNE_BLUETOOTH = '3434:0100:Keychron Keychron Q1', '1d50:615e:ZMK Project Corne:0A1B2C3D', '1d50:615e:Corne:c1:23:45:67:89:ab'
