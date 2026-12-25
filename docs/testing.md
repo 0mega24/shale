@@ -128,5 +128,6 @@ CI takes nothing back when main was red before, when a later merge has changed t
 itself, or when a runner broke. The job `verdict` says in its first line which of these it was: `green`, `flaky`, `a test broke` or
 `the runner broke`. GitHub lets no job push a change of `.github/workflows`, so a person takes such a merge back.
 
-The nightly run is `make check-full`, `make nix-check`, and a build with the newest wlroots. A release tag starts the same run, and makes the
-release page when it is green ([checklist](release-checklist.md#publish)).
+The nightly run is all of `make check-full` in jobs side by side, `make nix-check`, and a build with the newest wlroots. `ci_gates` fails
+when a target of `make check-full` is in no job, or a slice of it. A release tag starts the same run, and makes the release page when it is
+green ([checklist](release-checklist.md#publish)).
