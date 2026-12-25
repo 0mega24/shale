@@ -456,7 +456,8 @@ shalec scratchpad cycle
 shalec scratchpad move [NAME]
 ```
 
-- A scratchpad window is in no tree. A rule with `state=scratchpad` makes a window a scratchpad, and so does `move`.
+- A scratchpad window is in no tree. The first window of a program that `toggle` started is one, and `move` or a rule with
+  `state=scratchpad` makes any other window one.
 - One scratchpad shows at a time, above all other windows. It hides when another window gets the focus.
 - Its dialogs hide and return with it, on the monitor where it shows, and the dialog that had the focus gets it again. A dialog
   that opens while they are hidden stays hidden with them and is marked urgent. `node -f` on a hidden dialog shows them all.
@@ -464,7 +465,7 @@ shalec scratchpad move [NAME]
   are case-insensitive.
 - Each window gets the name of the command that started it, even when two start at once and the second opens first. Shale
   identifies the window by its process, or by the `XDG_ACTIVATION_TOKEN` in the command's environment, as with `footclient`. A
-  window that has neither gets the oldest launch of the last 10 seconds.
+  window that has neither needs the rule, and gets the oldest launch of the last 10 seconds.
 - `move` turns the scratchpad in front into a normal window on this subspace, and `toggle` then focuses it. When another window
   is in front, `move` makes that window a scratchpad, under the name it had before, or else its app ID.
 - `node` selects a scratchpad window by its `id` from the event stream, and without a selector selects the one in front, as for

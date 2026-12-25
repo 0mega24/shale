@@ -240,6 +240,8 @@ SCRATCHPAD = [
      'refused no_focused_window_to_move scratchpad move'),
     ('a toggle that starts the program shows it', 'ipc rule -a a state=scratchpad; ipc config scratchpad.command.a true; ipc scratchpad toggle a; '
      'scratch a; focus -; windows_are -; ipc scratchpad move; windows_are a; focus a'),
+    *[(f'the window that a toggle started needs no rule: {how}', f'open c; launch one a {how}; tell a open a; seen a; windows_are c; ipc scratchpad toggle one; '
+       'seen -; ipc scratchpad toggle one; seen a; tell a open b; windows_are b,c; seen -') for how in ('direct', 'daemon', 'server', 'x11')],
     ('show and hide', 'open c; ipc rule -a a state=scratchpad; ipc rule -a b state=scratchpad; scratch a; scratch b; seen -; ipc scratchpad toggle a; '
      'seen a; ipc scratchpad hide; seen -; focus c; ipc scratchpad toggle a; ipc scratchpad hide a; seen -; ipc scratchpad toggle a; '
      'ipc scratchpad toggle; seen -; ipc scratchpad toggle last; seen a; ipc scratchpad move; tree c|a; ipc scratchpad toggle b; seen b; '

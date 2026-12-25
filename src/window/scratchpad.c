@@ -72,6 +72,11 @@ static struct shale_scratchpad_pending *find_own_launch(struct shale_toplevel *t
 	return NULL;
 }
 
+bool shale_scratchpad_started(struct shale_toplevel *toplevel) {
+	const struct shale_scratchpad_pending *own = find_own_launch(toplevel);
+	return own != NULL && !own->done && is_fresh(own);
+}
+
 /* A window that says nothing gets the oldest launch. Its real window still gets it later. */
 static struct shale_scratchpad_pending *guess_launch(struct shale_server *server) {
 	struct shale_scratchpad_pending *p;

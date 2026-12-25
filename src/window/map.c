@@ -300,6 +300,11 @@ static bool will_get_focus(struct shale_toplevel *toplevel, shale_id d, bool by_
 	       shale_toplevel_covered_by(toplevel, d) == NULL;
 }
 
+static bool opens_as_scratchpad(struct shale_toplevel *toplevel) {
+	return shale_scratchpad_started(toplevel) ||
+	       shale_rule_match_state(toplevel->server, toplevel, "scratchpad");
+}
+
 /* The first configure has the size of the place that the window will get, its bounds and its focus,
  * so its first frame fits, and the client draws once. A dialog, and a window that shale places by
  * its own size, chooses. */
@@ -313,7 +318,7 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	shale_toplevel_rule_bool(server, toplevel, "border", &border);
 	toplevel_reset_state(toplevel);
 	toplevel->told_maximized = false;
-	bool scratch = shale_rule_match_state(server, toplevel, "scratchpad");
+	bool scratch = opens_as_scratchpad(toplevel);
 	shale_toplevel_set_activated(toplevel, !scratch && will_get_focus(toplevel, d, by_rule));
 	if (d != 0) {
 		shale_toplevel_update_bounds(toplevel, d);
@@ -384,7 +389,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	toplevel_reset_state(toplevel);
 	shale_toplevel_raise(toplevel);
 	shale_private_update(toplevel->server);
-	if (shale_rule_match_state(toplevel->server, toplevel, "scratchpad")) {
+	if (opens_as_scratchpad(toplevel)) {
 		shale_scratchpad_add(toplevel->server, toplevel);
 		apply_rule_layer_and_flags(toplevel);
 		return;
