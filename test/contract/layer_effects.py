@@ -66,8 +66,8 @@ with Stage(CONFIG) as stage:
         stage.ipc(*command.split())
         if [node['bottom_layer_only'] for node in blur()] != [want] * (want is not None):
             wrong.append(f'{command}: {blur()}')
-    # A layer has its own strength, not above that of the kernel; what is no strength leaves the global one.
-    for text, want in (('3', 0.3), ('0', 0.0), ('12', 1.0), ('soft', 1.0), ('-1', 1.0)):
+    # A layer has its own strength, not above that of the kernel; an empty one leaves the global one.
+    for text, want in (('3', 0.3), ('0', 0.0), ('12', 1.0), ('', 1.0)):
         stage.ipc('rule', '-r', 'all')
         stage.ipc('rule', '-a', 'bar', 'blur=true', f'blur_strength={text}')
         if [node['strength'] for node in blur()] != [want]:

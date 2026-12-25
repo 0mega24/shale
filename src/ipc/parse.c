@@ -672,19 +672,18 @@ static bool join_options(struct words *in, char *dst, size_t dstlen) {
 	return true;
 }
 
-/* A rule takes words that it does not know, but not one with a new name: it would do nothing. */
-static bool no_old_option(struct words *in) {
+/* Each word is KEY=VALUE, checked as an option of rule() in Lua. */
+static bool check_options(struct words *in) {
 	for (int i = in->next; i < in->argc; i++) {
-		const char *word = in->argv[i];
-		size_t length = strcspn(word, "=");
-		char key[64];
-		snprintf(key, sizeof(key), "%.*s", (int)length, word);
-		const char *now = ipc_renamed("rule", key);
-		if (now[0] == '\0' && strcmp(key, "state") == 0 && word[length] == '=') {
-			now = ipc_renamed("state", word + length + 1);
+		const char *value = strchr(in->argv[i], '=');
+		char key[64], why[384];
+		snprintf(key, sizeof(key), "%.*s", (int)strcspn(in->argv[i], "="), in->argv[i]);
+		struct shale_config_kv option = {key, value != NULL ? value + 1 : ""};
+		if (!shale_rule_option_check(option, why, sizeof(why))) {
+			return fail(in, "%s", why);
 		}
-		if (now[0] != '\0') {
-			return fail(in, "no option '%s'%s", word, now);
+		if (value == NULL) {
+			return fail(in, "option '%s' has no value", key);
 		}
 	}
 	return true;
@@ -701,7 +700,7 @@ static bool parse_rule(struct words *in, struct ipc_command *cmd) {
 		const char *pattern = take_word(in, "-a requires PATTERN [OPT...]");
 		return pattern != NULL &&
 		       copy_word(in, pattern, out->pattern, sizeof(out->pattern)) &&
-		       no_old_option(in) &&
+		       check_options(in) &&
 		       join_options(in, out->options_raw, sizeof(out->options_raw));
 	}
 	if (flag_is(a, "-r", "--remove")) {

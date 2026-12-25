@@ -268,6 +268,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   and it did nothing. The settings in docs/settings.md say for what each can be set.
 - `node SEL -C` and `node SEL -i` act on the workspace of that node, not on the one with the focus. A flag or a level for an empty cell is refused.
 - `input.tablet_monitor` takes the name and the identity of a monitor too, not only its connector.
+- `shalec rule -a` refuses an option that shale does not know and a value that does not fit, as `rule()` does.
 
 ### Security
 

@@ -780,7 +780,7 @@ class Table:
                 assert what in code, what
                 continue
             answer = self.stage.refused(*words)
-            if f"': it is {new.split()[-1]}" not in answer:
+            if f': it is {new.split()[-1]}' not in answer:
                 self.red.append(f'RED {" ".join(words)}: {answer}')
         self.stage.write({'init': '\n'.join(lines)})
         run = subprocess.run([os.environ['SHALE_BIN'], '--check-config'], cwd=self.stage.path, env=self.stage.env, capture_output=True,

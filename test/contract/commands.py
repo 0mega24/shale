@@ -276,7 +276,11 @@ CONFIG = [
             ('', 'border_width', 'banana'), ('', 'border_width', '5px'), ('', 'split_ratio', 'nan'), ('', 'split_ratio', '0.5x'),
             ('', 'blur.enabled', 'maybe'), ('', 'focused_border_color', '#12345'), ('-m focused ', 'border_width', 'wide'))] +
         [f"refused no_animation_'no' {command}" for command in (
-            'config overview.animation no', 'config -m focused animation.profile no', 'rule -a a opacity=0.5 animation=no')]) +
+            'config overview.animation no', 'config -m focused animation.profile no', 'rule -a a opacity=0.5 animation=no')] +
+        [f'refused {why} rule -a a opacity=0.5 {word}' for why, word in (
+            ("no_option_'opacty'", 'opacty=0.5'), ("no_option_'floating'", 'floating'), ("invalid_value_'half'_for_opacity", 'opacity=half'),
+            ("invalid_value_'afloat'_for_state,_not_one_of:_tiled", 'state=afloat'), ("option_'sticky'_has_no_value", 'sticky'),
+            ("invalid_value_'#112233,'_for_focused_border_color", 'focused_border_color=#112233, #445566'))]) +
      '; says - rule -l; says 7 config border_width; says 7 config -m focused border_width')]
 
 WM = [
