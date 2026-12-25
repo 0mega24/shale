@@ -110,9 +110,6 @@ static int resolve_offset(struct shale_length length, int free_room) {
 struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
 				struct wlr_box bounds) {
 	struct shale_length size[2], position[2];
-	if (toplevel == NULL) {
-		return box;
-	}
 	if (shale_rule_get_size(toplevel, size)) {
 		box.width = resolve_size(size[0], bounds.width);
 		box.height = resolve_size(size[1], bounds.height);
@@ -143,7 +140,7 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0) {
+	if (shale_toplevel_subspace(toplevel) == 0) {
 		return;
 	}
 	if (box.width < 1) {
@@ -200,16 +197,12 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 }
 
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box) {
-	bool fading = false;
-	if (toplevel != NULL) {
-		fading =
-		    toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY);
-		shale_resize_cancel(toplevel);
-		if (toplevel->anim.active) {
-			shale_toplevel_finish_animation(toplevel); /* a hide disables the window */
-		}
-		toplevel->has_outer_box = false;
+	bool fading = toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY);
+	shale_resize_cancel(toplevel);
+	if (toplevel->anim.active) {
+		shale_toplevel_finish_animation(toplevel); /* a hide disables the window */
 	}
+	toplevel->has_outer_box = false;
 	shale_toplevel_apply_outer_box(toplevel, box);
 	if (fading) {
 		shale_effects_apply_toplevel(toplevel); /* the full opacity */

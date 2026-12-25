@@ -164,7 +164,7 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 }
 
 void shale_output_unmirror(struct shale_server *server, struct shale_output *output) {
-	if (output == NULL || output->mirror_source == NULL) {
+	if (output->mirror_source == NULL) {
 		return;
 	}
 	bool region = output->mirror_region;

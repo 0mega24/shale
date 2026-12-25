@@ -86,7 +86,7 @@ static struct shale_ipoint resize_position(const struct shale_animation_state *a
 }
 
 void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL) {
+	if (toplevel->scene_tree == NULL) {
 		return;
 	}
 	int bw = shale_toplevel_border_width(toplevel);
@@ -136,7 +136,7 @@ void shale_toplevel_end_scale(struct shale_toplevel *toplevel) {
 bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel) { return toplevel->id != 0; }
 
 static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, bool *any_active) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL || !toplevel->anim.active) {
+	if (toplevel->scene_tree == NULL || !toplevel->anim.active) {
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
@@ -546,9 +546,6 @@ void shale_animation_finish(struct shale_server *server) {
 }
 
 bool shale_animation_tick(struct shale_server *server) {
-	if (server == NULL) {
-		return false;
-	}
 	uint32_t now = now_msec();
 	bool runs = server->animation_tick_any_active || server->overview.active;
 	if (server->animation_tick_valid && (!runs || server->animation_tick_ms == now)) {
@@ -634,9 +631,6 @@ void shale_animation_init(struct shale_server *server) {
 /* Each start of an animation calls it: a frame looks for animations only after this, or while one
  * runs. */
 void shale_animation_kick(struct shale_server *server) {
-	if (server == NULL) {
-		return;
-	}
 	server->animation_tick_valid = false;
 	if (server->animation_timer != NULL) {
 		wl_event_source_timer_update(server->animation_timer, 1);
@@ -692,7 +686,7 @@ static struct shale_animation_state *replace_animation(struct shale_toplevel *to
 /* Shared entry animation for map, scratchpad, and workspace visibility. */
 static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 					   enum shale_anim_kind kind) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL) {
+	if (toplevel->scene_tree == NULL) {
 		return;
 	}
 	struct shale_anim_kind_spec spec = shale_animation_resolve(kind, toplevel);
@@ -734,9 +728,6 @@ void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel) {
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
 					     struct shale_curve curve) {
-	if (toplevel == NULL || duration_ms == 0) {
-		return;
-	}
 	struct shale_animation_state *anim = &toplevel->anim;
 	if (shale_toplevel_hiding(toplevel)) {
 		/* Not continued: a client that resizes all the time would never be hidden. */

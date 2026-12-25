@@ -7,9 +7,6 @@
 #include "render/fx/scene.h"
 
 bool shale_fx_scene_init(struct shale_server *server) {
-	if (server == NULL || server->scene == NULL) {
-		return false;
-	}
 	for (int i = 0; i < SHALE_FX_LAYER_COUNT; i++) {
 		server->fx_layers[i] = wlr_scene_tree_create(&server->scene->tree);
 		if (server->fx_layers[i] == NULL) {
@@ -20,9 +17,6 @@ bool shale_fx_scene_init(struct shale_server *server) {
 }
 
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer) {
-	if (server == NULL || layer < 0 || layer >= SHALE_FX_LAYER_COUNT) {
-		return NULL;
-	}
 	if (server->fx_layers[layer] != NULL) {
 		return server->fx_layers[layer];
 	}

@@ -77,7 +77,7 @@ bool shale_output_in_use(const struct shale_output *output) {
 }
 
 void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output) {
-	if (output == NULL || output->monitor == 0) {
+	if (output->monitor == 0) {
 		return;
 	}
 	struct wlr_box rect;
