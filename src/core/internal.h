@@ -268,6 +268,21 @@ void shale_span_uncover(struct shale_model *model, const struct shale_window *wi
 /* Moves the right side of a column. */
 bool shale_columns_move_edge(struct shale_model *model, struct shale_node *column, int delta);
 
+/* Canvas, canvas_join.c. Subspaces that go over several monitors together get one plane, and those
+ * that do not any more have one each. False: no window and no view moved. */
+bool shale_canvas_join(struct shale_model *model);
+/* What it needs of canvas.c. It has its spot also while it is hidden or fullscreen. One that
+ * floats left it free. */
+bool shale_window_has_spot(const struct shale_window *window);
+/* The first free spot from there on in one direction. */
+struct shale_spot shale_canvas_find_free(const struct shale_model *model, shale_id subspace,
+					 shale_id except, struct shale_spot spot,
+					 enum shale_direction direction);
+/* The subspace that stands for all that share its layout. */
+shale_id shale_subspace_find_lead(const struct shale_model *model, shale_id subspace);
+/* The least share of the view that a window has, as wide or as high. */
+#define SHALE_CANVAS_LEAST_SIZE 0.05
+
 /* Canvas. Each window of a canvas that has no spot yet gets one. False: none did. */
 bool shale_canvas_settle(struct shale_model *model);
 /* By so many pixels, on each monitor that shows it. */
@@ -280,9 +295,6 @@ void shale_canvas_place(const struct shale_model *model, const struct shale_span
 /* Where a window with that spot is now. */
 struct shale_box shale_canvas_box(const struct shale_model *model, shale_id subspace,
 				  struct shale_spot spot);
-/* Subspaces that go over several monitors together get one plane, and those that do not any more
- * have one each. False: no window and no view moved. */
-bool shale_canvas_join(struct shale_model *model);
 void shale_canvas_store(struct shale_model *model);
 /* The spots of both are on one plane, also while they have another layout. */
 bool shale_subspace_shares_plane(const struct shale_model *model, shale_id a, shale_id b);

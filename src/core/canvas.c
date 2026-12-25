@@ -13,7 +13,6 @@
 /* All in shares of the view. What is closer than TINY touches: a spot is a sum of others. */
 static const double TINY = 1e-6;
 
-static const double LEAST_SIZE = 0.05;
 static const double FARTHEST = 1000;
 
 static bool sides_overlap(double a, double a_size, double b, double b_size) {
@@ -39,14 +38,13 @@ static struct shale_box box_around(struct shale_box a, struct shale_box b) {
 	return (struct shale_box){a.x, a.y, right - a.x, bottom - a.y};
 }
 
-/* It has its spot also while it is hidden or fullscreen. One that floats left it free. */
-static bool has_spot(const struct shale_window *window) {
+bool shale_window_has_spot(const struct shale_window *window) {
 	return window->subspace != 0 && window->spot.width != 0 && shale_window_has_space(window);
 }
 
 static bool lies_on(const struct shale_arrangement *result, const struct shale_window *window,
 		    shale_id lead) {
-	return has_spot(window) &&
+	return shale_window_has_spot(window) &&
 	       result->subspaces[shale_id_row(window->subspace)].span.lead == lead;
 }
 
@@ -55,7 +53,7 @@ static const struct shale_subspace_place *place_of(const struct shale_model *mod
 	return &model->now.subspaces[shale_id_row(subspace)];
 }
 
-static shale_id lead_of(const struct shale_model *model, shale_id subspace) {
+shale_id shale_subspace_find_lead(const struct shale_model *model, shale_id subspace) {
 	return place_of(model, subspace)->span.lead;
 }
 
@@ -77,8 +75,10 @@ bool shale_canvas_is_shared(const struct shale_model *model, shale_id a, shale_i
 static const struct shale_window *find_blocker(const struct shale_model *model, shale_id subspace,
 					       shale_id except, struct shale_spot spot) {
 	shale_for_each(struct shale_window, window, &model->windows) {
-		if (window->id != except && has_spot(window) && spots_overlap(window->spot, spot) &&
-		    (lead_of(model, window->subspace) == lead_of(model, subspace) ||
+		if (window->id != except && shale_window_has_spot(window) &&
+		    spots_overlap(window->spot, spot) &&
+		    (shale_subspace_find_lead(model, window->subspace) ==
+			 shale_subspace_find_lead(model, subspace) ||
 		     shale_canvas_is_shared(model, window->subspace, subspace))) {
 			return window;
 		}
@@ -106,10 +106,9 @@ static struct shale_spot put_past(struct shale_spot spot, struct shale_spot othe
 	return spot;
 }
 
-/* The first free spot from there on in one direction. */
-static struct shale_spot find_free(const struct shale_model *model, shale_id subspace,
-				   shale_id except, struct shale_spot spot,
-				   enum shale_direction direction) {
+struct shale_spot shale_canvas_find_free(const struct shale_model *model, shale_id subspace,
+					 shale_id except, struct shale_spot spot,
+					 enum shale_direction direction) {
 	const struct shale_window *blocker;
 	while ((blocker = find_blocker(model, subspace, except, spot)) != NULL) {
 		spot = put_past(spot, blocker->spot, direction);
@@ -153,7 +152,7 @@ static double least_share(const struct shale_model *model, const struct shale_su
 	const struct shale_box unit = unit_of(model, subspace);
 	double least = (double)shale_subspace_min_size(subspace, unit, top_bottom) /
 		       shale_box_extent(unit, top_bottom);
-	return fmin(fmax(least, LEAST_SIZE), 1);
+	return fmin(fmax(least, SHALE_CANVAS_LEAST_SIZE), 1);
 }
 
 static double new_size(const struct shale_model *model, const struct shale_subspace *subspace,
@@ -197,7 +196,8 @@ struct shale_spot shale_canvas_find_spot(const struct shale_model *model,
 					 const struct shale_window *beside, shale_id monitor,
 					 bool stays) {
 	const struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
-	struct shale_span span = shale_span_find(model, &model->now, lead_of(model, subspace->id));
+	struct shale_span span =
+	    shale_span_find(model, &model->now, shale_subspace_find_lead(model, subspace->id));
 	const struct shale_span_part *here = shale_span_find_part(&span, monitor);
 	here = here != NULL ? here : &span.parts[0];
 	const struct shale_spot view = spot_of(model, subspace, part_view(&span, here));
@@ -224,7 +224,8 @@ struct shale_spot shale_canvas_find_spot(const struct shale_model *model,
 		}
 	}
 	shale_span_finish(&span);
-	return found ? spot : find_free(model, subspace->id, window->id, spot, SHALE_EAST);
+	return found ? spot
+		     : shale_canvas_find_free(model, subspace->id, window->id, spot, SHALE_EAST);
 }
 
 struct shale_spot shale_canvas_find_spot_at(const struct shale_model *model,
@@ -235,7 +236,8 @@ struct shale_spot shale_canvas_find_spot_at(const struct shale_model *model,
 	struct shale_spot spot = size_for(model, subspace, window);
 	spot.x = other->spot.x;
 	spot.y = other->spot.y;
-	return find_free(model, subspace->id, window->id, put_past(spot, other->spot, side), side);
+	return shale_canvas_find_free(model, subspace->id, window->id,
+				      put_past(spot, other->spot, side), side);
 }
 
 bool shale_canvas_is_at(struct shale_spot a, struct shale_spot b) {
@@ -247,7 +249,7 @@ const struct shale_window *shale_canvas_newest_on(const struct shale_model *mode
 						  shale_id monitor) {
 	const struct shale_window *newest = NULL;
 	const bool joined = shale_subspace_is_joined(model, &model->now, except->subspace);
-	const shale_id lead = lead_of(model, except->subspace);
+	const shale_id lead = shale_subspace_find_lead(model, except->subspace);
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_node_place *at = &model->now.nodes[shale_id_row(window->node)];
 		if (window != except && lies_on(&model->now, window, lead) && !window->minimized &&
@@ -291,7 +293,8 @@ static struct shale_box view_of_cell(const struct shale_model *model,
 
 void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspace) {
 	shale_for_each(struct shale_window, window, &model->windows) {
-		if (window->subspace == subspace->id && has_spot(window)) { /* also a hidden one */
+		if (window->subspace == subspace->id &&
+		    shale_window_has_spot(window)) { /* also a hidden one */
 			return;
 		}
 	}
@@ -307,7 +310,8 @@ void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspa
 						(double)(cell->content.y - view.y) / view.height,
 						(double)cell->content.width / view.width,
 						(double)cell->content.height / view.height};
-		if (spot.width >= LEAST_SIZE && spot.height >= LEAST_SIZE) {
+		if (spot.width >= SHALE_CANVAS_LEAST_SIZE &&
+		    spot.height >= SHALE_CANVAS_LEAST_SIZE) {
 			window->spot = spot;
 			subspace->plane =
 			    (struct shale_plane){.width = view.width, .height = view.height};
@@ -350,10 +354,10 @@ static int keep_strip(int origin, int from, int size, int strip, int view, int v
 /* Moves the corner of the plane until a part of it with windows is in view. */
 static void keep_in_view(struct shale_box extent, struct shale_box unit, struct shale_box view,
 			 struct shale_box *plane) {
-	plane->x = keep_strip(plane->x, extent.x, extent.width, (int)(unit.width * LEAST_SIZE),
-			      view.x, view.width);
-	plane->y = keep_strip(plane->y, extent.y, extent.height, (int)(unit.height * LEAST_SIZE),
-			      view.y, view.height);
+	plane->x = keep_strip(plane->x, extent.x, extent.width,
+			      (int)(unit.width * SHALE_CANVAS_LEAST_SIZE), view.x, view.width);
+	plane->y = keep_strip(plane->y, extent.y, extent.height,
+			      (int)(unit.height * SHALE_CANVAS_LEAST_SIZE), view.y, view.height);
 }
 
 void shale_subspace_limit_view(const struct shale_model *model, shale_id id, int *right,
@@ -501,7 +505,7 @@ struct shale_box shale_canvas_box(const struct shale_model *model, shale_id subs
 /* Each monitor that shows the plane keeps where it is there. The others keep what they showed. */
 static void store_plane(struct shale_model *model, const struct shale_span *span) {
 	const struct shale_arrangement *now = &model->now;
-	const shale_id lead = lead_of(model, span->members[0]);
+	const shale_id lead = shale_subspace_find_lead(model, span->members[0]);
 	const struct shale_window *newest = shale_span_newest(model, now, lead);
 	const struct shale_node_place *front =
 	    newest != NULL ? &now->nodes[shale_id_row(newest->node)] : NULL;
@@ -541,195 +545,12 @@ static void store_plane(struct shale_model *model, const struct shale_span *span
 void shale_canvas_store(struct shale_model *model) {
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		if (subspace->layout == SHALE_LAYOUT_CANVAS &&
-		    lead_of(model, subspace->id) == subspace->id) {
+		    shale_subspace_find_lead(model, subspace->id) == subspace->id) {
 			struct shale_span span = shale_span_find(model, &model->now, subspace->id);
 			store_plane(model, &span);
 			shale_span_finish(&span);
 		}
 	}
-}
-
-/* Where the monitor of a member begins, along, when each monitor of the span shows it. */
-static int home_from(const struct shale_model *model, const struct shale_span *span, int member) {
-	int from = 0;
-	for (int i = 0; i < member; i++) {
-		const struct shale_subspace *subspace =
-		    shale_subspace_find(model, span->members[i]);
-		const struct shale_subspace *next =
-		    shale_subspace_find(model, span->members[i + 1]);
-		const struct shale_monitor *home = shale_span_home(model, &model->now, subspace);
-		if (home != shale_span_home(model, &model->now, next)) {
-			from += shale_subspace_view(subspace, home->area).width;
-		}
-	}
-	return from;
-}
-
-static void move_spots(struct shale_model *model, const struct shale_subspace *subspace,
-		       double scale, double right, double down) {
-	shale_for_each(struct shale_window, window, &model->windows) {
-		if (window->subspace == subspace->id && window->spot.width != 0) {
-			window->spot.x = window->spot.x * scale + right;
-			window->spot.width = fmin(fmax(window->spot.width * scale, LEAST_SIZE), 1);
-			window->spot.y += down;
-		}
-	}
-}
-
-/* Those that were not there make way for those that were. */
-static bool clear_way(struct shale_model *model, const struct shale_subspace *subspace) {
-	bool moved = false;
-	shale_for_each(struct shale_window, window, &model->windows) {
-		if (window->subspace == subspace->id && has_spot(window)) {
-			const struct shale_spot spot =
-			    find_free(model, subspace->id, window->id, window->spot, SHALE_EAST);
-			moved |= !shale_canvas_is_at(spot, window->spot);
-			window->spot = spot;
-		}
-	}
-	return moved;
-}
-
-/* The member that knows best where the plane is now: one that shows it, or the lead. */
-static int find_guide(const struct shale_model *model, const struct shale_span *span,
-		      const struct shale_plane *before) {
-	const shale_id lead = lead_of(model, span->members[0]);
-	int guide = 0;
-	while (span->members[guide] != lead) {
-		guide++;
-	}
-	const uint64_t was = before[shale_id_row(lead)].id;
-	for (int i = 0; i < span->member_count && was != 0; i++) {
-		const uint32_t row = shale_id_row(span->members[i]);
-		if (before[row].id == was &&
-		    before[row].kept > before[shale_id_row(span->members[guide])].kept) {
-			guide = i;
-		}
-	}
-	return guide;
-}
-
-/* The share for whole pixels: with a part of one a window could move by a pixel. */
-static double whole_pixels(double share, int unit) { return (double)lround(share * unit) / unit; }
-
-/* The members that come go to the plane of the lead, so that each monitor goes on showing what it
- * shows. One without a plane so far comes from another layout, and its windows keep their pixels.
- */
-static void join_plane(struct shale_model *model, const struct shale_span *span,
-		       const struct shale_plane *before) {
-	const uint64_t id = before[shale_id_row(lead_of(model, span->members[0]))].id;
-	const int at = find_guide(model, span, before);
-	double guide_x = 0, guide_y = 0;
-	for (int i = -1; i < span->member_count; i++) { /* first the guide */
-		struct shale_subspace *subspace =
-		    shale_subspace_find(model, span->members[i < 0 ? at : i]);
-		struct shale_plane *plane = &subspace->plane;
-		const uint64_t was = before[shale_id_row(subspace->id)].id;
-		const double scale =
-		    was == 0 && plane->width != 0 ? (double)plane->width / span->unit : 1;
-		const double from = (double)home_from(model, span, i < 0 ? at : i) / span->unit;
-		if (i < 0) {
-			guide_x = from + plane->x * scale;
-			guide_y = plane->y;
-			move_spots(model, subspace, scale, 0, 0);
-			plane->left |= was == 0; /* a tiny one gets larger */
-		} else if (i != at && (was == 0 || was != id)) {
-			move_spots(model, subspace, scale,
-				   whole_pixels(from + plane->x * scale, span->unit) -
-				       whole_pixels(guide_x, span->unit),
-				   whole_pixels(plane->y, span->height) -
-				       whole_pixels(guide_y, span->height));
-			plane->left = true; /* it can be in the way */
-		}
-		if (i >= 0 && (was == 0 || was != id)) {
-			*plane = (struct shale_plane){.id = plane->id,
-						      .x = guide_x - from,
-						      .y = guide_y,
-						      .width = span->unit,
-						      .height = span->height,
-						      .kept = plane->kept,
-						      .monitor = plane->monitor,
-						      .rests = plane->rests,
-						      .left = plane->left};
-		}
-	}
-}
-
-/* Two canvases that were one, and whose monitors are not beside each other any more, part. */
-static void part_planes(struct shale_model *model) {
-	shale_for_each(struct shale_subspace, lead, &model->subspaces) {
-		const uint64_t was = lead->plane.id;
-		bool taken = was == 0;
-		if (lead->layout != SHALE_LAYOUT_CANVAS || lead_of(model, lead->id) != lead->id) {
-			continue;
-		}
-		shale_for_each(struct shale_subspace, other, &model->subspaces) {
-			taken |= other->layout == SHALE_LAYOUT_CANVAS && other->plane.id == was &&
-				 shale_id_row(lead_of(model, other->id)) < shale_id_row(lead->id);
-		}
-		const uint64_t id = taken ? ++model->clock : was;
-		shale_for_each(struct shale_subspace, other, &model->subspaces) {
-			if (lead_of(model, other->id) == lead->id) {
-				other->plane.id = id;
-			}
-		}
-	}
-}
-
-/* Those whose monitors are beside each other now have one plane. False: nothing joined. */
-static bool unite_planes(struct shale_model *model) {
-	bool joined = false;
-	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
-		const struct shale_subspace *lead = subspace;
-		shale_for_each(struct shale_subspace, other, &model->subspaces) {
-			if (subspace->layout == SHALE_LAYOUT_CANVAS && other->order < lead->order &&
-			    shale_span_fits(model, &model->now, subspace, other)) {
-				lead = other;
-			}
-		}
-		joined |= subspace->plane.id != lead->plane.id;
-		subspace->plane.id = lead->plane.id;
-	}
-	return joined;
-}
-
-bool shale_canvas_join(struct shale_model *model) {
-	struct shale_plane *before = shale_xcalloc(model->subspaces.count + 1, sizeof(*before));
-	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
-		before[shale_id_row(subspace->id)] = subspace->plane;
-		subspace->plane.left |= subspace->layout != SHALE_LAYOUT_CANVAS;
-	}
-	part_planes(model);
-	const bool joined = unite_planes(model);
-	bool moved = joined;
-	if (joined) {
-		shale_arrangement_resolve(model, &model->now);
-	}
-	shale_for_each(struct shale_subspace, lead, &model->subspaces) {
-		if (lead->layout != SHALE_LAYOUT_CANVAS || lead_of(model, lead->id) != lead->id) {
-			continue;
-		}
-		struct shale_span span = shale_span_find(model, &model->now, lead->id);
-		bool comes = false;
-		for (int i = 0; i < span.member_count; i++) {
-			const uint64_t was = before[shale_id_row(span.members[i])].id;
-			comes |= was == 0 || was != before[shale_id_row(lead->id)].id;
-		}
-		if (comes && span.member_count > 1) {
-			join_plane(model, &span, before);
-		}
-		for (int i = 0; i < span.member_count; i++) {
-			struct shale_subspace *subspace =
-			    shale_subspace_find(model, span.members[i]);
-			if (subspace->plane.left && span.member_count > 1) {
-				moved |= clear_way(model, subspace);
-			}
-			subspace->plane.left = false;
-		}
-		shale_span_finish(&span);
-	}
-	free(before);
-	return moved;
 }
 
 bool shale_canvas_find_extent(const struct shale_model *model,
@@ -747,7 +568,7 @@ bool shale_canvas_find_extent(const struct shale_model *model,
 
 bool shale_canvas_find_part(const struct shale_model *model, const struct shale_subspace *subspace,
 			    shale_id monitor, struct shale_box *all, struct shale_box *view) {
-	const shale_id lead = lead_of(model, subspace->id);
+	const shale_id lead = shale_subspace_find_lead(model, subspace->id);
 	struct shale_span span = shale_span_find(model, &model->now, lead);
 	const struct shale_span_part *part = shale_span_find_part(&span, monitor);
 	const bool shown = part != NULL;
@@ -800,7 +621,8 @@ static const struct shale_window *next_on_line(const struct shale_model *model,
 	shale_for_each(struct shale_window, other, &model->windows) {
 		double start = reach_of(other->spot, direction).start;
 		if (other != window &&
-		    lies_on(&model->now, other, lead_of(model, window->subspace)) &&
+		    lies_on(&model->now, other,
+			    shale_subspace_find_lead(model, window->subspace)) &&
 		    is_on_line(window->spot, other->spot, direction) && start + TINY > end &&
 		    (next == NULL || start < reach_of(next->spot, direction).start)) {
 			next = other;
@@ -821,8 +643,9 @@ bool shale_canvas_move_toward(struct shale_model *model, struct shale_window *wi
 		enum shale_direction back = (enum shale_direction)((direction + 2) % 4);
 		spot = put_past(window->spot, next->spot, back);
 		if (shale_canvas_is_at(spot, window->spot)) {
-			spot = find_free(model, window->subspace, window->id,
-					 put_past(spot, next->spot, direction), direction);
+			spot = shale_canvas_find_free(model, window->subspace, window->id,
+						      put_past(spot, next->spot, direction),
+						      direction);
 		}
 	}
 	if (is_too_far(spot)) {
@@ -847,7 +670,8 @@ static void push_others(struct shale_model *model, const struct shale_window *wi
 	before[count++] = was;
 	shale_for_each(struct shale_window, other, &model->windows) {
 		if (other == window ||
-		    !lies_on(&model->now, other, lead_of(model, window->subspace)) ||
+		    !lies_on(&model->now, other,
+			     shale_subspace_find_lead(model, window->subspace)) ||
 		    reach_of(other->spot, direction).start + TINY < reach_of(was, direction).end) {
 			continue;
 		}
@@ -918,7 +742,7 @@ bool shale_window_move_side(struct shale_model *model, shale_id id, enum shale_d
 	}
 	/* The view stays, unless this pushed the window with the focus out of it. */
 	const struct shale_window *newest =
-	    shale_span_newest(model, &model->now, lead_of(model, subspace->id));
+	    shale_span_newest(model, &model->now, shale_subspace_find_lead(model, subspace->id));
 	bool seen = newest != NULL && spots_overlap(newest->spot, shown_part(model, subspace));
 	shale_span_set_rest(model, subspace->id, seen ? newest : NULL);
 	shale_model_update(model);
@@ -988,7 +812,7 @@ static struct shale_spot find_drop(const struct shale_model *model,
 		const struct shale_spot view = spot_of(model, subspace, part_view(&span, here));
 		best.x = view.x;
 		best.y = view.y;
-		best = find_free(model, subspace->id, window->id, best, SHALE_EAST);
+		best = shale_canvas_find_free(model, subspace->id, window->id, best, SHALE_EAST);
 	}
 	shale_span_finish(&span);
 	return best;
@@ -1017,7 +841,8 @@ bool shale_window_drop(struct shale_model *model, shale_id id, shale_id subspace
 	/* Before it goes there: then the view can follow it. */
 	const struct shale_spot spot =
 	    find_drop(model, shale_subspace_find(model, subspace_id), window, box);
-	bool goes = lead_of(model, window->subspace) != lead_of(model, subspace_id);
+	bool goes = shale_subspace_find_lead(model, window->subspace) !=
+		    shale_subspace_find_lead(model, subspace_id);
 	if (is_too_far(spot) || (!goes && shale_canvas_is_at(spot, window->spot)) ||
 	    (goes && !shale_window_move_to_subspace(model, id, subspace_id))) {
 		return false;
@@ -1039,8 +864,8 @@ static struct shale_window *find_middle(const struct shale_model *model, shale_i
 	shale_for_each(struct shale_window, window, &model->windows) {
 		const struct shale_window_place *place =
 		    &model->now.windows[shale_id_row(window->id)];
-		if (!lies_on(&model->now, window, lead_of(model, subspace)) || !place->visible ||
-		    place->monitor != monitor) {
+		if (!lies_on(&model->now, window, shale_subspace_find_lead(model, subspace)) ||
+		    !place->visible || place->monitor != monitor) {
 			continue;
 		}
 		double off =
@@ -1055,7 +880,7 @@ static struct shale_window *find_middle(const struct shale_model *model, shale_i
 }
 
 void shale_canvas_move_plane(struct shale_model *model, shale_id id, int right, int down) {
-	const shale_id lead = lead_of(model, id);
+	const shale_id lead = shale_subspace_find_lead(model, id);
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		const struct shale_subspace_place *place = place_of(model, subspace->id);
 		const struct shale_span_place *span = &place->span;
@@ -1079,7 +904,8 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
 		return false;
 	}
 	const struct shale_subspace_place was = *place_of(model, id);
-	bool had_focus = lead_of(model, model->now.focus_subspace) == was.span.lead;
+	bool had_focus =
+	    shale_subspace_find_lead(model, model->now.focus_subspace) == was.span.lead;
 	const shale_id monitor = model->now.focus_monitor;
 	if (had_focus) {
 		shale_model_store_focus(model);
