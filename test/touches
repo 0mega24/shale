@@ -34,8 +34,8 @@ src/shale.h                  @wide
 
 # The commands and the stream
 shalec/                      @base stream_* config_lines lua_calls run_session_nested
-src/ipc/node.c               @base commands @layouts keyboard_move places
-src/ipc/                     @base commands stream_* config_lines lua_calls monitors
+src/ipc/node.c               @base commands refusals @layouts keyboard_move places
+src/ipc/                     @base commands refusals stream_* config_lines lua_calls monitors
 src/events/                  @base commands stream_* preview calm_reload border_colors_shown border_colors_unplugged
 
 # The config and Lua

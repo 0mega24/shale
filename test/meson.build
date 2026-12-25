@@ -518,6 +518,7 @@ if wayland_client.found() and wlr_protocols.found()
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    contract_tests += {'name': 'refusals', 'prog': 'contract/refusals.py', 'bins': devices}
     contract_tests += {'name': 'commands', 'parts': 3, 'prog': 'contract/commands.py', 'bins': devices}
     contract_tests += {'name': 'monitors', 'parts': 2, 'prog': 'contract/monitors.py', 'bins': devices}
     contract_tests += {'name': 'places', 'parts': 2, 'prog': 'contract/places.py', 'bins': devices}

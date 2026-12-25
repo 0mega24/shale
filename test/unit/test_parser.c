@@ -137,16 +137,6 @@ static void test_node_split_even(void) {
 	CHECK(cmd.u.node.actions[0].kind == NACT_SPLIT);
 	CHECK(cmd.u.node.actions[0].ivalue == SHALE_SOUTH);
 	CHECK((int)cmd.u.node.actions[0].d1 == 3);
-
-	char *bad[] = {"node", "--split", "sideways", "3"};
-	struct ipc_command bad_cmd;
-	CHECK(!parse(bad, 4, &bad_cmd));
-
-	char *fractional[] = {"node", "--split", "south", "2.5"};
-	CHECK(!parse(fractional, 4, &bad_cmd));
-
-	char *huge[] = {"node", "--split", "south", "257"};
-	CHECK(!parse(huge, 4, &bad_cmd));
 }
 
 static void test_subspace_layout(void) {
@@ -279,7 +269,8 @@ static void test_monitor_transform_and_enabled(void) {
 	CHECK(!parse(nan_scale, 3, &nan_scale_cmd));
 }
 
-/* What is gone from the socket, and the names that it had before (docs/removed.md). */
+/* What is gone from the socket, and the names that it had before (docs/removed.md).
+ * What another wrong command answers is in contract/refusals.py. */
 static void test_removed_options(void) {
 	static const struct {
 		const char *argv[5];
@@ -349,18 +340,6 @@ static void test_workspace_show_and_focus(void) {
 	CHECK(strcmp(cmd.u.workspace.actions[0].str, "1") == 0);
 	CHECK(cmd.u.workspace.actions[1].kind == WACT_FOCUS);
 	CHECK(strcmp(cmd.u.workspace.actions[1].str, "2") == 0);
-}
-
-static void test_workspace_unknown_flag(void) {
-	char *argv[] = {"workspace", "--bogus"};
-	struct ipc_command cmd;
-	CHECK(!parse(argv, 2, &cmd));
-}
-
-static void test_query_requires_flag(void) {
-	char *argv[] = {"query"};
-	struct ipc_command cmd;
-	CHECK(!parse(argv, 1, &cmd));
 }
 
 static void test_query_tree_with_scope(void) {
@@ -564,55 +543,6 @@ static void test_overview_verbs(void) {
 	CHECK(!parse(extra, 3, &cmd));
 }
 
-static void test_malformed_inputs(void) {
-	struct ipc_command cmd;
-
-	{
-		char *argv[] = {"bogus_subject"};
-		CHECK(!parse(argv, 1, &cmd));
-	}
-	{
-		char *argv[] = {"node", "-w"};
-		CHECK(!parse(argv, 2, &cmd));
-	}
-	{
-		char *argv[] = {"node", "-g", "notaflag=on"};
-		CHECK(!parse(argv, 3, &cmd));
-	}
-	{
-		char *argv[] = {"node", "-t", "bogus_state"};
-		CHECK(!parse(argv, 3, &cmd));
-	}
-	{
-		char *argv[] = {"node", "-v", "1"};
-		CHECK(!parse(argv, 2, &cmd));
-	}
-	{
-		char *argv[] = {"node", "weird.modifier"};
-		CHECK(!parse(argv, 2, &cmd));
-	}
-	{
-		char *argv[] = {"rule"};
-		CHECK(!parse(argv, 1, &cmd));
-	}
-	{
-		char *argv[] = {"wm", "--nonsense"};
-		CHECK(!parse(argv, 2, &cmd));
-	}
-	{
-		char *argv[] = {"wm", "-l", "x"};
-		CHECK(!parse(argv, 3, &cmd));
-	}
-	{
-		char *argv[] = {"scratchpad", "nonsense_verb"};
-		CHECK(!parse(argv, 2, &cmd));
-	}
-	{
-		char *argv[] = {(char *)NULL};
-		CHECK(!parse(argv, 0, &cmd));
-	}
-}
-
 /* Number arguments are checked; atof() takes 'banana' as 0. */
 static void test_node_number_arguments(void) {
 	static const struct {
@@ -759,8 +689,6 @@ int main(void) {
 	test_monitor_transform_and_enabled();
 	test_removed_options();
 	test_workspace_show_and_focus();
-	test_workspace_unknown_flag();
-	test_query_requires_flag();
 	test_query_tree_with_scope();
 	test_rule_add();
 	test_rule_remove_all();
@@ -772,7 +700,6 @@ int main(void) {
 	test_scratchpad_move();
 	test_node_move_dir_and_drop();
 	test_overview_verbs();
-	test_malformed_inputs();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
