@@ -8,6 +8,7 @@ import io
 import json
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -154,7 +155,8 @@ def verdicts(main):
     assert (main.head(), main.text(), main.git('show', 'origin/main:b')) == ('revert: last (#6)', 'five', 'b')
 
 
-FAKE_MAKE = '''#!/usr/bin/env bash
+# The Nix build sandbox has no /usr/bin/env.
+FAKE_MAKE = f'#!{shutil.which("bash")}\n' + '''
 echo "$*" >>calls
 n=$(wc -l <calls)
 mkdir -p build-nix/meson-logs
