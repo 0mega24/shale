@@ -294,8 +294,8 @@ static struct shale_isize drawn_size(struct shale_toplevel *toplevel, struct wlr
 		if (waits && height == asked.height && picture->height > 0) {
 			height = min_int(height, picture->height);
 		}
-		width = max_int(width, xdg->current.min_width);
-		height = max_int(height, xdg->current.min_height);
+		width = max_int(width, shale_least_length(xdg->current.min_width));
+		height = max_int(height, shale_least_length(xdg->current.min_height));
 	}
 	return (struct shale_isize){width + borders, height + borders};
 }
@@ -362,19 +362,34 @@ struct wlr_box shale_placement_move(const struct shale_toplevel *toplevel, struc
 	return box;
 }
 
-/* Not larger than the client wants to be. */
-static struct wlr_box limit_size(struct shale_toplevel *toplevel, struct wlr_box box) {
-	shale_xwayland_constrain_box(toplevel, &box);
+/* As large as the client wants to be, around the same middle. What has room in bounds is inside. */
+struct wlr_box shale_placement_limit_size(struct shale_toplevel *toplevel, struct wlr_box box,
+					  struct wlr_box bounds) {
+	struct wlr_box limited = box;
+	shale_xwayland_constrain_box(toplevel, &limited);
 	if (toplevel->xdg_toplevel != NULL) {
 		const struct wlr_xdg_toplevel_state *hints = &toplevel->xdg_toplevel->current;
+		/* A hint can be the largest number, so the borders are not added to it. */
 		const int borders = 2 * shale_toplevel_border_width(toplevel);
-		box.width = hints->max_width > 0 ? min_int(box.width, hints->max_width + borders)
-						 : box.width;
-		box.height = hints->max_height > 0
-				 ? min_int(box.height, hints->max_height + borders)
-				 : box.height;
+		int width = box.width - borders, height = box.height - borders;
+		if (hints->max_width > 0) {
+			width = min_int(width, hints->max_width);
+		}
+		if (hints->max_height > 0) {
+			height = min_int(height, hints->max_height);
+		}
+		limited.width = max_int(width, shale_least_length(hints->min_width)) + borders;
+		limited.height = max_int(height, shale_least_length(hints->min_height)) + borders;
 	}
-	return box;
+	if (limited.width == box.width && limited.height == box.height) {
+		return box;
+	}
+	limited = box_center_in(limited, box);
+	limited.x = min_int(limited.x, bounds.x + bounds.width - limited.width);
+	limited.y = min_int(limited.y, bounds.y + bounds.height - limited.height);
+	limited.x = max_int(limited.x, bounds.x);
+	limited.y = max_int(limited.y, bounds.y);
+	return limited;
 }
 
 /* The box of core, for this monitor. */
@@ -384,14 +399,16 @@ static struct wlr_box floating_box(struct shale_toplevel *toplevel, shale_id m) 
 	if (shale_toplevel_is_snapped(toplevel)) {
 		box = shale_snapped_rect(
 		    server, (struct shale_half){m, shale_toplevel_window(toplevel)->snapped_side});
-		return box_center_in(limit_size(toplevel, box), box);
+		return shale_placement_limit_size(toplevel, box,
+						  shale_monitor_free_rect(server, m));
 	}
 	const struct wlr_box all = shale_monitor_box(server, m);
 	const struct wlr_box content = shale_monitor_content_rect(server, m);
 	if (!wlr_box_equal(&content, &all)) { /* the display does not show its edges */
 		box = fit_box_to_bounds(box, shale_monitor_free_rect(server, m));
 	}
-	shale_xwayland_constrain_box(toplevel, &box); /* it can be smaller here than at home */
+	/* It can be smaller here than at home. A Wayland client answers with a size of its own. */
+	shale_xwayland_constrain_box(toplevel, &box);
 	return box;
 }
 
