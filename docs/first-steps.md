@@ -25,20 +25,26 @@ mkdir -p ~/.config/shale
 cp /usr/local/share/shale/init.lua ~/.config/shale/    # with another prefix: PREFIX/share/shale
 ```
 
+With Nix the first config is in the package, where each file is read-only. This makes a copy that you can write:
+
+```sh
+install -Dm644 "$(dirname "$(readlink -f "$(command -v shalec)")")/../share/shale/init.lua" ~/.config/shale/init.lua
+```
+
 It has a comment for each part. Change a line, save, and press Super+Shift+R. Two settings to try are in it already:
 `outer_gap` and `border_width`. `shale --check-config` names each mistake with its line.
 
-A mistake costs only the line that it is in, and a file with no working key gets those above, so you can always open
-a terminal and repair it. When a file that worked breaks, a reload changes nothing.
+Start from this copy, not from an empty file: with one key of your own, only the keys in your file are there. A file with no working
+key gets those above, so you can always open a terminal and repair it. A mistake costs only the line that it is in. When a file that
+worked breaks, a reload changes nothing.
 
 - [Settings](settings.md) has every key of `config()`. `reference-config.lua`, in the same folder as the first config, has them as a file.
 - [Configuration](configuration.md) says how the file loads, and lists the other calls.
-- With NixOS or home-manager, [write the config in Nix](building.md#the-configuration-in-nix). The first config is in the package there:
-  `$(dirname "$(readlink -f "$(command -v shalec)")")/../share/shale/init.lua`.
+- With NixOS or home-manager you can also [write the config in Nix](building.md#the-configuration-in-nix).
 
 ## A bar, a wallpaper, notifications
 
-The programs for wlroots compositors work here. These lines start some with the session:
+The programs for wlroots compositors work here. Install the ones that you want, and this line starts them with the session:
 
 ```lua
 autostart({"waybar", "mako", "swaybg -i ~/wallpaper.png"})
@@ -91,13 +97,21 @@ rule("*", {blur = true})
 
 - **Another layout:** `config("layout.default", "columns")` for [columns side by side](windows.md#the-columns), or `"canvas"` for
   [a plane without an end](windows.md#the-canvas). `shalec subspace -l monocle` changes only the one in front of you.
-- **Rules:** `rule("mpv", {state = "floating"})`, see [Windows](windows.md). `shalec query -T` has the names of the open windows.
-- **A plugin:** copy a folder from `/usr/local/share/shale/plugins` to `~/.config/shale/plugins`, and write
-  `plugin("smart_gaps")` in the config. [Lua](lua.md) says what each one does, and how to write a hook, a command, a layout or a plugin.
+- **Rules:** `rule("mpv", {state = "floating"})`, see [Windows](windows.md). The name of each open window:
+  `shalec watch --once | python3 -m json.tool | grep app_id`.
+- **A plugin:** copy its folder, and write `plugin("smart_gaps")` in the config:
+
+  ```sh
+  mkdir -p ~/.config/shale/plugins
+  cp -r /usr/local/share/shale/plugins/smart_gaps ~/.config/shale/plugins/
+  ```
+
+  [Lua](lua.md#plugins) says what each one does, and how to write a hook, a command, a layout or a plugin.
 - **A script:** [`shalec`](ipc.md) can do all that a key can.
 
 ## When something is wrong
 
 - `shale-doctor` names what is missing for screen sharing, passwords and X11 programs ([the session](session-integration.md)).
+- No terminal opens: none of those above is installed. Shale shows no message for this, and the log has none.
 - The log is `~/.local/state/shale/shale.log`. `shalec watch --once` has the mistakes of the config, under `config`.
 - [Known issues](known-issues.md) has what we know of drivers and programs. Otherwise open an issue.

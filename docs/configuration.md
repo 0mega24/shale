@@ -221,7 +221,7 @@ config error that names the line and skips the item; no value is cut. The
 
 ## Example
 
-A config that uses most of the calls:
+A config that uses most of the calls. `common` is a file of your own, `common.lua` beside it, here with `return {terminal = "foot"}`:
 
 ```lua
 local common = require("common")
