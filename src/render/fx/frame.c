@@ -549,6 +549,14 @@ static void make_old(struct fx_kept *kept, const pixman_region32_t *change) {
 	pixman_region32_fini(&reached);
 }
 
+static void add_gone(const struct fx_view *view, const struct seen_node *old, int count,
+		     pixman_region32_t *changed) {
+	for (int i = 0; i < count; i++) {
+		struct wlr_box box = with_edge(view, old[i].box);
+		add_box(changed, &box);
+	}
+}
+
 /* From the bottom: which part of each blur is old. all: gets what is not as in the last frame. */
 static void find_old_parts(struct frame_plan *plan, pixman_region32_t *all) {
 	struct fx_output *output = plan->output;
@@ -568,10 +576,7 @@ static void find_old_parts(struct frame_plan *plan, pixman_region32_t *all) {
 	for (int i = 0; i < plan->count; i++) {
 		struct seen_node *now = &plan->now[i];
 		if (i == first) { /* what came, went or has another place in the order */
-			for (int k = first; k < old_count - last; k++) {
-				struct wlr_box box = with_edge(plan->view, old[k].box);
-				add_box(&changed, &box);
-			}
+			add_gone(plan->view, &old[first], old_count - last - first, &changed);
 		}
 		struct wlr_box box = with_edge(plan->view, now->box);
 		const struct seen_node *before = i < first ? &old[i]
@@ -624,6 +629,9 @@ static void find_old_parts(struct frame_plan *plan, pixman_region32_t *all) {
 		} else {
 			content_change(plan, before, now, &changed);
 		}
+	}
+	if (first == plan->count) { /* what went was above all the others */
+		add_gone(plan->view, &old[first], old_count - first, &changed);
 	}
 	if (all != NULL) {
 		pixman_region32_copy(all, &changed);
