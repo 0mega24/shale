@@ -208,9 +208,14 @@ plugin("terminal", {program = "ghostty"})
 - **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
   it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
 
-Seven come with shale, in `contrib/plugins` and installed in `/usr/local/share/shale/plugins`. Copy a folder to
-`~/.config/shale/plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
-`src`, `options` and `enable`.
+Seven come with shale, in `contrib/plugins` and installed in `/usr/local/share/shale/plugins`. To use one, copy its folder into
+`~/.config/shale/plugins/` (make that folder first) and write its `plugin` line. With Nix one line does both:
+
+```nix
+programs.shale.plugins.smart_gaps.src = "${config.programs.shale.package}/share/shale/plugins/smart_gaps";
+```
+
+`options` beside `src` has its options, and `enable = false` turns it off.
 
 - `smart_gaps`: no gap around a window that is alone on its subspace. It uses `on`.
 - `even_columns`, `master_stack` and `centered_master`: a [layout](#layouts) each, with the name of the plugin. `even_columns` has the

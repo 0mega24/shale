@@ -76,6 +76,8 @@ wrong monitor until the next change, and then it jumps.
   shale can end without any recording: 1280x720 and 1920x1080 are fine, 1366x768 and 1680x1050 are not. With a GPU nothing of
   this happens. Repairs are open in [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/5619) and in
   [Mesa](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46267).
+- **Without a GPU shale does not open as a window** inside another session: the log says `Failed to pick primary buffer format`, and no
+  window comes. Without a monitor (`WLR_BACKENDS=headless`) it runs.
 - **Drags.** Something dragged out of an X11 program does not arrive in a Wayland window: the support is a draft
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button

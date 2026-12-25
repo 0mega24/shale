@@ -36,6 +36,8 @@ On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.1` to your inputs, and to
 }
 ```
 
+[NixOS](docs/building.md#nixos) has the rest: where `inputs` comes from, a terminal, and the config in Nix.
+
 On Arch and Debian testing:
 
 ```sh
@@ -57,7 +59,7 @@ examples in [contrib/examples](contrib/examples), one short file for each featur
 
 | Key | |
 |---|---|
-| Super+Return | a terminal |
+| Super+Enter | a terminal |
 | Super+D | the launcher |
 | Super+Q | close the window |
 | Super+H, J, K, L or an arrow | focus the window on that side; with Shift, move the window there |
@@ -65,7 +67,8 @@ examples in [contrib/examples](contrib/examples), one short file for each featur
 | Super+O | the Overview |
 | Super+Shift+E, twice | quit |
 
-`make run` in a clone opens shale as a window inside your present session, to try it first.
+To try it first, `make run` in the clone opens shale as a window inside your present session. It needs a GPU, and the packages of
+`scripts/install-deps.sh`. On NixOS `nix run` in the clone does it.
 
 ## Configure
 
@@ -76,6 +79,8 @@ mkdir -p ~/.config/shale
 cp /usr/local/share/shale/init.lua ~/.config/shale/
 shale --check-config       # finds mistakes; Super+Shift+R loads the file
 ```
+
+With Nix the first config is in [another place](docs/first-steps.md#your-own-config).
 
 [Configuration](docs/configuration.md) is the reference: every setting, rule and hook. `shalec` does the same from a terminal or a script:
 

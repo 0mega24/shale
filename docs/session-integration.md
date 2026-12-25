@@ -1,7 +1,7 @@
 # The session
 
 Install shale ([build and install](building.md)), then choose **Shale** in the login manager, or run `shale-session`
-on a TTY. After the login, Super+Return opens a [terminal](first-steps.md#the-keys). Run this in it:
+on a TTY. After the login, Super+Enter opens a [terminal](first-steps.md#the-keys). Run this in it:
 
 ```sh
 shale-doctor
@@ -9,7 +9,8 @@ shale-doctor
 
 It names each part that is missing or wrong and asks only D-Bus, through `busctl`. `missing:` is a part that a normal
 day needs, and the exit status is then 1. `warning:` is a locked or missing keyring, no tray, or a portal of another
-desktop. It cannot check the polkit agent, because polkit does not list agents.
+desktop. In a new session `missing: notifications` is normal: it goes when a program such as `mako` runs
+([first steps](first-steps.md#a-bar-a-wallpaper-notifications)). It cannot check the polkit agent, because polkit does not list agents.
 
 ## What it needs
 

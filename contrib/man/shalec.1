@@ -30,7 +30,9 @@ Focus or set up a monitor.
 .It Cm query
 Print the state as JSON.
 .It Cm config
-Read or change a setting until the next reload.
+Read a setting, or change it until shale ends or its line in
+.Pa init.lua
+changes.
 .It Cm rule
 Add, list or remove a rule for windows.
 .It Cm wm
@@ -84,4 +86,6 @@ shalec watch --once
 .Sh SEE ALSO
 .Xr shale 1
 .Pp
-.Lk https://github.com/0mega24/shale/blob/main/docs/ipc.md "Every subject and flag"
+Every subject and flag:
+.br
+.Lk https://github.com/0mega24/shale/blob/main/docs/ipc.md

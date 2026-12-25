@@ -130,6 +130,7 @@ They can be for a monitor, not for a workspace, and a pair that is too large lea
 
 ```lua
 local CRT = "Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000" -- `identity` in shalec watch --once
+monitor(CRT, {name = "crt"}) -- a name for the commands below
 for _, edge in ipairs({"top", "right", "bottom", "left"}) do
     config_for(CRT, "underscan." .. edge, 40)
 end
