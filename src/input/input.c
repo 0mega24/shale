@@ -104,7 +104,7 @@ bool shale_input_keymap_compiles(struct shale_server *server, const char *match)
 	return keymap != NULL;
 }
 
-/* The keymap of its own settings, else the one of all keyboards. The caller unrefs it. */
+/* The keymap of its own settings, else the one of all keyboards, or NULL. The caller unrefs it. */
 static struct xkb_keymap *keymap_of(const struct input_record *record, struct xkb_keymap *common) {
 	struct shale_server *server = record->server;
 	struct device_values values = {server, shale_input_config_device(record)};
@@ -119,7 +119,11 @@ static struct xkb_keymap *keymap_of(const struct input_record *record, struct xk
 				"those of all keyboards",
 				values.device.name);
 	}
-	return keymap != NULL ? keymap : xkb_keymap_ref(common);
+	/* Those can make none either, and xkb_keymap_ref reads what it gets. */
+	if (keymap == NULL && common != NULL) {
+		keymap = xkb_keymap_ref(common);
+	}
+	return keymap;
 }
 
 void shale_input_update_capabilities(struct shale_server *s) {

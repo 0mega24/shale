@@ -336,4 +336,20 @@ def boards():
         assert mouse['unsupported'] == ['layout'] and mouse['identity'] == 'unknown:unknown:fake mouse', mouse
 
 
+def nowhere():
+    """A layout that does not exist leaves a keyboard without a keymap. shale goes on, and one with a layout of its own works."""
+    with Devices(f'input("fake keys", {{options = "ctrl:nocaps"}})\ninput("{Q1}", {{layout = "de"}})', XKB_DEFAULT_LAYOUT='nowhere') as stage:
+        for device, text in ('keys plug', 'keys layout 1 2'), ('board plug 3', 'board type 3'):  # with a line of its own, and without
+            stage.fake(device)
+            stage.fake(text)
+        assert stage.stream.session['keyboard'] is None, stage.stream.session
+        assert 'no keyboard with a layout' in stage.refused('wm', '--keyboard-layout', 'next')
+        stage.fake('board plug 0')
+        stage.fake('board type 0')
+        stage.session_is('a layout of its own', keyboard={'layout': DE, 'layouts': [DE], 'capslock': False, 'numlock': False})
+        stage.ipc('config', 'keyboard.layout', 'fr')
+        stage.fake('board type 3')
+        stage.session_is('a layout that exists', keyboard={'layout': FR, 'layouts': [FR], 'capslock': False, 'numlock': False})
+
+
 globals()[sys.argv[1]]()
