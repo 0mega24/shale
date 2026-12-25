@@ -79,7 +79,8 @@ struct shale_stack_record {
 struct shale_session_record {
 	struct shale_record head;
 	bool locked;
-	int idle_stage; /* -1 = active */
+	int lock_program; /* 0 none, 1 it runs, 2 it died and the lock stays */
+	int idle_stage;	  /* -1 = active */
 	uint32_t x11_hangs;
 	uint32_t chain_changes, config_changes;
 };

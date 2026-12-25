@@ -113,7 +113,8 @@ void shale_config_get_color_for_subspace(struct shale_server *server, shale_id d
  * "device:type:<type>:input.KEY". */
 #define SHALE_DEVICE_SCOPE "device:"
 /* Checks key and value against the config schema. False with a message in err when the key is
- * unknown or the value does not fit its type. Every config write calls it. */
+ * unknown, the monitor or workspace before it cannot have it, or the value does not fit its type.
+ * Every config write calls it. */
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */

@@ -269,7 +269,9 @@ def config_model(sources):
     defaults = {}
     for m in re.finditer(r'\{\s*"([^"]+)"\s*,\s*((?:"[^"]*"\s*)+)(?:,\s*CONFIG_\w+\s*)?\}', table):
         defaults[m.group(1)] = ''.join(re.findall(r'"([^"]*)"', m.group(2)))
-    keys = {k: {'key': k, 'default': v, 'types': set(), 'scopes': set(),
+    own = {key: name for name in ('monitor', 'workspace') for key in ''.join(STRING.findall(
+        re.search(name + r'_keys\[\] =(.*?);', config_src, re.S).group(1))).split()}
+    keys = {k: {'key': k, 'default': v, 'types': set(), 'scopes': set(), 'scope': own.get(k, '-'),
                 'sites': [], 'fallbacks': []}
             for k, v in defaults.items()}
     for path, text in sources.items():
@@ -288,7 +290,7 @@ def config_model(sources):
                 fallback = args[key_index + 1]
             for key in candidates:
                 entry = keys.setdefault(key, {'key': key, 'default': None, 'types': set(),
-                                              'scopes': set(), 'sites': [], 'fallbacks': []})
+                                              'scopes': set(), 'scope': '-', 'sites': [], 'fallbacks': []})
                 entry['types'].add(kind)
                 if scope:
                     entry['scopes'].add(scope)
@@ -298,11 +300,11 @@ def config_model(sources):
                     entry['fallbacks'].append({'site': site, 'expr': fallback,
                                                'value': literal(fallback)})
     docs = {}
-    for row in re.findall(r'^\| `([^`]+)` \| ([^|]+) \| ([^|]+) \| (.+) \|\s*$',
+    for row in re.findall(r'^\| `([^`]+)` \| ([^|]+) \| ([^|]+) \| (workspace|monitor|-) \| (.+) \|\s*$',
                           SETTINGS_DOC.read_text(), re.M):
-        key, kind, default, desc = (c.strip() for c in row)
+        key, kind, default, scope, desc = (c.strip() for c in row)
         default = '' if default == 'empty' else default.strip('`')
-        docs[key] = {'type': kind, 'default': default, 'desc': plain(desc)}
+        docs[key] = {'type': kind, 'default': default, 'scope': scope, 'desc': plain(desc)}
     # Keys reached through a variable (e.g. a ternary choosing the colour
     # key) count as read when their literal appears outside the table.
     outside = {lit for text in sources.values() if text != config_src
@@ -347,7 +349,12 @@ def problems(subjects, ipcdocs, keys, cfgdocs, lua, literals):
                     not same_default(fb['value'], entry['default'], kind):
                 found.append(('config-fallback-mismatch', key, fb['site'],
                               f'call-site fallback {fb["expr"]} differs from default {entry["default"]!r}'))
+        read = 'workspace' if 'subspace' in entry['scopes'] else 'monitor' if entry['scopes'] else '-'
+        if entry['sites'] and read != entry['scope']:  # a key without sites is read through a variable
+            found.append(('config-scope', key, entry['sites'][0], f'read for {read}, and in the tables of the keys it is {entry["scope"]}'))
         doc = entry['doc']
+        if doc is not None and doc['scope'] != entry['scope']:
+            found.append(('config-doc-scope', key, '', f'documented for {doc["scope"]}, but it is {entry["scope"]}'))
         if doc is None:
             found.append(('config-undocumented', key, '', f'no row in {SETTINGS_DOC.name}'))
         elif entry['default'] is not None and not same_default(doc['default'], entry['default'], kind):
@@ -419,6 +426,7 @@ def render_nix(keys):
     model = {
         'settings': [{'key': key, 'type': types[key].lower(), 'default': entry['default'],
                       'help': entry['doc']['desc'] if entry['doc'] else '',
+                      **({'scope': entry['scope']} if entry['scope'] != '-' else {}),
                       **({'range': ranges[key]} if key in ranges else {}),
                       **({'choices': choices[key]} if key in choices else {})}
                      for key, entry in sorted(keys.items()) if key in types],

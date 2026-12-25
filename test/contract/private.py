@@ -110,12 +110,11 @@ def rules(stage, x):
     damage.wait()
     recorder.kill()
 
-    # A value that is no boolean is a mistake, and hides. The first rule with the option counts
-    for rules, picture in (((('x', 'private=maybe'),), BLACK), ((('x', 'private=false'), ('*', RULE)), WHITE)):
-        for rule in rules:
-            stage.ipc('rule', '-a', *rule)
-        stage.check(rules, stage.box('x'), picture, WHITE)
-        stage.ipc('rule', '-r', 'all')
+    # The first rule with the option counts
+    stage.ipc('rule', '-a', 'x', 'private=false')
+    stage.ipc('rule', '-a', '*', RULE)
+    stage.check('the first rule', stage.box('x'), WHITE, WHITE)
+    stage.ipc('rule', '-r', 'all')
 
     # The second drawing fails: black, never the window
     if FAKES and KIND == 'off':

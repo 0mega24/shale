@@ -28,7 +28,7 @@ void shale_border_read_rules(struct shale_toplevel *toplevel) {
 	for (int i = 0; i < SHALE_BORDER_COLORS; i++) {
 		char value[256];
 		struct fx_paint *paint = &effects->border_color[i];
-		/* shalec rule stores any text. Only a state can have no color. */
+		/* Only a state can have no color. */
 		effects->border_color_set[i] =
 		    shale_rule_match_option(toplevel->server, toplevel, color_keys[i], value,
 					    sizeof(value)) &&

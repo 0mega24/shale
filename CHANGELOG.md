@@ -91,6 +91,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   a Nix flake with package, app and checks.
 - The plugin `swallow`: a program that is started from a terminal takes the place of the terminal, which comes back when the program closes.
 - A window has the `pid` of its process in the event stream, in `shale.get` and in the hooks.
+- The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed
 
@@ -264,6 +265,11 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - An X11 window in the scratchpad that asks for another place keeps the one that shale shows, so its menus open there.
 - A window that closes, or a workspace that goes or comes in the middle of a fade, goes on from what is seen. It was at full opacity for a moment.
 - `node -k` ends a window whose process is gone or in a container. Before, it stayed, unseen and with the focus.
+- `config_for()`, `shalec config -m` and `-w` refuse a setting that shale reads only for all of it, such as `zoom.max`. Before, they took it
+  and it did nothing. The settings in docs/settings.md say for what each can be set.
+- `node SEL -C` and `node SEL -i` act on the workspace of that node, not on the one with the focus. A flag or a level for an empty cell is refused.
+- `input.tablet_monitor` takes the name and the identity of a monitor too, not only its connector.
+- `shalec rule -a` refuses an option that shale does not know and a value that does not fit, as `rule()` does.
 
 ### Security
 

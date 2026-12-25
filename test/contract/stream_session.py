@@ -65,7 +65,7 @@ def main():
         def becomes(key, want):
             session.wait(lambda: stream.session[key] == want, lambda: f'{key} to be {want}, not {stream.session[key]}')
 
-        assert stream.session == {'locked': False, 'xwayland_hangs': 0, 'idle': None, 'chain': None,
+        assert stream.session == {'locked': False, 'lock_program': 'none', 'xwayland_hangs': 0, 'idle': None, 'chain': None,
                                   'config': {'loads': 1, 'errors': [], 'error_count': 0}}, stream.session
         for number, (step, want) in enumerate(CHORDS):
             if step.split('+')[-1] in KEYS:
@@ -83,7 +83,7 @@ def main():
         press(session, 'super+m')
         history = Stream(session)
         history.apply()
-        seen = [(history.session['chain'] is not None, history.session['locked'])]
+        seen = [(history.session['chain'] is not None, history.session['locked'], history.session['lock_program'])]
         locker = session.client()
         locker('lock')
         session.wait(lambda: locker.take('locked'), 'the lock')
@@ -91,6 +91,7 @@ def main():
         stream.catch_up()
         assert stream.session['locked'] and stream.session['chain'] is None, stream.session
         locker.kill()  # the monitors stay covered
+        becomes('lock_program', 'gone')
         locker = session.client()
         locker('lock')
         session.wait(lambda: locker.take('locked'), 'the second lock')
@@ -99,11 +100,21 @@ def main():
         stream.catch_up()
         while history.revision < stream.revision:
             history.apply()
-            now = (history.session['chain'] is not None, history.session['locked'])
+            now = (history.session['chain'] is not None, history.session['locked'], history.session['lock_program'])
             if now != seen[-1]:
                 seen.append(now)
-        # Also when the first locker died.
-        assert seen == [(True, False), (False, False), (False, True), (False, False)], seen
+        assert seen == [(True, False, 'none'), (False, False, 'running'), (False, True, 'running'), (False, True, 'gone'),
+                        (False, True, 'running'), (False, False, 'none')], seen
+        # Also one that dies before it covers a monitor: it is no unlock.
+        locker = session.client()
+        locker('lock')
+        locker.kill()
+        becomes('lock_program', 'gone')
+        locker = session.client()
+        locker('lock')
+        session.wait(lambda: locker.take('locked'), 'the third lock')
+        locker('unlock')
+        becomes('lock_program', 'none')
 
         # The errors: all are counted, the first 32 are sent, and a long one loses its middle.
         init.write_text(good + 'config("no.such.key", 1)\n' * 40 + f'error("{"long " * 400}")\n')

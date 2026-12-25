@@ -69,7 +69,7 @@ bind("super+Escape", "swaylock -f")
 ```
 
 Any locker with `ext-session-lock-v1` works. If it crashes, the session stays locked: log in on another console and start it again
-with the `WAYLAND_DISPLAY` of the session.
+with the `WAYLAND_DISPLAY` of the session. A [hook](lua.md#hooks) can start it again by itself.
 
 ## Monitors
 

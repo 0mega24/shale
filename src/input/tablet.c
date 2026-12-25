@@ -183,7 +183,7 @@ static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct sha
 	struct wlr_output *mapped = NULL;
 	shale_for_each_monitor(m, s) {
 		const struct shale_output *output = shale_monitor_output(s, m);
-		if (name && name[0] && output && !strcmp(output->wlr_output->name, name)) {
+		if (name && name[0] && output && shale_monitor_matches_name(s, m, name)) {
 			mapped = output->wlr_output;
 			break;
 		}

@@ -109,7 +109,7 @@ STATES = [
     ('8 colors and a flag', f'ipc config focused_border_color {",".join([RED] * 7 + [BLUE])}', RED, GREEN),
     ('a rule', f'ipc rule -a a focused_border_color={WHITE},{BLUE} marked_border_color={GREY}', WHITE, GREY),
     ('a rule without the flag', 'ipc rule -r all; ipc rule -a a marked_border_color=', RED, BLUE),
-    ('a rule that is no color', 'ipc rule -r all; ipc rule -a a focused_border_color=red', RED, GREEN),
+    ('without the rule', 'ipc rule -r all', RED, GREEN),
     ('no rule', 'ipc rule -r all; unset marked_border_color; node a -g marked=off', RED, BLUE),
     ('a workspace', f'ipc config -w focused focused_border_color {GREEN},{WHITE}', GREEN, WHITE),
     ('half the opacity', 'ipc rule -a a opacity=0.5', '#008000', '#808080'),

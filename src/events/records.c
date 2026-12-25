@@ -255,6 +255,7 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	(void)was;
 	struct shale_session_record *r = shale_records_add(now, 1);
 	r->locked = server->session_locked && server->session_lock_acknowledged;
+	r->lock_program = !server->session_locked ? 0 : server->session_lock != NULL ? 1 : 2;
 	r->x11_hangs = server->x11_hangs;
 	r->idle_stage = server->idle.current_stage;
 	r->chain_changes = server->binds.chain_changes;
@@ -339,6 +340,8 @@ static void collect_tabs(struct shale_server *server, const struct shale_records
 	}
 }
 
+static const struct ipc_name lock_programs[] = {
+    {0, "none"}, {1, "running"}, {2, "gone"}, {0, NULL}};
 static const struct ipc_name pick_place_steps[] = {{0, "target"}, {1, "edge"}, {0, NULL}};
 static const struct ipc_name pick_place_keys[] = {
     {SHALE_DROP_WEST, "h"},
@@ -407,6 +410,7 @@ static const struct shale_record_field stack_fields[] = {
 
 static const struct shale_record_field session_fields[] = {
     FIELD(session, locked, BOOL),
+    WORDS(session, lock_program, WORD, lock_programs),
     NAMED(session, x11_hangs, NUMBER, "xwayland_hangs"),
     NAMED(session, idle_stage, IDLE, "idle"),
     NAMED(session, chain_changes, CHAIN, "chain"),

@@ -37,7 +37,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 For `private` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
 
 Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
-value with a space in it. `shalec rule -a` stores each word and ignores the ones it does not know. A change of a rule for effects or the
+value with a space in it. `shalec rule -a` refuses a rule with one of these. A change of a rule for effects or the
 animation holds for open windows too.
 
 ## Borders
@@ -87,8 +87,8 @@ A mirror is black as a whole in a recording while its source shows such a window
 - X11 programs can read each other's windows through Xwayland. Shale does not see that.
 - With `private = "hide"`, a recording shows what moves behind the private window, so programs there draw while it runs. A single
   picture shows what they drew last.
-- `shalec rule -a` takes any value, and one that it does not know makes the window black. In Lua it is an error and the
-  option is skipped, so run `shale --check-config` after an edit.
+- In Lua a wrong value is an error and the option is skipped, so the window is not private: run `shale --check-config` after
+  an edit.
 - The title and the app ID stay in the window list. The event stream says that a window is `private`, so that a bar can leave
   its title out of the picture.
 

@@ -251,6 +251,7 @@ let
     "a refresh rate that shale does not know" = refused { monitors.a.vrr = "yes"; };
     "a fraction of a pixel in an animation" = refused { animations.a.open.offset_dx = 0.5; };
     "an unknown setting of a scope" = refused { scopes.desk.no_such = 1; };
+    "a setting of a scope that is only for all of shale" = refused { scopes.desk.zoom.max = 2; };
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) refusals);
 

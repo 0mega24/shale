@@ -82,7 +82,9 @@ config("border.fade_ms", 10001) --> config: 10001 for border.fade_ms is not from
 config("border.turn_ms", 600001) --> config: 600001 for border.turn_ms is not from 0 to 600000
 config("zoom.curve", "bogus") --> config: invalid value 'bogus' for zoom.curve
 config{[5]=1} --> config: keys must be strings
-config_for("DEL:U2720Q:ABC123", "xwayland.enabled", true) --> config: xwayland.enabled cannot be scoped
+config_for("DEL:U2720Q:ABC123", "xwayland.enabled", true) --> config: xwayland.enabled is only for all of shale
+config_for("DEL:U2720Q:ABC123", "zoom.max", 2) --> config: zoom.max is only for all of shale
+config_for("base", "mirror.DP-1", "primary") --> config: mirror.DP-1 is only for all of shale
 idle({5}) --> idle(): stages must be tables
 idle({{timeout_ms=5}}) --> idle(): stage without an action
 monitor("G:H:I", {mode="wide"}) --> monitor('G:H:I', ...): invalid mode 'wide'
@@ -156,7 +158,7 @@ workspace("two", {"G:H:I"}, {"DP-1", "@"}) --> ==> two[+-]
 workspace("x", {"@"}, each("external", "@")) --> ==> x[+]
 monitor("@", {position={0, 1000001}}) --> monitor('@', ...): position y must be a number from -1000000 to 1000000
 config("animation.profile", "no_such") --> animation.profile: no animation 'no_such'
-config_for("base", "animation.layer.bar", "no_such") --> animation.layer.bar: no animation 'no_such'
+config_for("base", "animation.profile", "no_such") --> animation.profile: no animation 'no_such'
 rule("x", {animation="no_such", opacity=0.5}) --> rule('x', ...): no animation 'no_such' ==> x{opacity=0.5}
 animation("x", {no_kind={}}) --> animation('x', ...): no kind 'no_kind'
 animation("x", {open={duration=5}}) --> animation('x', ...) open: no field 'duration'
@@ -247,7 +249,7 @@ LIMITS = [
     ('bind("super+q", s)', 'a', 255), ('bind(s .. "a", "true")', '~', 254), ('rule(s, {state="floating"})', 'a', 255),
     ('rule("x", {workspace=s})', 'a', 501), ('config("scratchpad.default", s)', 'a', 255),
     ('config{["scratchpad.default"] = s}', 'a', 255), ('config("animation.layer." .. s, "none")', 'a', 111),
-    ('config_for("A:B:" .. s, "border_width", 1)', 'a', 251), ('config_for("A:B:C", "animation.layer." .. s, "none")', 'a', 39),
+    ('config_for("A:B:" .. s, "border_width", 1)', 'a', 251), 
     ('animation(s, {})', 'a', 63), ('animation("p", {open={curve=s .. "linear"}})', ' ', 121),
     ('monitor("A:B:" .. s, {scale=1})', 'a', 251), ('monitor("A:B:C", {mode="1920x1080@60." .. s})', '0', 50),
     ('monitor("A:B:C", {name=s})', 'a', 63), ('workspace(s, {"any"})', 'a', 63), ('workspace("w", {"A:B:" .. s})', 'a', 251),
@@ -348,6 +350,9 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
     ('a name that comes later in the file', [
         (A + 'config_for("later", "outer_gap", 5) workspace("later", {"@"})', '', 'later:outer_gap=5 a later[+]'),
         (A + 'config_for("later", "outer_gap", 5) monitor("@", {name="later"})', '', 'later:outer_gap=5 a later')]),
+    ('a setting of a monitor is none of a workspace', [
+        (A + 'workspace("later", {"@"}) config_for("@", "tilt", 1)\nconfig_for("later", "tilt", 2)',
+         "init.lua:2: config_for('later', ...): tilt is for a monitor and not for a workspace", 'a later[+]')]),
     ('config_for and the name of a monitor', [
         (A + 'monitor("@", {name="desk"}) config_for("desk", "outer_gap", 5)', '', 'desk:outer_gap=5 a desk'),
         (A + 'monitor("@", {name=("m"):rep(63)}) config_for(("m"):rep(63), "border_width", 6)\nconfig_for("desk", "outer_gap", 5)',
@@ -775,7 +780,7 @@ class Table:
                 assert what in code, what
                 continue
             answer = self.stage.refused(*words)
-            if f"': it is {new.split()[-1]}" not in answer:
+            if f': it is {new.split()[-1]}' not in answer:
                 self.red.append(f'RED {" ".join(words)}: {answer}')
         self.stage.write({'init': '\n'.join(lines)})
         run = subprocess.run([os.environ['SHALE_BIN'], '--check-config'], cwd=self.stage.path, env=self.stage.env, capture_output=True,
@@ -799,6 +804,13 @@ class Table:
             got = self.stage.setting(key)
             if got != want and (not got or not want or float(got) != float(want)):
                 self.red.append(f'RED the reference config: {key} is {got!r}, not {want!r}')
+        # A setting is for a monitor or a workspace where the docs say so, and nowhere else.
+        for entry in model['config']:
+            for flag, scopes in ('-m', ('monitor', 'workspace')), ('-w', ('workspace',)):
+                answer = self.stage.command('config', flag, 'focused', entry['key'], entry['default'])
+                if answer['ok'] != (entry['doc']['scope'] in scopes):
+                    self.red.append(f'RED config {flag} {entry["key"]}: {answer}')
+        self.stage.start('')
 
 
 def long_names(monitors):

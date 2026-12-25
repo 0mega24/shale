@@ -393,6 +393,7 @@ static void session_lock_destroy(struct wl_listener *listener, void *data) {
 	if (server->session_locked) {
 		clear_lock_input(server);
 		shale_output_schedule_all_frames(server);
+		shale_events_changed(server, SHALE_EVENTS_SESSION);
 	}
 }
 

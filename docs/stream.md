@@ -34,7 +34,7 @@ shale:  {"type":"full","revision":1,"monitors":{"65536":{"id":65536,"identity":"
          "65547":{"id":65547,"name":"2","workspace":65537,"monitor":65536,"order":1,"layout":"tree","shown":false}},
          "windows":{},"tabs":{},"cards":{},"thumbnails":{},"focus":{"window":null,"monitor":65536,"subspace":65546},
          "stack":{"windows":[]},"overview":null,"pick_place":null,
-         "session":{"locked":false,"xwayland_hangs":0,"idle":null,"chain":null,"config":{"loads":1,"errors":[],"error_count":0}}}
+         "session":{"locked":false,"lock_program":"none","xwayland_hangs":0,"idle":null,"chain":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1",
          "connector":"HEADLESS-1","name":"main","stack":[65536],"in_use":true,"mirror_of":null,"awake":true,"primary":true,
@@ -157,6 +157,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Session | |
 |---|---|
 | `locked` | `true` from the moment that the lock covers each monitor, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a monitor changed, it is `false` until each monitor is covered again. Wait for it before a sleep |
+| `lock_program` | The program that locked: `none` without a lock, `running`, or `gone`. With `gone` it died, the monitors stay covered, and only a new lock program can unlock. A [hook](lua.md#hooks) can start one |
 | `xwayland_hangs` | how many times shale ended an Xwayland that hung, with all X11 programs. Say so when it goes up |
 | `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
 | `chain` | a [chain or a table](ipc.md#wm--shale-itself) that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as in `wm --binds`, and `null` when more keys follow |

@@ -60,6 +60,12 @@ NODE = [
     ('a window in no split', f'{AB}; node b -t floating; ' + '; '.join(
         f'refused node_is_in_no_split node {name} {change}' for name in 'ab' for change in ('-r 0.3', '-E', '-B', '-F vertical'))),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
+    ('circulate on the subspace of the node', f'{ABC}; ipc subspace -f far; open x; open y; node a -C forward; tree x|y; '
+     'refused no_matching_node node 0xffffff -C forward; tree x|y; ipc subspace -f home; tree c|(a/b)'),
+    ('a slot beside the node that a command names', f'{AB}; node a -i; tree (a/.)|b; ipc subspace -f far; refused no_matching_node node 0xffffff -i; '
+     'node b -i; tree -; node -i; tree .; ipc subspace -f home; tree (a/.)|(b/.)'),
+    ('a cell has no flag and no level', 'open a; node -i; ' + '; '.join(
+        f'refused the_node_is_a_cell_without_a_window node newest.!window {change}' for change in ('-g marked=on', '-g sticky', '-l above', '-t floating'))),
     ('an empty cell', 'open a; node -i; tree a|.; picks a newest.window; open b; tree a|b'),
     ('a preselection goes before an empty cell', 'open a; node -i; node a -f; node a -p west; open b; tree (b|a)|.; open c; tree (b|a)|c'),
     ('--split', 'open a; node --split east 3; tree a|.|.; open b; tree a|b|.; node b --split south 2; tree a|(b/.)|.; '
@@ -100,7 +106,7 @@ NODE = [
     ('a sticky window keeps its place in the tree', f'{AB}; node a -t floating; node a -g sticky=on; ipc subspace -f far; '
      'ipc subspace -f home; node a -g sticky=off; node a -t tiled; tree a|b'),
     ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
-     'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_beside_the_focused_one node -i; '
+     'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_there node -i; '
      'refused no_room_for_an_empty_cell_beside_that_node subspace --add-spacer a; tree a|b'),
     ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
      'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
@@ -251,15 +257,16 @@ pointer.left_drag move focus pointer.middle_drag resize_side focus pointer.right
 border.fade_ms 0 150 border.turn_ms 0 6000 sticky_border_color - #E5C07B focused_border_color #5CC4C4 #5CC4C4,#C678DD,45deg
 opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5""".split()
-LONG = 'animation.layer.' + 'a' * 110  # it fits, but not with the name of a monitor or a subspace
 CONFIG = [
     ] + [(key, f'says {default} config {key}; ipc config {key} {other}; says {other} config {key}; '
           f'ipc config {key} {default if default != "-" else ""}; says {default} config {key}')
          for key, default, other in zip(KEYS[::3], KEYS[1::3], KEYS[2::3])] + [
     ('for a monitor or a subspace', 'ipc config border_width 7; says 7 config -m focused border_width; ipc config -m focused border_width 9; '
      'says 9 config -m focused border_width; says 7 config border_width; says 9 config -w focused border_width; '
-     'ipc config -w focused border_width 11; says 11 config -w focused border_width; says 9 config -m focused border_width; '
-     'refused cannot_be_scoped config -m focused xwayland.enabled false'),
+     'ipc config -w focused border_width 11; says 11 config -w focused border_width; says 9 config -m focused border_width; ' +
+     '; '.join(f'refused {key}_is_only_for_all_of_shale config {scope} focused {key} {value}' for scope in ('-m', '-w') for key, value in (
+         ('xwayland.enabled', 'false'), ('zoom.max', '2'), ('animation.layer.bar', 'none'))) +
+     '; refused hdr_is_for_a_monitor_and_not_for_a_workspace config -w focused hdr false; ipc config -m focused hdr false'),
     ('the cursor of a program', 'says 24 config cursor.size; refused invalid_value config cursor.size 7; ipc config cursor.theme Adwaita; '
      'ipc config cursor.size 48; says 48 config cursor.size; prints Adwaita_48 echo $XCURSOR_THEME $XCURSOR_SIZE'),
     ('a mistake', 'ipc config border_width 7; ' + '; '.join(
@@ -268,9 +275,12 @@ CONFIG = [
         [f"refused invalid_value_'{value}'_for_{key} config {scope}{key} {value}" for scope, key, value in (
             ('', 'border_width', 'banana'), ('', 'border_width', '5px'), ('', 'split_ratio', 'nan'), ('', 'split_ratio', '0.5x'),
             ('', 'blur.enabled', 'maybe'), ('', 'focused_border_color', '#12345'), ('-m focused ', 'border_width', 'wide'))] +
-        [f'refused invalid_input_configuration config {scope} focused {LONG} none' for scope in ('-m', '-w')] +
         [f"refused no_animation_'no' {command}" for command in (
-            'config overview.animation no', 'config -m focused animation.profile no', 'rule -a a opacity=0.5 animation=no')]) +
+            'config overview.animation no', 'config -m focused animation.profile no', 'rule -a a opacity=0.5 animation=no')] +
+        [f'refused {why} rule -a a opacity=0.5 {word}' for why, word in (
+            ("no_option_'opacty'", 'opacty=0.5'), ("no_option_'floating'", 'floating'), ("invalid_value_'half'_for_opacity", 'opacity=half'),
+            ("invalid_value_'afloat'_for_state,_not_one_of:_tiled", 'state=afloat'), ("option_'sticky'_has_no_value", 'sticky'),
+            ("invalid_value_'#112233,'_for_focused_border_color", 'focused_border_color=#112233, #445566'))]) +
      '; says - rule -l; says 7 config border_width; says 7 config -m focused border_width')]
 
 WM = [
@@ -284,6 +294,8 @@ WM = [
 # HEADLESS-2, the monitor on the right, and HEADLESS-3 has no workspace.
 HERE, THERE = 'focused monitor HEADLESS-1', 'focused monitor HEADLESS-2'
 MONITORS = [
+    ('the monitor on a side', f'ipc monitor -f east; {THERE}; refused no_such_monitor monitor -f south; '
+     f'ipc monitor -f west; {HERE}; ipc monitor east --scale 2; ipc monitor -f east; {THERE}'),
     ('a rule finds a monitor and a workspace as a command does', 'ipc rule -a a monitor=next; ipc rule -a b workspace=HEADLESS-2/side; '
      'ipc rule -a c workspace=last; ipc rule -a d monitor=none; open a; on side a; open b; on side a,b; ipc subspace -f far; ipc subspace -f home; '
      'open c; on far c; open d; on home d'),

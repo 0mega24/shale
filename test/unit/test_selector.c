@@ -52,7 +52,7 @@ static void build_grid(struct shale_server *server) {
 	output = (struct shale_output){0};
 	wl_list_insert(&server->outputs, &output.link);
 	bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
-	shale_tree_insert_slot(server);
+	shale_tree_insert_slot(server, shale_focused_subspace(server), 0);
 	shale_tree_split_cell_even(server, SHALE_EAST, cell_of(server, 0), 2);
 	shale_tree_split_cell_even(server, SHALE_SOUTH, cell_of(server, 1), 2);
 	shale_tree_split_cell_even(server, SHALE_SOUTH, cell_of(server, 0), 2);

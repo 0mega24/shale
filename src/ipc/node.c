@@ -13,6 +13,7 @@ struct node_run {
 	const struct ipc_action *act;
 	struct shale_node_ref target;
 	struct shale_toplevel *window; /* of the target, or NULL */
+	bool plain; /* the target is the focused node, and not one that the command names */
 	bool moved_any;
 	char error[256]; /* for a refusal that is no constant */
 };
@@ -55,13 +56,17 @@ static bool acts_on_split(int kind) {
 	       kind == NACT_BALANCE;
 }
 
+static bool is_plain_focus(const struct ipc_selector *sel) {
+	return sel->ref == SEL_FOCUSED && sel->filter_count == 0 && sel->parents == 0;
+}
+
 /* A scratchpad window in front is in no tree, so no selector finds it. A bind that closes the
  * focused window means it, and not the tile behind it. */
 static struct shale_toplevel *front_window(const struct shale_server *server,
 					   const struct ipc_selector *sel) {
 	struct shale_toplevel *front = server->focused_toplevel;
-	bool plain = sel->ref == SEL_FOCUSED && sel->filter_count == 0 && sel->parents == 0;
-	return plain && front != NULL && shale_placement_is_scratchpad(front) ? front : NULL;
+	return is_plain_focus(sel) && front != NULL && shale_placement_is_scratchpad(front) ? front
+											    : NULL;
 }
 
 /* The split of the node, or each part of a workspace that spans its monitors. */
@@ -262,12 +267,15 @@ static const char *set_flag(struct node_run *run) {
 	if (run->target.id == 0) {
 		return no_node;
 	}
+	if (run->window == NULL) {
+		return no_window;
+	}
 	int flag = 0;
 	ipc_value_of(ipc_node_flags, run->act->str, &flag);
 	unsigned int bit = (unsigned int)flag;
 	bool on = run->act->ivalue == 1;
 	if (run->act->ivalue == 2) {
-		on = run->window == NULL || !(shale_toplevel_flags(run->window) & bit);
+		on = !(shale_toplevel_flags(run->window) & bit);
 	}
 	shale_tree_set_flag(run->window, bit, on);
 	return NULL;
@@ -276,6 +284,9 @@ static const char *set_flag(struct node_run *run) {
 static const char *set_level(struct node_run *run) {
 	if (run->target.id == 0) {
 		return no_node;
+	}
+	if (run->window == NULL) {
+		return no_window;
 	}
 	shale_tree_set_level(run->window, (enum shale_level)run->act->ivalue);
 	return NULL;
@@ -494,12 +505,19 @@ static const char *change_split(struct node_run *run) {
 	return NULL;
 }
 
+/* The focused subspace can be empty, and then it has no node. */
+static shale_id subspace_of(const struct node_run *run) {
+	return run->plain ? shale_focused_subspace(run->server)
+			  : shale_node_ref_subspace(run->server, run->target);
+}
+
 static const char *circulate_nodes(struct node_run *run) {
-	shale_id d = shale_focused_subspace(run->server);
-	if (d != 0) {
-		shale_subspace_rotate_windows(&run->server->model, d, run->act->ivalue != 0);
-		shale_tree_relayout_subspace(run->server, d);
+	shale_id d = subspace_of(run);
+	if (d == 0) {
+		return run->plain ? NULL : no_node;
 	}
+	shale_subspace_rotate_windows(&run->server->model, d, run->act->ivalue != 0);
+	shale_tree_relayout_subspace(run->server, d);
 	return NULL;
 }
 
@@ -525,12 +543,15 @@ static const char *kill_node(struct node_run *run) {
 }
 
 static const char *insert_slot(struct node_run *run) {
-	if (shale_focused_subspace(run->server) == 0) {
-		return "no such subspace";
+	shale_id d = subspace_of(run);
+	if (d == 0) {
+		return run->plain ? "no such subspace" : no_node;
 	}
-	return shale_tree_insert_slot(run->server)
+	/* Beside the focused one is also the space that the user chose. */
+	bool named = !run->plain && run->target.node != 0;
+	return shale_tree_insert_slot(run->server, d, named ? run->target.id : 0)
 		   ? NULL
-		   : "no room for an empty cell beside the focused one";
+		   : "no room for an empty cell there";
 }
 
 static const char *split_node(struct node_run *run) {
@@ -584,6 +605,7 @@ static bool ends_maximized(int kind) {
 
 static const char *run_actions(struct node_run *run, const struct ipc_action_command *cmd) {
 	run->target = ipc_selector_resolve_part(run->server, &cmd->target);
+	run->plain = is_plain_focus(&cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
 		if (i > 0) { /* the last action can end it */
 			run->target = ipc_find_part(run->server, run->target.id);
