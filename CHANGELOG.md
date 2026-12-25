@@ -119,6 +119,15 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
+  was not drawn.
+- A pseudo-tiled window of a row or a canvas is out of view when nothing of the window itself is in view, not only when its cell is not.
+- With `layout.span` a new window goes to the monitor of a canvas that shows no window, also when windows of its subspace are out of view
+  or on the next monitor.
+- Two canvases that become one, as when a monitor comes back, move no window by a pixel.
+- A window that you put beside another one on a canvas touches it also when two canvases become one at that moment.
+- `subspace -v` is refused for a part of a canvas that no monitor shows.
+- With very many tiles in a small space each tile keeps a pixel. The last one could get none.
 - A recording shows what moves behind a private window (`capture = false`). A video or a browser that was all behind it stood still.
 - A picture of the monitor shows no window that is gone from below a private one (`capture = false`): hidden, closed or on another workspace.
 - An urgent window that gets the focus only because its workspace shows keeps its mark until the first key, click or pointer move in it.

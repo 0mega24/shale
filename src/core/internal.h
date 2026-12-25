@@ -57,6 +57,7 @@ void shale_subspace_touch(struct shale_model *model, shale_id id);
 void shale_view_touch(struct shale_model *model, shale_id monitor, shale_id workspace,
 		      uint64_t shown);
 
+bool shale_box_overlaps(struct shale_box a, struct shale_box b);
 /* Not larger than the area, and inside it. */
 struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
 /* The box that a smallest size in its tree is a share of. */

@@ -645,6 +645,11 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	if (!enable) {
 		shale_placement_place(toplevel); /* a sticky one can be seen elsewhere now */
 	}
+	/* Fullscreen it is on a monitor of its row also while its own one is away. */
+	if (toplevel->scene_tree != NULL &&
+	    toplevel->scene_tree->node.enabled != shale_toplevel_drawn(toplevel)) {
+		shale_toplevel_set_enabled(toplevel, shale_toplevel_drawn(toplevel));
+	}
 	shale_scene_restack(server);
 }
 

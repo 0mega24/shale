@@ -262,12 +262,22 @@ bool shale_subspace_spans_to(const struct shale_model *model, shale_id from, sha
 	       (a == b || (a->settings.spans && a->workspace == b->workspace));
 }
 
-/* Also an empty cell counts: the user made it. */
+/* Also an empty cell counts: the user made it. What goes over several monitors can have the window
+ * of one subspace on the monitor of another one. */
 static bool has_tile(const struct shale_model *model, shale_id monitor) {
+	shale_for_each(struct shale_window, window, &model->windows) {
+		const struct shale_window_place *place =
+		    &model->now.windows[shale_id_row(window->id)];
+		if (place->monitor == monitor && place->visible && window->node != 0 &&
+		    shale_window_has_space(window)) {
+			return true;
+		}
+	}
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		const struct shale_subspace_place *place =
 		    &model->now.subspaces[shale_id_row(subspace->id)];
 		if (place->monitor == monitor && place->visible && subspace->root != 0 &&
+		    !shale_subspace_is_joined(model, &model->now, subspace->id) &&
 		    model->now.nodes[shale_id_row(subspace->root)].cells > 0) {
 			return true;
 		}

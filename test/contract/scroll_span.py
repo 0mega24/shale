@@ -14,6 +14,7 @@ from stream import Stream  # noqa: E402
 from wire import Wire  # noqa: E402
 
 CONFIG = scroll_layout.CONFIG + '''config{["layout.span"] = true}
+workspace("ends", {"HEADLESS-1"}, {"HEADLESS-2"})
 profile("crawl", {show = {duration_ms = 100000000, curve = "linear"}, hide = {duration_ms = 0}})
 '''
 # Both monitors are 1280 wide, and the second one begins at 1280. A window in brackets is out of view.
@@ -46,6 +47,8 @@ COMMANDS = [
     ('a new gap and a dialog leave it where it is', 'open a; open b; open c; node a -r 0.7; node b -r 0.7; node c -r 0.7; node a -f; node b -f; row a 384 896, b 1280 896, c 2176 896; '
      'ipc config window_gap 7; ipc config window_gap 0; row a 384 896, b 1280 896, c 2176 896; ipc rule -a d state=floating; open d; is_ d state floating; row a 384 896, b 1280 896, c 2176 896; '
      'close d; focus b; row a 384 896, b 1280 896, c 2176 896; ipc rule -r all'),
+    ('a floating window whose monitor is away is seen in fullscreen', 'ipc subspace -f ends; ipc workspace -a ends; open a; open b; open c; node c -t floating; '
+     'monitors SIGHUP 1; node c -t fullscreen; focus c; box c 0 0 1280 720; is_ c visible True; node c -t floating; monitors SIGUSR2 2; is_ c visible True'),
     ('a column out of view is hidden and shown', f'{FIVE}; is_ a visible False; node a -f; is_ a visible True; is_ e visible False'),
 ]
 # b lies over the edge, with most of it on the left monitor.

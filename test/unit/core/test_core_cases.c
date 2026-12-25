@@ -96,6 +96,13 @@ static const struct test_case CASES[] = {
      "open a; preselect a east 1; open b; preselect b east 1; open c; preselect c east 1; open d; "
      "preselect d east 1; open e",
      "primary 1: a 0,0 120x200, b 120,0 77x200, c 197,0 1x200, d 198,0 1x200, *e 199,0 1x200"},
+    {"also in a part with more windows than the minimum", "one",
+     "open x; preselect x west 0.006; open a; preselect a west 0.5; open b; preselect b south 0.5; "
+     "open c; focus b; preselect b west 0.5; open d; preselect d west 0.5; open e; preselect e "
+     "west "
+     "0.5; open f; minimum 3x0 0x0",
+     "primary 1: x 6,0 994x600, a 5,0 1x600, b 3,0 2x300, c 0,300 5x300, d 2,0 1x300, e 1,0 "
+     "1x300, *f 0,0 1x300"},
 
     {"a subspace has its own minimum", "one", "minimum 600x0; open a; next-box floats; open b",
      "primary 1: a 0,0 1000x600, *b 250,120 500x360"},
@@ -1481,6 +1488,10 @@ static bool give_settings(struct shale_model *model, shale_id id,
 	return changed;
 }
 
+static bool is_seen_always(const void *data, shale_id monitor) {
+	return data == NULL && monitor != 0;
+}
+
 /* Runs one step. False: the model refused it. */
 static bool run_words(struct world *world, char words[5][16]) {
 	struct shale_model *model = &world->model;
@@ -1517,6 +1528,10 @@ static bool run_words(struct world *world, char words[5][16]) {
 		for (int i = 3; i < 5; i++) {
 			opening.hidden |= strcmp(words[i], "hidden") == 0;
 			opening.leaves_focus |= strcmp(words[i], "behind") == 0;
+			if (strcmp(words[i], "spread") == 0) {
+				opening.subspace = shale_subspace_find_for_tile(
+				    model, focused, is_seen_always, NULL);
+			}
 			if (strncmp(words[i], "of-", 3) == 0) {
 				opening.parent = window_named(world, words[i] + 3);
 			}
@@ -2321,6 +2336,10 @@ static const struct test_case SPAN_CASES[] = {
      "show 4; span; open a; open b; open c; open d; open e; fullscreen a",
      "primary 4: a 0,0 1000x600, ~b 0,0 500x600, ~c 500,0 500x600; secondary 4: d 1000,0 500x600, "
      "*e 1500,0 500x600"},
+    {"a pseudo-tiled window is out of view before its column is", "pair",
+     "show 4; span; open a; float a; box a 0,0 200x200; pseudo a; open b; width b 0.7; open c; "
+     "width c 0.7; open d",
+     "primary 4: b 100,0 700x600; secondary 4: c 800,0 700x600, *d 1500,0 500x600; hidden a"},
     {"a column moves along the row over both", "pair",
      "show 4; span; open a; open b; open c; focus b; move-toward b east",
      "primary 4: a 0,0 500x600, c 500,0 500x600; secondary 4: *b 1000,0 500x600"},
@@ -2353,6 +2372,13 @@ static const struct test_case PLANE_CASES[] = {
     {"a new one opens in view on its monitor first", "pair",
      "show 4; new-size 0.5 0.5; go 4/secondary; new-size 0.5 0.5; plane; open a; open b; open c",
      "primary 4; secondary 4: a 1000,0 500x300, b 1500,0 500x300, *c 1500,300 500x300"},
+    {"nobody sees a pseudo-tiled window when only a strip of its cell is in view", "pair",
+     "show 4; plane; open a; float a; box a 0,0 200x200; pseudo a; view 400 0",
+     "primary 4; secondary 4; hidden a"},
+    {"a window from another monitor goes to the one that shows no window", "desktop",
+     "show 4; plane; go 4/secondary; open a; view 500 0; go 4/reference; open b; open c - tile "
+     "spread",
+     "primary 4: a 500,0 500x600; secondary 4: c 1000,0 500x600; reference 4: *b 2000,0 250x400"},
     {"a size is a share of the narrowest monitor", "wide", "show 4; plane; open a; open b; open c",
      "primary 4: a -200,0 400x600, b 200,0 400x600, *c 600,0 400x600; narrow 4"},
     {"the other monitor shows something else, and this one stays as it is", "pair",
