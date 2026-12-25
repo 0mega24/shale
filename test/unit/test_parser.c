@@ -602,7 +602,7 @@ static void test_malformed_inputs(void) {
 	}
 }
 
-/* shale-bf9.29: number arguments are checked; atof() took 'banana' as 0. */
+/* Number arguments are checked; atof() took 'banana' as 0. */
 static void test_node_number_arguments(void) {
 	static const struct {
 		char *argv[5];
@@ -639,7 +639,7 @@ static void test_node_number_arguments(void) {
 }
 
 /*
- * shale-bf9.9.1: an argument that does not fit its field, or a list longer than its array, is
+ * An argument that does not fit its field, or a list longer than its array, is
  * refused; nothing runs truncated. "@" in a word becomes `limit` bytes of "a" (fill NULL), or a
  * lone
  * "@" becomes `limit` copies of fill. At the limit the parse succeeds; one over it fails.

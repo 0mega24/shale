@@ -82,7 +82,7 @@ def bar(stage):
 
 
 def monitor(stage):
-    """A third monitor comes, gets a window and goes again (shale-ib0). The window is then on a hidden workspace of the first one."""
+    """A third monitor comes, gets a window and goes again. The window is then on a hidden workspace of the first one."""
     stage.signal(signal.SIGUSR2)
     stage.ipc('monitor', 'HEADLESS-3', '-f')
     stage.named['new']('open', 'new')
@@ -205,7 +205,7 @@ def lock_in_a_hold(stage):
 
 
 def focus_after(stage):
-    """The unlock gives the keyboard back to a floating window, and never to a hidden one (shale-fhid)."""
+    """The unlock gives the keyboard back to a floating window, and never to a hidden one."""
     stage.node('x', '-f')
     for hidden in (False, True):
         if hidden:
@@ -239,7 +239,7 @@ CHANGES = [
 
 
 def focus_behind():
-    """What a command does to the focus is the same on an open session and behind the lock (shale-hrz8)."""
+    """What a command does to the focus is the same on an open session and behind the lock."""
     with Stage('workspace("home", {"HEADLESS-1", "any"}) workspace("side", {"HEADLESS-2", "any"})\n'
                'rule("float", {state = "floating"})') as stage:
         for name, monitor in (('c', 2), ('b', 1), ('a', 1)):
@@ -263,7 +263,7 @@ def focus_behind():
 
 def asleep():
     """The monitors go to sleep before the frame with the cover shows, as with `swaylock & wlopm --off`: then no window shows
-    either (shale-ihjz.21)."""
+    either."""
     with Stage('config("idle.power_fade_duration_ms", 0)', FAKE_SESSION='1') as stage:
         stage.open('a')
         stage.move(*HOME)
@@ -321,7 +321,7 @@ class Glass(Stage):
 
 def edge():
     """A monitor whose scale does not divide it ends in the middle of a logical pixel. No window shows there under the lock, also
-    not while a window with a live blur moves over it (shale-yarw)."""
+    not while a window with a live blur moves over it."""
     monitor, wrong = 'HEADLESS-1', []
 
     with Glass('config{["animation.profile"] = "default", ["blur.enabled"] = true, border_width = 0, window_gap = 0}\n'
@@ -382,7 +382,7 @@ def dims():
 
 
 def fade():
-    """The black that comes before a monitor is off reaches over its last pixel, and not over the monitor beside it (shale-x14s)."""
+    """The black that comes before a monitor is off reaches over its last pixel, and not over the monitor beside it."""
     left, right = 'HEADLESS-1', 'HEADLESS-2'
     with Stage('config{["animation.profile"] = "none", border_width = 0}') as stage:
         stage.x11_display()
@@ -445,7 +445,7 @@ def main():
         stage.move(*stage.at('a'))
         locker('unlock')
         locker.kill()
-        stage.expect('the unlock, and no motion after it (shale-abk6.20)', a='focus; resumed; enter 10 10')
+        stage.expect('the unlock, and no motion after it', a='focus; resumed; enter 10 10')
         stage.move(*HOME)
         stage.forget()
         try_all(stage, 'open again', None)

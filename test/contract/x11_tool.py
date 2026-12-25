@@ -21,7 +21,7 @@ ROWS = [
     ('a palette without a border',
      f'x: open P; x: color P 0000ff; node P -t floating; x: open T bare fixed child P; x: color T 00ff00; x: box T 80 90 200 150; x_box T 80 90 200 150; '
      f'move 600 700; green {PALETTE}; frame T 0; forget; move 80 90; {CLICK}; move 279 239; {CLICK}', {'x': 'press T 0 0; release T 0 0; press T 199 149; release T 199 149'}),
-    # shale-bf9.16. Until Xwayland sets the cursor shale shows its own; the click comes after that.
+    # Until Xwayland sets the cursor shale shows its own; the click comes after that.
     ('the cursor of the root window', f'ipc config cursor.theme squares; move 600 700; move 100 100; {CLICK}; green {PALETTE - 24 * 24}; '
      f'ipc config cursor.size 48; move 600 700; move 100 100; {CLICK}; green {PALETTE - 48 * 48}; move 600 700', {'x': '; '.join(['press T 20 10; release T 20 10'] * 2)}),
     ('its program has the focus and a new size', f'x: box P 0 0 1000 600; node P -f; content P 1000 600; green {PALETTE}', {'x': 'unfocus T; focus P'}),
@@ -30,12 +30,12 @@ ROWS = [
     ('a rule goes before the hints of the program',
      f"ipc rule -a * border=on; frame T 2; x_box T 80 90 200 150; ipc rule -r all; frame T 0; x_box T 80 90 200 150; green {PALETTE}", {}),
     ('it asks for the focus, as the program in front', 'x: activate T; is_ T focused True; x: activate T; flags T', {'x': 'unfocus P; focus T'}),
-    # shale-bf9.43: the root window has no place left of 0,0, so shale moves the layout for Xwayland only
+    # The root window has no place left of 0,0, so shale moves the layout for Xwayland only
     ('a monitor left of 0,0', f'ipc monitor HEADLESS-1 --pos 0,0; ipc monitor HEADLESS-2 --pos -1280,0; measure; x_box T 1360 90 200 150; is_box T 80 90; to T 10 10; {CLICK}; '
      f'{HEARD} 10 10; node T -v -1280 0; x_box T 80 90 200 150; to T 10 10; {CLICK}', {'x': '; '.join(['press T 10 10; release T 10 10'] * 2)}),
     ('the monitor goes back', f'node T -v 1280 0; ipc monitor HEADLESS-2 --pos 1280,0; measure; x_box T 80 90 200 150; to T 10 10; {CLICK}',
      {'x': 'press T 10 10; release T 10 10'}),
-    # shale-6hj: without a new enter wlroots drops the motion, and Xwayland clicks at the old place
+    # Without a new enter wlroots drops the motion, and Xwayland clicks at the old place
     ('the pointer follows it to the same point', f'to T 10 10; node T -v 1280 0; x_box T 1360 90 200 150; to T 10 10; {CLICK}; {HEARD} 10 10; node T -v -1280 0; x_box T 80 90 200 150',
      {'x': 'press T 10 10; release T 10 10'}),
     ('it moves and still has the pointer', f'to T 50 60; node T -v 20 0; x_box T 100 90 200 150; to T 50 60; {CLICK}; {HEARD} 50 60; node T -v -20 0; x_box T 80 90 200 150',
@@ -62,7 +62,7 @@ ROWS = [
     ('the list of a dialog', f'y: open D fixed child O; menu y L still child D; y: color L 00ff00; y: box L 1200 50 320 240; green {MENU}; is_ D focused True; '
      f'forget; {KEY}; move 1230 80; {CLICK}; is_ D focused True; y: close L; is_ D focused True; move 600 700',
      {'y': 'key D 30 1; key D 30 0; press L 30 30; release L 30 30; closed L'}),
-    # shale-bf9.16: a game hides the pointer and moves it to its middle, so Xwayland locks it
+    # A game hides the pointer and moves it to its middle, so Xwayland locks it
     ('a game hides the pointer', 'y: close D; is_ O focused True; menu y V; y: color V 00ff00; y: box V 200 200 320 240; move 300 300; green 74496; y: turn V; '
      f'green {MENU}; move 310 310; green {MENU}; ipc config cursor.size 24; green {MENU}; y: ungrab V; move 300 300; green {MENU - 24 * 24}', None),
 ]

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""A captured window keeps drawing when it is hidden between its commit and the next frame of its monitor
-(shale-abk6.11). It draws as a browser does, one frame for each frame callback, so it stands still for ever when
+"""A captured window keeps drawing when it is hidden between its commit and the next frame of its monitor. It draws as a browser does, one frame for each frame callback, so it stands still for ever when
 nobody answers."""
 import sys
 from pathlib import Path

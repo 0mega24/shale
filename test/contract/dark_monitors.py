@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """A monitor that is dark, by idle or by a power client, is still in use: it takes each change of its settings,
-stays dark, and shows the change when it wakes (shale-abk6.32)."""
+stays dark, and shows the change when it wakes."""
 import signal
 import sys
 from pathlib import Path

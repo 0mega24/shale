@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""A reset of the GPU takes the renderer with all textures: shale makes a new one, and each monitor looks as before
-(shale-n3o7)."""
+"""A reset of the GPU takes the renderer with all textures: shale makes a new one, and each monitor looks as before."""
 import os
 import signal
 import sys
@@ -253,7 +252,7 @@ def dark(stage):
 
 def plug(stage):
     """A monitor that is plugged in while there is no renderer lights up with the new one, as if there had been no reset:
-    its mode, scale, turn and place, its windows and its picture. One that the config disables stays dark (shale-bo1e)."""
+    its mode, scale, turn and place, its windows and its picture. One that the config disables stays dark."""
     third = 'HEADLESS-3'
     config = stage.path/'config/shale/init.lua'
     text = config.read_text()
@@ -358,7 +357,7 @@ def no_buffer(stage):
     stage.same(empty, 'the private window')
     stage.do('float: draw float')
     stage.until(lambda: stage.glass(RIGHT) == before[RIGHT], 'the fullscreen window')
-    # The Overview opens with a card that has no picture, and gets it when the window draws (shale-zh44)
+    # The Overview opens with a card that has no picture, and gets it when the window draws
     paper('close', 'paper')  # it has the color of the windows
     before = stage.both()
     stage.reset()

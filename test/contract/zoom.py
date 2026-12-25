@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
-and the lock ends it (shale-t26a.16)."""
+and the lock ends it."""
 import os
 import subprocess
 import sys
@@ -174,7 +174,7 @@ def captures(stage):
     recorder.kill()
     assert stage.look('a', 40, 40, 8, 16) == WHITE and stage.look('a', 50, 40, 30, 60) == GREY, 'the picture of the window'
     stage.ipc('monitor', OTHER, '--mirror', 'off')
-    # A recorder that waits for a change gets each one, and makes the monitor draw nothing (shale-ihjz.9)
+    # A recorder that waits for a change gets each one, and makes the monitor draw nothing
     waits = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], MONITOR, '--damage', '--area', *map(str, mark),
                               '--frames', '100000'], env=stage.env, stdout=subprocess.PIPE, text=True)
 

@@ -1021,7 +1021,7 @@ if FAKES:
     LAUNCHER += [('ipc scratchpad toggle pad; fake panel HEADLESS-1; fake touch down 7 0.1 0.01; fake touch up 7', 'd')]
 
 
-# A binding on the release: its press goes to no window either, and with ~ both parts do (#358). E is key 18.
+# A binding on the release: its press goes to no window either, and with ~ both parts do. E is key 18.
 # The chord, the steps, what s gets, and how often the command runs
 CHAIN = 'hand: modifiers 64; key 17; hand: modifiers 0'  # super+w
 CTRL_SHIFT_E = 'hand: key 29 1; hand: key 42 1; hand: modifiers 5; key 18; hand: key 42 0; hand: key 29 0; hand: modifiers 0'
@@ -1033,7 +1033,7 @@ RELEASES = [
     ('super+w;~@e', f'{CHAIN}; key 18', 'key 18 1; key 18 0; ', 1),
     ('super+w:@e', f'{CHAIN}; key 18; key 18; key 1', '', 2),  # Escape ends the table
     ('super+w:e', f'{CHAIN}; key 18; hand: modifiers 2; key 1; hand: modifiers 0; key 18', 'key 18 1; key 18 0; ', 1),  # also with Caps Lock
-    # A modifier alone is no part of a chain and goes to the window, but where the chain waits for it (shale-izo1).
+    # A modifier alone is no part of a chain and goes to the window, but where the chain waits for it.
     *((chord, f'{CHAIN}; {steps}', 'key 29 1; key 42 1; key 42 0; key 29 0; ' * (times if CTRL_SHIFT_E in steps else 0), times)
       for chord, steps, times in (
           ('super+w;ctrl+shift+e', CTRL_SHIFT_E, 1), ('super+w;@ctrl+shift+e', CTRL_SHIFT_E, 1),
@@ -1068,7 +1068,7 @@ def launcher(stage):
     stage.do('d: open d; ipc scratchpad move pad; h: open h; node h -w HEADLESS-1/away')
     first, second = 'bar: layer bar top 32 exclusive', 'card: layer card overlay 32 exclusive'
     for requests, want in LAUNCHER:
-        # The last request counts until no layer has the keyboard, whichever had it then (shale-abk6.33)
+        # The last request counts until no layer has the keyboard, whichever had it then
         for opened, closed in ((f'{first}; {requests}', ['bar']), (f'{first}; {requests}; {second}', ['bar', 'card']),
                                (f'{first}; {second}; {requests}', ['card', 'bar'])):
             stage.do(f'ipc rule -r all; ipc subspace -f HEADLESS-1/home; node b -f; {opened}')
@@ -1493,7 +1493,7 @@ def changes():
         run(stage, CHANGES)
 
 
-# --- fades: what fades out takes no input (shale-1p4). The fade lasts longer than the test
+# --- fades: what fades out takes no input. The fade lasts longer than the test
 def fades():
     with Stage(WORKSPACES + 'profile("slide", {hide = {duration_ms = 0}, show = {duration_ms = 600000, offset_dx = 60, '
                'tracks = {"opacity", "scale", "offset"}}})\n'

@@ -66,7 +66,7 @@ ROWS = [
     ('the source by the setting is off', 'config mirror.HEADLESS-2 HEADLESS-1; ipc monitor left --enabled false', '*right@0,0'),
     ('and on', 'ipc monitor left --enabled true', '*left@0,0 HEADLESS-2=left'),
     ('without the setting', 'config mirror.HEADLESS-2; ipc monitor left --pos 0,0; ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
-    # shale-ib0: the source shows a subspace of its mirror and goes. The mirror takes that subspace back, and the
+    # The source shows a subspace of its mirror and goes. The mirror takes that subspace back, and the
     # source shows its own again, with a window that was never on it: that window does not enter the source.
     ('a window that was never on right', f'reload {SPACES} workspace("other", {{"HEADLESS-2"}}); a: open a; node a -w guest; ipc subspace -f other',
      '*left@0,0 right@1280,0, a on left: >guest'),

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""What a rule does to a window that opens, one table for each option (shale-t26a.5)."""
+"""What a rule does to a window that opens, one table for each option."""
 import sys
 from pathlib import Path
 

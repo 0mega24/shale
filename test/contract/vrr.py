@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""The variable refresh rate of a monitor (shale-m0e). HEADLESS-1 has one, by test/support/fake_vrr.c, and HEADLESS-2 has none.
+"""The variable refresh rate of a monitor. HEADLESS-1 has one, by test/support/fake_vrr.c, and HEADLESS-2 has none.
 What the shim cannot show is the rate itself: that needs a real monitor."""
 import os
 import signal

@@ -205,7 +205,7 @@ ROWS = [
     ('zwp_input_method', f'{TYPING}; v.commit_string stale; v.commit 7; v.set_preedit_string x 0 1; v.commit_string 世界; '
      'v.delete_surrounding_text 1 0; v.commit 1; expect t.preedit_string x 0 1; expect t.commit_string 世界; '
      'expect t.delete_surrounding_text 1 0; expect t.done *; none t.*; '
-     # the keyboard: a key that the input method got is not for a window, also after it is gone (shale-bfq7)
+     # the keyboard: a key that the input method got is not for a window, also after it is gone
      's.get_keyboard k; v.grab_keyboard g; drop; key 48; expect g.key * * 48 1; expect g.key * * 48 0; none k.key; '
      'hand: key 30 1; expect g.key * * 30 1; g.release; v.destroy; hand: key 30 0; key 31; none k.key * * 30 *; '
      'expect k.key * * 31 1; expect k.key * * 31 0'),
@@ -247,7 +247,7 @@ MISUSES = [
     ('wp_cursor_shape: no such shape', 'bind s wl_seat; s.get_pointer p; bind m wp_cursor_shape_manager_v1; '
      'm.get_pointer c p; to a 640 360; expect p.enter $enter a * *; c.set_shape $enter 99; '
      'error wp_cursor_shape_device_v1 1'),
-    ('zwlr_layer_shell: a popup of a bar (shale-bf9.15)', 'bar b; surface p; wm.get_xdg_surface p.xdg p; wm.create_positioner k; k.set_size 40 40; '
+    ('zwlr_layer_shell: a popup of a bar', 'bar b; surface p; wm.get_xdg_surface p.xdg p; wm.create_positioner k; k.set_size 40 40; '
      'k.set_anchor_rect 0 0 10 10; p.xdg.get_popup p.pop null k; b.xdg.get_popup p.pop; show p 40 40; expect p.pop.configure * * 40 40; '
      'none p.pop.popup_done'),
     ('zwlr_layer_shell: another bar is no news for the first one', 'bar b; drop; bar c 20; expect c.xdg.configure; none [bcp].xdg.configure; c.commit; none [bcp].xdg.configure'),
@@ -308,7 +308,7 @@ WINDOWS = [
      '$t.set_fullscreen o; on a o; a.top.unset_fullscreen; is a state tiled'),
     ('fullscreen before it opens', f'{NEW}; b.top.set_fullscreen null; show b; is b state fullscreen; '
      'b.top.unset_fullscreen; is b state tiled'),
-    # maximize: a tile keeps its place, and a state that the user sets ends it (shale-qxry)
+    # maximize: a tile keeps its place, and a state that the user sets ends it
     ('maximize of a tile', 'keep a; drop; a.top.set_maximized; expect a.top.configure * * 4,5,6,7,8; back a; '
      'a.top.set_fullscreen null; a.top.set_maximized; a.top.unset_fullscreen; back a'),
     ('maximize of a float', 'node a -t floating; keep a; drop; a.top.set_maximized; expect a.top.configure 1280 720 1,4; '
@@ -329,10 +329,10 @@ WINDOWS = [
      'expect a.top.configure * * *8; is b focused True; a.top.set_minimized; is a visible False'),
     ('a window that comes again has no effect of its old rule', f'ipc rule -a b opacity=0.5; {GONE.format("a", "b")}; show a; '
      f'color b 500 280 40 40 404040; {GONE.format("a", "a")}; show a; color a 500 280 40 40 808080; unrule'),
-    ('a taskbar maximizes a tile, which has its space again under its fullscreen (shale-4lg3)', f'{TOPLEVEL}; window b; '
+    ('a taskbar maximizes a tile, which has its space again under its fullscreen', f'{TOPLEVEL}; window b; '
      'node a -f; keep b; $t.set_maximized; moved b; a.top.set_fullscreen null; $t.unset_maximized; back b; '
      'a.top.unset_fullscreen; back b'),
-    ('a taskbar shows a window that the hidden flag hides (shale-fhid)', f'{TOPLEVEL}; node a -g hidden=on; '
+    ('a taskbar shows a window that the hidden flag hides', f'{TOPLEVEL}; node a -g hidden=on; '
      'is a visible False; $t.activate s; is a visible True; is a focused True; flags a'),
     ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g locked=on; $t.close; none a.top.close; '
      'node a -g locked=off; $t.close; expect a.top.close'),
@@ -362,7 +362,7 @@ WINDOWS = [
      'ipc subspace -f other; x.activate $token a; is a focused False; flags a urgent; node a -f; flags a'),
     ('a token without one, of the window that has the focus', 'bind x xdg_activation_v1; x.get_activation_token t; '
      't.commit; expect t.done $token; x.activate $token a; flags a'),
-    ('a token for a new window under a fullscreen one (shale-059y)', f'bind x xdg_activation_v1; {PRESS}; '
+    ('a token for a new window under a fullscreen one', f'bind x xdg_activation_v1; {PRESS}; '
      + TOKEN.format('t') + f'; node a -t fullscreen; {NEW}; x.activate $token b; show b; is a focused True; '
      'is b visible True; flags b urgent'),
     # activated, 4, is in the first configure of a window that will get the focus, and in no other: each new state is a picture more
@@ -440,7 +440,7 @@ WINDOWS = [
      'node a -z right -80 0; box a 420 184 560 432; node a -t tiled; box a 0 0 1280 720; node a -t floating; box a 420 184 560 432; '
      'ipc monitor HEADLESS-2 --mode 640x360; node a -t tiled; node a -m HEADLESS-2; node a -t floating; box a 1350 0 560 360; '
      'node a -t tiled; node a -m HEADLESS-1; node a -g sticky=on; box a 420 184 560 432; ipc monitor HEADLESS-2 --mode 1280x720'),
-    # a client that is smaller than its monitor in fullscreen: red is the window behind it (shale-dddt)
+    # a client that is smaller than its monitor in fullscreen: red is the window behind it
     *[(f'black around a small fullscreen window: scale {scale}, {turn}, {width}x{height}', f'ipc monitor HEADLESS-1 --scale {scale} --transform {turn}; measure; '
        f'{BEHIND}; node a -t fullscreen; to a {width // 2} {height // 2}; color a 9 9 40 40 ff0000; a.commit; color a 0 0 {width} {y} 000000; color a {width - 1} 0 1 {height} 000000; '
        f'color a 0 {y + 201} {width} {height - y - 201} 000000; color a {x + 1} {y + 1} 99 80 808080; to a 5 5; press; release; settle; is a focused True; '
@@ -489,7 +489,7 @@ SLOW = 'bind s wl_seat; s.get_pointer p; ipc config animation.profile slow; {0};
 FRAME = '{0}.frame done; {0}.damage 0 0 9 9; {0}.commit; expect done.done *'  # until then a commit shows it at full size
 LATER = 'fake clock 601; ' + FRAME
 ANIMATIONS = [
-    ('a window opens: only its content takes the pointer (shale-cb2)', SLOW.format('window b 100 100') + '; '
+    ('a window opens: only its content takes the pointer', SLOW.format('window b 100 100') + '; '
      'to b 180 200; none p.*; to b 320 360; expect p.enter * b * *; ' + LATER.format('b') + '; press; release; '
      'expect p.button * * 272 1; expect p.button * * 272 0; none p.leave'),
     ('a dialog that moved and comes again opens at its place', f'{NEW}; b.top.set_min_size 80 60; b.top.set_max_size 80 60; show b 80 60; to a 10 10; node b -v 300 100; '
@@ -500,7 +500,7 @@ ANIMATIONS = [
     ('a workspace that goes and comes in the middle of its fade', 'ipc subspace -f other; ipc config animation.profile fades; ipc subspace -f home; '
      'color a 500 280 40 40 262626; ipc subspace -f other; settle; color a 500 280 40 40 262626; ipc subspace -f home; settle; '
      'color a 500 280 40 40 262626; fake clock 6001; color a 500 280 40 40 808080; ipc config animation.profile none'),
-    ('a bar opens: a point in the picture is that point in the bar (shale-g5c)', SLOW.format('bar bar') + '; '
+    ('a bar opens: a point in the picture is that point in the bar', SLOW.format('bar bar') + '; '
      + FRAME.format('bar') + '; move 640 20; expect p.enter * bar 640.* 20.*; move 330 12; expect p.motion * [12]?.* [45].*; press; release; '
      'expect p.button * * 272 1'),
     ('a bar fades in to the alpha of its client', 'surface bar; bind layers zwlr_layer_shell_v1; layers.get_layer_surface bar.xdg bar null 2 bar; '
@@ -511,7 +511,7 @@ ANIMATIONS = [
      'move 640 360; node a -t floating; a.commit; settle; ipc config animation.profile slow; drop; node a -t fullscreen; '
      'expect a.top.configure 1280 720 *; a.commit; settle; fake clock 601; color a 0 0 1280 200 000000; ipc config animation.profile none; unrule; '
      'ipc config blur.enabled false'),
-    ('another bar moves one that opens (shale-agg)', SLOW.format('bar bar') + '; bar push; ' + LATER.format('bar')
+    ('another bar moves one that opens', SLOW.format('bar bar') + '; bar push; ' + LATER.format('bar')
      + '; move 100 60; expect p.enter * bar 100.0 20.0; move 100 20; expect p.enter * push 100.0 20.0'),
     ('a change of the settings keeps the layout that the user chose, while there is one with this number', 'bind s wl_seat; s.get_keyboard k; '
      'ipc config keyboard.layout us,de; fake keys plug; fake keys layout 1; key 30; drop; fake keys layout 0; fake keys layout 1; '
@@ -537,18 +537,18 @@ PARKED = [
      'bar.xdg.set_exclusive_zone 40; bar.commit; monitors SIGUSR2 1; expect bar.xdg.configure; buffer c 1280 40; bar.attach c 0 0; '
      'bar.commit; box a 0 40 1280 680; monitors SIGUSR2 2; ipc monitor HEADLESS-2 -f; bar.xdg.set_margin 1 0 0 0; bar.commit; '
      'box a 0 41 1280 679; ipc monitor HEADLESS-1 -f'),
-    ('nothing gives the focus to a window whose monitor is gone (shale-abk6.7)', f'{TOPLEVEL}; '
+    ('nothing gives the focus to a window whose monitor is gone', f'{TOPLEVEL}; '
      f'bind x xdg_activation_v1; {PRESS}; ' + TOKEN.format('k') + '; '
      'node a -m HEADLESS-2; window b; node b -m HEADLESS-1; node b -f; monitors SIGHUP 1; '
      'x.activate $token a; is b focused True; $t.activate s; is b focused True; refused node a -f; is b focused True; '
      'window c; is c focused True; is c visible True; monitors SIGHUP 0; is c focused False; window d; '
      'is d focused False; monitors SIGUSR2 1; is d focused True; is d visible True; is c visible True; monitors SIGUSR2 2'),
     # HEADLESS-1 is smaller then, so the other monitor comes back at another place
-    ('a waiting window takes another size: it comes back to the same place on its monitor (shale-193m)', 'node a -w side; '
+    ('a waiting window takes another size: it comes back to the same place on its monitor', 'node a -w side; '
      'node a -t floating; box a 1600 144 640 432; monitors SIGHUP 1; buffer n 400 300; a.attach n 0 0; a.damage 0 0 400 300; '
      'a.commit; box a 1720 210 400 300; ipc monitor HEADLESS-1 --scale 2; monitors SIGUSR2 2; box a 1080 210 400 300; '
      'ipc monitor HEADLESS-1 --scale 1; box a 1720 210 400 300'),
-    ('a waiting window floats, and goes to a monitor that is here (shale-193m)', 'node a -w side; monitors SIGHUP 1; '
+    ('a waiting window floats, and goes to a monitor that is here', 'node a -w side; monitors SIGHUP 1; '
      'node a -t floating; node a -w home; box a 320 144 640 432; monitors SIGUSR2 2'),
 ]
 

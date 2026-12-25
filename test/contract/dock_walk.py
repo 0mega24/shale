@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""A walk over dock, undock, lid and reload steps with three outputs (shale-h5c). Each workspace has a subspace on
+"""A walk over dock, undock, lid and reload steps with three outputs. Each workspace has a subspace on
 each output, and the lines say where it goes while that is away.
 After each step every window is there, a window is home when its output is on, a visible one is on its
 monitor, the rings are right, super+N shows workspace N on every output, and the focus is valid. Windows
@@ -255,7 +255,7 @@ class Walk:
             assert self.live()[3]['box']['x'] == x and self.offset('F2', 3) == before, \
                 f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
             assert self.offset('S4', 3) == 0, f'S4, on a hidden workspace, is at {self.offset("S4", 3)} of its output'
-        before = self.offset('F2', 3)  # and on one that goes and comes back (shale-fhom)
+        before = self.offset('F2', 3)  # and on one that goes and comes back
         self.unplug()
         self.plug()
         assert self.offset('F2', 3) == before, f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'

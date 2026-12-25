@@ -21,7 +21,7 @@ OPENS = {'title': '', 'mode': 'tiled', 'fullscreen': False, 'maximized': False, 
 SCRATCH = {'mode': 'scratch', 'subspace': None, 'monitor': None, 'visible': False}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
-    # A rule makes a window private at once, and a title in the same patch (shale-toh8). Here no other window can
+    # A rule makes a window private at once, and a title in the same patch. Here no other window can
     # change on its own between the two.
     ('rule -a a capture=off', {'a': {'private': True}}),
     ('rule -r all', {'a': {'private': False}}),
@@ -29,7 +29,7 @@ ROWS = [
     ('client title a secret', {'a': {'title': 'secret', 'private': True}}),
     ('client title a plain', {'a': {'title': 'plain', 'private': False}}),
     ('client open b', {'b': {'app_id': 'b', **OPENS}, 'focus': {'window': 'b'}}),
-    # A subspace remembers its focused window, also when that starts or stops floating (shale-fmem).
+    # A subspace remembers its focused window, also when that starts or stops floating.
     ('node {b} -t floating', {'b': {'mode': 'floating'}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': False},
                         'focus': {'window': None, 'subspace': 'two'}}),
@@ -94,7 +94,7 @@ ROWS = [
                         'focus': {'monitor': 'left', 'subspace': 'two'}}),
     ('signal SIGHUP', {'left': {'primary': True}, 'right': {'connected': False, 'on': False, 'primary': False},
                        'three': {'monitor': None, 'shown': False}}),
-    # No monitor shows a window that goes to a parked one (shale-abk6.9).
+    # No monitor shows a window that goes to a parked one.
     ('client open c', {'c': {'app_id': 'c', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'c'}}),
     ('node {c} -m far', {'c': {'subspace': 'three', 'monitor': None, 'visible': False}, 'focus': {'window': None}}),
     ('client open d', {'d': {'app_id': 'd', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'd'}}),

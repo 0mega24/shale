@@ -29,7 +29,7 @@ void test_relayout(struct shale_server *server) {
 	relayouts++;
 }
 
-/* shale-bf9.35: a tiled window's request is answered with its box, to that client only. */
+/* A tiled window's request is answered with its box, to that client only. */
 static void test_tiled_configure_request(void) {
 	struct shale_server server = {0};
 	shale_config_init(&server);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim for stream_connection.py: the backend does not start, as with no DRM
- * master (shale-l9p). */
+ * master. */
 #include <stdbool.h>
 
 struct wlr_backend;

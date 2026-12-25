@@ -44,7 +44,7 @@ RULES = {
     'dark': {'hidden': True},
     'pad': {'state': 'scratch', 'layer': 'below', 'border': 'off', 'opacity': 0.7},
 }
-# As fake_edid.so reads them. One is longer than most: 128 bytes did not hold it (shale-abk6.5).
+# As fake_edid.so reads them. One is longer than most: 128 bytes did not hold it.
 MONITORS = ['DP-1 Acme One 1', f'DP-2 {"Long" * 15} {"Name" * 15} {"2" * 30}', 'DP-3 Acme Three 3', 'DP-4 Acme Four 4']
 
 
@@ -217,7 +217,7 @@ class Walk:
 
     # --- the rules
     def draw_recorded(self):
-        """Before a step. A step that hides the window must not take the answer away (shale-abk6.11), also not
+        """Before a step. A step that hides the window must not take the answer away, also not
         from a client that waits for each frame with FIFO."""
         for window in self.recorded:
             window.client(*(['flip', window.name, '3'] if self.opened % 2 else ['draw', window.name]))
@@ -530,7 +530,7 @@ class Walk:
 
     def focus_window(self, window):
         """A window on a monitor gets the focus, and is shown when it was hidden. One of a missing monitor
-        does not (shale-abk6.7), and none does while the session is locked. Only this shows a window:
+        does not, and none does while the session is locked. Only this shows a window:
         check() sees a hidden one that shale shows on its own."""
         node = self.ids()[window.name]
         self.try_ipc('node', node, '-f')

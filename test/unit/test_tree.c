@@ -140,7 +140,7 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	teardown_anim_server(&server);
 }
 
-/* shale-2jy: a show with no animation cancels a hide that is still running. */
+/* A show with no animation cancels a hide that is still running. */
 static void test_instant_show_cancels_running_hide(void) {
 	struct shale_server server;
 	setup_anim_server(&server, 200, 100);
@@ -772,7 +772,7 @@ static void test_subsurface_content_transform(void) {
 	CHECK(x == 50 && y == 50);
 
 	/* A window that comes or goes scales descendants around the same geometry origin.
-	 * All else keeps its native size (shale-pnd). */
+	 * All else keeps its native size. */
 	top.anim.active = true;
 	top.anim.tracks = SHALE_ANIM_TRACK_SCALE;
 	top.anim.full = (struct shale_isize){100, 100};
@@ -863,7 +863,7 @@ static void test_scoped_config_drives_layout(void) {
 	teardown_server(&server);
 }
 
-/* shale-k8s: a floating window on an unfocused subspace uses that subspace's scoped config. */
+/* A floating window on an unfocused subspace uses that subspace's scoped config. */
 static void test_floating_node_uses_own_subspace_config(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
