@@ -11,7 +11,7 @@ import Example from '../../../components/Example.astro';
 import FileCode from '../../../components/FileCode.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Most of these clips show two monitors side by side. [Monitors and workspaces](../../docs/monitors/) has the details.
+Most of these clips show one monitor and switch to the other when something happens there. Columns, a canvas and a mirror across two monitors are shown side by side. [Monitors and workspaces](../../docs/monitors/) has the details.
 
 ## Unplug a monitor and reconnect it
 
@@ -74,13 +74,15 @@ config_for("board", "layout.default", "canvas")
 
 ## Move a window to another monitor
 
-A window moves to the other monitor, by direction or by name. Good to send a video to the second monitor in one key.
+A window moves to the other monitor, by direction or by name. A workspace can show on another monitor without taking the focus, and two monitors can swap what they show. Good to send a video to the second monitor in one key.
 
-<Clip name="m_move" alt="A window moves to the other monitor, by direction and by name." shows={['shalec:node --to-monitor', 'shalec:node --to-workspace', 'shalec:monitor --focus']}>
+<Clip name="m_move" alt="A window moves to the other monitor, by direction and by name. Then workspace 3 shows on the other monitor while the focus stays, and the two monitors swap what they show." shows={['shalec:node --to-monitor', 'shalec:node --to-workspace', 'shalec:monitor --focus', 'shalec:workspace --show', 'shalec:subspace --swap']}>
 
 ```lua
 bind("super+shift+period", "shalec node -m east")
 bind("super+ctrl+3", "shalec node -w 3")
+bind("super+alt+3", "shalec workspace -a 3")
+bind("super+alt+s", "shalec subspace -s east")
 ```
 
 </Clip>
@@ -100,9 +102,9 @@ shalec monitor HDMI-A-1 --mirror off
 
 ## Monitor settings
 
-Commands change the scale, rotation, position, name and mode of a monitor while it runs; `monitor()` sets the same at login. Good to try a setting before you write it down.
+Commands change the scale, rotation and name of a monitor while it runs, and turn it off and on; `monitor()` sets the same at login. Good to try a setting before you write it down.
 
-<Clip name="m_settings" alt="Commands change the scale, rotation, position, name, mode and power of the right monitor, and make it primary." shows={['monitor:position', 'monitor:mode', 'monitor:scale', 'monitor:vrr', 'monitor:transform', 'monitor:enabled', 'monitor:name', 'lua:monitor', 'lua:each', 'nix:programs.shale.monitors', 'shalec:monitor --scale', 'shalec:monitor --transform', 'shalec:monitor --position', 'shalec:monitor --rename', 'shalec:monitor --enabled', 'shalec:monitor --primary', 'shalec:monitor --awake', 'shalec:monitor --mode', 'shalec:monitor --vrr', 'setting:monitor.primary', 'example:monitors.lua']}>
+<Clip name="m_settings" alt="Commands change the scale, rotation and name of the right monitor, and turn it off and on again." shows={['monitor:position', 'monitor:mode', 'monitor:scale', 'monitor:vrr', 'monitor:transform', 'monitor:enabled', 'monitor:name', 'lua:monitor', 'lua:each', 'nix:programs.shale.monitors', 'shalec:monitor --scale', 'shalec:monitor --transform', 'shalec:monitor --rename', 'shalec:monitor --enabled', 'example:monitors.lua']}>
 
 ```lua
 monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
@@ -111,6 +113,20 @@ workspace("9", each("external"))  -- a subspace on each external monitor
 ```
 
 </Clip>
+
+### Mode, position and the primary monitor
+
+The same command sets the mode and the place of a monitor in the layout, and makes it the primary monitor, the one that shows the lock prompt.
+
+<Example shows={['shalec:monitor --mode', 'shalec:monitor --position', 'shalec:monitor --primary', 'setting:monitor.primary']}>
+
+```sh
+shalec monitor desk --mode 2560x1440@144
+shalec monitor desk --position 1920,0
+shalec monitor desk --primary
+```
+
+</Example>
 
 ## Keep the edges free
 
@@ -180,9 +196,9 @@ config({recording_border_color = "#F43F5E", private_border_color = "#A78BFA"})
 
 ## Tearing and variable refresh rate
 
-Neither has anything to see in a recording. `render.allow_tearing` lets a fullscreen game that asks for it show frames at once; `vrr` is a monitor option. The event stream reports both for each monitor:
+`render.allow_tearing` lets a fullscreen game that asks for it show frames at once. `vrr` is a monitor option, also at runtime with `shalec monitor desk --vrr fullscreen`. The event stream reports both for each monitor:
 
-<Example shows={['setting:render.allow_tearing']}>
+<Example shows={['setting:render.allow_tearing', 'shalec:monitor --vrr']}>
 
 ```lua
 config("render.allow_tearing", true)
