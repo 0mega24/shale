@@ -440,17 +440,25 @@ static const struct shale_node_place *place_in_span(const struct shale_model *mo
 	return &result->nodes[shale_id_row(node)];
 }
 
+/* The monitor that it covers or fills, while that one shows its subspace or the same row. */
+static shale_id find_filled(const struct shale_model *model, const struct shale_window *window,
+			    const struct shale_arrangement *result) {
+	const struct shale_monitor *filled = shale_monitor_find(model, window->filled_monitor);
+	if (filled == NULL || !filled->connected) {
+		return 0;
+	}
+	shale_id there = shale_span_member_on(model, result, window->subspace, filled->id);
+	return result->subspaces[shale_id_row(there)].monitor == filled->id ? filled->id : 0;
+}
+
 /* In a row it goes with its column, and a fullscreen one stays on the monitor that it covers. */
 static shale_id find_monitor(const struct shale_model *model, const struct shale_window *window,
 			     const struct shale_arrangement *result) {
 	const struct shale_subspace_place *subspace =
 	    &result->subspaces[shale_id_row(window->subspace)];
-	const struct shale_monitor *covered = shale_monitor_find(model, window->fullscreen_monitor);
-	if (window->fullscreen != 0 && covered != NULL && covered->connected &&
-	    result->subspaces[shale_id_row(shale_span_member_on(model, result, window->subspace,
-								covered->id))]
-		    .monitor == covered->id) {
-		return covered->id;
+	shale_id filled = window->fullscreen != 0 ? find_filled(model, window, result) : 0;
+	if (filled != 0) {
+		return filled;
 	}
 	shale_id found = subspace->monitor;
 	if (window->fullscreen != 0 && found == 0) { /* here nothing depends on the columns */
@@ -512,6 +520,71 @@ bool shale_window_is_in_family(const struct shale_model *model, const struct sha
 		window = shale_window_find(model, window->parent);
 	}
 	return window != NULL;
+}
+
+/* The other one is a tile that shows on the same monitor with it. */
+static bool is_tiled_with(const struct shale_model *model, const struct shale_window *window,
+			  const struct shale_window *other,
+			  const struct shale_arrangement *result) {
+	return other != window && shale_window_is_tiled(other) && !other->hidden &&
+	       result->windows[shale_id_row(other->id)].monitor ==
+		   result->windows[shale_id_row(window->id)].monitor &&
+	       shale_subspace_find(model, other->subspace)->workspace ==
+		   shale_subspace_find(model, window->subspace)->workspace;
+}
+
+static uint64_t filled_since(const struct shale_window *window) {
+	return window->focused > window->maximized ? window->focused : window->maximized;
+}
+
+static bool is_newest_tile(const struct shale_model *model, const struct shale_window *window,
+			   const struct shale_arrangement *result) {
+	shale_for_each(struct shale_window, other, &model->windows) {
+		if (is_tiled_with(model, window, other, result) &&
+		    filled_since(other) > filled_since(window)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/* A maximized window fills the area of its monitor. A tile hides the others there, and while one of
+ * them is newer it waits in its cell. */
+static void place_maximized(const struct shale_model *model, const struct shale_window *window,
+			    struct shale_arrangement *result) {
+	struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
+	const struct shale_window_place cell = *place;
+	bool tile = shale_window_has_space(window);
+	shale_id filled = find_filled(model, window, result);
+	place->monitor = tile && filled != 0 ? filled : place->monitor;
+	if (tile && !is_newest_tile(model, window, result)) {
+		*place = cell;
+		return;
+	}
+	place->maximized = true;
+	const struct shale_monitor *monitor = shale_monitor_find(model, place->monitor);
+	if (window->fullscreen != 0) {
+		return;
+	}
+	place->box = monitor != NULL ? monitor->area : PARKED_AREA;
+	if (!tile) {
+		return;
+	}
+	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
+	place->visible = !window->hidden && monitor != NULL &&
+			 result->monitors[shale_id_row(monitor->id)].workspace == own->workspace;
+	if (window->hidden) {
+		return;
+	}
+	if (place->visible) {
+		result->monitors[shale_id_row(monitor->id)].filled = true;
+	}
+	shale_for_each(struct shale_window, other, &model->windows) {
+		if (is_tiled_with(model, window, other, result)) {
+			result->windows[shale_id_row(other->id)].visible = false;
+			result->windows[shale_id_row(other->id)].behind = true;
+		}
+	}
 }
 
 /* The newest fullscreen window of a monitor covers the other ones, but not its dialogs. */
@@ -800,6 +873,11 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		}
 	}
 	free(used);
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (window->subspace != 0 && window->maximized != 0) {
+			place_maximized(model, window, result);
+		}
+	}
 	place_covers(model, result);
 	place_focus(model, result);
 	place_targets(model, result);
