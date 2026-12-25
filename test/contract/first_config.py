@@ -5,6 +5,7 @@ its keys works: a stranger can open a terminal, go around, write a config, load 
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -156,10 +157,20 @@ def run_examples():
     print(f'{len(names)} examples with {len(commands)} commands PASS')
 
 
+def run_nested():
+    """A session without a GPU has no buffer for a shale in a window. That one says so and ends."""
+    with Session() as session:
+        inside = session.env | {'WLR_BACKENDS': 'wayland', 'WAYLAND_DISPLAY': session.env['WAYLAND_DISPLAY']}
+        nested = subprocess.run([os.environ['SHALE_BIN']], env=inside, capture_output=True, text=True, timeout=30)
+        assert nested.returncode == 1 and 'shale cannot draw in a window' in nested.stderr, (nested.returncode, nested.stderr[-800:])
+    print('nested without a GPU PASS')
+
+
 def main():
     run(None, [], ['8', '8', '2'])
     run('config("border_width", 5)\nthis is not lua\n', ["2: '=' expected near 'is'"], ['0', '0', '2'])
     run_examples()
+    run_nested()
 
 
 main()
