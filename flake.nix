@@ -105,7 +105,7 @@
             doCheck = true;
             nativeCheckInputs = [
               pkgs.util-linux # test/support/isolate.sh
-              pkgs.gitMinimal # test/tools/ci_gates.py
+              pkgs.gitMinimal # test/tools/ci_gates.py and release.sh
             ];
             # The sandbox has no /usr/bin/env for the script tests.
             postPatch = "patchShebangs test scripts";

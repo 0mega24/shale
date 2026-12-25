@@ -18,14 +18,15 @@ Severity is the effect on the user, not the cost of the fix.
 
 ## Version
 
-- [ ] Set the version in `meson.build` and in `flake.nix`. `shale --version` and `shalec --version` print it.
+- [ ] Set the version in `meson.build` and in `flake.nix`, X.Y.Z or X.Y.Z-rc.N. `shale --version` and `shalec --version` print it.
+- [ ] The install commands in `README.md` and [building](building.md) name the tag.
 - [ ] In `CHANGELOG.md`, `[Unreleased]` becomes `[X.Y.Z] - YYYY-MM-DD`, and a new empty `[Unreleased]` goes above it.
 - [ ] Commit: `chore(release): bump version to X.Y.Z`.
 
 ## Checks
 
-- [ ] In a fresh clone: `make check-full`, `make check-full DEV=` and `make nix-check`.
-- [ ] CI is green on the commit.
+- [ ] In a fresh clone on Arch: `make check-full DEV=`, the only run with the tools of a distribution.
+- [ ] The [revert gate](testing.md#ci) is green on the commit: its job `verdict`.
 
 ## By hand, on real hardware
 
@@ -46,5 +47,10 @@ Record the hardware, the driver, the commit and the result. A step that you cann
 
 ## Publish
 
-- [ ] `git tag -a vX.Y.Z -m "shale X.Y.Z"`, then `git push origin main vX.Y.Z`.
-- [ ] Publish the notes: the changelog, the known bugs, the steps that were "not run", how to install.
+- [ ] The section in `CHANGELOG.md` has the known bugs and the steps that were "not run", because the release page shows it.
+- [ ] `make release VERSION=X.Y.Z`. It looks at the version, the changelog, the tags in the install commands, and the verdict of this commit.
+      When all is right it makes the tag, else it names what is missing and makes none.
+- [ ] `git push origin vX.Y.Z`. The tag starts all checks once more, the nightly ones too, and then makes the release page.
+
+A fix for users is a new patch release from main. When main is not fit for users, make a branch `release/X.Y` at the tag and put the fix on it.
+Each commit there gets its verdict as on main.

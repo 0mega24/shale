@@ -65,7 +65,7 @@ RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
 %/build.ninja:
 	$(DEV) meson setup $* $(if $(findstring release,$*),$(RELEASE))
 
-.PHONY: build build-release run run-release promote rollback clean
+.PHONY: build build-release run run-release promote rollback release clean
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
 	$(DEV) meson compile -C $(B)
 
@@ -86,6 +86,9 @@ promote: ## Install the release build beside the older ones; the next login star
 
 rollback: ## The next login starts the version before; a second rollback undoes this
 	scripts/promote.sh --rollback
+
+release: ## Check that this commit is ready for a release, then make its tag (VERSION=X.Y.Z)
+	scripts/release.sh "$(VERSION)"
 
 clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov

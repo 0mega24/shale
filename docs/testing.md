@@ -116,8 +116,8 @@ that the change touches. [`test/touches`](../test/touches) says which: a row has
 a file counts. A file without a row runs all of them. The run prints each file with its row. After a change of `test/touches`,
 `python3 scripts/pick-tests.py build-nix --check` says if a name in it is wrong.
 
-**Revert gate**, on each commit of main and of a branch `release-*`, one after another: all contracts, the sanitizers, the analyzer on all files, the release
-build and `make nix-check`. What is red runs once more, alone.
+**Revert gate**, on each commit of main and of a branch `release/*`, one after another: all contracts, the sanitizers, the analyzer on
+all files, the release build and `make nix-check`. What is red runs once more, alone.
 
 | The second time | What happens |
 |---|---|
@@ -128,4 +128,5 @@ CI takes nothing back when main was red before, when a later merge has changed t
 itself, or when a runner broke. The job `verdict` says in its first line which of these it was: `green`, `flaky`, `a test broke` or
 `the runner broke`. GitHub lets no job push a change of `.github/workflows`, so a person takes such a merge back.
 
-The nightly run is `make check-full`, `make nix-check`, and a build with the newest wlroots.
+The nightly run is `make check-full`, `make nix-check`, and a build with the newest wlroots. A release tag starts the same run, and makes the
+release page when it is green ([checklist](release-checklist.md#publish)).
