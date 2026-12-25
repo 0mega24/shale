@@ -379,6 +379,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'timeout', 'prog': 'contract/timeout.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_hooks', 'prog': 'contract/lua_hooks.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'site_snippets', 'prog': 'contract/site_snippets.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     foreach part : ['places', 'tabs', 'starts', 'files', 'ends', 'early']
       contract_tests += {'name': 'restore_plugin_' + part, 'prog': 'contract/restore_plugin.py', 'args': [part],
                          'bins': ['WAYLAND_CLIENT_BIN']}

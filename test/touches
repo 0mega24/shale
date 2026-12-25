@@ -134,6 +134,8 @@ test/clients/                @wide
 test/meson.build             @wide
 Makefile                     @wide
 
+site/src/content/            site_snippets
+
 # No contract sees these: make check has a check of its own for each, or they are for a person
 docs/                        -
 *.md                         -

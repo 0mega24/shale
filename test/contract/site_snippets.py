@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
+"""Each shalec command on the pages of the site is one that shale understands: the lines of the sh blocks and the shalec
+commands of bind() and gesture() in the Lua blocks. A command may be refused for the state of this session (no such
+monitor, no tab row), but not for its words: an unknown flag, a wrong value, a missing argument."""
+import re
+import shlex
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import Session  # noqa: E402
+
+PAGES = Path(__file__).resolve().parents[2]/'site/src/content/docs'
+# How shale words a command that it does not understand; a refusal for the state reads "no such ...", "not in ...".
+WORDS = re.compile(r"^(unknown|invalid)\b|\brequires\b|not one of")
+# What shalec does itself, without shale.
+OWN = {'watch'}
+
+
+def commands():
+    for page in sorted(PAGES.rglob('*.mdx')):
+        text = page.read_text()
+        for lang, code in re.findall(r'```(lua|sh)\n(.*?)```', text, re.S):
+            lines = [line for line in code.split('\n') if line.strip().startswith('shalec ')] if lang == 'sh' else \
+                re.findall(r'(?:bind|gesture)\([^,]+,\s*"(shalec [^"]*)"', code)
+            for line in lines:
+                args = shlex.split(line, comments=True)[1:]
+                if args and args[0] not in OWN:
+                    yield page.relative_to(PAGES), args
+
+
+found = list(commands())
+assert len(found) > 50, f'only {len(found)} commands on the pages: is the pattern still right?'
+wrong = []
+with Session('config("tabs.enabled", true)\n', WLR_HEADLESS_OUTPUTS='2') as session:
+    for name in 'abc':
+        session.client()('open', name)
+    for page, args in found:
+        done = session.command(*args)
+        if not done['ok'] and WORDS.search(done['error']):
+            wrong.append(f"{page}: shalec {' '.join(args)}: {done['error']}")
+assert not wrong, '\n'.join(wrong)
+print(f'{len(found)} commands of the site understood')
