@@ -373,8 +373,6 @@ static bool has_size(const struct wlr_layer_surface_v1 *layer, struct wlr_box bo
 	return width == (uint32_t)box.width && height == (uint32_t)box.height;
 }
 
-/* As wlr_scene_layer_surface_v1_configure, but that one sends a size also when nothing is new, and
- * a client draws for each. */
 shale_id shale_layer_monitor(const struct shale_layer_surface *surface) {
 	const struct wlr_layer_surface_v1 *layer = surface->layer_surface;
 	const struct shale_output *output;
@@ -387,6 +385,8 @@ shale_id shale_layer_monitor(const struct shale_layer_surface *surface) {
 	return 0;
 }
 
+/* As wlr_scene_layer_surface_v1_configure, but that one sends a size also when nothing is new, and
+ * a client draws for each. */
 static void place_layer(struct shale_layer_surface *surface, const struct wlr_box *full_area,
 			struct wlr_box *usable_area) {
 	struct wlr_layer_surface_v1 *layer = surface->layer_surface;
