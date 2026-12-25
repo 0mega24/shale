@@ -797,14 +797,13 @@ static const char *run_actions(struct node_run *run, const struct ipc_action_com
 		if (run->target.kind == SHALE_NODE_REF_SPLIT && !acts_on_split(run->act->kind)) {
 			return "only -r, -F, -E and -B act on a split";
 		}
-		struct shale_toplevel *ended = run->window != NULL && ends_maximized(run->act->kind)
-						   ? shale_toplevel_end_maximized(run->window)
-						   : NULL;
+		struct shale_window maximized = {0};
+		if (run->window != NULL && ends_maximized(run->act->kind)) {
+			maximized = shale_toplevel_end_maximized(run->window);
+		}
 		const char *refusal = node_actions[run->act->kind](run);
 		if (refusal != NULL) {
-			if (ended != NULL) {
-				shale_toplevel_set_maximized(ended, true);
-			}
+			shale_toplevel_restore_maximized(run->server, &maximized);
 			return refusal;
 		}
 	}

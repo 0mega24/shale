@@ -106,6 +106,7 @@ node nope -s A ==> no matching node
 node -s nope ==> no matching node to swap with
 node -s FLOAT ==> -s needs two tiled windows
 node BIG -s nope ==> no matching node to swap with
+node SMALL -s nope ==> no matching node to swap with
 node -g ==> -g requires FLAG[=on|off|toggle]
 node -g nope ==> unknown window flag 'nope'
 node -g hidden=on ==> unknown window flag 'hidden': it is minimized now
