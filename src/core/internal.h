@@ -29,7 +29,8 @@ void shale_workspace_lines_apply(struct shale_model *model);
 shale_id shale_monitor_find_newest(const struct shale_model *model);
 
 /* After shale_model_store_focus. `in_place`: the view does not follow it. */
-void shale_window_take_focus(struct shale_model *model, struct shale_window *window, bool in_place);
+void shale_window_take_focus(struct shale_model *model, struct shale_window *window, bool in_place,
+			     bool covered);
 
 /* It leaves its cell. */
 void shale_window_enter_subspace(struct shale_model *model, struct shale_window *window,

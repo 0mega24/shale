@@ -937,7 +937,7 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
 	}
 	struct shale_window *middle = find_middle(model, id, monitor);
 	if (middle != NULL) {
-		shale_window_take_focus(model, middle, true);
+		shale_window_take_focus(model, middle, true, false);
 		return true;
 	}
 	/* What the user types would go to a window that they do not see, or on another monitor. */

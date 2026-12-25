@@ -81,9 +81,10 @@ void shale_window_end_maximized(struct shale_model *model, shale_id subspace) {
 	}
 }
 
-/* It counts as focused before the calculation, because monocle shows the newest one. */
-void shale_window_take_focus(struct shale_model *model, struct shale_window *window,
-			     bool in_place) {
+/* It counts as focused before the calculation, because monocle shows the newest one. covered: by a
+ * fullscreen window. With the focus on that one first, a canvas would go to it, and come back. */
+void shale_window_take_focus(struct shale_model *model, struct shale_window *window, bool in_place,
+			     bool covered) {
 	window->focused = ++model->clock;
 	end_scroll_rest(model, window);
 	if (in_place) {
@@ -95,7 +96,7 @@ void shale_window_take_focus(struct shale_model *model, struct shale_window *win
 		subspace->chosen_space = 0;
 	}
 	model->focus = window->id;
-	model->focus_covered = false;
+	model->focus_covered = covered;
 	shale_model_update(model);
 	shale_model_store_focus(model);
 	shale_window_end_maximized(model, window->subspace);
@@ -165,7 +166,7 @@ shale_id shale_window_open(struct shale_model *model, struct shale_opening openi
 		       !shale_window_is_in_family(model, window, monitor->cover);
 	if (subspace == focused_subspace && !covered && !opening.minimized &&
 	    !opening.leaves_focus) {
-		shale_window_take_focus(model, window, false);
+		shale_window_take_focus(model, window, false, false);
 	} else {
 		shale_model_update(model);
 	}
@@ -224,8 +225,8 @@ static bool give_focus(struct shale_model *model, shale_id id, bool in_place) {
 		shale_workspace_touch(model, subspace->workspace);
 		shale_model_update(model); /* then its row can move to it */
 	}
-	shale_window_take_focus(model, window, in_place);
-	if (covered || model->now.focus != id) {
+	shale_window_take_focus(model, window, in_place, covered);
+	if (model->now.focus != id) {
 		/* The user chose it, so a fullscreen window in front does not get the focus. */
 		window->focused = ++model->clock; /* also for its row, which shows the newest one */
 		model->focus = id;
@@ -430,7 +431,7 @@ static bool leave_scratchpad(struct shale_model *model, struct shale_window *win
 	if (state != SHALE_WINDOW_FLOATING && !shale_node_insert(model, window, true)) {
 		window->state = SHALE_WINDOW_FLOATING;
 	}
-	shale_window_take_focus(model, window, false);
+	shale_window_take_focus(model, window, false, false);
 	shale_window_follow_monitor(model, window);
 	return true;
 }
