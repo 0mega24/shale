@@ -2,7 +2,7 @@
 """Each frame of a change of size (shale-bf9.10). The windows of a layout change together, once the slowest one has drawn
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
 
-resize_frames.py together|limit|drag|ends"""
+resize_frames.py together|limit|drag|ends|again"""
 import sys
 import time
 from pathlib import Path
@@ -11,12 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from stage import RIGHT, Stage  # noqa: E402
 
 LIMIT, LATE = 150, 40  # ms
-OPEN, FADES = 'open', 'fades'
+OPEN = 'open'
 W, H, ROW = 1280, 720, 360
 MINIMUM = 640  # of the window m
 CONFIG = '''config{["corner.radius"] = 0}
 profile("glide", {open = {duration_ms = 0}, close = {duration_ms = 0},
                   geometry = {tracks = {"scale"}, duration_ms = 240, curve = "linear"}})
+profile("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000, curve = "linear"}})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"})
 '''
 
@@ -70,22 +71,26 @@ class Frames(Stage):
                 self.named[name]('thaw', name)
 
     def frames(self, since):
-        """[(ms, {letter: (x, width, width of its content)}, ground, wrong)] of each frame since then."""
+        """[(ms, {letter: (x, width, width of its content)}, ground, wrong)] of each frame since then. A window whose
+        box still gets smaller has its new content, and beside it the old picture: then the width is of that."""
         found = []
         for line in self.log_rows.read_text().splitlines():
             ms, *runs = line.split()
             if int(ms) < since:
                 continue
-            x, windows, wrong, ground = 0, {}, [], []
+            x, windows, wrong, ground, old = 0, {}, [], [], {}
             parts = [(int(color, 16), int(width)) for color, width in (run.split(':') for run in runs)]
             names = [chr(value >> 16) if value >> 16 else None for value, _ in parts]
             for (value, width), before, name, after in zip(parts, [None, *names], names, [*names[1:], None]):
                 if name is None:
                     ground.append((x, width))
                 else:
-                    left, wide, drawn = windows.get(name, (x, 0, (value & 255) * 8))
-                    if drawn != (value & 255) * 8:
-                        wrong.append(f'{name} has two pictures')
+                    left, wide, before_it = windows.get(name, (x, 0, (value & 255) * 8))
+                    drawn = (value & 255) * 8
+                    if drawn != before_it:
+                        old[name] = old.get(name, 0) + 1
+                        if drawn < before_it or old[name] > 1:
+                            wrong.append(f'{name} has a wrong picture: {drawn} right of {before_it}')
                     if left + wide != x:
                         wrong.append(f'{name} has a hole')
                     windows[name] = left, x + width - left, drawn
@@ -118,7 +123,6 @@ class Frames(Stage):
 
 
 # what is there, what changes, the windows that answer late. OPEN: the ground can be seen between the windows.
-# FADES: an old picture goes along below the windows, with other colors.
 CHANGES = {
     'a split moves': ('open a; open b', 'node a -r 0.3', 'b'),
     'both are late': ('open a; open b', 'node a -r 0.7', 'ab'),
@@ -128,7 +132,7 @@ CHANGES = {
     'a tile becomes fullscreen': ('open a; open b', 'node b -t fullscreen', 'b'),
     'and comes back': ('open a; open b; node b -t fullscreen', 'node b -t tiled', 'b'),
     'a program is wider than its tile': ('open a; open m; node a -r 0.3', 'node a -r 0.7', 'm'),
-    'two unequal tiles swap': ('open a; open b; node a -r 0.7; node a -f; node a -p south; node a -o 0.3; open c', 'node c -s b', 'b', FADES),
+    'two unequal tiles swap': ('open a; open b; node a -r 0.7; node a -f; node a -p south; node a -o 0.3; open c', 'node c -s b', 'b', OPEN),
     'its content is a surface of its own': ('open a gtk; open b gtk', 'node a -r 0.3', 'ab'),
 }
 
@@ -155,13 +159,19 @@ def together(stage):
                 print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
                 if stage.thawed < LIMIT - 40:  # else the machine was too busy, and the limit came first
                     break
-            found = [] if is_open == [FADES] else faults(frames, is_open)
+            found = faults(frames, is_open)
             end = frames[-1][1]
             changes = {name for name in end if name in stage.at_rest and stage.at_rest[name] != end[name]}
             for name in changes:
                 places = [windows[name][0] for _, windows, _, _ in frames if name in windows]
                 if places[0] != end[name][0] in places and set(places[places.index(end[name][0]):]) != {end[name][0]}:
                     found.append(f'{name} leaves its new place again: {places}')
+                (x0, wide0, _), (x1, wide1, _) = stage.at_rest[name], end[name]
+                if x0 < x1 and wide1 < wide0:  # nothing hides its left edge, and that tells how large its box is
+                    beside = [(ms, *windows[name][:2]) for ms, windows, _, _ in frames if name in windows
+                              and windows[name][1] > wide0 + (wide1 - wide0) * (windows[name][0] - x0) / (x1 - x0) + 4]
+                    if beside:
+                        found.append(f'{name} is drawn beside its box: (ms, x, width) {beside[0]}')
             if profile == 'none':  # all of it is old, or all of it is new
                 for ms, windows, _, _ in frames:
                     now = {name: windows.get(name) for name in changes}
@@ -180,6 +190,7 @@ def limit(stage):
         ('the first change', 'open a; open b', 'node a -r 0.3', (LIMIT - 5, LIMIT + 60)),
         ('the next one', 'open a; open b; freeze b; node a -r 0.4; still', 'node a -r 0.3', (0, 60)),
         ('after an answer', 'open a; open b; freeze b; node a -r 0.4; still; thaw b; rest', 'node a -r 0.3', (LIMIT - 5, LIMIT + 60)),
+        ('the other one draws on and on', 'open a; open b', 'node a -r 0.3' + '; a: draw a' * 10, (0, LIMIT - 30)),
         ('a window opens', 'open a; open b; node b -p east', 'open c', (0, 60)),
         ('a floating window moves', 'open a; open b; node b -t floating', 'node b -v 100 0', (0, 60)),
         ('a row of columns moves', 'ipc subspace -l scroll; open a; open b; open c; open d', 'node a -f', (0, 60)),
@@ -262,6 +273,48 @@ def ends(stage):
                     wrong.append(f'{profile}, {ratio}, {what}: {error}')
                     return wrong
                 print(f'{profile}, {ratio}, {what}: goes on', flush=True)
+    return wrong
+
+
+def again(stage):
+    """Something happens while a window shrinks: it has one old picture at most on the way, and none at the end."""
+    wrong = []
+    rows = [
+        ('it shrinks more', 'node a -r 0.3'),
+        ('it grows again', 'node a -r 0.6'),
+        ('it grows a bit, late', 'freeze a; node a -r 0.55; thaw a'),
+        ('it floats', 'node a -t floating'),
+        ('it is fullscreen', 'node a -t fullscreen'),
+        ('its neighbour closes', 'close b'),
+        ('it closes', 'close a'),
+        ('it unmaps and comes back', 'unmap a; open a'),
+        ('its workspace is hidden and comes back', 'ipc subspace -f two; ipc subspace -f one'),
+        ('it is minimized and comes back', 'node a -g hidden=on; node a -g hidden=off'),
+        ('the session is locked', 'hand lock; locked; hand unlock'),
+        ('the animation is turned off', 'ipc config animation.profile none; node a -r 0.4'),
+    ]
+    for what, steps in rows:
+        stage.prepare('open a; open b; node a -r 0.8', 'glide')
+        since = stage.now()
+        stage.do('node a -r 0.5')
+        time.sleep(.1)
+        halfway = stage.last()
+        stage.do(steps)
+        time.sleep(.5)
+        stage.still()
+        frames = stage.frames(since)
+        fades = 'subspace' in steps or 'lock' in steps  # other colors on the way
+        found = [] if fades else [fault for fault in faults(frames, True) if 'picture' in fault or 'stretched' in fault]
+        found += [f'{name} has its old picture at the end: {place}' for name, place in frames[-1][1].items() if abs(place[1] - place[2]) > 7]
+        print(f'{what}: halfway {halfway}, at the end {frames[-1][1:3]}', flush=True)
+        if found:
+            wrong.append(f'{what}: ' + '; '.join(found))
+    # It draws a width in steps of 8. Its box has that width when it has answered, and not only when the picture is there.
+    stage.prepare('ipc config floating.width_ratio 0.53; open a', 'stands')
+    stage.do('node a -t floating')
+    width = lambda: stage.windows()['a']['box']['width']  # noqa: E731
+    stage.until(lambda: width() % 8 == 2 * stage.border, lambda: f'a box of whole cells, not {width()}')
+    print(f'it floats, and its box is {width()} wide', flush=True)
     return wrong
 
 
