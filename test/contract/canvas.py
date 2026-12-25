@@ -17,7 +17,21 @@ CONFIG = scroll_layout.CONFIG.replace('"columns"', '"canvas"')
 # 1280x720, and a new window is half as wide and as high as it.
 THREE = 'open a; open b; open c; plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720'
 SMALL = 'ipc config canvas.height 0.5; open a; open b; plane a 0 0 640 360, b 640 0 640 360'
+FREE = 'ipc config canvas.free_placement true'
 COMMANDS = [
+    ('a window moves by pixels, up to the next one', f'{FREE}; ipc config canvas.width 0.25; ipc config canvas.height 0.5; open a; open b; node b -v 37 10; '
+     'plane a 0 0 320 360, b 357 10 320 360; node b -v -50 0; plane a 0 0 320 360, b 320 10 320 360; fails node b -v -50 0; focus b'),
+    ('and gets a box', f'{FREE}; {SMALL}; node b --place 100,400,300x200; plane a 0 0 640 360, b 100 400 300 200; node b --place -20,-10,25%x50%; '
+     'plane a 0 0 640 360, b 940 350 320 360; fails node b --place -20,-10,25%x50%'),
+    ('an occupied one gives the nearest free place', f'{FREE}; {SMALL}; node b --place 400,300,300x200; plane a 0 0 640 360, b 400 360 300 200'),
+    ('only with the setting', f'{SMALL}; fails node b -v 1 1; fails node b --place 0,0,9x9; '
+     f'{FREE}; node b -v 1 1; ipc subspace -l tree; fails node b -v 1 1'),
+    ('with gaps the box is the one of the window', f'ipc config outer_gap 20; ipc config inner_gap 10; {FREE}; open a; open b; node b --place 700,33,301x203; box b 700 33 301 203; '
+     'node b -v 7 5; box b 707 38 301 203'),
+    ('such a place stays', f'{FREE}; {SMALL}; node b --place 333,417,299x187; plane a 0 0 640 360, b 333 417 299 187; ipc subspace -l tree; layout tree; ipc subspace -l canvas; '
+     'plane a 0 0 640 360, b 333 417 299 187; ipc monitor HEADLESS-1 --scale 1.5; is_ b visible True; ipc monitor HEADLESS-1 --scale 1; plane a 0 0 640 360, b 333 417 299 187; '
+     'ipc config canvas.free_placement false; node a -f; node b -f; plane a 0 0 640 360, b 333 417 299 187; monitors SIGHUP 1; monitors SIGUSR2 2; ipc subspace -f one; '
+     'plane a 0 0 640 360, b 333 417 299 187'),
     ('a new window is beside the focus', f'open a; plane a 0 0 640 720; open b; plane a 0 0 640 720, b 640 0 640 720; open c; '
      'plane (a -640 0 640 720), b 0 0 640 720, c 640 0 640 720; node a -f; plane a 0 0 640 720, b 640 0 640 720, (c 1280 0 640 720)'),
     ('a free side in view comes first', f'{SMALL}; open c; plane a 0 0 640 360, b 640 0 640 360, c 640 360 640 360; open d; '
@@ -87,6 +101,14 @@ POINTER = [
     ('to a canvas on the next monitor', f'ipc subspace -f side; open n; ipc subspace -f one; open a; open b; {GRAB}; move 960 300; press; move 2200 300; release; {LOOSE}; '
      'focus b; plane n 1280 0 640 720, b 1920 0 640 720'),
     ('to an empty one', f'open a; open b; {GRAB}; move 960 300; press; move 2200 300; release; {LOOSE}; focus b; plane b 1280 0 640 720'),
+    ('with free placement a window stays where it is let go, and so does the view', f'{FREE}; {SMALL}; {GRAB}; move 960 180; press; move 980 560; color 1200 500 204545; '
+     f'color 640 500 000000; release; {LOOSE}; plane a 0 0 640 360, b 660 380 640 360; focus b'),
+    ('near an edge it goes there', f'{FREE}; {SMALL}; {GRAB}; move 960 180; press; move 325 545; release; {LOOSE}; plane a 0 0 640 360, b 0 360 640 360'),
+    ('what is taken gives the nearest free place', f'{FREE}; {SMALL}; {GRAB}; move 960 180; press; move 500 400; release; {LOOSE}; plane a 0 0 640 360, b 180 360 640 360'),
+    ('with gaps too', f'ipc config outer_gap 20; ipc config inner_gap 10; {FREE}; ipc config canvas.width 0.3; ipc config canvas.height 0.3; open a; open b; {GRAB}; move 600 100; '
+     f'press; move 677 351; release; {LOOSE}; box b 472 271 365 197'),
+    ('to any place of a canvas on the next monitor', f'ipc subspace -f side; {FREE}; ipc subspace -f one; {SMALL}; {GRAB}; move 960 180; press; move 1700 400; release; {LOOSE}; '
+     'focus b; box b 1380 220 640 360'),
     ('a drag of a side', f'open a; open b; {GRAB}; move 660 300; press 273; move 560 300; plane a -100 0 640 720, b 540 0 740 720; move 610 300; release 273; {LOOSE}; '
      'plane a -100 0 640 720, b 590 0 690 720'),
     ('a drag of a corner', f'{SMALL}; {GRAB}; ipc config pointer.right_drag resize_corner; move 600 340; press 273; move 700 440; release 273; {LOOSE}; '
@@ -171,7 +193,7 @@ class Canvas(Row):
     def reset(self):
         super().reset()
         self.do('ipc subspace -f two; ipc subspace -l canvas; ipc subspace -f side; ipc subspace -l canvas; ipc subspace -f one; ipc subspace -l canvas; '
-                'ipc config canvas.width 0.5; ipc config canvas.height 1; ipc config outer_gap 0; ipc config inner_gap 0; forget')
+                'ipc config canvas.width 0.5; ipc config canvas.height 1; ipc config canvas.free_placement false; ipc config outer_gap 0; ipc config inner_gap 0; forget')
 
 
 def edges(stage):

@@ -936,6 +936,7 @@ static void change_cell(struct shale_model *model) {
 						     .column_width = below(101) / 100.0,
 						     .canvas_width = below(101) / 100.0,
 						     .canvas_height = below(101) / 100.0,
+						     .free_placement = below(2) == 0,
 						     .row_inset = below(30) - 10,
 						     .layout = random_layout(),
 						     .custom_layout = "stack",
@@ -1328,7 +1329,7 @@ static void change_canvas(struct shale_model *model, shale_id window) {
 	if (subspace == 0) {
 		return;
 	}
-	switch (below(5)) {
+	switch (below(7)) {
 	case 0:
 	case 1:
 		check_move_view(model, subspace);
@@ -1339,6 +1340,12 @@ static void change_canvas(struct shale_model *model, shale_id window) {
 	case 3:
 		check_open_on_canvas(model, subspace);
 		check_part_away(model, subspace);
+		break;
+	case 4:
+		shale_window_shift(model, window, below(800) - 400, below(800) - 400);
+		break;
+	case 5:
+		shale_window_place(model, window, random_box(model));
 		break;
 	default:
 		shale_window_drop(model, window, below(3) ? subspace : pick(&model->subspaces),

@@ -720,6 +720,13 @@ bool shale_tree_move_toplevel_dir(struct shale_server *server, struct shale_topl
 struct shale_toplevel *shale_tree_drop_target_toward(struct shale_server *server,
 						     struct shale_toplevel *toplevel,
 						     enum shale_direction dir, shale_id *empty);
+/* The subspace of the window is a canvas where it can have any place. */
+bool shale_toplevel_is_placed_freely(struct shale_toplevel *toplevel);
+/* There: it moves so far, or gets this box. An occupied place gives the nearest free one. */
+enum shale_put shale_tree_shift_on_canvas(struct shale_server *server,
+					  struct shale_toplevel *toplevel, struct shale_ipoint by);
+enum shale_put shale_tree_place_on_canvas(struct shale_server *server,
+					  struct shale_toplevel *toplevel, struct wlr_box box);
 /* On a canvas: a drop of this box, at the nearest free place. */
 bool shale_tree_drop_on_canvas(struct shale_server *server, struct shale_toplevel *toplevel,
 			       shale_id d, struct wlr_box box);
@@ -855,6 +862,9 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_toplevel *toplevel
 /* A box of core in d with its gaps. `area` is the box of the whole subspace. */
 struct wlr_box shale_layout_cell(struct shale_server *server, shale_id d, struct wlr_box area,
 				 struct wlr_box box);
+/* The other way, on a canvas: the box for core of a window with this box. */
+struct wlr_box shale_canvas_cell_around(struct shale_server *server, shale_id d,
+					struct wlr_box box);
 /* The box of a tile, with its gaps, also while it is maximized. */
 struct wlr_box shale_toplevel_tile_box(struct shale_toplevel *toplevel);
 /* What a maximized window gets in d. */

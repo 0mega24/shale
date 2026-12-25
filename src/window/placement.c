@@ -926,6 +926,8 @@ static bool tell_settings(struct shale_server *server, shale_id d) {
 	    .column_width = shale_config_get_double_for_subspace(server, d, "columns.width", 0.5),
 	    .canvas_width = shale_config_get_double_for_subspace(server, d, "canvas.width", 0.5),
 	    .canvas_height = shale_config_get_double_for_subspace(server, d, "canvas.height", 1),
+	    .free_placement =
+		shale_config_get_bool_for_subspace(server, d, "canvas.free_placement", false),
 	    .row_inset = row_inset(server, d),
 	    .tabs = shale_config_get_bool_for_subspace(server, d, "tabs.enabled", false),
 	    .opens_beside_tabs = new_window != NULL && strcmp(new_window, "beside") == 0,

@@ -135,7 +135,10 @@ NODE = [
      'node a --place 9000,0,640x400; box a 640 20 640 400; '
      'refused --place_requires_X,Y,WIDTHxHEIGHT,_each_in_pixels_or_%,_got_\'1,2\' node a --place 1,2; refused _got_ node a --place 1,2,0x5; '
      'refused _got_ node a --place 1,2,3x4x5; refused _got_ node a --place 1,2,300%x5; refused --place_requires_X,Y,WIDTHxHEIGHT node a --place; '
-     'node a -t tiled; refused --place_only_applies_to_floating_nodes node a --place 0,0,640x400; box a 0 20 1280 700'),
+     'node a -t tiled; refused --place_is_for_floating_windows node a --place 0,0,640x400; box a 0 20 1280 700'),
+    ('why a window of a canvas does not move', f'{AB}; ipc subspace -l canvas; ipc config canvas.free_placement true; node b -t fullscreen; '
+     'refused window_is_fullscreen node b -v 30 30; refused window_is_fullscreen node b --place 0,0,640x400; node b -t fullscreen; '
+     'refused too_far_away node b -v 1000000 1000000; refused nearest_free_place_already node b -v 0 0; node b -t maximized; node b -v 0 30; is b maximized False'),
     # flags and layers
     ('urgent', 'open a; node -g urgent=on; flags a urgent; node -g urgent=off; flags a; node -g urgent=toggle; flags a urgent; '
      'node -g urgent; flags a'),

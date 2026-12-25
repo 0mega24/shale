@@ -132,6 +132,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   with `--place`. What it cannot do says why. Without an ID the one in front is meant, and no longer the tile behind it.
 - `shalec node --override OPTION=VALUE` sets a rule option for one window alone, such as `opacity=0.8` or `private=hide`. It wins over the
   rules until `--clear-override`, and the event stream has it in `overrides`.
+- `canvas.free_placement`: a window on a canvas stays where you drop it, with room around it, and goes to an edge only within 8 pixels.
+  `shalec node -v DX DY` and `--place` move a tiled window there too, to the free place nearest to where it would land. Off by default.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed

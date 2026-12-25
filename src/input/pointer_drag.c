@@ -34,7 +34,6 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 /* The half at the nearest edge of the monitor below the pointer, when that edge is beside it. An
  * edge with another monitor behind it is one too. */
 static struct shale_half find_snap(struct shale_server *server) {
-	static const double REACH = 8;
 	const shale_id m = shale_monitor_at(server, server->cursor->x, server->cursor->y);
 	if (m == 0 || !shale_config_get_bool_for_subspace(server, shale_monitor_subspace(server, m),
 							  "floating.snap", false)) {
@@ -52,7 +51,7 @@ static struct shale_half find_snap(struct shale_server *server) {
 			side = (enum shale_direction)i;
 		}
 	}
-	return (struct shale_half){distances[side] <= REACH ? m : 0, side};
+	return (struct shale_half){distances[side] <= SHALE_SNAP_DISTANCE ? m : 0, side};
 }
 
 static void update_snap(struct shale_server *server) {

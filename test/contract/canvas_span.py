@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scroll_layout  # noqa: E402
 import scroll_span  # noqa: E402
-from canvas import GRAB, LOOSE, Canvas  # noqa: E402
+from canvas import FREE, GRAB, LOOSE, Canvas  # noqa: E402
 from scroll_layout import LEFT, RIGHT  # noqa: E402
 from scroll_span import FIVE, FOUR, OVER, Span  # noqa: E402
 
@@ -46,12 +46,17 @@ COMMANDS = [
      'monitors SIGUSR2 2; ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
     ('another height makes two canvases, and the same height one', f'{FOUR}; ipc monitor {RIGHT} --scale 1.25; focus d; ipc monitor {RIGHT} --scale 1; '
      'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
+    ('with free placement a window goes to any place of both, and that stays', f'open a; ipc config canvas.height 0.5; open b; {FREE}; node b -v 900 30; plane a 0 0 640 720, b 1540 30 640 360; ipc subspace -l tree; '
+     'box a 0 0 1280 720; box b 1280 0 1280 720; ipc subspace -l canvas; plane a 0 0 640 720, b 1540 30 640 360; monitors SIGHUP 1; monitors SIGUSR2 2; ipc subspace -f pair; '
+     'plane a 0 0 640 720, b 1540 30 640 360; ipc config layout.span false; ipc config layout.span true; plane a 0 0 640 720, b 1540 30 640 360; node b -v -900 0; plane a 0 0 640 720, b 640 30 640 360'),
     ('two canvases become one, and each monitor shows what it did', f'ipc config layout.span false; {TWO}; ipc monitor -f {RIGHT}; open c; open d; row_of pair a 0 640, b 640 640, c 1280 640, d 1920 640; '
      'ipc config layout.span true; row a 0 640, b 640 640, c 1280 640, d 1920 640; node a -f; node b -v east; row (a -640 640), c 640 640, d 1280 640, b 1920 640'),
     ('another layout, and back', f'{FIVE}; ipc subspace -l tree; ipc subspace -l canvas; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640; ipc subspace -l columns; '
      'layout columns; ipc subspace -l canvas; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
 ]
 POINTER = [
+    ('with free placement a window stays where it is let go, also over the bezel', f'{TWO}; {FREE}; {GRAB}; move 960 300; press; move 1700 340; release; {LOOSE}; plane a 0 0 640 720, b 1380 40 640 720; '
+     f'{GRAB}; move 1500 300; press; move 1300 300; release; {LOOSE}; plane a 0 -40 640 720, b 1180 0 640 720'),
     ('a click on the other half brings the window in view', f'{OVER}; move 1400 300; forget; press; release; heard w press b; focus b; row a -256 640, b 384 896'),
     ('a hover there gives the focus and moves nothing', f'{OVER}; ipc config focus_follows_pointer true; move 300 300; move 1400 300; focus b; row a 0 640, b 640 896'),
     ('a drag to the other monitor, and the tiles leave it there', f'{TWO}; {GRAB}; move 960 300; press; move 1700 300; release; {LOOSE}; plane a 0 0 640 720, b 1280 0 640 720; focus b; '

@@ -402,7 +402,8 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 	    now->min_height_ratio == settings.min_height_ratio &&
 	    now->column_width == settings.column_width && now->row_inset == settings.row_inset &&
 	    now->canvas_width == settings.canvas_width &&
-	    now->canvas_height == settings.canvas_height && now->layout == settings.layout &&
+	    now->canvas_height == settings.canvas_height &&
+	    now->free_placement == settings.free_placement && now->layout == settings.layout &&
 	    strcmp(now->custom_layout, settings.custom_layout) == 0 &&
 	    now->spans == settings.spans && now->tabs == settings.tabs &&
 	    now->opens_beside_tabs == settings.opens_beside_tabs) {

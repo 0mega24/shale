@@ -104,6 +104,8 @@ struct shale_subspace_settings {
 	double min_width_ratio, min_height_ratio; /* of the subspace; the larger minimum counts */
 	double column_width;			  /* columns: share of the subspace; 0 = a half */
 	double canvas_width, canvas_height;	  /* of a new window, shares; 0 = a half, and all */
+	bool
+	    free_placement; /* canvas: a drop stays where it is, and not at a side of another one */
 
 	/* Scroll, canvas: pixels at its left and right side without a window. In canvas also at
 	 * the top and the bottom. */
@@ -695,12 +697,21 @@ bool shale_subspace_move_view(struct shale_model *model, shale_id id, int right,
  * as far as they must. */
 bool shale_window_move_side(struct shale_model *model, shale_id id, enum shale_direction side,
 			    int delta);
-/* Canvas. A tiled window goes to the free place that is nearest to the box. */
+/* How near an edge is that a window goes to, in pixels. */
+#define SHALE_SNAP_DISTANCE 8
+
+/* Canvas. A tiled window goes to the free place that is nearest to the box, at a side of another
+ * window. With free_placement it is any place, and near an edge it goes there. */
 bool shale_window_drop(struct shale_model *model, shale_id id, shale_id subspace,
 		       struct shale_box box);
 /* Where that is. False: it cannot go there. */
 bool shale_window_find_drop(const struct shale_model *model, shale_id id, shale_id subspace,
 			    struct shale_box box, struct shale_box *drop);
+/* Canvas. A tiled window moves by pixels, or gets this box on the monitor of its subspace. When
+ * another one is there it goes to the nearest free place, and can pass that one. */
+enum shale_put { SHALE_PUT_STAYS, SHALE_PUT_TOO_FAR, SHALE_PUT_MOVED };
+enum shale_put shale_window_shift(struct shale_model *model, shale_id id, int right, int down);
+enum shale_put shale_window_place(struct shale_model *model, shale_id id, struct shale_box box);
 /* The node of that column. */
 shale_id shale_node_column(const struct shale_model *model, shale_id id);
 

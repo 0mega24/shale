@@ -202,6 +202,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `columns.widths` | widths | `1/3 1/2 2/3 1` | workspace | The steps of `node -r next` and `prev` |
 | `canvas.width` | number | `0.5` | workspace | Width of a new window on a [canvas](windows.md#the-canvas) as a share of the subspace, 0.05 to 1 |
 | `canvas.height` | number | `1` | workspace | Height of a new window on a [canvas](windows.md#the-canvas) as a share of the subspace, 0.05 to 1 |
+| `canvas.free_placement` | boolean | `false` | workspace | A window on a [canvas](windows.md#the-canvas) stays where you drop it, and `node -v DX DY` and `node --place` move it. Off: it goes to a side of another one |
 | `layout.min_window_width` | integer px | `80` | workspace | The least width of a tile, clamped to 0–10000. A split that would make a smaller one is refused, and a new window without room floats |
 | `layout.min_window_height` | integer px | `60` | workspace | The least height of a tile, clamped to 0–10000 |
 | `layout.min_window_width_ratio` | number | `0.10` | workspace | The least width of a tile as a share of the monitor. The larger of the two counts |

@@ -173,6 +173,7 @@ static const struct default_kv defaults[] = {
     {"columns.widths", "1/3 1/2 2/3 1", CONFIG_WIDTHS},
     {"canvas.width", "0.5", CONFIG_DOUBLE},
     {"canvas.height", "1", CONFIG_DOUBLE},
+    {"canvas.free_placement", "false", CONFIG_BOOL},
     {"layout.min_window_width", "80", CONFIG_INT},
     {"layout.min_window_height", "60", CONFIG_INT},
     {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
@@ -258,7 +259,7 @@ static const char workspace_keys[] =
     "navigation.cross_monitor layout.default layout.span layout.min_window_width "
     "layout.min_window_height layout.min_window_width_ratio "
     "layout.min_window_height_ratio columns.width columns.widths canvas.width "
-    "canvas.height drop_preview.color drop_preview.fill_alpha "
+    "canvas.height canvas.free_placement drop_preview.color drop_preview.fill_alpha "
     "drop_preview.empty_fill_alpha drop_preview.empty_scale "
     "drop_preview.fade_duration_ms drop_preview.duration_ms move_step";
 

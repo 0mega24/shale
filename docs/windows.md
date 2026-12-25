@@ -244,6 +244,12 @@ it: the view. One workspace can have it alone: `config_for("mail", "layout.defau
   change places, and `node -D` puts one beside another.
 - A drag puts a window at the free place nearest to where you let go, and the preview shows it. At the edge of the monitor the
   view goes along.
+- With `canvas.free_placement` a window stays exactly where you let go, with as much room around it as you like, and so does the view. Within
+  8 pixels of an edge of a window beside it, or of the view, it goes to that edge. An occupied place gives the nearest free one, so no
+  window ever lies on another one. By key `node -v DX DY` moves the window by pixels: it goes to the free place nearest to where it
+  would land, and can pass a window that is in the way. `node --place X,Y,WIDTHxHEIGHT` gives it a box in the view. A move by key
+  brings the whole window into view, and a drag leaves the view where you put it. Such a place stays over an unplug, a scale and
+  another layout, as each one does.
 - `node -r 0.4` sets the width of a window, and `next` and `prev` step through `columns.widths`. `node -z` and a drag of an edge
   change one side. A window that gets larger pushes what is in its way, and one that gets smaller pulls nothing back.
 - A canvas ends at the edges of its subspace, but the plane does not. So only `node -m` or a drag takes a window to the next

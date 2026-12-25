@@ -515,10 +515,38 @@ static struct shale_box core_box(struct wlr_box box) {
 	return (struct shale_box){box.x, box.y, box.width, box.height};
 }
 
+bool shale_toplevel_is_placed_freely(struct shale_toplevel *toplevel) {
+	const shale_id d = shale_toplevel_subspace(toplevel);
+	return shale_toplevel_is_tiled(toplevel) && shale_subspace_is_canvas(toplevel->server, d) &&
+	       shale_subspace_find(&toplevel->server->model, d)->settings.free_placement;
+}
+
+enum shale_put shale_tree_shift_on_canvas(struct shale_server *server,
+					  struct shale_toplevel *toplevel, struct shale_ipoint by) {
+	shale_id from = shale_toplevel_subspace(toplevel);
+	const enum shale_put put = shale_window_shift(&server->model, toplevel->id, by.x, by.y);
+	if (put == SHALE_PUT_MOVED) {
+		follow_move(server, toplevel, from);
+	}
+	return put;
+}
+
+enum shale_put shale_tree_place_on_canvas(struct shale_server *server,
+					  struct shale_toplevel *toplevel, struct wlr_box box) {
+	shale_id from = shale_toplevel_subspace(toplevel);
+	const enum shale_put put = shale_window_place(
+	    &server->model, toplevel->id, core_box(shale_canvas_cell_around(server, from, box)));
+	if (put == SHALE_PUT_MOVED) {
+		follow_move(server, toplevel, from);
+	}
+	return put;
+}
+
 bool shale_tree_drop_on_canvas(struct shale_server *server, struct shale_toplevel *toplevel,
 			       shale_id d, struct wlr_box box) {
 	shale_id from = shale_toplevel_subspace(toplevel);
-	if (!shale_window_drop(&server->model, toplevel->id, d, core_box(box))) {
+	if (!shale_window_drop(&server->model, toplevel->id, d,
+			       core_box(shale_canvas_cell_around(server, d, box)))) {
 		return false;
 	}
 	follow_move(server, toplevel, from);
@@ -528,7 +556,8 @@ bool shale_tree_drop_on_canvas(struct shale_server *server, struct shale_topleve
 bool shale_tree_find_canvas_drop(struct shale_server *server, struct shale_toplevel *toplevel,
 				 shale_id d, struct wlr_box box, struct wlr_box *drop) {
 	struct shale_box at;
-	if (!shale_window_find_drop(&server->model, toplevel->id, d, core_box(box), &at)) {
+	if (!shale_window_find_drop(&server->model, toplevel->id, d,
+				    core_box(shale_canvas_cell_around(server, d, box)), &at)) {
 		return false;
 	}
 	*drop = (struct wlr_box){at.x, at.y, at.width, at.height};
