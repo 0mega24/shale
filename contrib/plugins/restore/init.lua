@@ -371,10 +371,14 @@ return function(options)
                 row = tonumber(row), order = tonumber(order_in_row),
             }
         end
-        if reload then -- in the middle of a restore: what is there has its place
-            for _, window in pairs(shale.get("window")) do
-                local subspace = shale.get("subspace")[window.subspace]
-                take(window, subspace and subspace.name)
+        for _, window in pairs(shale.get("window")) do
+            local subspace = shale.get("subspace")[window.subspace]
+            local place = take(window, subspace and subspace.name)
+            if place and not reload then -- in the middle of a restore it is in its place
+                local done, message = pcall(put, window, place) -- the rest comes back without it
+                if not done then
+                    io.stderr:write("restore: ", tostring(message), "\n")
+                end
             end
         end
         shale.after(1000, tick)
