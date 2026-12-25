@@ -17,6 +17,7 @@ API, REPO, SHA, BRANCH = ENV['GITHUB_API_URL'], ENV['GITHUB_REPOSITORY'], ENV['G
 WORKFLOW = ENV['GITHUB_WORKFLOW_REF'].split('@')[0].split('/')[-1]
 RUN = f'{ENV["GITHUB_SERVER_URL"]}/{REPO}/actions/runs/{ENV["GITHUB_RUN_ID"]}'
 MARK = 'Taken-back-by: ci'  # in the message of our commits, which are never taken back
+BOT = 'github-actions[bot]'
 TRIES = 3  # of a push, when somebody else pushes at the same time
 
 
@@ -29,7 +30,7 @@ def api(method, path, **body):
 
 
 def git(*args, check=True):
-    return subprocess.run(['git', '-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', *args],
+    return subprocess.run(['git', '-c', f'user.name={BOT}', '-c', f'user.email=41898282+{BOT}@users.noreply.github.com', *args],
                           check=check, capture_output=True, text=True)
 
 
@@ -89,14 +90,15 @@ def pull_request(title):
 
 
 def report_flaky(test):
-    """One open issue for each test, with the count. Returns its line for the verdict."""
+    """One open issue of ours for each test, with the count. Returns its line for the verdict. Anybody can open one with the same title."""
     title, page = f'flaky: {test}', 1
     line = f'- {SHA[:8]}, {RUN}'
     while issues := api('GET', f'issues?state=open&per_page=100&page={page}'):
         for issue in issues:
-            if issue['title'] == title and 'pull_request' not in issue:
-                count = int((re.search(r'^Count: (\d+)$', issue['body'], re.M) or [0, 0])[1]) + 1
-                body = re.sub(r'^Count: \d+$', f'Count: {count}', issue['body'], flags=re.M)
+            if issue['title'] == title and (issue['user'] or {}).get('login') == BOT and 'pull_request' not in issue:
+                body = issue['body'] or 'Count: 0'
+                count = int((re.search(r'^Count: (\d+)$', body, re.M) or [0, 0])[1]) + 1
+                body = re.sub(r'^Count: \d+$', f'Count: {count}', body, flags=re.M)
                 api('PATCH', f'issues/{issue["number"]}', body=f'{body}\n{line}')
                 return f'{test}: {count} times now, #{issue["number"]}'
         page += 1
@@ -115,7 +117,6 @@ def main():
     said = [f'commit: {SHA[:8]} {title}', f'run: {RUN}']
     if broken:
         said.append(f'the runner broke in: {", ".join(broken)}. No test says anything there; start the run again.')
-    said += [f'flaky, red and then green alone: {report_flaky(test)}' for test in flaky]
     if red:
         commit, why = take_back(title, red)
         said.append(f'red two times: {" ".join(red)}')
@@ -126,6 +127,8 @@ def main():
             api('POST', f'issues/{number}/comments', body='\n'.join(['A test broke on ' + f'`{BRANCH}` after this merge.', '', *(f'- {line}' for line in said)]))
         if commit:  # a push with the token of a workflow starts no run
             api('POST', f'actions/workflows/{WORKFLOW}/dispatches', ref=BRANCH)
+    # Last, so that nothing in it can keep a red merge on main.
+    said += [f'flaky, red and then green alone: {report_flaky(test)}' for test in flaky]
     word = 'a test broke' if red else 'the runner broke' if broken else 'flaky' if flaky else 'green'
     text = '\n'.join([f'VERDICT: {word}', *said])
     print(text)
