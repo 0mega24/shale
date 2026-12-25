@@ -760,6 +760,33 @@ void shale_overview_for_each_thumbnail(struct shale_server *server,
 	}
 }
 
+/* A commit of a window only sets dirty, so a card takes its content once in a frame. */
+static void update_dirty_cards(struct shale_server *server) {
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (!card->dirty) {
+			continue;
+		}
+		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
+		if (toplevel == NULL || shale_toplevel_subspace(toplevel) == 0 ||
+		    toplevel->scene_tree == NULL) {
+			continue;
+		}
+		struct wlr_box old = card->source;
+		if (shale_overview_card_update(server, card, toplevel)) {
+			continue;
+		}
+		server->perf.card_rebuilds++;
+		if (shale_overview_card_capture(card, toplevel)) {
+			shale_overview_card_apply_box(server, card, card->current,
+						      card_opacity(server, card, 1.0));
+			if (!wlr_box_equal(&old, &card->source)) {
+				shale_overview_arrange(server, true);
+			}
+		}
+	}
+}
+
 bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 	if (server == NULL || !server->overview.active) {
 		return false;
@@ -828,28 +855,6 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		}
 		server->overview.layout_animating = false;
 	}
-	struct shale_overview_card *card;
-	/* A commit of a window only sets dirty, so a card takes its content once in a frame. */
-	wl_list_for_each(card, &server->overview.cards, link) {
-		if (!card->dirty) {
-			continue;
-		}
-		struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
-		if (toplevel != NULL && shale_toplevel_subspace(toplevel) != 0 &&
-		    toplevel->scene_tree != NULL) {
-			struct wlr_box old = card->source;
-			if (shale_overview_card_update(server, card, toplevel)) {
-				continue;
-			}
-			server->perf.card_rebuilds++;
-			if (shale_overview_card_capture(card, toplevel)) {
-				shale_overview_card_apply_box(server, card, card->current,
-							      card_opacity(server, card, 1.0));
-				if (!wlr_box_equal(&old, &card->source)) {
-					shale_overview_arrange(server, true);
-				}
-			}
-		}
-	}
+	update_dirty_cards(server);
 	return server->overview.layout_animating;
 }
