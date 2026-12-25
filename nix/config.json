@@ -1238,7 +1238,7 @@
   {
    "key": "level",
    "type": "choice",
-   "help": "Below the other windows, between them or above them",
+   "help": "Below the others, between them or above them: the other tiles for a tile, the other floating windows for a floating one. A floating window is always in front of the tiles",
    "choices": [
     "below",
     "normal",

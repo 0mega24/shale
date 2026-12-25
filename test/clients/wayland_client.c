@@ -488,6 +488,11 @@ static bool cmd_open(int argc, char **argv) {
 			xdg_dialog_v1_set_modal(
 			    xdg_wm_dialog_v1_get_xdg_dialog(must(dialogs), w->toplevel));
 		}
+	} else if (argc > 2 && strncmp(argv[2], "size=", 5) == 0) { /* the least, the most */
+		int size[4] = {0};
+		sscanf(argv[2], "size=%d,%d,%d,%d", &size[0], &size[1], &size[2], &size[3]);
+		xdg_toplevel_set_min_size(w->toplevel, size[0], size[1]);
+		xdg_toplevel_set_max_size(w->toplevel, size[2], size[3]);
 	} else if (argc > 2 && strcmp(argv[2], "fixed") != 0) {
 		w->margin = 20;
 		if (strcmp(argv[2], "gtk") == 0) {

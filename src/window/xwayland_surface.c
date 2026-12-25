@@ -14,12 +14,8 @@ void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *b
 	}
 	xcb_size_hints_t *h = x->size_hints;
 	if (h->flags & XCB_ICCCM_SIZE_HINT_P_MIN_SIZE) {
-		if (h->min_width > 0 && box->width < h->min_width) {
-			box->width = h->min_width;
-		}
-		if (h->min_height > 0 && box->height < h->min_height) {
-			box->height = h->min_height;
-		}
+		box->width = max_int(box->width, shale_least_length(h->min_width));
+		box->height = max_int(box->height, shale_least_length(h->min_height));
 	}
 	if (h->flags & XCB_ICCCM_SIZE_HINT_P_MAX_SIZE) {
 		if (h->max_width > 0 && h->max_width >= h->min_width && box->width > h->max_width) {

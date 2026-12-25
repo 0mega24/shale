@@ -136,6 +136,7 @@ struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box 
 	struct shale_length size[2], position[2];
 	if (shale_rule_get_size(toplevel, size)) {
 		box = shale_box_resize(box, size, bounds);
+		box = shale_placement_limit_size(toplevel, box, bounds);
 	}
 	if (shale_rule_get_position(toplevel, position)) {
 		box = shale_box_move(box, position, bounds);
@@ -168,7 +169,8 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 	    shale_config_get_double_for_subspace(server, d, "floating.height_ratio", 0.6), 0.6);
 	struct wlr_box box = {.width = (int)((double)bounds.width * width_ratio),
 			      .height = (int)((double)bounds.height * height_ratio)};
-	return shale_rule_place(toplevel, fit_box_to_bounds(box_center_in(box, bounds), bounds),
+	box = fit_box_to_bounds(box_center_in(box, bounds), bounds);
+	return shale_rule_place(toplevel, shale_placement_limit_size(toplevel, box, bounds),
 				bounds);
 }
 

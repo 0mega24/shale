@@ -394,6 +394,10 @@ void shale_placement_place(struct shale_toplevel *toplevel);
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
 /* The box of a window that floats, on the monitor where it is. Empty when it never had one. */
 struct wlr_box shale_placement_floating_box(struct shale_toplevel *toplevel);
+/* A client may ask for any number as its least size. X11 has no larger window than this. */
+static inline int shale_least_length(int hint) { return min_int(hint, 32767); }
+struct wlr_box shale_placement_limit_size(struct shale_toplevel *toplevel, struct wlr_box box,
+					  struct wlr_box bounds);
 /* The client drew this for the size that it was asked for last. */
 void shale_placement_learn_drawn(struct shale_toplevel *toplevel, struct shale_isize drawn);
 /* The part of this box that the client fills. The edges that the user does not move stay. */

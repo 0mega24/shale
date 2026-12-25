@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Session  # noqa: E402
 
+# A machine with much to do: windows open before the plugin begins.
+BUSY = 'local after = shale.after shale.after = function(ms, run) after(ms == 10 and 500 or ms, run) end'
 LOOK = '''config{border_width = 0, outer_gap = 0}
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})
 '''
@@ -52,8 +54,8 @@ wait
         path.chmod(0o755)
         (self.path/f'data/applications/{app}.desktop').write_text(f'[Desktop Entry]\nExec="{path}"\n')
 
-    def session(self, options='', more='', monitors='2'):
-        session = Session(f'{LOOK}plugin("restore", {{wait = 1, {options}}})\n{more}', WLR_HEADLESS_OUTPUTS=monitors,
+    def session(self, options='', more='', monitors='2', first=''):
+        session = Session(f'{LOOK}{first}\nplugin("restore", {{wait = 1, {options}}})\n{more}', WLR_HEADLESS_OUTPUTS=monitors,
                           XDG_STATE_HOME=str(self.path/'state'), XDG_DATA_HOME=str(self.path/'data'), XDG_DATA_DIRS='/nowhere')
         shutil.copytree(ROOT/'contrib/plugins', session.path/'config/shale/plugins')
         return session
@@ -331,11 +333,11 @@ def splash(home):
         assert home.started() == ['splash|'], home.started()
 
 
-def reload(home, wait, started):
+def reload(home, wait, started, first=''):
     """Before and after the first start: no place is lost, and each program starts once."""
     home.script('slow', 'sleep 3\n' + OPENS % ('slow', 40))
     file_on_two(home, 'slow', 'auto', 'there')
-    with home.session(f'wait = {wait}, skip = {{"auto", "there"}}') as session:
+    with home.session(f'wait = {wait}, skip = {{"auto", "there"}}', first=first) as session:
         client = session.client()
         client('open', 'there')
         end = time.monotonic() + 20
@@ -353,7 +355,7 @@ def reload(home, wait, started):
 
 
 def early(home):
-    at_once(lambda own, row, *args: row(own, *args), [(splash,), (reload, 3, []), (reload, 1, ['slow|'])])
+    at_once(lambda own, row, *args: row(own, *args), [(splash,), (reload, 3, []), (reload, 1, ['slow|']), (reload, 1, ['slow|'], BUSY)])
 
 
 with tempfile.TemporaryDirectory() as folder:

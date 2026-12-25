@@ -283,6 +283,25 @@ SCRATCHPAD = [
     ('a floating window and a tile on the way to a small box', 'ipc config animation.profile past; open a; node a -t floating; still; '
      'node a --place 0,0,100%x100%; still; node a --place 0,0,1x1; still; node a --place 0,0,100%x100%; node a -t tiled; open b; '
      'node b -r 0.95; still; node b -r 0.05; still; node a -t maximized; still; node a -t tiled; still; windows_are a,b'),
+    # The size that it floats with is one that its client takes, and another layout changes nothing.
+    *[(f'{program}: a window with {what} size floats, out of {where}', f'{before}; ipc config border_width 2; spawn w {program} {how}; {out}; '
+       f'box w {box}; ipc config outer_gap 5; settle; box w {box}')
+      for program in ('wayland', 'x11')
+      for what, how, box in (('one', 'fixed', '538 283 204 154'), ('a least', 'size=704,504,0,0', '286 106 708 508'),
+                             ('a largest', 'size=0,0,200,150', '538 283 204 154'))
+      for where, before, out in (('the scratchpad', 'ipc rule -a w state=scratchpad', 'node @w -w home -t floating'),
+                                 ('the tiles', 'open a', 'node w -t tiled; node w -t floating'), ('nowhere, by a rule', 'ipc rule -a w state=floating', 'settle'),
+                                 ('nowhere, by a rule with a size', 'ipc rule -a w state=floating size=640x400', 'settle'))],
+    # A client may send any number.
+    *[(f'{program}: {name}', f'ipc config border_width 2; {steps.format(program=program)}')
+      for program, wide in (('wayland', '322 144 636 432'), ('x11', '320 144 640 432')) for name, steps in (
+        ('the largest number is no largest size', 'open a; spawn w {program} size=0,0,2147483647,2147483647; node w -t tiled; node w -t floating; '
+         f'box w {wide}'),
+        *[(f'the largest number as a least {side} ends nothing', f'open a; spawn w {{program}} size={least},0,0; node w -t tiled; '
+           'node w -t floating; settle; ipc config outer_gap 5; settle; node w --kill; gone w; windows_are a')
+          for side, least in (('width', '2147483647,1'), ('height', '1,2147483647'))],
+        ('one size in the scratchpad', 'ipc rule -a w state=scratchpad; spawn w {program} fixed; ipc scratchpad toggle w; seen w; '
+         'placed w 538 283 204 154'))],
     ('nothing is left for a command after the kill', f'open c; {SCRATCH_AB}; scratch a; refused no_matching_node node @a --kill --focus; '
      'windows_are c; focus c'),
     ('out of it without the focus, the view of a canvas stays', f'{SCRATCH_AB}; ipc subspace -l canvas; open c; open d; scratch a; node c -f; '
@@ -528,6 +547,13 @@ class Commands(Stage):
     def scratch(self, name):
         """Opens a window that goes to the scratchpad, where no query finds it."""
         self.start(name)('open', name)
+
+    def spawn(self, name, program, *how):
+        """Opens a window of either program, with its size hints, wherever its rule puts it."""
+        if program == 'x11':
+            self.x11_display()
+        self.start(name, program={'x11': 'X11_TEST_CLIENT_BIN', 'wayland': 'WAYLAND_CLIENT_BIN'}[program])('open', name, *how)
+        self.wait(lambda: any(w['app_id'] == name for w in self.state().windows.values()), f'the window {name}')
 
     def launch(self, profile, name, how='direct'):
         """The scratchpad starts the program, which then opens its window with `tell`."""

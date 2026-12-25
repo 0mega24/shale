@@ -11,7 +11,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `workspace` | [selector](ipc.md#4-selectors) | The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor |
 | `monitor` | [selector](ipc.md#4-selectors) | The monitor it opens on |
 | `state` | `tiled`, `floating`, `fullscreen`, `maximized`, `scratchpad` | How it opens. `floating` wins over a window that asks to open maximized |
-| `level` | `below`, `normal`, `above` | Below the other windows, between them or above them |
+| `level` | `below`, `normal`, `above` | Below the others, between them or above them: the other tiles for a tile, the other floating windows for a floating one. A floating window is always in front of the tiles |
 | `go_to_window` | boolean | With `workspace` or `monitor`: shale shows the place where the window opens, and the window gets the focus. Without it the focus stays where it is |
 | `sticky` | boolean | The window floats, and is on each subspace that its monitor shows |
 | `minimized`, `marked`, `urgent` | boolean | The window opens with this flag |

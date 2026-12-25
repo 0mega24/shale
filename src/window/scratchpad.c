@@ -171,7 +171,7 @@ struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 	    box_center_in((struct wlr_box){.width = (int)(box.width * width_ratio),
 					   .height = (int)(box.height * height_ratio)},
 			  box);
-	return shale_rule_place(toplevel, centered, box);
+	return shale_rule_place(toplevel, shale_placement_limit_size(toplevel, centered, box), box);
 }
 
 static void draw_entry(struct shale_toplevel *toplevel, bool focused) {

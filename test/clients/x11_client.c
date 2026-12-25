@@ -84,9 +84,11 @@ static bool window_kind(struct window *w, const char *kind, const struct window 
 		}
 		return parent != NULL;
 	}
-	if (strcmp(kind, "fixed") == 0) {
-		/* the minimum and the maximum size */
-		const uint32_t hints[18] = {1u << 4 | 1u << 5, 0, 0, 0, 0, 200, 150, 200, 150};
+	uint32_t size[4] = {200, 150, 200, 150}; /* the least, the most */
+	if (strcmp(kind, "fixed") == 0 ||
+	    sscanf(kind, "size=%u,%u,%u,%u", &size[0], &size[1], &size[2], &size[3]) == 4) {
+		const uint32_t flags = (size[0] != 0 ? 1u << 4 : 0) | (size[2] != 0 ? 1u << 5 : 0);
+		const uint32_t hints[18] = {flags, 0, 0, 0, 0, size[0], size[1], size[2], size[3]};
 		set_property(w, XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS, 18, hints);
 		return true;
 	}

@@ -35,6 +35,9 @@ SHIMS = [os.environ[name] for name in ('FAKE_EDID_SO', 'FAKE_INPUT_SO') if name 
 # A walk has empty cells or recordings: they give windows a width at which Mesa crashes (docs/known-issues.md). So would a row of
 # 18 px above them.
 CELLS = SEED % 2 == 0
+# llvmpipe draws in blocks of 4 rows. In a recording of a window whose height is no multiple of 4, such as 1280x1, the last ones
+# can pass the end of the buffer, and shale ends in Mesa (docs/known-issues.md). So no such window is recorded, nor made of one that is.
+SOFTWARE = os.environ.get('WLR_RENDERER_FORCE_SOFTWARE') == '1'
 # A new window takes an empty monitor of its workspace.
 SPANS = SEED % 2 == 1
 # The name of a window starts with its kind, and the rule goes by the name.
@@ -174,6 +177,10 @@ class Walk:
         """A box, and another one while the window is on its way there."""
         for size in self.route.sample(['1x1', '60x60', largest], self.route.randrange(3)):
             self.ipc('node', node, '--place', f'0,0,{size}')
+
+    def height(self, window, height):
+        """Of a box: 8 is 4 inside of the border."""
+        return '8' if SOFTWARE and height == '1' and window in self.recorded else height
 
     def pads(self):
         """The windows in the scratchpad, with their ids."""
@@ -457,7 +464,7 @@ class Walk:
         window, node = self.pick()
         far, size = (-900, -40, -3, 0, 7, 60, 1300), ('1', '200', '304', '50%', '100%')
         command = self.rng.choice([('-v', self.rng.choice(far), self.rng.choice(far)),
-                                   ('--place', f'{self.rng.choice(far)},{self.rng.choice(far)},{self.rng.choice(size)}x{self.rng.choice(size)}')])
+                                   ('--place', f'{self.rng.choice(far)},{self.rng.choice(far)},{self.rng.choice(size)}x{self.height(window, self.rng.choice(size))}')])
         done = self.try_ipc('node', node, *command)
         w = next(w for w in self.stream.windows.values() if w['id'] == node)
         around = [o for o in self.stream.windows.values() if o['subspace'] == w['subspace'] and o['state'] == w['state'] == 'tiled' and o['visible']
@@ -575,6 +582,7 @@ class Walk:
         window, node, before = self.windows[name], pads[name], self.stream.focus['window']
         place = [self.rng.choice(['0', '-20', '50%', '100%', '900', '3000', '-5000']) for _ in 'xy']
         size = [self.rng.choice(['50%', '100%', '304', '2000', '1']) for _ in 'xy']
+        size[1] = self.height(window, size[1])
         command = self.rng.choice([*[('-f',), ('--place', f'{",".join(place)},{"x".join(size)}')] * 3, ('-g', 'marked'), ('-w', self.subspace()),
                                    ('-w', self.subspace(), '-t', 'floating'), ('-m', self.monitor()), ('-c',), ('-k', '-f')])
         done = self.try_ipc('node', node, *command)
@@ -880,6 +888,9 @@ class Walk:
         """A window capture, frame after frame. A lock ends it."""
         names = [name for name in self.shown() if self.windows[name].client.program == 'WAYLAND_CLIENT_BIN'
                  and self.windows[name] not in self.recorded]
+        if SOFTWARE:
+            ids = self.ids()
+            names = [name for name in names if self.session.root(ids[name])['content_size']['height'] % 4 == 0]
         if self.locker or not names:
             return False
         self.recorder = self.recorder or self.session.client()
@@ -908,7 +919,9 @@ class Walk:
     def covered(self, name):
         """Whether the windows in front of a focused one leave nothing of it: such a window gets no frame."""
         def rank(w):
-            return w['kind'] == 'fullscreen', ('below', 'normal', 'above').index(w['level']), w['kind'] == 'floating'
+            # Each floating window is in front of all tiles. The level counts among those of its kind, and not when they are fullscreen.
+            full = w['kind'] == 'fullscreen'
+            return full, w['kind'] == 'floating', full or ('below', 'normal', 'above').index(w['level'])
 
         def edges(box):
             return box['x'], box['y'], box['x'] + box['width'], box['y'] + box['height']
