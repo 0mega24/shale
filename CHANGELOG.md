@@ -117,6 +117,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Fixed
 
+- A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.
 - A recording shows what moves behind a private window (`capture = false`). A video or a browser that was all behind it stood still.
 - A picture of the monitor shows no window that is gone from below a private one (`capture = false`): hidden, closed or on another workspace.
 - An urgent window that gets the focus only because its workspace shows keeps its mark until the first key, click or pointer move in it.

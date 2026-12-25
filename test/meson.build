@@ -341,7 +341,8 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'opaque_alpha', 'prog': 'contract/opaque_alpha.py', 'bins': ['WAYLAND_CLIENT_BIN']}
-    contract_tests += {'name': 'small_damage', 'prog': 'contract/small_damage.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'small_damage', 'prog': 'contract/small_damage.py', 'bins': ['WAYLAND_CLIENT_BIN'],
+                       'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'support/fail_commit.c', dependencies: [wlroots, wayland_server]),

@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Session, changed  # noqa: E402
+from session import Session, changed, pixel  # noqa: E402
+from wire import Wire  # noqa: E402
 
 PLAIN = {'opacity': '1.0', 'corner': '0', 'border': '"off"'}
 CASES = {  # the rule of the window beside PLAIN, how the client opens it, settings from here on
@@ -18,6 +19,8 @@ CASES = {  # the rule of the window beside PLAIN, how the client opens it, setti
     'transparent': ({'opacity': '0.9'}, [], {}),
     'with a shadow of the client': ({'opacity': '0.9'}, ['shadow'], {}),
     'with a shadow around a subsurface': ({}, ['gtk'], {}),
+    'with a shadow around a subsurface, transparent': ({'opacity': '0.8', 'corner': '12'}, ['gtk'], {}),
+    'larger than its tile': ({'opacity': '0.9', 'corner': '12'}, [], {}),
     'smaller than its tile': ({'opacity': '0.9', 'state': '"tiled"'}, ['fixed'], {}),
     'floating': ({'opacity': '0.9', 'corner': '12', 'border': '"on"', 'state': '"floating"'}, [], {}),
     'with blur': ({'opacity': '0.9', 'corner': '12', 'border': '"on"'}, [], {'blur.enabled': 'true'}),
@@ -50,6 +53,8 @@ with Session(RULES) as session:
             for key, value in settings.items():
                 session.ipc('config', key, value)
             client('open', window, *how)
+            if 'larger' in case:
+                client('size', window, '1288', '728')
             drawn()
             pixels = change('draw', window)
             pictures = [session.capture()]
@@ -57,8 +62,7 @@ with Session(RULES) as session:
                 pixels = drawn()
                 pixels = change('blink', window) - pixels
                 print(f'{turn}, {case}: {pixels} pixels', flush=True)
-                # A scaled edge reaches one pixel further. wlroots moves a subsurface at each commit, and shale moves it back.
-                if pixels > 10*18 and 'subsurface' not in case:
+                if pixels > 10*18:  # a scaled edge reaches one pixel further
                     wrong.append(f'{turn}, {case}: shale draws {pixels} pixels for a change of 8x16')
                 pictures.append(session.capture())
             boxes = changed(pictures[0], pictures[1]), changed(pictures[0], pictures[2])
@@ -137,5 +141,25 @@ with Session(RULES) as session:
     session.ipc('node', ids['f3'], '-f')
     if pixels := drawn() - before:
         wrong.append(f'below it a window hides: the focus for the window that has it draws {pixels} pixels')
+    for window in 'f1', 'f2', 'f3', 'w0':
+        client('close', window)
+    # A subsurface goes below its parent, which is one too. The window cuts the left half of the parent, so shale has it at another place
+    # than wlroots.
+    wire = Wire(session)
+    for step in ('window v 1320 760', 'v.xdg.set_window_geometry 20 20 1280 720', 'v.commit', 'bind c wl_subcompositor',
+                 'surface red', 'c.get_subsurface u red v', 'u.set_position -80 120', 'u.set_desync', 'buffer r 200 200 ffff0000', 'red.attach r 0 0',
+                 'surface green', 'c.get_subsurface w green red', 'w.set_position 110 0', 'buffer g 100 100 ff00ff00', 'green.attach g 0 0',
+                 'compositor.create_region all', 'all.add 0 0 100 100', 'green.set_opaque_region all', 'green.commit',
+                 'red.commit', 'v.commit', 'red.commit'):  # at the last one shale has its form from the one before
+        wire(*step.split())
+    drawn()
+    pictures = [pixel(session.capture(), 60, 150)]
+    wire('w.place_below', 'red')
+    wire('red.commit')
+    drawn()
+    pictures.append(pixel(session.capture(), 60, 150))
+    if pictures != [(0, 255, 0), (255, 0, 0)]:
+        wrong.append(f'a subsurface goes below its parent: the monitor shows {pictures}')
+    wire.close()
     client.kill()
     assert not wrong, '\n'.join(wrong)

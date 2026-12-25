@@ -29,10 +29,10 @@ struct shown_form {
 
 struct buffer_effects {
 	struct wlr_addon addon;
-	struct wl_listener before_commit, after_commit;
+	struct wl_listener before_commit, after_commit, after_tree;
 	struct surface_form form;
 	struct shown_form shown;
-	bool form_valid, kept;
+	bool form_valid, kept, is_leaf;
 	bool had_no_alpha; /* the buffer before this commit */
 	struct wlr_scene_buffer *buffer;
 	float opacity;
@@ -48,6 +48,7 @@ static void effects_destroy(struct wlr_addon *addon) {
 	struct buffer_effects *effects = wl_container_of(addon, effects, addon);
 	wl_list_remove(&effects->before_commit.link);
 	wl_list_remove(&effects->after_commit.link);
+	wl_list_remove(&effects->after_tree.link);
 	pixman_region32_fini(&effects->opaque);
 	pixman_region32_fini(&effects->form.opaque);
 	pixman_region32_fini(&effects->shown.opaque);
@@ -114,6 +115,8 @@ static void before_commit(struct wl_listener *listener, void *data) {
 	effects->kept = same && !effects->hidden && buffer->buffer != NULL &&
 			surface->buffer != NULL && uncropped.width == form->width &&
 			uncropped.height == form->height;
+	effects->is_leaf = wl_list_empty(&surface->current.subsurfaces_above) &&
+			   wl_list_empty(&surface->current.subsurfaces_below);
 	effects->had_no_alpha = buffer->WLR_PRIVATE.buffer_is_opaque;
 	if (!effects->kept) {
 		return;
@@ -146,8 +149,8 @@ static void after_commit(struct wl_listener *listener, void *data) {
 	if (effects->kept) {
 		struct wlr_scene_buffer *buffer = effects->buffer;
 		const struct shown_form *shown = &effects->shown;
-		buffer->node.x = shown->x;
-		buffer->node.y = shown->y;
+		buffer->node.x = effects->is_leaf ? 0 : shown->x; /* for after_tree */
+		buffer->node.y = effects->is_leaf ? 0 : shown->y;
 		buffer->dst_width = shown->width;
 		buffer->dst_height = shown->height;
 		buffer->src_box = shown->source;
@@ -180,6 +183,17 @@ static void after_commit(struct wl_listener *listener, void *data) {
 	update_opacity(effects);
 }
 
+/* After the helper the tree of the subsurfaces puts the buffer at 0,0, and finds it there. Only
+ * when it does nothing else: it orders and moves the children by the place of the buffer. */
+static void after_tree(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct buffer_effects *effects = wl_container_of(listener, effects, after_tree);
+	if (effects->kept && effects->is_leaf) {
+		effects->buffer->node.x = effects->shown.x;
+		effects->buffer->node.y = effects->shown.y;
+	}
+}
+
 static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &effects_impl);
 	if (addon != NULL) {
@@ -194,6 +208,7 @@ static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 	pixman_region32_init(&effects->shown.opaque);
 	wl_list_init(&effects->before_commit.link);
 	wl_list_init(&effects->after_commit.link);
+	wl_list_init(&effects->after_tree.link);
 	/* The buffer addon owns this state and removes its surface listener. */
 	wlr_addon_init(&effects->addon, &buffer->node.addons, NULL, &effects_impl);
 	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(buffer);
@@ -201,6 +216,9 @@ static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 		struct wl_list *helper = &surface->WLR_PRIVATE.surface_commit.link;
 		effects->before_commit.notify = before_commit;
 		wl_list_insert(helper->prev, &effects->before_commit.link);
+		/* The tree adds its listener right after the one of the helper. */
+		effects->after_tree.notify = after_tree;
+		wl_list_insert(helper->next, &effects->after_tree.link);
 		effects->after_commit.notify = after_commit;
 		wl_list_insert(helper, &effects->after_commit.link);
 	}
