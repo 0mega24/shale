@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause
-# A home-manager config that uses every option of programs.shale. site/nix/init.nix builds the init.lua that the module
-# writes from it, and the site shows both.
+# A home-manager config that uses every option of programs.shale.
 { config, ... }:
 {
   programs.shale = {

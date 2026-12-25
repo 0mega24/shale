@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
-# The init.lua that the home-manager module writes from example.nix. site/capture.py evaluates it:
+# The init.lua that the home-manager module writes from example.nix. The Lua, Nix and shalec demo shows both, and
+# site/capture.py evaluates it:
 #   nix eval --raw --impure --expr 'import ./site/nix/init.nix { flake = builtins.getFlake "git+file://$PWD"; }'
 { flake }:
 let
