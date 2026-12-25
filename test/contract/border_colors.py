@@ -211,6 +211,7 @@ def shown_states(stage):
     stage.do(f'ipc rule -r all; ipc config focused_border_color {RED},{BLUE},{BLUE}; a: shortcuts a; node a -t floating; '
              'node a -t maximized; node a -g marked=on; node a -g sticky=on; node a -g protected=on; rest')
     check('all states', (RED, GREEN), 'recording maximized keyboard_grabbed keeps_awake')
+    stage.still()  # both ends can have their color before the last flag is drawn
     box = stage.windows()['a']['box']
     seen = ['#' + stage.shown('HEADLESS-1', box['x'] + round(i * box['width'] / 7), box['y'] + 1, 1, 1).upper() for i in range(1, 7)]
     if not all(near(rgb(a), rgb(b), 4) for a, b in zip(seen, colors)):
