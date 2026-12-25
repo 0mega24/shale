@@ -482,7 +482,8 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'tile_edge', 'prog': 'contract/tile_edge.py', 'bins': devices}
     contract_tests += {'name': 'stream_connection', 'prog': 'contract/stream_connection.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_CLIENT_BIN', 'SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']}
-    contract_tests += {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py', 'bins': devices}
+    contract_tests += {'name': 'monitor_mirror', 'prog': 'contract/monitor_mirror.py',
+                       'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     contract_tests += {'name': 'keyboard_move', 'prog': 'contract/keyboard_move.py', 'bins': devices}
     contract_tests += {'name': 'overview_activation', 'prog': 'contract/overview_activation.py', 'bins': devices}
     contract_tests += {'name': 'overview_workspaces', 'prog': 'contract/overview_workspaces.py', 'bins': devices}
@@ -518,6 +519,7 @@ if wayland_client.found() and wlr_protocols.found()
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    contract_tests += {'name': 'refusals', 'prog': 'contract/refusals.py', 'bins': devices}
     contract_tests += {'name': 'commands', 'parts': 3, 'prog': 'contract/commands.py', 'bins': devices}
     contract_tests += {'name': 'monitors', 'parts': 2, 'prog': 'contract/monitors.py', 'bins': devices}
     contract_tests += {'name': 'places', 'parts': 2, 'prog': 'contract/places.py', 'bins': devices}

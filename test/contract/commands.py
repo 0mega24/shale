@@ -119,10 +119,6 @@ NODE = [
     ('a scratchpad window and a private one', 'ipc rule -a s state=scratchpad; scratch s; node @s --override opacity=0.4 -f; overrides s opacity=0.4; '
      'open a; is a private False; node a --override private=hide; is a private True; node a --clear-override private; is a private False; '
      'ipc rule -a a private=black; is a private True; node a --override private=false; is a private False'),
-    ('an override that can not be', 'open a; refused --override_requires node a --override; refused no_option_\'nope\' node a --override nope=1; '
-     'refused has_no_value node a --override opacity; refused invalid_value_\'loud\' node a --override opacity=loud; '
-     'refused node_--place_does_that node a --override size=20x20; refused node_-g_does_that node a --override protected=on; refused only_a_layer_surface_has_it node a --override blur_strength=2; '
-     'refused no_animation node a --override animation=nope; overrides a'),
     ('the focused window is minimized', f'{AB}; node b -f; node b -g minimized=on; focus a; node b -f; focus b; node -g minimized=toggle; focus a'),
     ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
      'ipc subspace -l tree; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
@@ -369,8 +365,6 @@ WM = [
      'refused --bind_requires_COMBO wm --bind super+w --name x -- echo hi; '
      'refused --while-locked_is_for_one_key wm --bind super+w;h --while-locked -- echo hi; says *super+q* wm --binds; '
      'ipc wm --bind F5 --while-locked --label Mute -- echo mute; says *{"keys":"F5","command":"echo_mute","label":"Mute","while_locked":true}* wm --binds; ipc wm --unbind F5; '
-     "refused --stay-awake_requires_on|off|toggle wm --stay-awake; refused --stay-awake_requires_on|off|toggle,_not_'yes' wm --stay-awake yes; "
-     'refused --keyboard-layout_requires_next|prev|NAME wm --keyboard-layout; '
      'ipc wm --bind swipe:3:up --label Up -- echo up; says *"label":"Up"* wm --binds; ipc wm --unbind swipe:3:up; ipc wm --unbind super+q')]
 
 # The keyboard is with a window on the focused monitor, and only the user moves the focus to another one. `side` is on

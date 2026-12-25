@@ -20,9 +20,10 @@
  * middle, so Xwayland locks it. Each new place is then a turn: turn NAME X Y. raw: it reads the raw
  * motion instead: raw DX DY. ungrab ends it.
  *
- * With listen, each event: press|release NAME X Y [MODIFIERS], focus|unfocus NAME, key NAME
- * CODE STATE; with listen order also above NAME BELOW, when a window goes on top of another. X11
- * tells the window manager later: after ok the test waits until shale has the window. */
+ * With listen, each event: press|release NAME X Y [MODIFIERS], wheel NAME 4|5|6|7 for a step up,
+ * down, left or right, focus|unfocus NAME, key NAME CODE STATE; with listen order also above NAME
+ * BELOW, when a window goes on top of another. X11 tells the window manager later: after ok the
+ * test waits until shale has the window. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -337,6 +338,10 @@ static void say_input(int type, xcb_generic_event_t *event) {
 		}
 	} else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
 		say("key %s %u %d", w->name, e->detail - 8, type == XCB_KEY_PRESS);
+	} else if (e->detail >= 4 && e->detail <= 7) {
+		if (type == XCB_BUTTON_PRESS) {
+			say("wheel %s %u", w->name, e->detail);
+		}
 	} else if ((e->state & 0xff) != 0) {
 		say("%s %s %d %d %d", names[type], w->name, e->event_x, e->event_y,
 		    e->state & 0xff);

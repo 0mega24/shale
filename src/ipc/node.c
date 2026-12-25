@@ -377,6 +377,9 @@ static const char *preselect_ratio(struct node_run *run) {
 }
 
 static const char *set_ratio(struct node_run *run) {
+	if (run->target.id == 0) {
+		return no_node;
+	}
 	if (!shale_node_set_ratio(&run->server->model, run->target.id, run->act->d1)) {
 		return "node is in no split";
 	}
@@ -385,6 +388,9 @@ static const char *set_ratio(struct node_run *run) {
 }
 
 static const char *step_width(struct node_run *run) {
+	if (run->target.id == 0) {
+		return no_node;
+	}
 	return shale_tree_step_width(run->server, run->target, run->act->ivalue != 0)
 		   ? NULL
 		   : "-r next|prev steps the width of a column: the node is in no subspace "
@@ -404,6 +410,9 @@ static const char *moved_on_canvas(struct node_run *run, enum shale_put put) {
 static const char is_fullscreen[] = "the window is fullscreen: node -t fullscreen ends it";
 
 static const char *nudge_node(struct node_run *run) {
+	if (run->target.id == 0) {
+		return no_node;
+	}
 	if (run->window != NULL && shale_toplevel_is_placed_freely(run->window)) {
 		const struct shale_ipoint by = {(int)run->act->d1, (int)run->act->d2};
 		return moved_on_canvas(run,
@@ -788,11 +797,14 @@ static const char *run_actions(struct node_run *run, const struct ipc_action_com
 		if (run->target.kind == SHALE_NODE_REF_SPLIT && !acts_on_split(run->act->kind)) {
 			return "only -r, -F, -E and -B act on a split";
 		}
-		if (run->window != NULL && ends_maximized(run->act->kind)) {
-			shale_toplevel_end_maximized(run->window);
-		}
+		struct shale_toplevel *ended = run->window != NULL && ends_maximized(run->act->kind)
+						   ? shale_toplevel_end_maximized(run->window)
+						   : NULL;
 		const char *refusal = node_actions[run->act->kind](run);
 		if (refusal != NULL) {
+			if (ended != NULL) {
+				shale_toplevel_set_maximized(ended, true);
+			}
 			return refusal;
 		}
 	}
