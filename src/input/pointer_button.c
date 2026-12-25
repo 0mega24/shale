@@ -153,7 +153,11 @@ void shale_cursor_handle_button(struct wl_listener *listener, void *data) {
 	}
 	shale_pointer_follow(server, true);
 
-	shale_input_activity(server, server->seat);
+	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
+		shale_input_rest(server, server->seat);
+	} else {
+		shale_input_activity(server, server->seat);
+	}
 	if (shale_trigger_button(server, event)) {
 		return;
 	}

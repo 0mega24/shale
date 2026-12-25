@@ -508,6 +508,8 @@ static const struct flag monitor_flags[] = {
      .words = ipc_vrr_settings},
     {NULL, "--enabled", MACT_ENABLED, .takes = WORD, .missing = "--enabled requires true or false",
      .words = booleans},
+    {NULL, "--awake", MACT_AWAKE, .takes = WORD, .missing = "--awake requires true or false",
+     .words = booleans},
     {NULL, "--primary", MACT_PRIMARY, .takes = NOTHING},
     {NULL, "--mirror", MACT_MIRROR, .takes = OWN,
      .missing = "--mirror requires a source monitor selector or off", .read = read_mirror},

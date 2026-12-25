@@ -117,13 +117,7 @@ static void run_stage(struct shale_server *server, int stage) {
 	} else if (strcmp(entry->action, "off") == 0) {
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
-			if (output->wlr_output->enabled && !output->power_off_pending) {
-				output->idle_power_off = true;
-				shale_output_set_power(output, false);
-			} else if (output->wake_failed) { /* it stays asleep until an input */
-				output->wake_failed = false;
-				output->idle_power_off = true;
-			}
+			shale_output_sleep(output);
 		}
 	} else {
 		shale_spawn_command(&server->children, entry->action);
@@ -206,13 +200,7 @@ void shale_idle_notify_activity(struct shale_server *server) {
 		idle->current_stage = -1;
 		shale_events_changed(server, SHALE_EVENTS_SESSION);
 		exit_dim(server);
-		struct shale_output *output;
-		wl_list_for_each(output, &server->outputs, link) {
-			if (output->idle_power_off) {
-				output->idle_power_off = false;
-				shale_output_set_power(output, true);
-			}
-		}
+		shale_output_wake_all(server);
 		shale_border_turn_start(server);
 	}
 	shale_output_wake_again(server, 500); /* a mouse moves a thousand times a second */

@@ -201,7 +201,7 @@ static void power_mode(struct wl_listener *listener, void *data) {
 	/* DPMS preserves workspace ownership and fades before disabling. */
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wlr_output == event->output) {
-			output->idle_power_off = false;
+			output->sleeps_until_input = false;
 			shale_output_set_power(output, event->mode == ZWLR_OUTPUT_POWER_V1_MODE_ON);
 			break;
 		}

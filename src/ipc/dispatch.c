@@ -202,7 +202,8 @@ static struct ipc_response collect_output_config(struct monitor_run *run) {
 			break;
 		case MACT_PRIMARY:
 		case MACT_MIRROR:
-			break; /* apply_mirror_and_primary does these */
+		case MACT_AWAKE:
+			break; /* the next steps do these */
 		default:
 			run->acts_on_monitor = true;
 			break;
@@ -281,6 +282,43 @@ static struct ipc_response apply_mirror_and_primary(struct monitor_run *run) {
 	return resp_ok(NULL);
 }
 
+/* Off until the next input, or on. */
+static struct ipc_response set_awake(struct shale_output *output, bool awake) {
+	if (output == NULL) {
+		return resp_err("no such monitor");
+	}
+	if (!shale_output_in_use(output)) {
+		return resp_err("%s is not enabled", output->wlr_output->name);
+	}
+	if (awake) {
+		shale_output_set_power(output, true);
+	} else {
+		shale_output_sleep(output);
+	}
+	/* Also when it was off already, by a power client. */
+	output->sleeps_until_input = !awake;
+	return resp_ok(NULL);
+}
+
+/* shalec monitor all */
+static struct ipc_response act_on_all_monitors(struct shale_server *server,
+					       const struct ipc_action_command *cmd) {
+	for (int i = 0; i < cmd->action_count; i++) {
+		if (cmd->actions[i].kind != MACT_AWAKE) {
+			return wrong_words(resp_err("'all' goes only with --awake"));
+		}
+	}
+	for (int i = 0; i < cmd->action_count; i++) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (shale_output_in_use(output)) {
+				set_awake(output, cmd->actions[i].ivalue != 0);
+			}
+		}
+	}
+	return resp_ok(NULL);
+}
+
 static struct ipc_response act_on_monitor(struct monitor_run *run) {
 	if (run->m == 0 && run->acts_on_monitor) {
 		return resp_err("no such monitor");
@@ -320,6 +358,13 @@ static struct ipc_response act_on_monitor(struct monitor_run *run) {
 			}
 			break;
 		}
+		case MACT_AWAKE: {
+			struct ipc_response answer = set_awake(run->output, act->ivalue != 0);
+			if (!answer.ok) {
+				return answer;
+			}
+			break;
+		}
 		case MACT_MODE:
 		case MACT_SCALE:
 		case MACT_POS:
@@ -338,10 +383,15 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 					const struct ipc_action_command *cmd) {
 	static struct ipc_response (*const steps[])(struct monitor_run *) = {
 	    collect_output_config, configure_output, apply_mirror_and_primary, act_on_monitor};
+	struct shale_output *output = ipc_selector_resolve_output(server, &cmd->target);
+	if (output == NULL && cmd->target.ref == SEL_NAME && cmd->target.parents == 0 &&
+	    strcmp(cmd->target.name, "all") == 0) {
+		return act_on_all_monitors(server, cmd);
+	}
 	struct monitor_run run = {
 	    .server = server,
 	    .cmd = cmd,
-	    .output = ipc_selector_resolve_output(server, &cmd->target),
+	    .output = output,
 	    .m = ipc_selector_resolve_monitor(server, &cmd->target),
 	};
 	struct ipc_response answer = resp_ok(NULL);

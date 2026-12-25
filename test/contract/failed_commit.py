@@ -5,6 +5,7 @@ the tries, and draws again when the monitor takes a frame. One refused frame is 
 --perf counts them, and the ones that came a refresh late."""
 import os
 import re
+import signal
 import sys
 from pathlib import Path
 
@@ -51,3 +52,28 @@ with Session(WLR_HEADLESS_OUTPUTS='1', FAIL_COMMIT=str(refused), LD_PRELOAD=os.e
     assert failures() <= 64, f'{failures()} tries'
     tries, missed = counts()
     assert tries >= 6 and missed == 1, (tries, missed)
+
+# A line of the file that a monitor refuses when it is plugged in is in the list of errors, once. So is a mirror that
+# cannot be.
+refused.write_text('HEADLESS-2 mode')
+LINES = '''monitor("unknown:unknown:HEADLESS-2", {mode = "800x600"}) config("idle.power_fade_ms", 0)
+config("mirror.HEADLESS-2", "HEADLESS-1") config("mirror.HEADLESS-1", "HEADLESS-3") config("mirror.HEADLESS-3", "HEADLESS-2")
+'''
+with Session(LINES, WLR_HEADLESS_OUTPUTS='1', FAIL_COMMIT=str(refused), LD_PRELOAD=os.environ['FAIL_COMMIT_SO']) as session:
+    def plug(number, count):
+        session.signal(number)
+        session.wait(lambda: len(session.query('--perf')['monitors']) == count, f'{count} monitors')
+        return session.config_errors()
+    assert session.config_errors() == []
+    want = ["monitor('unknown:unknown:HEADLESS-2'): the monitor refuses these settings"]
+    for number, count in (signal.SIGUSR2, 2), (signal.SIGHUP, 1), (signal.SIGUSR2, 2):
+        assert plug(number, count) == want, session.config_errors()
+    errors = plug(signal.SIGUSR2, 3)
+    assert errors[:1] == want and len(errors) == 2 and errors[1].startswith('mirror.HEADLESS-'), errors
+    # A mode that it got while it slept is refused when it wakes.
+    session.ipc('monitor', 'all', '--awake', 'false')
+    refused.write_text('')
+    session.ipc('monitor', 'HEADLESS-2', '--mode', '700x500')
+    refused.write_text('HEADLESS-2 mode')
+    session.ipc('monitor', 'all', '--awake', 'true')
+    assert session.config_errors()[2:] == ['monitor HEADLESS-2 refuses the mode 700x500'], session.config_errors()

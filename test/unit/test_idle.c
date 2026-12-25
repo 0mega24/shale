@@ -91,7 +91,7 @@ int main(void) {
 	CHECK(output.wlr_output->enabled);
 
 	stage(&server, "off");
-	CHECK(output.idle_power_off);
+	CHECK(output.sleeps_until_input);
 	start = output.power_animation.start_ms;
 	CHECK(shale_output_power_tick(&output, start + 500));
 	NEAR(output.power_overlay->color[3], 1);
@@ -103,7 +103,7 @@ int main(void) {
 	CHECK(!shale_output_power_tick(&output, start + 502));
 	CHECK(!output.wlr_output->enabled);
 	shale_idle_notify_activity(&server);
-	CHECK(!output.idle_power_off);
+	CHECK(!output.sleeps_until_input);
 	CHECK(output.wlr_output->enabled);
 	NEAR(output.power_overlay->color[3], 1);
 	start = output.power_animation.start_ms;
@@ -135,13 +135,13 @@ int main(void) {
 		wl_event_loop_dispatch(wl_display_get_event_loop(server.wl_display), 10);
 	}
 	CHECK(server.idle.current_stage == 1);
-	CHECK(output.idle_power_off);
+	CHECK(output.sleeps_until_input);
 	shale_idle_notify_activity(&server);
-	CHECK(!output.idle_power_off);
+	CHECK(!output.sleeps_until_input);
 
 	/* Off by idle and then disabled: input does not switch it on, and nothing black is left. */
 	stage(&server, "off");
-	CHECK(output.idle_power_off && !output.wlr_output->enabled);
+	CHECK(output.sleeps_until_input && !output.wlr_output->enabled);
 	shale_output_forget_power(&output);
 	CHECK(output.power_overlay == NULL);
 	shale_idle_notify_activity(&server);

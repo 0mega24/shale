@@ -99,6 +99,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   have it, so a panel says `Terminal` and not the command.
 - The errors of `config` in the event stream, which a shell shows, have also a bind whose command can never work, and a line for
   a monitor or a mirror that a new monitor refuses. Before, they were only in the log.
+- `shalec monitor --awake false` turns a monitor off now, and `shalec monitor all --awake false` all of them. The next input wakes them,
+  but not the release of the key that did it.
 - The event stream says when the lock program died: `lock_program` of the session is `gone`. docs/lua.md has a hook that starts it again.
 
 ### Changed

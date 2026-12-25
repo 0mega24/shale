@@ -26,6 +26,10 @@ void shale_input_count_action(struct shale_server *s) {
 }
 
 void shale_input_activity(struct shale_server *s, struct wlr_seat *seat) {
+	shale_input_rest(s, seat);
+	shale_output_wake_all(s);
+}
+void shale_input_rest(struct shale_server *s, struct wlr_seat *seat) {
 	if (s->idle_notifier != NULL) {
 		wlr_idle_notifier_v1_notify_activity(s->idle_notifier, seat);
 	}
@@ -292,7 +296,12 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
 
-	shale_input_activity(server, seat);
+	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
+	if (released) {
+		shale_input_rest(server, seat);
+	} else {
+		shale_input_activity(server, seat);
+	}
 
 	uint32_t keycode = event->keycode + 8; /* evdev to XKB */
 	struct xkb_keymap *keymap = xkb_state_get_keymap(keyboard->wlr_keyboard->xkb_state);
@@ -303,7 +312,6 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	int nsyms = xkb_keymap_key_get_syms_by_level(keymap, keycode, layout, 0, &syms);
 
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
-	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
 	if (!released) {
 		shale_input_count_action(server);
 	}

@@ -103,7 +103,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `connector`, `name` | where the cable is, such as `DP-1`, and the name for commands |
 | `in_use` | `false` for a monitor that is unplugged, disabled or a mirror while a subspace waits for it. It keeps the values of the last time. Without such a subspace the monitor leaves the stream |
 | `mirror_of` | the monitor whose picture this one shows, or `null`. A mirror is in the stream only while a subspace waits for it, and is not `in_use` |
-| `awake` | `false` while it is asleep, by `idle()` or a program such as wlopm. It is then still `in_use`, with its subspaces and windows. Also `false` for one that is not `in_use`. It changes at the end of the fade to black, and at the start of the one back |
+| `awake` | `false` while it is asleep, by `idle()`, `shalec monitor --awake false` or a program such as wlopm. It is then still `in_use`, with its subspaces and windows. Also `false` for one that is not `in_use`. It changes at the end of the fade to black, and at the start of the one back |
 | `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, bars and the menus of X11 are not in it |
 | `primary` | the first one in use of the list in `monitor.primary`, or else the top-left one. A monitor that sleeps stays the primary |
 | `box`, `area` | the whole monitor, and the part without the underscan |

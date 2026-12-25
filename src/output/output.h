@@ -127,7 +127,7 @@ struct shale_output {
 	struct shale_animation_state power_animation;
 	bool power_off_pending;
 	bool power_black_committed;
-	bool idle_power_off;
+	bool sleeps_until_input;
 	bool wake_failed; /* it should be on: the next input tries again, and a new renderer */
 	uint32_t wake_tried_ms;
 
@@ -351,6 +351,9 @@ void shale_pacing_shown(struct shale_server *server, struct wlr_surface *surface
 
 /* power.c */
 void shale_output_set_power(struct shale_output *output, bool enabled);
+/* Off until the next input, and all of these on again. */
+void shale_output_sleep(struct shale_output *output);
+void shale_output_wake_all(struct shale_server *server);
 void shale_output_forget_power(struct shale_output *output);
 /* Lights up what should be on and could not, when its last try is so long ago. */
 void shale_output_wake_again(struct shale_server *server, uint32_t pause_ms);

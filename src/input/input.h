@@ -255,6 +255,9 @@ void shale_input_count_action(struct shale_server *server);
 bool shale_input_user_acted(const struct shale_server *server);
 /* Report seat input to idle-notify clients and shale's idle stages. */
 void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
+/* The end of a press or a gesture that began before. It counts as activity, but does not wake the
+ * monitors that this press turned off. */
+void shale_input_rest(struct shale_server *server, struct wlr_seat *seat);
 
 /* input_devices.c */
 /* The factor for what this pointer scrolls (input.scroll_speed). */

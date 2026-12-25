@@ -100,7 +100,7 @@ bool shale_output_power_tick(struct shale_output *output, uint32_t now) {
 
 /* The output is disabled: no input wakes it, and it is not black when it is enabled again. */
 void shale_output_forget_power(struct shale_output *output) {
-	output->idle_power_off = false;
+	output->sleeps_until_input = false;
 	output->wake_failed = false;
 	output->power_off_pending = false;
 	output->power_animation.active = false;
@@ -158,6 +158,27 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 	}
 	output->mirror_stale = true;
 	wlr_output_schedule_frame(output->wlr_output);
+}
+
+void shale_output_sleep(struct shale_output *output) {
+	if (output->wake_failed) { /* it stays asleep until an input */
+		output->wake_failed = false;
+	} else if (output->wlr_output->enabled && !output->power_off_pending) {
+		shale_output_set_power(output, false);
+	} else {
+		return;
+	}
+	output->sleeps_until_input = true;
+}
+
+void shale_output_wake_all(struct shale_server *server) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->sleeps_until_input) {
+			output->sleeps_until_input = false;
+			shale_output_set_power(output, true);
+		}
+	}
 }
 
 void shale_output_wake_again(struct shale_server *server, uint32_t pause_ms) {

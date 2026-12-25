@@ -165,13 +165,14 @@ A command is for the subspace named before the flags, or for the focused one; af
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--vrr` | `off\|on\|fullscreen` | variable refresh rate: never (default), always, or only while a fullscreen window is on this monitor. See the notes below |
 | `--enabled` | `true\|false` | turn the monitor on or off |
+| `--awake` | `true\|false` | `false`: turn the power of the monitor off now, until the next key, button, touch or movement of a pointer. `true`: on again. `shalec monitor all --awake false` is for all monitors, and `all` goes with no other flag |
 | `--primary` | | make this monitor primary: its EDID identity comes first in the list `monitor.primary`, and the rest stays, for when it is gone. The primary has the prompt of the lock, and a shell should take it as the main one |
 | `--mirror` | `SRC_SEL\|off` | show the picture of `SRC_SEL` on this monitor. The mirror leaves the layout: its subspaces go to other monitors as after an unplug, its bars close, and programs see one monitor. It shows the picture whole, with black at the sides when its shape differs. `off` makes it a normal monitor again. While locked a mirror stays black until the source shows the lock |
 | `--zoom` | `+\|-\|N\|off` | show a part of the monitor `N` times larger, up to [`zoom.max`](monitors.md#zoom), or half a level more or less |
 
 - The settings of a monitor in one command are checked and applied together. The last monitor that is on cannot be turned off, and
   `--enabled false` goes with no other flag.
-- A monitor that `idle()` or a program such as wlopm sent to sleep is asleep, not disabled: it keeps its subspaces, takes each
+- A monitor that `--awake false`, `idle()` or a program such as wlopm sent to sleep is asleep, not disabled: it keeps its subspaces, takes each
   change and stays asleep, also with `--enabled true`. A new mode shows when it wakes, the rest at once. The
   [event stream](stream.md#objects) has `awake` for it.
 - With `--vrr fullscreen` the rate is fixed while the monitor is locked, has the Overview open or is a mirror, and for a

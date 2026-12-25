@@ -132,6 +132,7 @@ enum ipc_monitor_action_kind {
 	MACT_TRANSFORM,
 	MACT_VRR,
 	MACT_ENABLED,
+	MACT_AWAKE,
 	MACT_PRIMARY,
 	MACT_MIRROR,
 	MACT_ZOOM, /* to d1, or without one by ivalue steps */
