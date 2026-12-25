@@ -108,6 +108,10 @@ static bool arrange(void *data, const struct shale_layout_question *question,
 		int size = (int)lround(extent * done / total) - from;
 		boxes[i] = stack ? (struct shale_box){start, from, question->width - start, size}
 				 : (struct shale_box){from, 0, size, question->height};
+		if (size < 1) { /* as shale_lua_arrange */
+			refused++;
+			return false;
+		}
 	}
 	arranged++;
 	return true;
