@@ -205,9 +205,10 @@ struct flag {
 	bool (*read)(struct words *in, const char *word, struct ipc_action *act);
 };
 
+static const struct ipc_name switch_words[] = {{1, "on"}, {0, "off"}, {2, "toggle"}, {0, NULL}};
+
 /* FLAG[=on|off|toggle] */
 static bool read_node_flag(struct words *in, const char *word, struct ipc_action *act) {
-	static const struct ipc_name values[] = {{1, "on"}, {0, "off"}, {2, "toggle"}, {0, NULL}};
 	const char *value = strchr(word, '=');
 	act->ivalue = 2;
 	if (value == NULL) {
@@ -219,7 +220,7 @@ static bool read_node_flag(struct words *in, const char *word, struct ipc_action
 			return fail(in, "flag name is longer than %d bytes", NODE_WORD_MAX);
 		}
 		memcpy(act->str, word, (size_t)(value - word));
-		if (!ipc_value_of(values, value + 1, &act->ivalue)) {
+		if (!ipc_value_of(switch_words, value + 1, &act->ivalue)) {
 			return fail(in, "invalid flag value '%s'", value + 1);
 		}
 	}
@@ -854,6 +855,13 @@ static bool parse_wm(struct words *in, struct ipc_command *cmd) {
 	if (strcmp(a, "--binds") == 0) {
 		out->verb = WM_BINDS;
 		return true;
+	}
+	if (strcmp(a, "--stay-awake") == 0) {
+		out->verb = WM_STAY_AWAKE;
+		const char *value = take_word(in, "--stay-awake requires on|off|toggle");
+		return value != NULL &&
+		       (ipc_value_of(switch_words, value, &out->value) ||
+			fail(in, "--stay-awake requires on|off|toggle, not '%s'", value));
 	}
 	return fail(in, "unknown wm flag '%s'", a);
 }

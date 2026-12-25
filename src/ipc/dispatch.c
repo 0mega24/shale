@@ -673,6 +673,11 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 		return resp_ok(NULL);
 	case WM_BINDS:
 		return resp_ok(shale_bindings_list(server));
+	case WM_STAY_AWAKE:
+		shale_protocols_hold_awake(server, cmd->value == 2
+						       ? !shale_protocols_held_by_command(server)
+						       : cmd->value == 1);
+		return resp_ok(NULL);
 	}
 	return resp_err("unknown wm verb");
 }

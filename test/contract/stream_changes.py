@@ -119,12 +119,12 @@ ROWS = [
     ('client close f', {'f': None, 'h': {'parent': None}}),
     ('client open i', {'i': {'app_id': 'i', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'i'}}),
     ('client parent h i', {'h': {'parent': 'i'}}),
-    ('client inhibit i', {'i': {'keeps_awake': True}}),
+    ('client inhibit i', {'i': {'keeps_awake': True}, 'session': {'held_awake': True}}),
     ('client shortcuts i', {'i': {'keyboard_grabbed': True}}),
     ('node {h} -f', {'i': {'keyboard_grabbed': False}, 'focus': {'window': 'h'}}),
     ('node {i} -f', {'i': {'keyboard_grabbed': True}, 'focus': {'window': 'i'}}),
     ('client shortcuts i off', {'i': {'keyboard_grabbed': False}}),
-    ('client unmap i', {'i': None, 'h': {'parent': None}, 'focus': {'window': 'h'}}),
+    ('client unmap i', {'i': None, 'h': {'parent': None}, 'focus': {'window': 'h'}, 'session': {'held_awake': False}}),
 ]
 # The windows of the left monitor after a step, the front one first.
 STACKS = [

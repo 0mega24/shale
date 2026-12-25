@@ -175,11 +175,13 @@ enum ipc_wm_verb {
 	WM_BIND,
 	WM_UNBIND,
 	WM_BINDS,
+	WM_STAY_AWAKE,
 };
 
 struct ipc_wm_command {
 	enum ipc_wm_verb verb;
 	char arg[256];	 /* unbind combo */
+	int value;	 /* stay-awake: 0 off, 1 on, 2 toggle */
 	char combo[256]; /* bind's COMBO */
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;

@@ -395,6 +395,10 @@ void shale_begin_tiled_resize(struct shale_toplevel *toplevel, uint32_t edges);
 /* protocols.c */
 bool shale_protocols_update_idle(struct shale_server *server); /* true: it changed */
 bool shale_protocols_idle_inhibited(struct shale_server *server);
+
+/* `wm --stay-awake`. As with a window, a lock lets the idle time go on. */
+void shale_protocols_hold_awake(struct shale_server *server, bool hold);
+bool shale_protocols_held_by_command(struct shale_server *server);
 void shale_protocols_relative_motion(struct shale_server *server, uint32_t time_msec, double dx,
 				     double dy, double raw_dx, double raw_dy);
 bool shale_protocols_shortcuts_inhibited(struct shale_server *server);

@@ -262,6 +262,8 @@ static void collect_session(struct shale_server *server, const struct shale_reco
 	struct shale_session_record *r = shale_records_add(now, 1);
 	r->locked = server->session_locked && server->session_lock_acknowledged;
 	r->lock_program = !server->session_locked ? 0 : server->session_lock != NULL ? 1 : 2;
+	r->held_awake = shale_protocols_idle_inhibited(server);
+	r->stay_awake = shale_protocols_held_by_command(server);
 	r->x11_hangs = server->x11_hangs;
 	r->idle_stage = server->idle.current_stage;
 	r->chain_changes = server->binds.chain_changes;
@@ -424,6 +426,8 @@ static const struct shale_record_field session_fields[] = {
     WORDS(session, lock_program, WORD, lock_programs),
     NAMED(session, x11_hangs, NUMBER, "xwayland_hangs"),
     NAMED(session, idle_stage, IDLE, "idle"),
+    FIELD(session, held_awake, BOOL),
+    FIELD(session, stay_awake, BOOL),
     NAMED(session, chain_changes, CHAIN, "chain"),
     NAMED(session, config_changes, CONFIG, "config"),
 };

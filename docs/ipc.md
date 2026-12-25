@@ -252,6 +252,7 @@ one for its type, then the global one; the device does not have to be connected.
 | `--repeat-interval` | `MS` | with `--bind`: the time between two repeats |
 | `--unbind` | `COMBO` | remove a bind |
 | `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a label has `label`, one that runs under a lock `while_locked`, and one with a repeat of its own `repeat_delay_ms` and `repeat_interval_ms` too |
+| `--stay-awake` | `on\|off\|toggle` | hold the session awake, as a window with a film does: no stage of `idle()` runs and no idle program such as `swayidle` hears of the idle time. It holds until `off`, also over a reload, but not while the session is locked. The [session](stream.md) has `stay_awake` for this and `held_awake` for anything that holds it |
 
 **A plain `shalec` command.** Shale runs `shalec node -f west` itself, with no shell, no process and no `shalec` on the `PATH`:
 the key has done its work before the next one. The output is dropped. A command that can never work, such as one with an unknown flag, is in the errors of
