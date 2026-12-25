@@ -274,6 +274,7 @@ struct shale_toplevel {
 	shale_id told_monitor;	 /* the scale and the frames of its client are of this one */
 	bool in_row, leaves_row; /* has its place in a row, or moves from there to another one */
 	bool has_outer_box;	 /* its picture is at box, or on its way there */
+	int filled; /* its picture is, or goes to, 2: fullscreen, 1: maximized, 0: less */
 	bool xwayland_frame_extents_set;
 	bool changes_role;	   /* it unmaps and maps at once: no close animation */
 	bool unresponsive;	   /* its program has not answered a ping */
@@ -757,6 +758,8 @@ void shale_resizes_settle(struct shale_server *server);
 void shale_resizes_end(struct shale_server *server);
 /* Before the box changes. False: the picture goes with the box at once, as under the pointer. */
 bool shale_resize_wait(struct shale_toplevel *toplevel);
+/* The picture has the state of the window now, unless a change waits. Returns the last one. */
+int shale_resize_update_filled(struct shale_toplevel *toplevel);
 void shale_resize_asked(struct shale_toplevel *toplevel); /* after the client was asked */
 void shale_resize_cancel(struct shale_toplevel *toplevel);
 void shale_resize_forget(struct shale_toplevel *toplevel); /* it unmaps */

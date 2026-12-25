@@ -123,6 +123,7 @@ struct shale_animation_state {
 	double opacity_from, opacity_to;
 	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
 	struct shale_isize full; /* the box of a window that comes or goes; else empty: no zoom */
+	bool covers;		 /* the content at box_to is drawn larger, and covers the box */
 
 	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
 	void *on_complete_data;

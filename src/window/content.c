@@ -522,7 +522,8 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 		return;
 	}
 	/* A client that has another size than its box is centered when smaller and cut when larger,
-	 * never stretched. Only a window that comes or goes is a smaller picture of itself. */
+	 * never stretched. Only a window that comes or goes is a smaller picture of itself, and one
+	 * that gets smaller can start as a larger one: it covers the box, from the middle. */
 	bool animating = shale_toplevel_scale_animating(toplevel);
 	struct shale_isize full = {dest_w, dest_h};
 	bool zooms = animating && toplevel->anim.full.width > 0;
@@ -531,7 +532,19 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 		full.width = positive_or_one(toplevel->anim.full.width - borders);
 		full.height = positive_or_one(toplevel->anim.full.height - borders);
 	}
-	const double scale_x = (double)dest_w / full.width, scale_y = (double)dest_h / full.height;
+	double scale_x = (double)dest_w / full.width, scale_y = (double)dest_h / full.height;
+	const bool covers = animating && !zooms && toplevel->anim.covers;
+	struct shale_ipoint over = {0, 0};
+	if (covers) { /* a client that has not answered is larger, and is cut */
+		const int borders = 2 * shale_toplevel_border_width(toplevel);
+		full.width = max_int(toplevel->anim.box_to.width - borders, geo.width);
+		full.height = max_int(toplevel->anim.box_to.height - borders, geo.height);
+		const double x = fmax(1, (double)dest_w / full.width);
+		const double y = fmax(1, (double)dest_h / full.height);
+		scale_x = scale_y = fmax(x, y);
+		over.x = (int)lround(full.width * (scale_x - x) / 2);
+		over.y = (int)lround(full.height * (scale_y - y) / 2);
+	}
 	struct content_transform_ctx ctx = {
 	    .toplevel = toplevel,
 	    .surface = surface,
@@ -548,7 +561,7 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 	};
 	ctx.limited = fx_tree_get_limits(toplevel->scene_tree, &ctx.limits);
 	bool held = false;
-	keep_pad |= animating && !zooms;
+	keep_pad |= animating && !zooms && !covers;
 	if (keep_pad && ctx.pad_x > toplevel->content_pad_x) {
 		ctx.pad_x = toplevel->content_pad_x;
 		held = true;
@@ -563,6 +576,8 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 							  : (struct shale_isize){dest_w, dest_h};
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
+	ctx.pad_x -= over.x;
+	ctx.pad_y -= over.y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
 	/* At each commit wlroots puts the buffer of the window at 0,0 of its tree, and that tree at
 	 * the negative offset of the geometry. So the padding is up here, and the buffer stays
@@ -574,7 +589,7 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 					    geo.y + (y > 0 ? y : 0));
 	}
 	apply_content_node(&ctx, &toplevel->scene_tree->node);
-	if (animating && !zooms) {
+	if (animating && !zooms && !covers) {
 		shale_toplevel_place_picture(
 		    toplevel, (struct shale_isize){dest_w, dest_h},
 		    (struct shale_isize){ctx.pad_x + geo.width, ctx.pad_y + geo.height},
