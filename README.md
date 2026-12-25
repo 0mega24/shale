@@ -3,7 +3,7 @@
 Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for blur, corners and shadows. You configure it in Lua
 and control it with `shalec`, whose commands follow bspwm.
 
-![Programs open as tiles, two of them become tabs, a build runs in a drop-down terminal, and in the Overview a film is dragged from workspace 1 to workspace 2](https://github.com/0mega24/shale/blob/media/readme-workspaces.webp?raw=true)
+![Programs open as tiles, two of them become tabs, a build runs in a drop-down terminal, and in the Overview a film is dragged from workspace 1 to workspace 2](https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true)
 
 - Tiles in a tree that you shape yourself, columns side by side that are wider than the monitor, a plane without an end, or a layout that you write in Lua.
 - An Overview of all windows, live, to drag them from one workspace to another.
@@ -12,7 +12,7 @@ and control it with `shalec`, whose commands follow bspwm.
 
 The same three windows as columns, on a canvas, as tiles, and one of them floating:
 
-![Three windows stand in columns, then on a canvas, then as tiles; one is dragged below another, floats, and snaps to a half of the screen](https://github.com/0mega24/shale/blob/media/readme-tiling.webp?raw=true)
+![Three windows stand in columns, then on a canvas, then as tiles; one is dragged below another, floats, and snaps to a half of the screen](https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.webp?raw=true)
 
 Several monitors: each keeps its settings on any connector, a workspace can be on several, and windows come home after a replug.
 
@@ -21,7 +21,7 @@ changed. A private window stays out of what you share. One socket has the full s
 
 Here the editor tells shale to load the config at each save:
 
-![A config in Lua is edited, and at each save the gaps, the corners, the borders and the layout of the screen change](https://github.com/0mega24/shale/blob/media/readme-config.webp?raw=true)
+![A config in Lua is edited, and at each save the gaps, the corners, the borders and the layout of the screen change](https://github.com/0mega24/shale/blob/media/readme-config-1080p.webp?raw=true)
 
 The bar, the clock and the notifications in the clips are Lattice, a shell of its own; shale works with
 others too. [Credits](#credits) names the pictures and the film.
