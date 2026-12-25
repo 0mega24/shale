@@ -1309,7 +1309,8 @@ static void move_edge(struct shale_model *model, shale_id window, enum shale_dir
 	if (edge != 0 && by_function) {
 		int moved = shale_node_edge(model, edge, top_bottom) - was;
 		CHECK(model->now.subspaces[shale_id_row(subspace)].arranged);
-		CHECK((moved != 0) == moves && abs(moved) <= abs(delta) + 1);
+		/* A share is of whole pixels, so half of one grows with a small window. */
+		CHECK((moved != 0) == moves && abs(moved) <= abs(delta) * 3 / 2 + 1);
 		CHECK(!moves || (moved > 0) == (delta > 0));
 		edges_moved += moves;
 	}
