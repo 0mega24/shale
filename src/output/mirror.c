@@ -427,17 +427,10 @@ static void overlap_box(struct shale_output *output, struct wlr_box *box) {
 	wlr_output_layout_get_box(output->server->output_layout, output->wlr_output, box);
 }
 
-void shale_mirror_update_overlap(struct shale_server *server) {
-	if (server->mirror_overlap_reconciling) {
-		return;
-	}
-	server->mirror_overlap_reconciling = true;
-	int length = wl_list_length(&server->outputs);
-	struct shale_output **order =
-	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*order));
-	struct shale_output **hosts =
-	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*hosts));
-	int count = 0, host_count = 0;
+/* Largest first, so a smaller output placed on a larger one mirrors it; equal sizes favour the
+ * primary, then the earlier-connected output. Returns how many there are. */
+static int sort_by_size(struct shale_server *server, struct shale_output **order) {
+	int count = 0;
 	shale_id primary = shale_primary_monitor(server);
 	struct shale_output *output;
 	/* Oldest first: the list keeps new outputs at its head. */
@@ -449,9 +442,6 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 		    (output->mirror_source != NULL && !output->mirror_region)) {
 			continue;
 		}
-		/* Largest first, so a smaller output placed on a larger one
-		 * mirrors it; equal sizes favour the primary, then the
-		 * earlier-connected output. */
 		int area = box.width * box.height, i = count++;
 		bool is_primary = primary != 0 && output->monitor == primary;
 		for (; i > 0; i--) {
@@ -465,8 +455,22 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 		}
 		order[i] = output;
 	}
+	return count;
+}
+
+void shale_mirror_update_overlap(struct shale_server *server) {
+	if (server->mirror_overlap_reconciling) {
+		return;
+	}
+	server->mirror_overlap_reconciling = true;
+	int length = wl_list_length(&server->outputs);
+	struct shale_output **order =
+	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*order));
+	struct shale_output **hosts =
+	    (struct shale_output **)shale_xcalloc(length > 0 ? length : 1, sizeof(*hosts));
+	int count = sort_by_size(server, order), host_count = 0;
 	for (int i = 0; i < count; i++) {
-		output = order[i];
+		struct shale_output *output = order[i];
 		struct wlr_box box, host_box, overlap;
 		overlap_box(output, &box);
 		struct shale_output *host = NULL;
