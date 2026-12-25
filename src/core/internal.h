@@ -258,18 +258,18 @@ void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subs
 /* The cell beside which a window goes that moves to that side: in its own column when others are
  * there, else in the next one. 0: it is alone at the end. */
 shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, bool forward);
-/* Moves the right side of a column. */
 /* A tile that was fullscreen on `monitor` is below another fullscreen window now. The row or the
  * plane goes so far that it is whole on `monitor`, and stays where it is when it ends before that.
  */
 void shale_span_uncover(struct shale_model *model, const struct shale_window *window,
 			shale_id monitor);
+/* Moves the right side of a column. */
 bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, int delta);
 
-/* Canvas. The windows of the subspace that have no spot yet get one. False: none did. */
+/* Canvas. Each window of a canvas that has no spot yet gets one. False: none did. */
+bool shale_canvas_settle(struct shale_model *model);
 /* By so many pixels, on each monitor that shows it. */
 void shale_canvas_move_plane(struct shale_model *model, shale_id id, int right, int down);
-bool shale_canvas_settle(struct shale_model *model);
 /* Before the layout changes to canvas: the first time each window gets a spot where it is now. */
 void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspace);
 /* Where the plane is, so that the newest window is in view. */

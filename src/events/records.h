@@ -175,8 +175,8 @@ void *shale_records_add(struct shale_records *records, uint32_t id);
 void *shale_records_row(const struct shale_records *records, size_t i);
 /* The order of the objects rarely changes, so the search goes on at *next, after the last hit. */
 void *shale_records_find(const struct shale_records *records, uint32_t id, size_t *next);
-/* False when the window has no record, because it is not mapped. */
 uint32_t shale_live_monitor(const struct shale_server *server, shale_id m); /* 0: it is gone */
+/* False when the window has no record, because it is not mapped. */
 bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_window_record *r);
 
 extern const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS];
