@@ -289,6 +289,8 @@ ROWS = [
     ('or sets one that is also larger than the box at home', 'go 3; least x2 1800 950; come desk side tv; node x2 -f'),
     ('a pseudo-tiled window has the size that its client drew', 'close x2; open n2 web; node n2 -t floating; box n2 1762 216 956 648; node n2 -z right -405 0; box n2 1762 216 548 648; '
      'node n2 -t pseudo_tiled; box n2 2638 540 548 540; close n2'),
+    ('one whose middle is below its monitor, and it was fullscreen since then',
+     'open n2 web; node n2 -t floating; node n2 -z bottom 0 3000; go 3; come desk side tv; node n2 -t fullscreen; node n2 -t fullscreen; close n2'),
     ('one with odd numbers partly outside, twice', 'open n2 web; node n2 -t floating; node n2 -z right 101 0; node n2 -v 333 -217; go 3; at n2 laptop/web hidden; '
      '!show laptop/web; at n2 laptop/web; !show laptop/mail; come desk side tv; go 3; come desk side tv; close n2'),
     ('other ports', 'go 3; come tv@DP-1 desk@DP-2 side@HDMI-A-1; go 4; ' + ALL),

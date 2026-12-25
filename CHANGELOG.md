@@ -24,6 +24,7 @@ and fixes to a security boundary are Security.
 - A shale that cannot draw says why and ends with 1. Before, a shale in a window of another session ran on without a picture when there is no GPU.
 - `shale-doctor` names a program for the notifications that are missing.
 - A window that leaves fullscreen and gets smaller again on the way no longer shows two pictures when its program is late.
+- A floating window whose middle is outside of all monitors keeps its place after a replug, and after fullscreen.
 
 ## [0.1.0-rc.1] - 2026-12-25
 

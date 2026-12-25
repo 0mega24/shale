@@ -425,6 +425,12 @@ static const struct test_case CASES[] = {
      "primary 4; secondary 4; reference 4: *a 2200,200 300x200"},
     {"a floating box can lie partly outside", "one", "open a; float a; box a 700,450 400x200",
      "primary 1: *a 700,450 400x200"},
+    {"and its centre can be on no monitor", "one", "open a; float a; box a 100,-900 400x1000",
+     "primary 1: *a 100,-900 400x1000"},
+    {"one that is larger than its monitor stays where it is", "one",
+     "open a; float a; box a 0,0 5000x5000; unplug primary; plug primary; fullscreen a; fullscreen "
+     "a off",
+     "primary 1: *a 0,0 5000x5000"},
     {"one that is outside comes back with its centre", "one",
      "open a; float a; box a 3000,-900 400x200", "primary 1: *a 799,-100 400x200"},
 
