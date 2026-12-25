@@ -51,7 +51,7 @@ For `node`, `subspace` and `monitor`, as in bspwm.
 | `newest` | most recently created (node selectors only). A preselected space is as old as its cell |
 | `biggest` | largest by area (node selectors only) |
 | `next` / `prev` | adjacent in the natural ring order |
-| `west` / `east` / `north` / `south` | directional, node selectors only |
+| `west` / `east` / `north` / `south` | the node or the monitor on that side |
 | `<NAME>` | an explicit subspace or monitor name |
 | `<NAME>.local` | scoped to the current monitor/subspace |
 | `0x<ID>` | a subspace by its id (the `subspace` of a window in the event stream, in hex) on any monitor; finds also the one of two subspaces with one name after an unplug |

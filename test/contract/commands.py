@@ -294,6 +294,8 @@ WM = [
 # HEADLESS-2, the monitor on the right, and HEADLESS-3 has no workspace.
 HERE, THERE = 'focused monitor HEADLESS-1', 'focused monitor HEADLESS-2'
 MONITORS = [
+    ('the monitor on a side', f'ipc monitor -f east; {THERE}; refused no_such_monitor monitor -f south; '
+     f'ipc monitor -f west; {HERE}; ipc monitor east --scale 2; ipc monitor -f east; {THERE}'),
     ('a rule finds a monitor and a workspace as a command does', 'ipc rule -a a monitor=next; ipc rule -a b workspace=HEADLESS-2/side; '
      'ipc rule -a c workspace=last; ipc rule -a d monitor=none; open a; on side a; open b; on side a,b; ipc subspace -f far; ipc subspace -f home; '
      'open c; on far c; open d; on home d'),
