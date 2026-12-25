@@ -319,11 +319,12 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 	}
 	const struct shale_node_place *places = tiling->result->nodes;
 	struct cutter cutter = {.box = box, .stacked = node->stacked};
-	int minimum = tiling_minimum(tiling, node->stacked), count = 0;
+	int minimum = tiling_minimum(tiling, node->stacked), least = 0;
 	shale_for_each_child(child, tiling->model, node) {
-		count += places[shale_id_row(child->id)].cells > 0;
+		const int cells = places[shale_id_row(child->id)].cells;
+		least += cells > 0 ? shale_least_size(minimum, cells) : 0;
 	}
-	if (minimum * count > shale_box_extent(box, node->stacked)) {
+	if (least > shale_box_extent(box, node->stacked)) {
 		minimum = 0;
 	}
 	shale_for_each_child(child, tiling->model, node) {

@@ -96,6 +96,13 @@ static const struct test_case CASES[] = {
      "open a; preselect a east 1; open b; preselect b east 1; open c; preselect c east 1; open d; "
      "preselect d east 1; open e",
      "primary 1: a 0,0 120x200, b 120,0 77x200, c 197,0 1x200, d 198,0 1x200, *e 199,0 1x200"},
+    {"also in a part with more windows than the minimum", "one",
+     "open x; preselect x west 0.006; open a; preselect a west 0.5; open b; preselect b south 0.5; "
+     "open c; focus b; preselect b west 0.5; open d; preselect d west 0.5; open e; preselect e "
+     "west "
+     "0.5; open f; minimum 3x0 0x0",
+     "primary 1: x 6,0 994x600, a 5,0 1x600, b 3,0 2x300, c 0,300 5x300, d 2,0 1x300, e 1,0 "
+     "1x300, *f 0,0 1x300"},
 
     {"a subspace has its own minimum", "one", "minimum 600x0; open a; next-box floats; open b",
      "primary 1: a 0,0 1000x600, *b 250,120 500x360"},
