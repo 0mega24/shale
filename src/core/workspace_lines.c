@@ -277,6 +277,7 @@ void shale_workspace_lines_apply(struct shale_model *model) {
 	}
 	remove_unused_workspaces(model);
 	shale_model_resolve(model);
+	shale_tabs_end(model);
 }
 
 bool shale_model_configure(struct shale_model *model, const struct shale_workspace_line *rules,

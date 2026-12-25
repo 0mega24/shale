@@ -95,12 +95,16 @@ void shale_model_resolve(struct shale_model *model) {
 
 void shale_model_update(struct shale_model *model) {
 	shale_model_resolve(model);
-	shale_tabs_end(model);
 	if (shale_canvas_join(model)) {
 		shale_model_resolve(model);
 	}
 	shale_columns_store(model);
 	shale_canvas_store(model);
+}
+
+void shale_model_take_settings(struct shale_model *model) {
+	shale_model_update(model);
+	shale_tabs_end(model);
 }
 
 void shale_model_store_focus(struct shale_model *model) {

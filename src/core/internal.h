@@ -148,7 +148,9 @@ bool shale_tabs_leave(struct shale_model *model, struct shale_window *window);
 /* The window has no cell. As in shale_window_move_to_tabs. */
 void shale_tabs_join(struct shale_model *model, struct shale_window *window,
 		     const struct shale_window *target, int place);
-/* In a subspace without tabs all but the front one get a cell of their own. */
+/* In a subspace without tabs all but the front one get a cell of their own. Each function that can
+ * bring a whole cell to another subspace ends with it. Not an update: it adds cells, which can move
+ * the table under a caller that holds one. */
 void shale_tabs_end(struct shale_model *model);
 
 /* Tree. The windows of a subspace that have no cell are not in it. */

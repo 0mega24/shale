@@ -194,6 +194,7 @@ bool shale_window_move_to_tabs(struct shale_model *model, shale_id id, shale_id 
 }
 
 void shale_tabs_end(struct shale_model *model) {
+	bool ended = false;
 	while (shale_table_has_room(&model->nodes, 2)) {
 		struct shale_window *last = NULL; /* each goes right after the front one */
 		shale_for_each(struct shale_window, window, &model->windows) {
@@ -204,7 +205,7 @@ void shale_tabs_end(struct shale_model *model) {
 			}
 		}
 		if (last == NULL) {
-			return;
+			break;
 		}
 		struct shale_subspace *subspace = shale_subspace_find(model, last->subspace);
 		const shale_id cell = last->node, chosen = subspace->cell;
@@ -212,5 +213,9 @@ void shale_tabs_end(struct shale_model *model) {
 		shale_node_insert_next_to(model, last, cell);
 		subspace->cell = chosen;
 		shale_model_resolve(model); /* the next one needs the boxes */
+		ended = true;
+	}
+	if (ended) {
+		shale_model_update(model);
 	}
 }

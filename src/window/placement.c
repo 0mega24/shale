@@ -919,7 +919,7 @@ void shale_placement_measure(struct shale_server *server, shale_id m) {
 				tell_settings(server, d);
 			}
 		}
-		shale_model_update(&server->model);
+		shale_model_take_settings(&server->model);
 		shale_events_changed(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */
 	}
 	for_each_window(server, mark_on_monitor, &m);

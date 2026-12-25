@@ -4,6 +4,17 @@
 #include "internal.h"
 #include "base/log.h"
 
+/* With ASan each add to a small table moves the rows, so it finds a pointer that is held over one.
+ */
+static bool moves_always(const struct shale_table *table) {
+#ifdef __SANITIZE_ADDRESS__
+	return table->count < 1024;
+#else
+	(void)table;
+	return false;
+#endif
+}
+
 static void *row_at(const struct shale_table *table, uint32_t row) {
 	return (char *)table->rows + row * table->row_size;
 }
@@ -28,8 +39,11 @@ void *shale_table_add(struct shale_table *table) {
 	if (row == SHALE_ROWS_MAX) {
 		return NULL;
 	}
-	if (row == table->capacity) {
-		uint32_t capacity = table->capacity == 0 ? 16 : table->capacity * 2;
+	if (row == table->capacity || moves_always(table)) {
+		uint32_t capacity = table->capacity;
+		if (row == capacity) {
+			capacity = capacity == 0 ? 16 : capacity * 2;
+		}
 		table->rows = shale_xrealloc(table->rows, capacity * table->row_size);
 		table->generations =
 		    shale_xrealloc(table->generations, capacity * sizeof(*table->generations));
