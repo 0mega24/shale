@@ -117,13 +117,17 @@ def smart_gaps():
         def boxes():
             session.ipc('query', '-T')  # the hook runs at the end of a turn
             return sorted((w['box']['x'], w['box']['width'])
-                          for w in session.state().listed())
+                          for w in session.state().listed() if w['state'] == 'tiled')
         client = session.client()
         client('open', 'one')
         alone = boxes()
         client('open', 'two')
         two = boxes()
         assert two[0][0] == 20, two
+        session.ipc('node', 'focused', '-t', 'floating')
+        assert boxes() == alone, ('one window floats', boxes(), alone)
+        session.ipc('node', 'focused', '-t', 'tiled')
+        assert boxes() == two, ('it is a tile again', boxes(), two)
         client('close', 'two')
         assert boxes() == alone and alone[0][0] == 0, (boxes(), alone)
         assert session.config_errors() == [], session.config_errors()

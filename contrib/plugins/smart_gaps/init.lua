@@ -21,7 +21,7 @@ return function(options)
     end
 
     on("window", function(new, old)
-        if not new or not old or new.subspace ~= old.subspace or new.mode ~= old.mode then
+        if not new or not old or new.subspace ~= old.subspace or new.state ~= old.state then
             update()
         end
     end)
