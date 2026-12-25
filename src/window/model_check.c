@@ -82,6 +82,11 @@ static bool check_drawn(struct shale_server *server) {
 					scratch->id, is_drawn(scratch) ? "" : "not ");
 			return false;
 		}
+		if (is_drawn(scratch) && scratch->scratchpad_monitor != server->focused_monitor) {
+			shale_log_error("model: scratchpad window %u stayed on monitor %u",
+					scratch->id, scratch->scratchpad_monitor);
+			return false;
+		}
 	}
 	return true;
 }

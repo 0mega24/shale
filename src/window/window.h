@@ -139,6 +139,7 @@ struct shale_toplevel {
 	struct wlr_box box; /* what is drawn, with the border. Core has the one it should have */
 	struct wl_list scratchpad_link; /* server->scratchpad.windows, while it is in there */
 	shale_id scratchpad_focus;	/* in there: which of its family had the keyboard last */
+	shale_id scratchpad_monitor;	/* where it shows, or did last */
 	shale_id hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
 
 	/* The last xdg parent, and the count of user_actions when the client took it away. */

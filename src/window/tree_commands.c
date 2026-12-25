@@ -215,6 +215,9 @@ static void float_tile(struct shale_server *server, struct shale_toplevel *tople
 	}
 	shale_toplevel_leave_row(toplevel);
 	start_floating(server, toplevel, box);
+	if (toplevel->scene_tree != NULL) { /* a sticky one can be seen from now on */
+		shale_toplevel_set_enabled(toplevel, shale_toplevel_drawn(toplevel));
+	}
 	shale_tree_relayout_subspace(server, d);
 	shale_scene_restack(server);
 }

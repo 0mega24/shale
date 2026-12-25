@@ -732,8 +732,9 @@ static bool ends_maximized(int kind) {
 
 static const char *run_actions(struct node_run *run, const struct ipc_action_command *cmd) {
 	run->target = ipc_selector_resolve_part(run->server, &cmd->target);
-	struct shale_toplevel *scratchpad =
+	const struct shale_toplevel *front =
 	    scratchpad_target(run->server, &cmd->target, cmd->actions[0].kind);
+	const shale_id scratchpad = front != NULL ? front->id : 0;
 	run->plain = is_plain_focus(&cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
 		if (i > 0) { /* the last action can end it */
@@ -741,8 +742,13 @@ static const char *run_actions(struct node_run *run, const struct ipc_action_com
 		}
 		run->window = shale_placement_window(run->server, run->target.window);
 		run->act = &cmd->actions[i];
-		if (scratchpad != NULL && shale_placement_is_scratchpad(scratchpad)) {
-			run->window = scratchpad;
+		struct shale_toplevel *held = shale_placement_window(run->server, scratchpad);
+		if (scratchpad != 0 && held == NULL) {
+			return no_node; /* the last action ended it, and the tile behind is not
+					   meant */
+		}
+		if (held != NULL && shale_placement_is_scratchpad(held)) {
+			run->window = held;
 			const char *refusal = act_on_scratchpad(run);
 			if (refusal != NULL) {
 				return refusal;

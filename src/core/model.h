@@ -546,6 +546,8 @@ bool shale_window_set_minimized(struct shale_model *model, shale_id id, bool min
 bool shale_window_hide_scratchpad(struct shale_model *model, shale_id id);
 /* Ends fullscreen. A scratchpad window goes to the focused subspace and takes the focus. */
 bool shale_window_set_state(struct shale_model *model, shale_id id, enum shale_window_state state);
+/* It becomes a tile of that subspace, as a new window that leaves the focus where it is. */
+bool shale_window_leave_scratchpad(struct shale_model *model, shale_id id, shale_id subspace);
 bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fullscreen);
 /* A tile keeps its cell, its column and its spot. The other tiles there are not visible until the
  * user focuses one of them, which ends it. */

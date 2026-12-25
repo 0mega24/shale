@@ -184,18 +184,23 @@ struct wlr_box shale_monitor_visible_part(struct shale_server *server, shale_id 
 	return (struct wlr_box){0};
 }
 
+void shale_monitor_keep_on(struct shale_server *server, shale_id m, struct wlr_box *box) {
+	struct wlr_box part, on = shale_monitor_box(server, m);
+	if (!wlr_box_empty(&on) && !wlr_box_intersection(&part, box, &on)) {
+		box->x = clamp_axis(box->x, box->width, on.x, on.x + on.width);
+		box->y = clamp_axis(box->y, box->height, on.y, on.y + on.height);
+	}
+}
+
 void shale_monitor_keep_reachable(struct shale_server *server, shale_id home, struct wlr_box *box) {
 	/* While its own monitor is away the box is for another one, or none is left. */
 	if (!shale_monitor_live(server, home)) {
 		return;
 	}
 	struct wlr_box part = shale_monitor_visible_part(server, home, *box);
-	if (!wlr_box_empty(&part)) {
-		return;
+	if (wlr_box_empty(&part)) {
+		shale_monitor_keep_on(server, home, box);
 	}
-	struct wlr_box r = shale_monitor_box(server, home);
-	box->x = clamp_axis(box->x, box->width, r.x, r.x + r.width);
-	box->y = clamp_axis(box->y, box->height, r.y, r.y + r.height);
 }
 
 /* Also without an output while the console shows another session: that comes back. */
@@ -210,8 +215,7 @@ shale_id shale_monitor_showing(struct shale_server *server, struct shale_topleve
 	}
 	shale_id m = 0;
 	if (shale_placement_is_scratchpad(t)) {
-		struct wlr_box box = t->box;
-		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
+		m = t->scratchpad_monitor;
 	} else if (shale_toplevel_workspace_shown(t) && !shale_toplevel_is_minimized(t) &&
 		   !shale_toplevel_out_of_view(t)) {
 		m = shale_toplevel_monitor(server, t);
