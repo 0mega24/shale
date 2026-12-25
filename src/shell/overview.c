@@ -165,77 +165,57 @@ static void cover_monitors(struct shale_server *server) {
 	}
 }
 
-bool shale_overview_arrange(struct shale_server *server, bool animate) {
-	int count = card_count(server);
-	cover_monitors(server);
-	if (count == 0 && !shale_overview_wants_thumbnails(server)) {
-		return true; /* no window, or a search that finds none */
-	}
-	struct shale_overview_layout_item *items = shale_xcalloc((size_t)count + 1, sizeof(*items));
-	int i = 0;
+/* The cards of this monitor go into the bounds, or those of all monitors: 0. */
+static bool arrange_cards(struct shale_server *server, shale_id monitor, struct wlr_box bounds,
+			  bool animate) {
+	struct shale_overview_layout_item *items =
+	    shale_xcalloc((size_t)card_count(server) + 1, sizeof(*items));
+	size_t count = 0;
 	struct shale_overview_card *card;
-	bool ok = true;
-	if (shale_overview_wants_thumbnails(server)) {
-		shale_overview_thumbnails_arrange(server);
-		wl_list_for_each(card, &server->overview.cards, link) {
-			card_start(card, animate);
-		}
-	} else if (strcmp(server->overview.style, "switcher") == 0) {
-		struct wlr_box bounds;
-		if (!overview_bounds(server, &bounds)) {
-			ok = false;
-		}
-		wl_list_for_each(card, &server->overview.cards, link) {
-			items[i++] = (struct shale_overview_layout_item){
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (monitor == 0 || card->monitor_id == monitor) {
+			items[count++] = (struct shale_overview_layout_item){
 			    .id = card->window_id,
-			    .subspace_id = 0,
+			    .subspace_id = monitor != 0 ? card->subspace_id : 0,
 			    .source = {card->source.x, card->source.y, card->source.width,
 				       card->source.height}};
 		}
-		if (ok) {
-			ok = layout_items(server, items, (size_t)count, bounds);
-		}
-		if (ok) {
-			i = 0;
-			wl_list_for_each(card, &server->overview.cards, link) {
-				card_set_target(server, card, items[i++].target, animate);
-			}
-		}
-	} else {
-		shale_for_each_monitor(m, server) {
-			if (!ok || !shale_overview_uses_monitor(server, m)) {
-				continue;
-			}
-			i = 0;
-			wl_list_for_each(card, &server->overview.cards, link) {
-				if (card->monitor_id != m) {
-					continue;
-				}
-				items[i++] = (struct shale_overview_layout_item){
-				    .id = card->window_id,
-				    .subspace_id = card->subspace_id,
-				    .source = {card->source.x, card->source.y, card->source.width,
-					       card->source.height}};
-			}
-			if (i == 0) {
-				continue;
-			}
-			struct wlr_box bounds = shale_monitor_content_rect(server, m);
-			ok = layout_items(server, items, (size_t)i, bounds);
-			if (!ok) {
-				break;
-			}
-			int j = 0;
-			wl_list_for_each(card, &server->overview.cards, link) {
-				if (card->monitor_id == m) {
-					card_set_target(server, card, items[j++].target, animate);
-				}
-			}
+	}
+	bool ok = count == 0 || layout_items(server, items, count, bounds);
+	int i = 0;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (ok && (monitor == 0 || card->monitor_id == monitor)) {
+			card_set_target(server, card, items[i++].target, animate);
 		}
 	}
 	free(items);
-	if (!ok) {
-		return false;
+	return ok;
+}
+
+bool shale_overview_arrange(struct shale_server *server, bool animate) {
+	cover_monitors(server);
+	if (shale_overview_wants_thumbnails(server)) {
+		shale_overview_thumbnails_arrange(server);
+		struct shale_overview_card *card;
+		wl_list_for_each(card, &server->overview.cards, link) {
+			card_start(card, animate);
+		}
+	} else if (wl_list_empty(&server->overview.cards)) {
+		return true; /* no window, or a search that finds none */
+	} else if (strcmp(server->overview.style, "switcher") == 0) {
+		struct wlr_box bounds;
+		if (!overview_bounds(server, &bounds) ||
+		    !arrange_cards(server, 0, bounds, animate)) {
+			return false;
+		}
+	} else {
+		shale_for_each_monitor(m, server) {
+			if (shale_overview_uses_monitor(server, m) &&
+			    !arrange_cards(server, m, shale_monitor_content_rect(server, m),
+					   animate)) {
+				return false;
+			}
+		}
 	}
 	shale_events_changed(server, PLACES);
 
