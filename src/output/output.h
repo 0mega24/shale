@@ -65,14 +65,16 @@ struct shale_output {
 	uint32_t commits_refused, refreshes_missed;
 	uint32_t mirror_frame_seq;
 
-	/* A region mirror was placed overlapping its source and shows only
-	 * that part of it; mirror_x/y keep its layout position. */
-	int mirror_x, mirror_y;
+	/* While it is a mirror or off, and so not in the layout: where it was, or a place that it
+	 * got since. It returns there when somebody chose the place, else to an automatic one. */
+	int place_x, place_y;
+
+	bool place_chosen;
 
 	bool mirror_from_config; /* started by a mirror.<name> key */
 	bool mirror_showing;	 /* last mirror frame showed the source */
-	bool mirror_region;
-	bool mirror_stale; /* the mirror must draw at its next frame */
+	bool mirror_region;	 /* it lies over its source and shows only that part */
+	bool mirror_stale;	 /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
 
 	/* What a client that takes a picture gets while a private window is on the output. */

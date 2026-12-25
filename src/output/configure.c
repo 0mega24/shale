@@ -50,6 +50,11 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 				bool has_position, int x, int y) {
 	struct wlr_output_layout_output *layout_output =
 	    wlr_output_layout_get(server->output_layout, output->wlr_output);
+	if (layout_output == NULL && !has_position && output->place_chosen) {
+		has_position = true;
+		x = output->place_x;
+		y = output->place_y;
+	}
 	if (has_position) {
 		layout_output =
 		    wlr_output_layout_add(server->output_layout, output->wlr_output, x, y);
@@ -94,6 +99,13 @@ void shale_output_leave_layout(struct shale_server *server, struct shale_output 
 		shale_monitor_unbind_output(server, monitor);
 	}
 	shale_fx_blur_output_update(output);
+	const struct wlr_output_layout_output *place =
+	    wlr_output_layout_get(server->output_layout, output->wlr_output);
+	if (place != NULL) {
+		output->place_x = place->x;
+		output->place_y = place->y;
+		output->place_chosen = !place->auto_configured;
+	}
 	wlr_output_layout_remove(server->output_layout, output->wlr_output);
 	shale_output_management_update(server);
 	shale_session_lock_output_update(output);
@@ -105,14 +117,14 @@ void shale_output_apply_configuration(struct shale_server *server, struct shale_
 	if (!enabled) {
 		shale_mirror_end(output);
 		shale_output_leave_layout(server, output);
-		return;
 	}
-	if (output->mirror_source != NULL) {
-		/* It stays out of the layout. The overlap reconcile looks at the new place of one
-		 * that shows a part. */
-		if (output->mirror_region && has_position) {
-			output->mirror_x = x;
-			output->mirror_y = y;
+	if (!enabled || output->mirror_source != NULL) {
+		/* It is not in the layout. The overlap reconcile looks at the new place of one that
+		 * shows a part. */
+		if (has_position) {
+			output->place_x = x;
+			output->place_y = y;
+			output->place_chosen = true;
 		}
 		shale_output_management_update(server);
 		return;
@@ -121,6 +133,7 @@ void shale_output_apply_configuration(struct shale_server *server, struct shale_
 }
 
 static void place_auto(struct shale_server *server, struct shale_output *output) {
+	output->place_chosen = false;
 	if (output->mirror_region) {
 		shale_output_unmirror(server, output);
 	}
@@ -448,12 +461,13 @@ bool shale_output_config_same(const struct shale_output_config *a,
 }
 
 static bool has_place(struct shale_output *output, const struct shale_output_config *config) {
-	if (output->mirror_region) {
-		return output->mirror_x == config->x && output->mirror_y == config->y;
-	}
 	const struct wlr_output_layout_output *place =
 	    wlr_output_layout_get(output->server->output_layout, output->wlr_output);
-	return place != NULL && place->x == config->x && place->y == config->y;
+	if (place == NULL) {
+		return output->place_chosen && output->place_x == config->x &&
+		       output->place_y == config->y;
+	}
+	return place->x == config->x && place->y == config->y;
 }
 
 bool shale_output_config_drop(struct shale_output *output, const struct shale_output_config *file,

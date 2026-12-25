@@ -11,6 +11,12 @@ and fixes to a security boundary are Security.
 
 ## [Unreleased]
 
+### Fixed
+
+- A monitor that was a mirror or disabled goes back to the place that it had, or that it got since. Before, it went beside the others,
+  and moved aside when another monitor was placed over it.
+- Programs such as wlr-randr and kanshi see where a mirror was, in place of 0,0.
+
 ## [0.1.0-rc.2] - 2026-12-25
 
 The second version to try. It repairs rows and canvases over several monitors, and helps with the first start. How to install it is in the

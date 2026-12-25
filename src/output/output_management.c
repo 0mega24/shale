@@ -34,9 +34,9 @@ void shale_output_management_update(struct shale_server *server) {
 			const struct wlr_box box = shale_monitor_box(server, output->monitor);
 			head->state.x = box.x;
 			head->state.y = box.y;
-		} else if (output->mirror_region) {
-			head->state.x = output->mirror_x;
-			head->state.y = output->mirror_y;
+		} else {
+			head->state.x = output->place_x;
+			head->state.y = output->place_y;
 		}
 	}
 
@@ -54,8 +54,12 @@ static void apply_layout_head(struct shale_server *server,
 		shale_output_forget_power(output);
 	}
 	bool was_unbound = output->monitor == 0;
-	shale_output_apply_configuration(server, output, head->state.enabled, true, head->state.x,
-					 head->state.y);
+	/* A client gives every value back, also the place that a mirror had. */
+	bool has_position = head->state.enabled &&
+			    (output->mirror_source == NULL || head->state.x != output->place_x ||
+			     head->state.y != output->place_y);
+	shale_output_apply_configuration(server, output, head->state.enabled, has_position,
+					 head->state.x, head->state.y);
 	if (was_unbound && output->monitor != 0) {
 		shale_lua_output_bound(output);
 	}

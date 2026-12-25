@@ -498,7 +498,7 @@ char *ipc_json_perf(struct shale_server *server) {
 				wlr_output_effective_resolution(output->wlr_output, &width,
 								&height);
 				sb_appendf(&sb, "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}",
-					   output->mirror_x, output->mirror_y, width, height);
+					   output->place_x, output->place_y, width, height);
 			} else {
 				sb_append(&sb, "null");
 			}
