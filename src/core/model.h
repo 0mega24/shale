@@ -521,6 +521,10 @@ void shale_model_update(struct shale_model *model);
  * a moment. */
 bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 				 struct shale_subspace_settings settings);
+/* After the user changed the monitors, not for an unplug or a replug: canvases that are beside each
+ * other now become one. It stores nothing else, so a change there and back moves no window. False:
+ * no canvas changed. */
+bool shale_model_take_monitors(struct shale_model *model);
 /* An update, and where tabs are off now each window gets a cell of its own. */
 void shale_model_take_settings(struct shale_model *model);
 bool shale_subspace_rotate_windows(struct shale_model *model, shale_id id, bool forward);

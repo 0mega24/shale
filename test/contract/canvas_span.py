@@ -3,6 +3,7 @@
 """The layout canvas with layout.span: one plane goes over the monitors of its workspace.
 
 canvas_span.py commands|pointer|swipe|change|overview|stream|edge|private"""
+import signal
 import sys
 from pathlib import Path
 
@@ -12,12 +13,16 @@ import scroll_span  # noqa: E402
 from canvas import FREE, GRAB, LOOSE, Canvas  # noqa: E402
 from scroll_layout import LEFT, RIGHT  # noqa: E402
 from scroll_span import FIVE, FOUR, OVER, Span  # noqa: E402
+from wire import Wire  # noqa: E402
 
 CONFIG = scroll_span.CONFIG.replace('"columns"', '"canvas"')
 # Windows of half a monitor lie as in a row. `row` has the x and the width of each, `plane` also the y and the height.
 TWO = 'open a; open b; plane a 0 0 640 720, b 640 0 640 720'
 # b is on the right monitor, one height lower than a on the left one, and the view shows that height.
 LOW = f'{TWO}; node b -m {RIGHT}; node b -v south; node a -f; plane a 0 0 640 720, (b 1280 720 640 720); ipc subspace -v 0 1'
+# The last one floats on the right monitor, which goes, and is on the left one in that time.
+LENT = ('ipc subspace -f ends; ipc workspace -a ends; ipc subspace -l canvas; open a; open b; open c; {0}; node {1} -t floating; is_ {1} visible True; monitors SIGHUP 1; '
+        'measure; is_ {1} visible True')
 COMMANDS = [
     ('a window can get the width that it has', 'open a; node a -r 0.5; box a 0 0 640 720'),
     ('the plane goes on at the next monitor', f'{FIVE}; node a -f; row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640)'),
@@ -44,8 +49,22 @@ COMMANDS = [
      'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
     ('the second monitor goes and comes back', f'{FIVE}; node b -f; monitors SIGHUP 1; row (a -640 640), b 0 640, c 640 640, (d 1280 640), (e 1920 640); '
      'monitors SIGUSR2 2; ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
+    ('a floating window comes to the monitor that stays, and goes home', 'ipc subspace -f ends; ipc workspace -a ends; ipc subspace -l canvas; open a; open b; open c; open d; node d -t floating; '
+     'node a -f; box d 1602 144 636 432; monitors SIGHUP 1; is_ d visible True; box d 322 144 636 432; node d -f; focus d; monitors SIGUSR2 2; is_ d visible True; '
+     'box d 1602 144 636 432; focus d'),
+    ('a drag there takes it to no other monitor', f'{LENT.format("open d", "d")}; box d 322 144 636 432; {GRAB}; move 640 360; press; move 655 360; release; {LOOSE}; box d 337 144 636 432; monitors SIGUSR2 2; measure; box d 1617 144 636 432'),
+    ('nor does an X11 window that moves itself', f'{LENT.format("old: open x", "x")}; old: box x 340 160 600 400; box x 334 154 612 412; monitors SIGUSR2 2; measure; box x 1614 154 612 412'),
     ('another height makes two canvases, and the same height one', f'{FOUR}; ipc monitor {RIGHT} --scale 1.25; focus d; ipc monitor {RIGHT} --scale 1; '
      'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
+    *((f'{how} after a new window: the canvases join at once, and nothing moves later', f'open a; open b; open c; node a -w one; {how} 1.25; node a -f; open d; {how} 1; '
+       'row_of pair (b 640 640), c 1280 640; node d -i; row_of pair (b 640 640), c 1280 640')
+      for how in (f'ipc monitor {RIGHT} --scale', 'reload', 'tool')),
+    ('and with the end of a mirror', f'open a; open b; open c; node a -w one; ipc monitor {RIGHT} --scale 1.25; node a -f; open d; ipc monitor {RIGHT} --mirror {LEFT}; '
+     f'ipc monitor {RIGHT} --scale 1; ipc monitor {RIGHT} --mirror off; row_of pair (b 640 640), c 1280 640; node d -i; row_of pair (b 640 640), c 1280 640'),
+    ('also the windows of a workspace that is not in front', f'open a; open b; open c; node a -w one; ipc monitor {LEFT} --scale 1.5; node a -f; open d; ipc monitor {LEFT} --scale 1; '
+     'row_of pair (b 640 640), c 1280 640; node d -i; row_of pair (b 640 640), c 1280 640'),
+    ('a reload that changes no monitor moves no window', f'open a; open b; open c; ipc monitor {RIGHT} --scale 1.25; open d; reload 1.25; reload 1.25; '
+     'row a 0 640, b 640 640, c 1280 512, d 1792 512; reload 1'),
     ('with free placement a window goes to any place of both, and that stays', f'open a; ipc config canvas.height 0.5; open b; {FREE}; node b -v 900 30; plane a 0 0 640 720, b 1540 30 640 360; ipc subspace -l tree; '
      'box a 0 0 1280 720; box b 1280 0 1280 720; ipc subspace -l canvas; plane a 0 0 640 720, b 1540 30 640 360; monitors SIGHUP 1; monitors SIGUSR2 2; ipc subspace -f pair; '
      'plane a 0 0 640 720, b 1540 30 640 360; ipc config layout.span false; ipc config layout.span true; plane a 0 0 640 720, b 1540 30 640 360; node b -v -900 0; plane a 0 0 640 720, b 640 30 640 360'),
@@ -84,10 +103,34 @@ class Plane(Span, Canvas):
         answer = self.command(*command)
         assert not answer['ok'] and why.replace('@', ' ') in str(answer), answer
 
+    def reload(self, scale):
+        """init.lua gives the right monitor this scale."""
+        (self.path/'config/shale/init.lua').write_text(f'config("animation.profile", "none")\nconfig{{border_width = {self.border}, outer_gap = 0}}\n'
+                                                       f'{CONFIG}monitor("unknown:unknown:{RIGHT}", {{scale = {scale}}})\n')
+        self.signal(signal.SIGUSR1)
+        self.scaled(scale)
+
+    def tool(self, scale):
+        """A display tool gives it to the right monitor."""
+        wire = Wire(self)
+        for step in ('bind t zwlr_output_manager_v1', 'expect t.head $right', 'expect t.head $left', 'expect t.done $now', 't.create_configuration c $now',
+                     'c.enable_head l $left', 'c.enable_head r $right', f'r.set_scale {scale}', 'c.apply', 'expect c.succeeded'):
+            wire(*step.split())
+        wire.close()
+        self.scaled(scale)
+
+    def scaled(self, scale):
+        self.until(lambda: next(m['scale'] for m in self.state().monitors.values() if m['connector'] == RIGHT) == float(scale), f'the scale {scale}')
+        self.stream.catch_up()
+
     def west_of(self, name, x):
         self.wait(lambda: self.windows()[name]['box']['x'] < int(x), f'{name} left of {x}')
 
     def reset(self):
+        self.replug()
+        self.measure()
+        if 'x' in self.windows():
+            self.close('x', 'old')
         self.do('ipc config layout.span true')
         super().reset()
         self.do('ipc subspace -l canvas')
@@ -96,6 +139,9 @@ class Plane(Span, Canvas):
 if __name__ == '__main__':
     with Plane(CONFIG) as stage:
         part = sys.argv[1]
+        if part == 'commands':
+            stage.x11_display()
+            stage.start('old', program='X11_TEST_CLIENT_BIN')
         if part in ('edge', 'private'):
             getattr(scroll_span, part)(stage)
         elif part == 'told':

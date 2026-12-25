@@ -462,6 +462,9 @@ void shale_placement_update(struct shale_server *server);
 /* After a change of a setting or a layout. Then a window can be on another monitor, or hidden with
  * its subspace, as one row over several monitors is one no more. */
 void shale_placement_relayout(struct shale_server *server);
+/* After the user changed a monitor that stays, by a command or with a display tool. A reload and a
+ * monitor that comes give the focus again, and that joins the canvases too. */
+void shale_placement_take_monitors(struct shale_server *server);
 /* False: there is no such workspace. */
 bool shale_placement_show_workspace(struct shale_server *server, const char *name);
 /* The subspace of the workspace on the focused monitor, else on another one, else a parked one. */
@@ -853,6 +856,8 @@ struct shale_toplevel *shale_tab_at(struct shale_server *server, struct shale_dp
 /* Every monitor, for a global change. A change of one node or subspace takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, shale_id m);
+/* The monitor that lays it out: another one of its row while its own is away or not known. */
+shale_id shale_tree_layout_monitor(struct shale_server *server, shale_id d);
 /* All that a change of it can move. 0: what has no monitor. */
 void shale_tree_relayout_subspace(struct shale_server *server, shale_id d);
 /* Hides the tiles behind a maximized one or another tab, and shows them when that ends or they

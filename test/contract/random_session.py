@@ -467,8 +467,10 @@ class Walk:
                                    ('--place', f'{self.rng.choice(far)},{self.rng.choice(far)},{self.rng.choice(size)}x{self.height(window, self.rng.choice(size))}')])
         done = self.try_ipc('node', node, *command)
         w = next(w for w in self.stream.windows.values() if w['id'] == node)
+        cell = self.stream.tabs.get(str(node), {}).get('group')  # the tab that was in front can show a little longer
         around = [o for o in self.stream.windows.values() if o['subspace'] == w['subspace'] and o['state'] == w['state'] == 'tiled' and o['visible']
-                  and not o['fullscreen'] and not o['maximized'] and o['id'] != node]
+                  and not o['fullscreen'] and not o['maximized'] and o['id'] != node
+                  and (cell is None or self.stream.tabs.get(str(o['id']), {}).get('group') != cell)]
         if done and w['visible'] and not w['fullscreen'] and self.stream.subspaces[str(w['subspace'])]['layout'] == 'canvas':
             assert not any(meets(w['box'], o['box']) for o in around), f'{w} lies on one of {around}'
         unplugs = self.route.choice([None, None, None, self.replug, self.unplug])
@@ -760,6 +762,30 @@ class Walk:
             self.session.ipc('monitor', connector, '--position', f"{box['x']},{box['y']}")
         return name
 
+    def rescale(self):
+        """The user gives a monitor another scale and takes it back, with a step in between. Rows and canvases part and join, and the
+        next command moves no window of a canvas any more."""
+        if not self.plugged:
+            return False
+        monitor, more = self.rng.choice(self.monitors()), self.rng.choice((1.25, 1.5))
+        step = self.rng.choice([Walk.open, Walk.close, Walk.move, Walk.focus, Walk.focus_monitor])
+        self.ipc('monitor', monitor['name'], '--scale', monitor['scale'] * more)
+        self.check()
+        between = step(self)
+        self.check()
+        self.ipc('monitor', monitor['name'], '--scale', monitor['scale'])
+        self.check()
+
+        def canvases():
+            self.stream.catch_up()
+            return {w['app_id']: (w['box'], w['monitor']) for w in self.stream.windows.values()
+                    if w['state'] == 'tiled' and self.stream.subspaces[str(w['subspace'])]['layout'] == 'canvas'}
+        before = canvases()
+        if self.stream.focus['window']:
+            self.ipc('node', self.stream.focus['window'], '-f')
+            assert canvases() == before, f'after the scale of {monitor["name"]} a command moves {before} to {canvases()}'
+        return monitor['name'], more, step.__name__, between
+
     def edid(self, monitor):
         Path(self.session.env['FAKE_EDID']).write_text(monitor)
 
@@ -827,7 +853,7 @@ class Walk:
         # A client that draws another size than it was asked for moves its window a little. Its answer can wait behind
         # frames of the old size (FIFO). It draws a width in steps of 8, and the border is 2 wide. One on X11 has a size of its own.
         self.session.until(lambda: all(0 <= w['box'][k] - self.session.root(w['id'])['content_size'][k] < 12 for w in self.listed()
-                                       if w['kind'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
+                                       if w['kind'] == 'floating' and w['visible'] and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
                                        for k in ('width', 'height')), 'the floating windows to draw')
         # In columns and on a canvas a window slides out of view, and is visible until it is off. Else it can end that in between.
         self.session.wait(lambda: not self.leaving(), lambda: f'the windows out of view to be off: {self.leaving()}')
@@ -970,7 +996,7 @@ class Walk:
 STEP_WEIGHTS = {Walk.open: 6, Walk.open_away: 2, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.cells: 5, Walk.tab: 6, Walk.hide: 2, Walk.stick: 2, Walk.command: 2,
                 Walk.scratchpad: 2, Walk.pad: 4, Walk.dress: 2, Walk.all_windows: 1, Walk.focus: 3, Walk.click: 3, Walk.subspaces: 3, Walk.focus_monitor: 2, Walk.plug: 2,
                 Walk.arrange: 1, Walk.unplug: 1, Walk.replug: 3, Walk.lines: 2, Walk.workspace: 2, Walk.reload: 1,
-                Walk.lock: 1, Walk.record: 3, **({Walk.rush: 6, Walk.put: 6} if MOVES else {})}
+                Walk.lock: 1, Walk.record: 3, **({Walk.rush: 6, Walk.put: 6} if MOVES else {}), **({Walk.rescale: 4} if MOVES and SPANS else {})}
 
 
 def print_crash(server):

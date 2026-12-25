@@ -1,6 +1,6 @@
 # Known issues of drivers and programs
 
-What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues, but for [three](#bugs-of-shale) that this version has.
+What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues, but for [one](#bugs-of-shale) that this version has.
 
 ## Not checked on real hardware
 
@@ -10,11 +10,8 @@ one, an issue that says how it went helps, also when all is well.
 
 ## Bugs of shale
 
-All three are of a workspace that is on several monitors as one canvas (`layout.span`):
-
-- When you change the scale of one of them, a window can be on the wrong monitor until the next change, and then it jumps.
-- When both monitors are unplugged and a third one of another height is connected, windows can stay out of sight until the next command.
-- A floating window is out of sight while its own monitor is away and the other one is here.
+- With one canvas over several monitors (`layout.span`), a command while one of them is away keeps the view that it chose. When all are
+  back they can show another part of the canvas than before. No window is lost: the focus brings each one in view.
 
 ## wlroots and drivers
 

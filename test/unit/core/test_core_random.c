@@ -28,7 +28,7 @@ static long round_trips, shared_monitors, parked_windows, empty_cells, preselect
 static long unlisted_only, guests, wide_rows, cut_columns, arranged, refused, edges_moved;
 static long spanned_columns, bezel_columns, parts_away, covers_away, maximized_windows,
     maximized_and_back, snapped_windows;
-static long tabs_joined, hidden_tabs;
+static long tabs_joined, hidden_tabs, canvases_joined;
 static long canvas_windows, resting_views, empty_views, canvas_joined, reached;
 static int most_children;
 static const char *const functions[] = {"columns", "stack"};
@@ -185,6 +185,21 @@ static bool is_dialog_of(const struct shale_model *model, const struct shale_win
 	return window != NULL;
 }
 
+/* A monitor that is here has a part of its canvas or row. */
+static bool is_span_shown(const struct shale_model *model, shale_id subspace) {
+	const struct shale_subspace_place *places = model->now.subspaces;
+	const shale_id lead = places[shale_id_row(subspace)].span.lead;
+	shale_for_each(struct shale_subspace, other, &model->subspaces) {
+		const struct shale_subspace_place *place = &places[shale_id_row(other->id)];
+		const struct shale_monitor *monitor =
+		    shale_monitor_find(model, place->span.monitor);
+		if (place->span.lead == lead && monitor != NULL && monitor->connected) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* In columns and canvas a window can lie partly beside its subspace, where it does not show. */
 static struct shale_box cut_to_subspace(const struct shale_model *model,
 					const struct shale_window *window, struct shale_box box) {
@@ -234,6 +249,7 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(!shale_window_follows(window) ||
 		      place->visible == (place->monitor != 0 && !window->minimized));
 		CHECK(!window->minimized || !place->visible || scratch);
+		CHECK(place->monitor != 0 || scratch || !is_span_shown(model, window->subspace));
 		parked_windows += place->monitor == 0;
 		if (!place->visible) {
 			continue;
@@ -1617,10 +1633,53 @@ static void change_window(struct shale_model *model, shale_id window) {
 	}
 }
 
+/* The user gives a monitor another scale. True: two canvases became one. */
+static bool set_height(struct shale_model *model, const struct shale_monitor *monitor, int height) {
+	struct shale_display display = display_of(monitor);
+	display.area.height += height - display.box.height; /* its bar stays */
+	display.box.height = height;
+	CHECK(shale_monitor_connect(model, display) == monitor->id);
+	const bool joined = shale_model_take_monitors(model);
+	canvases_joined += joined;
+	check_model(model);
+	return joined;
+}
+
+/* The scale and back moves nothing. With a command in between the canvases can part, and become one
+ * with the scale: no window waits for the next command. */
+static void check_scale_and_back(struct shale_model *model, const struct shale_monitor *monitor) {
+	static struct picture before, after;
+	if (!monitor->connected) {
+		return;
+	}
+	const int height = monitor->box.height;
+	shale_model_update(model);
+	take_picture(model, &before);
+	const bool joined = set_height(model, monitor, below(2) == 0 ? 600 : height * 4 / 5);
+	if (!joined && below(2) == 0) {
+		CHECK(!set_height(model, monitor, height));
+		take_picture(model, &after);
+		CHECK(same_picture(&before, &after));
+		return;
+	}
+	shale_model_update(model);
+	set_height(model, monitor, height);
+	struct shale_window_place windows[WINDOWS_MAX + 1];
+	memcpy(windows, model->now.windows, model->now.window_count * sizeof(windows[0]));
+	shale_model_update(model);
+	shale_for_each(struct shale_window, window, &model->windows) {
+		const uint32_t row = shale_id_row(window->id);
+		const struct shale_subspace *subspace =
+		    shale_subspace_find(model, window->subspace);
+		CHECK(subspace == NULL || subspace->layout != SHALE_LAYOUT_CANVAS ||
+		      memcmp(&windows[row], &model->now.windows[row], sizeof(windows[0])) == 0);
+	}
+}
+
 /* Returns the change that the step makes to the number of windows. */
 static int random_step(struct shale_model *model) {
 	shale_id window = pick(&model->windows);
-	int action = below(21);
+	int action = below(22);
 	if (window == 0 || (action < 4 && window_count(model) < WINDOWS_MAX)) {
 		shale_id subspace = is_canvas_seed() || below(4) ? 0 : pick(&model->subspaces);
 		shale_id parent = below(4) ? 0 : window;
@@ -1674,6 +1733,8 @@ static int random_step(struct shale_model *model) {
 		reload(model);
 	} else if (action < 20) {
 		change_canvas(model, window);
+	} else if (action == 20) {
+		check_scale_and_back(model, shale_monitor_find(model, pick(&model->monitors)));
 	} else {
 		check_round_trip(model);
 	}
@@ -1773,12 +1834,13 @@ int main(int argc, char **argv) {
 	       "the edge of one, %ld times one of them went, %ld with a fullscreen window, %ld "
 	       "windows on a canvas over several monitors, "
 	       "%ld that the view went to, %ld maximized windows, %ld of them went back at once, "
-	       "%ld snapped windows, %ld windows went to tabs, %ld times one was hidden\n",
+	       "%ld snapped windows, %ld windows went to tabs, %ld times one was hidden, "
+	       "%ld times a scale made one canvas of two\n",
 	       done, round_trips, shared_monitors, parked_windows, empty_cells,
 	       preselected_empty_cells, unlisted_only, guests, most_children, wide_rows,
 	       cut_columns, arranged, refused, edges_moved, canvas_windows, resting_views,
 	       empty_views, spanned_columns, bezel_columns, parts_away, covers_away, canvas_joined,
 	       reached, maximized_windows, maximized_and_back, snapped_windows, tabs_joined,
-	       hidden_tabs);
+	       hidden_tabs, canvases_joined);
 	return 0;
 }

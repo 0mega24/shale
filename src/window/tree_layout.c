@@ -686,24 +686,30 @@ void shale_tree_relayout_monitor(struct shale_server *server, shale_id m) {
 	shale_scene_restack(server);
 }
 
-void shale_tree_relayout_subspace(struct shale_server *server, shale_id d) {
+shale_id shale_tree_layout_monitor(struct shale_server *server, shale_id d) {
 	shale_id m = d != 0 ? shale_subspace_monitor(server, d) : 0;
-	/* While its monitor is away its row can be on another one. */
+	if (m != 0 && shale_monitor_subspace(server, m) != 0) {
+		return m;
+	}
 	shale_for_each(struct shale_subspace, beside, &server->model.subspaces) {
-		if (m != 0 && shale_monitor_subspace(server, m) == 0 &&
-		    shale_subspace_shown(server, beside->id) &&
+		if (shale_subspace_shown(server, beside->id) &&
 		    shale_subspace_shares_row(&server->model, d, beside->id)) {
-			m = shale_subspace_monitor(server, beside->id);
+			return shale_subspace_monitor(server, beside->id);
 		}
 	}
-	shale_tree_relayout_monitor(server, m);
+	return m;
+}
+
+void shale_tree_relayout_subspace(struct shale_server *server, shale_id d) {
+	shale_tree_relayout_monitor(server, shale_tree_layout_monitor(server, d));
 }
 
 void shale_tree_relayout(struct shale_server *server) {
+	/* First: its settings count for a row that a monitor shows. */
+	shale_tree_relayout_monitor(server, 0);
 	shale_for_each_monitor(m, server) {
 		shale_tree_relayout_monitor(server, m);
 	}
-	shale_tree_relayout_monitor(server, 0);
 }
 
 void shale_tree_relayout_part(struct shale_server *server, struct shale_node_ref part) {

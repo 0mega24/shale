@@ -41,7 +41,8 @@ workspaces `1` to `9` and `0`, each `{"any"}`.
 - **`any`** is each monitor. When it stands first, the workspace has no place until somebody opens it. It then opens on the
   focused monitor and stays there.
 - **An unplug** changes no list. The subspaces of the monitor go to the next one of their list, and home when the monitor is
-  back. A subspace without a next one waits, and `subspace -f` refuses it.
+  back. A subspace without a next one waits, and `subspace -f` refuses it. In a row or a canvas over several monitors its windows
+  stay in reach on the monitors that are here.
 - **Side by side:** only subspaces of the same workspace share a monitor. An empty one takes no space.
 - **A monitor that no line names** is blank until somebody opens a workspace there. The first window takes a hidden
   workspace without windows. When only such monitors are connected, each list acts as if it ends with `any`, so a laptop at a

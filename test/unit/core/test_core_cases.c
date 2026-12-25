@@ -1986,6 +1986,13 @@ static bool run_words(struct world *world, char words[5][16]) {
 		}
 		return plug(model, display, words[1]);
 	}
+	if (strcmp(verb, "height") == 0) { /* the user gives the monitor another scale */
+		struct shale_display display = display_for(words[1]);
+		display.box.height = display.area.height = (int)strtol(words[2], NULL, 10);
+		const bool done = plug(model, display, words[1]);
+		shale_model_take_monitors(model);
+		return done;
+	}
 	if (strcmp(verb, "twin") == 0) {
 		struct shale_display display = {
 		    "twin", words[1], {3000, 0, 1000, 600}, {3000, 0, 1000, 600}, true};
@@ -2650,6 +2657,27 @@ static const struct test_case PLANE_CASES[] = {
      "unplug primary; plug primary; plug secondary",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 "
      "500x600"},
+    {"a third monitor of another height is here in that time", "pair",
+     "show 4; reload pair-any; plug reference; plane; open a; open b; open c; open d; unplug "
+     "secondary; unplug primary; close b; plug primary",
+     "primary 4: c 0,0 500x600, *d 500,0 500x600; reference -; hidden a"},
+    {"on the third monitor both halves are in reach", "pair",
+     "show 4; reload pair-any; plug reference; plane; open a; open b; open c; open d; unplug "
+     "secondary; unplug primary; close b; focus c",
+     "reference 4: *c 2000,0 250x400, d 2250,0 250x400; hidden a"},
+    {"a floating window goes to a monitor that shows the canvas", "pair",
+     "show 4; reload pair-any; plane; open a; open b; open c; open d; float d; unplug secondary; "
+     "focus a; focus d",
+     "primary 4: a 0,0 500x600, b 500,0 500x600, *d 250,120 500x360; hidden c"},
+    {"a floating window comes back with its monitor", "pair",
+     "show 4; reload pair-any; plane; open a; open b; open c; open d; float d; unplug secondary; "
+     "focus a; focus d; plug secondary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1250,120 "
+     "500x360"},
+    {"a floating window goes to a monitor that shows the row", "pair",
+     "show 4; reload pair-any; span; open a; open b; open c; open d; float d; unplug secondary; "
+     "focus a; focus d",
+     "primary 4: a 0,0 500x600, b 500,0 500x600, *d 250,120 500x360; hidden c"},
     {"all windows were on the monitor that goes", "pair",
      "show 4; plane; open a; open b; view -1000 0; unplug secondary",
      "primary 4: a 0,0 500x600, *b 500,0 500x600"},
@@ -2661,6 +2689,21 @@ static const struct test_case PLANE_CASES[] = {
      "unplug secondary; plug secondary DP-2 600; open e",
      "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
      "hidden a"},
+    {"the user makes the heights the same again, and the canvases join at once", "pair",
+     "show 4; plane; open a; open b; open c; height secondary 500; open d; height secondary 600",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"and nothing moves later", "pair",
+     "show 4; plane; open a; open b; open c; height secondary 500; open d; height secondary 600; "
+     "focus a; focus d",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"a window that was out of view is on the other monitor then", "pair",
+     "show 4; plane; open a; open b; height secondary 500; open c; focus a; "
+     "height secondary 600",
+     "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600"},
+    {"another height and back moves nothing", "pair",
+     "show 4; plane; open a; open b; open c; view -250 100; height secondary 500; "
+     "height secondary 600",
+     "primary 4: a 250,-100 500x600, b 750,-100 500x600; secondary 4: *c 1250,-100 500x600"},
     {"from the trees each window stays where it is", "pair",
      "show 4; open a; open b; go 4/secondary; open c; open d; plane",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},

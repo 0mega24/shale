@@ -263,6 +263,11 @@ class Stage(Session):
         """Waits for an event of a client."""
         self.wait(lambda: ' '.join(event) in self.named[name].events, lambda: f'{event} of {name}, which got {self.named[name].events}')
 
+    def pointed(self, name, *place):
+        """Waits until this is the last place of the pointer that the client got. While its window grows it can get others before."""
+        self.wait(lambda: [event.split()[-2:] for event in self.named[name].events if event.startswith(('enter', 'motion'))][-1:] == [list(place)],
+                  lambda: f'{place} of {name}, which got {self.named[name].events}')
+
     def where(self, name, window=None):
         """The place of its window, or of another window of this client, as an event of it."""
         x, y = self.at(window or name, 0, 0)

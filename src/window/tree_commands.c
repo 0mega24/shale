@@ -296,8 +296,8 @@ static void follow_move(struct shale_server *server, struct shale_toplevel *topl
 	shale_events_changed_window(toplevel);
 	shale_tree_relayout_subspace(server, from);
 	shale_id to = shale_toplevel_subspace(toplevel);
-	if (to != 0 && (from == 0 || shale_subspace_monitor(server, to) !=
-					 shale_subspace_monitor(server, from))) {
+	if (to != 0 &&
+	    shale_tree_layout_monitor(server, to) != shale_tree_layout_monitor(server, from)) {
 		shale_tree_relayout_subspace(server, to);
 	}
 	if (toplevel->scene_tree == NULL) {

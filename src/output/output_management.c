@@ -159,6 +159,7 @@ static bool commit_configuration(struct shale_server *server,
 	wl_list_for_each(head, &config->heads, link) {
 		take_vrr(server, head);
 	}
+	shale_placement_take_monitors(server);
 	shale_mirror_update_overlap(server);
 	return true;
 }

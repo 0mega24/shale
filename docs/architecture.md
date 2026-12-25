@@ -265,6 +265,8 @@ layout finds its own places again.
 id: two subspaces with the same id can compare their spots. Each member keeps where the plane begins on its own monitor. An unplug only
 calculates and stores nothing, so the plane is whole again when the monitor is back. `shale_canvas_join` runs with the commands: it gives
 canvases that come together one id and moves the spots of the ones that come, and canvases that parted get an id each.
+A scale changes no spot, so it can part two canvases, and the next command gives each an id. When the user makes the monitors fit again,
+`shale_model_take_monitors` joins them at once, after a command or a display tool. A reload gives the focus again, which joins them too.
 
 **A layout of the config.** For a `layout()` the tree has the order of the windows, and `core/custom_layout.c` asks a function pointer
 for their boxes, in the middle of the calculation. Core knows no Lua: `config/lua_layout.c` runs the function, checks the answer and

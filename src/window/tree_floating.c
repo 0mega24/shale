@@ -281,6 +281,8 @@ struct wlr_box shale_floating_keep_reachable(struct shale_toplevel *toplevel, st
 static void move_to_subspace(struct shale_toplevel *toplevel, shale_id d, struct wlr_box given) {
 	struct shale_server *server = toplevel->server;
 	shale_id from = shale_toplevel_subspace(toplevel);
+	const bool had_focus = toplevel->id == server->model.now.focus;
+	const bool was_covered = server->model.now.windows[shale_id_row(toplevel->id)].covered;
 	if (from != d) {
 		shale_events_changed_window(toplevel);
 		shale_window_move_to_subspace(&server->model, toplevel->id, d);
@@ -291,6 +293,12 @@ static void move_to_subspace(struct shale_toplevel *toplevel, shale_id d, struct
 	}
 	if (toplevel->id == server->model.now.focus) {
 		shale_focus_update_monitor(server);
+	} else if (was_covered && toplevel == server->grabbed_toplevel &&
+		   !server->model.now.windows[shale_id_row(toplevel->id)].covered) {
+		/* The one in the hand comes out from below a fullscreen window, which took it. */
+		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
+	} else if (had_focus) { /* it is below a fullscreen window there, which has it now */
+		shale_refocus(server);
 	}
 }
 
@@ -336,6 +344,10 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 		if (m == 0 || m == home) {
 			return;
 		}
+	}
+	if (m == shale_toplevel_monitor(server, toplevel) &&
+	    m != shale_subspace_monitor(server, shale_toplevel_subspace(toplevel))) {
+		return; /* a guest here while its own monitor is away */
 	}
 	shale_id d = shale_subspace_at(server, x, y);
 	d = d != 0 ? d : shale_placement_open_blank(server, m);
