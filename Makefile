@@ -208,8 +208,10 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and
 
 # Parts of 25 seeds (50,000 steps), each with its own seeds, on all cores. Some faults need more seeds
 # than the sanitizers have time for, so an optimized build with the same asserts runs the first 2500.
+# Both run 2501 to 2600 too, whose lines name monitors that never come.
 PART = $(subst /, ,$(or $(SLICE),1/1))
-first_seeds = seq $$((25 * $(word 1,$(PART)) - 24)) $$((25 * $(word 2,$(PART)))) $(1) | xargs -P "$$(nproc)" -n 1
+every_part = $$((25 * $(word 1,$(PART)) - 24 + $(1))) $$((25 * $(word 2,$(PART)))) $(2)
+first_seeds = { seq $(call every_part,0,$(1)); seq $(call every_part,2500,2600); } | xargs -P "$$(nproc)" -n 1
 test-core: $(B)-core/build.ninja $(B)-asan/build.ninja ## Random steps of src/core: a million with sanitizers, five million without
 	$(DEV) meson compile -C $(B)-core test_core_random
 	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)

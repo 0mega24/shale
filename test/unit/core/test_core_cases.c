@@ -61,6 +61,8 @@ static const struct {
     {"row3", "4:laptop 4.b:primary 4.c:secondary 8:primary"},
     {"other", "4:primary 4.b:secondary,reference,primary 4.c:reference,primary"},
     {"guest-any", "1:primary,secondary 2:any"},
+    {"pair-any", "4:tv,any 4.b:secondary"},
+    {"both-any", "4:tv,any 4.b:narrow,any"},
     {"guest-first", "1.b:secondary,primary 1.c:reference,primary"},
 };
 
@@ -2613,6 +2615,35 @@ static const struct test_case PLANE_CASES[] = {
      "plug secondary; plug primary",
      "primary 4: a 0,-100 500x600, b 500,-100 500x600; secondary 4: c 1000,-100 500x600, *d "
      "1500,-100 500x600"},
+    {"a command while no monitor is here, and one line names no monitor that ever was", "pair",
+     "show 4; reload pair-any; plane; open a; open b; open c; open d; unplug secondary; focus d; "
+     "unplug primary; close b; plug primary",
+     "primary 4: c 0,0 500x600, *d 500,0 500x600; hidden a"},
+    {"the same, and both monitors are back", "pair",
+     "show 4; reload pair-any; plane; open a; open b; open c; open d; unplug secondary; focus d; "
+     "unplug primary; close b; plug primary; plug secondary",
+     "primary 4: a 0,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
+    {"the same with a fullscreen window", "pair",
+     "show 4; reload pair-any; plane; open a; open b; open c; open d; fullscreen d; unplug "
+     "secondary; unplug primary; close b; plug primary",
+     "primary 4: ~a 0,0 500x600, *d 0,0 1000x600; hidden c"},
+    {"the same with a maximized window", "pair",
+     "show 4; reload pair-any; plane; open a; open b; open c; open d; maximize d; unplug "
+     "secondary; unplug primary; close b; plug primary",
+     "primary 4: *d 0,0 1000x600; hidden a c"},
+    {"no line names a monitor that ever was", "pair",
+     "show 4; reload both-any; plane; open a; open b; focus a; open c; unplug primary; unplug "
+     "secondary; close b; plug primary; plug secondary",
+     "primary 4: *c 0,0 500x600; secondary -; hidden a"},
+    {"the same in a row that was a canvas", "pair",
+     "show 4; reload both-any; plane; open a; open b; focus a; open c; span; unplug primary; "
+     "unplug secondary; close b; plug primary; plug secondary",
+     "primary 4: a 0,0 500x300, *c 0,300 500x300; secondary -"},
+    {"without a command in that time no window moves", "pair",
+     "show 4; reload pair-any; plane; open a; open b; open c; open d; unplug secondary; "
+     "unplug primary; plug primary; plug secondary",
+     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 "
+     "500x600"},
     {"all windows were on the monitor that goes", "pair",
      "show 4; plane; open a; open b; view -1000 0; unplug secondary",
      "primary 4: a 0,0 500x600, *b 500,0 500x600"},

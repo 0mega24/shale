@@ -177,6 +177,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   or the tiles, or when a rule gives another `size`. Before, a small dialog could float in a large empty box.
 - A Wayland window that asks for an extremely large least size no longer ends shale.
 - Plugin `restore`: a window that opens before the plugin begins, in the first moment after the login, goes to its old place too.
+- Two monitors with one canvas stay one also when a window closes while no monitor is connected. Before, with a workspace line such as
+  `{ "laptop", "any" }` whose first monitor was never here, the windows of the other half were hidden and without focus after the
+  first monitor came back, until the next command.
 - In the open Overview Tab with Super, Ctrl or Alt runs its bind, so `super+Tab` closes the Overview that it opened. Before, it moved the
   selection. It still does so without a bind, and in the style `switcher`.
 - The Overview in the style `switcher` is on the focused monitor alone, not across the edge between two monitors. Its windows are in the order of

@@ -37,12 +37,32 @@ static bool can_join(const struct shale_subspace *subspace) {
 	       subspace->settings.spans;
 }
 
+/* While no monitor is here, nobody knows where one belongs whose line names none that ever was. */
+static bool has_lost_home(const struct shale_model *model, const struct shale_monitor *a,
+			  const struct shale_monitor *b) {
+	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
+		if (monitor->connected) {
+			return false;
+		}
+	}
+	return a == NULL || b == NULL;
+}
+
 bool shale_span_fits(const struct shale_model *model, const struct shale_arrangement *result,
 		     const struct shale_subspace *a, const struct shale_subspace *b) {
-	return a == b ||
-	       (a->workspace == b->workspace && a->layout == b->layout && can_join(a) &&
-		can_join(b) &&
-		is_beside(shale_span_home(model, result, a), shale_span_home(model, result, b)));
+	if (a == b) {
+		return true;
+	}
+	if (a->workspace != b->workspace || a->layout != b->layout || !can_join(a) ||
+	    !can_join(b)) {
+		return false;
+	}
+	const struct shale_monitor *home = shale_span_home(model, result, a);
+	const struct shale_monitor *other = shale_span_home(model, result, b);
+	/* Those of one plane keep it until a monitor says that they are not beside each other. */
+	return is_beside(home, other) || (a->layout == SHALE_LAYOUT_CANVAS &&
+					  shale_subspace_shares_plane(model, a->id, b->id) &&
+					  has_lost_home(model, home, other));
 }
 
 /* Two canvases first need one plane, which only a command gives them: an unplug stores nothing. */
@@ -179,14 +199,16 @@ struct shale_span shale_span_find(const struct shale_model *model,
 				  const struct shale_arrangement *result, shale_id lead) {
 	const struct shale_subspace_place *places = result->subspaces;
 	struct shale_span span = {0};
-	int members = 0; /* one alone can have no monitor */
+	int members = 0;
+	bool nowhere = true; /* no member has a monitor: then the parts are of all */
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		const struct shale_subspace_place *place = &places[shale_id_row(subspace->id)];
 		if (place->span.lead == lead) {
 			members++;
+			nowhere &= place->span.monitor == 0;
 			span.visible |= place->visible && place->span.monitor != 0;
 			const struct shale_monitor *home = shale_span_home(model, result, subspace);
-			span.one_away |= home != NULL && place->span.monitor != home->id;
+			span.one_away |= home == NULL || place->span.monitor != home->id;
 		}
 	}
 	span.members = shale_xcalloc(members, sizeof(*span.members));
@@ -202,7 +224,7 @@ struct shale_span shale_span_find(const struct shale_model *model,
 		    members > 1 ? shale_span_home(model, result, subspace) : NULL;
 		int unit =
 		    home != NULL ? shale_subspace_view(subspace, home->area).width : view.width;
-		bool counts = place->span.monitor != 0 || members == 1;
+		bool counts = place->span.monitor != 0 || nowhere;
 		unit = counts && view.width < unit ? view.width : unit;
 		span.unit = span.member_count == 0 || unit < span.unit ? unit : span.unit;
 		add_member(model, result, &span, subspace);
