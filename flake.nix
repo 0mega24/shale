@@ -143,6 +143,7 @@
 
           packages = with pkgs; [
             actionlint
+            ccache # scripts/ci-shell.sh
             clang-tools
             cppcheck
             deadnix

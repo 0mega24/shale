@@ -4,6 +4,7 @@
 # usage: scripts/clang-tidy.sh BUILD_DIR [--changed-since=REF] [clang-tidy options...]
 # --changed-since limits the run to the C files that differ from REF (a pull request), and to those that
 # include a header that differs: ninja knows from the last build which they are.
+# With SLICE=2/3 in the environment it takes the second third of the files.
 # BUILD_DIR must be compiled: the generated protocol headers must exist.
 set -euo pipefail
 
@@ -37,6 +38,7 @@ if [ -n "$since" ]; then
 	fi
 	files=$(sort -u <<<"$files" | sed '/^$/d')
 fi
+files=$(awk -v slice="${SLICE:-1/1}" 'BEGIN { split(slice, part, "/") } NR % part[2] == part[1] % part[2]' <<<"$files")
 # One file per process: tree.c alone takes most of the analyzer time.
 printf %s "$files" |
 	xargs -d '\n' -r -n 1 -P "$(nproc)" clang-tidy --quiet -p "$build_dir" "${extra[@]}" "$@" 2>&1 |

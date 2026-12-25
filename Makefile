@@ -48,7 +48,8 @@ run run-release: WLR_RENDERER_FORCE_SOFTWARE = 0
 
 C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
 SHELL_FILES = git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor contrib/shale-keys
-MESON_TEST  = meson test -C $(B) --print-errorlogs
+TEST_TIME  ?= 1
+MESON_TEST  = meson test -C $(B) -t $(TEST_TIME) --print-errorlogs
 LSAN_SUPP   = suppressions=$(CURDIR)/test/support/lsan.supp
 
 # Fail early with a clear message if a tool is missing. Skipped when DEV enters the shell.
@@ -139,7 +140,7 @@ lint: build lint-nix lint-actions lint-scripts ## clang-tidy without the analyze
 
 analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: changed files only)
 	$(call need,clang-tidy)
-	$(DEV) scripts/clang-tidy.sh $(B) $(if $(BASE),--changed-since=$(BASE))
+	$(DEV) env SLICE=$(or $(SLICE),1/1) scripts/clang-tidy.sh $(B) $(if $(BASE),--changed-since=$(BASE))
 
 # The CI container has no Nix tools; flake.nix changes are checked where Nix is.
 lint-nix: ## nixfmt, statix (anti-patterns) and deadnix (unused code)
@@ -167,17 +168,18 @@ shell-check: ## bash -n on every shell script
 	$(SHELL_FILES) | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-# TESTS="NAME ..." runs these in place of the whole suite, SLICE=1/2 the first half of it, for two machines. test-contract,
-# test-stress, sanitize-contract and test-core know SLICE.
+# TESTS="NAME ..." runs these in place of the whole suite, SLICE=1/2 the first half of it, for two machines. All
+# suites that take long know SLICE, and so does make analyze. TEST_TIME=3: a test may take three times as long, on a slow machine.
 TESTS ?=
 SLICE ?=
+PART = $(subst /, ,$(or $(SLICE),1/1))
 .PHONY: test test-unit test-core test-contract test-stress test-touched test-random test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
 # In make check it shares the cores with the contracts and clang-tidy, so its time limits are longer by this factor.
 test-unit: build ## Unit suite only
-	$(DEV) $(MESON_TEST) -t 4 --suite shale:unit
+	$(DEV) $(MESON_TEST) -t $$((4 * $(TEST_TIME))) --suite shale:unit
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) $(or $(TESTS),--suite shale:contract $(if $(SLICE),--slice $(SLICE)))
@@ -187,19 +189,20 @@ test-stress: build ## The other seeds of the random walks, on the debug build
 
 test-touched: build ## The contracts that the changes since BASE touch (test/touches)
 	names=$$($(DEV) python3 scripts/pick-tests.py $(B) $(or $(BASE),origin/main)); \
+	  names=$$(xargs -r -n 1 <<<"$$names" | awk 'NR % $(word 2,$(PART)) == $(word 1,$(PART)) % $(word 2,$(PART))'); \
 	  [ -z "$$names" ] || $(DEV) $(MESON_TEST) --no-rebuild --logbase touched $$names
 
 test-random: build ## One random walk on a live shale; SEED=N repeats one that failed
 	RANDOM_SEED=$(SEED) $(DEV) $(MESON_TEST) shale:random_session_1
 
 test-release: build-release ## Unit and contract suites on the release build
-	$(DEV) meson test -C $(B)-release --print-errorlogs --suite shale:unit --suite shale:contract
+	$(DEV) meson test -C $(B)-release -t $(TEST_TIME) --print-errorlogs --suite shale:unit --suite shale:contract $(if $(SLICE),--slice $(SLICE))
 
 test-render: build ## Blur render tests (needs a GPU render node)
 	$(DEV) $(MESON_TEST) --suite shale:render
 
 # The sanitizers make a test several times slower, so its time limit is longer by this factor.
-SAN_TIME = 3
+SAN_TIME = $$((3 * $(TEST_TIME)))
 # The shared UBSan beside ASan ignores log_path, which sanitize-contract needs.
 SAN_TEST = $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs
 SAN_OPTIONS = -Db_sanitize=address,undefined -Db_lundef=false -Dc_link_args=-static-libubsan
@@ -212,7 +215,6 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and
 # Parts of 25 seeds (50,000 steps), each with its own seeds, on all cores. Some faults need more seeds
 # than the sanitizers have time for, so an optimized build with the same asserts runs the first 2500.
 # Both run 2501 to 2600 too, whose lines name monitors that never come.
-PART = $(subst /, ,$(or $(SLICE),1/1))
 every_part = $$((25 * $(word 1,$(PART)) - 24 + $(1))) $$((25 * $(word 2,$(PART)))) $(2)
 first_seeds = { seq $(call every_part,0,$(1)); seq $(call every_part,2500,2600); } | xargs -P "$$(nproc)" -n 1
 test-core: $(B)-core/build.ninja $(B)-asan/build.ninja ## Random steps of src/core: a million with sanitizers, five million without
