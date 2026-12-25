@@ -69,6 +69,7 @@ The bar and the launcher get a blurred background and an animation of their own.
 <Clip name="glass" alt="The bar and the launcher get a blurred background and an animation of their own." shows={['setting:animation.layer.<name>', 'nix:programs.shale.layerAnimations', 'example:look-glass.lua']}>
 
 ```lua
+config("blur.enabled", true)
 rule("waybar", {blur = true})
 config("animation.layer.waybar", "appear")
 ```

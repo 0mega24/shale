@@ -165,6 +165,20 @@ programs.shale = {
 
 </Example>
 
+## When shale exits
+
+`on("exit")` runs once, when shale ends, for what a session started and should stop with it:
+
+<Example shows={['hook:exit']}>
+
+```lua
+on("exit", function()
+    shale.spawn("pkill -x waybar")
+end)
+```
+
+</Example>
+
 ## Your own Lua files
 
 A file next to `init.lua` can hold part of the config, and `extraLua` adds lines at the end in Nix:

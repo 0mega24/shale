@@ -219,8 +219,9 @@ plugin("terminal", {program = "ghostty"})
 
 ### Included plugins
 
-Seven plugins come with shale, in `contrib/plugins`, and are installed in `/usr/local/share/shale/plugins`. To use one, copy its
-folder into `~/.config/shale/plugins/` (create that folder first) and add its `plugin` line. With Nix, one line does both:
+Seven plugins come with shale, in `contrib/plugins`, and are installed in `/usr/share/shale/plugins` by the Arch package and in
+`/usr/local/share/shale/plugins` from source. To use one, copy its folder into `~/.config/shale/plugins/` (create that folder
+first) and add its `plugin` line. With Nix, one line does both:
 
 ```nix
 programs.shale.plugins.smart_gaps.src = "${config.programs.shale.package}/share/shale/plugins/smart_gaps";

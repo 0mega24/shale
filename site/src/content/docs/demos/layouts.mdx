@@ -36,7 +36,7 @@ Mark where the next window goes before you open it, keep an empty place for it, 
 
 ```sh
 shalec node -p south        # the next window opens below this one
-shalec node -o 0.3          # and takes 30 % of the height
+shalec node -o 0.3          # this one keeps 30 % of the height: -o is the upper or left part
 shalec node -i              # an empty place beside the focused window
 shalec node --split east 3  # three equal cells side by side
 shalec subspace --add-spacer
@@ -82,7 +82,7 @@ The same windows in monocle, in three layouts from Lua plugins, and in a layout 
 ```lua
 plugin("master_stack", {ratio = 0.6})
 config({borderless_monocle = true, gapless_monocle = true})
-bind("super+l", "shalec subspace -l next")
+bind("super+l", "shalec subspace -l next")  -- to monocle, and back to the default layout
 ```
 
 </Clip>
@@ -116,7 +116,7 @@ config({["pointer.modifier"] = "super", ["drop_preview.fill_alpha"] = 0.25})
 
 ## Place a window with two keys
 
-Letters appear on the windows: the first key picks the window to place yours next to, the second the side. Good for moving a window across a busy monitor without the mouse.
+The first key, a direction, picks the window to place yours next to, and the second the side. Shale draws no letters: a desktop shell such as Lattice shows them, from the event stream. Good for moving a window across a busy monitor without the mouse.
 
 <Clip name="chord" alt="Letters appear on the windows. The first key picks a window, the second the side where the moved window goes." shows={['shalec:node --pick-place', 'hook:pick_place']}>
 
@@ -146,8 +146,8 @@ config({["layout.min_window_width"] = 400, ["layout.min_window_height"] = 300})
 <TabItem label="Lua">
 
 ```lua
-config_for("web", "layout.default", "columns")
-config_for("desk", "outer_gap", 16)
+config_for("3", "layout.default", "columns")
+config_for("DEL:U2720Q:ABC123", "outer_gap", 16)
 ```
 
 </TabItem>
@@ -155,8 +155,8 @@ config_for("desk", "outer_gap", 16)
 
 ```nix
 programs.shale = {
-  scopes.web.layout.default = "columns";
-  scopes.desk.outer_gap = 16;
+  scopes."3".layout.default = "columns";
+  scopes."DEL:U2720Q:ABC123".outer_gap = 16;
 };
 ```
 
@@ -164,7 +164,7 @@ programs.shale = {
 <TabItem label="shalec">
 
 ```sh
-shalec config -w web layout.default columns
+shalec config -w 3 layout.default columns
 ```
 
 </TabItem>

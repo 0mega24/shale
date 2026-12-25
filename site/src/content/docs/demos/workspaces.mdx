@@ -29,11 +29,11 @@ bind("super+bracketright", "shalec workspace -f next")
 
 A three-finger swipe moves the workspaces with the fingers, scrolls a strip of columns or pans a canvas; four fingers up open the Overview. Good on a laptop without a mouse.
 
-<Clip name="f_works" alt="A three-finger swipe moves the workspaces with the fingers and a short one springs back; on columns the strip scrolls, on a canvas the view pans; four fingers up open the Overview." shows={['setting:gestures.follow_fingers', 'lua:gesture', 'nix:programs.shale.gestures', 'example:laptop.lua']}>
+<Clip name="f_works" alt="A three-finger swipe moves the workspaces with the fingers and a short one springs back; on columns the strip scrolls, on a canvas the view pans; four fingers up open the Overview." shows={['setting:gestures.follow_fingers', 'lua:gesture', 'lua:gesture label', 'nix:programs.shale.gestures', 'example:laptop.lua']}>
 
 ```lua
 config("gestures.follow_fingers", true)
-gesture("swipe:4:up", "shalec overview open")
+gesture("swipe:4:up", "shalec overview open", {label = "Open the Overview"})
 ```
 
 </Clip>

@@ -26,7 +26,7 @@ The compositor. Its options:
 
 ## shale --check-config
 
-Reads a config the way shale does and prints each mistake with its line, without starting a session:
+Reads a config the way shale does and prints each error with its line, without starting a session. It checks names, types and the text of values, not every range: below, `opacity = 2` passes.
 
 <Example shows={['program:shale --check-config']}>
 
@@ -73,7 +73,7 @@ Prints the first keys and how to create a config. The terminal that opens in a s
 
 `shalec` sends one command and prints the answer. `query` returns what the event stream does not have. These are real answers with two windows open:
 
-<Example shows={['program:shalec', 'shalec:query --tree', 'shalec:query --devices', 'shalec:query --layer-surfaces', 'shalec:query -n', 'shalec:query --effects', 'shalec:query --perf', 'shalec:query --blur']}>
+<Example shows={['program:shalec', 'shalec:query --tree', 'shalec:query --devices', 'shalec:query --layer-surfaces', 'shalec:query -m', 'shalec:query -w', 'shalec:query -n', 'shalec:query --effects', 'shalec:query --perf', 'shalec:query --blur']}>
 
 <FileCode path="site/outputs/query-tree.json" lang="json" title="shalec query -T" />
 
@@ -86,6 +86,11 @@ Prints the first keys and how to create a config. The terminal that opens in a s
 <FileCode path="site/outputs/query-perf.json" lang="json" title="shalec query --perf" />
 
 <FileCode path="site/outputs/query-layer-surfaces.json" lang="json" title="shalec query --layer-surfaces (no bar in this session)" />
+
+```sh
+shalec query -T -m HEADLESS-1   # only what is on this monitor
+shalec query -T -w 2            # only workspace 2
+```
 
 </Example>
 

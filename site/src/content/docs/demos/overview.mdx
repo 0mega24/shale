@@ -39,11 +39,11 @@ config({["overview.empty_workspaces"] = true, ["overview.workspace_gap"] = 24})
 
 The windows of all workspaces in rows, or only those of one application. Good for finding every terminal at once.
 
-<Clip name="ov_rows" alt="The windows of all workspaces in rows, first only those of one application, then all." shows={['shalec:overview --style windows', 'setting:overview.filter', 'setting:overview.max_card_scale', 'setting:overview.min_scale', 'setting:overview.inner_gap', 'setting:overview.outer_gap']}>
+<Clip name="ov_rows" alt="The windows of all workspaces in rows, first only those of one application, then all." shows={['shalec:overview --style windows', 'shalec:overview --filter', 'setting:overview.filter', 'setting:overview.max_card_scale', 'setting:overview.min_scale', 'setting:overview.inner_gap', 'setting:overview.outer_gap']}>
 
 ```lua
-bind("super+a", "shalec overview --style windows")
-config("overview.filter", "current-app")
+bind("super+a", "shalec overview --style windows")  -- all windows
+bind("super+shift+a", "shalec overview --style windows --filter current-app")  -- those of this application
 ```
 
 </Clip>
@@ -52,10 +52,11 @@ config("overview.filter", "current-app")
 
 One row of windows in the order of last use while the key is held; a quick press returns to the previous window. Good for going back and forth between two windows.
 
-<Clip name="ov_switch" alt="One row of windows in the order of last use, while the key is held. A quick press returns to the previous window." shows={['shalec:overview --style switcher', 'setting:overview.switcher_release_key']}>
+<Clip name="ov_switch" alt="One row of windows in the order of last use, while the key is held. A quick press returns to the previous window." shows={['shalec:overview --style', 'shalec:overview --style switcher', 'shalec:overview --reverse', 'setting:overview.switcher_release_key']}>
 
 ```lua
 bind("super+Tab", "shalec overview open --style switcher")
+bind("super+shift+Tab", "shalec overview open --style switcher --reverse")
 config("overview.switcher_release_key", "Super_L")
 ```
 

@@ -36,7 +36,7 @@ rule("mpv", {idle_inhibit = "fullscreen"})
 
 The Play key pauses a video while the session is locked; all other keys wait for the unlock. Good for music while you are away.
 
-<Clip name="n_lock" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." shows={['shalec:wm --while-locked', 'hook:session']}>
+<Clip name="n_lock" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." shows={['shalec:wm --while-locked', 'lua:bind while_locked', 'hook:session']}>
 
 ```lua
 bind("XF86AudioPlay", "playerctl play-pause", {while_locked = true})
@@ -60,7 +60,7 @@ shale --check-config ~/.config/shale/init.lua
 
 Each binding can have a label, for a panel that shows what a key does. Good for remembering the keys you rarely use.
 
-<Clip name="n_labels" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." shows={['shalec:wm --label']}>
+<Clip name="n_labels" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." shows={['shalec:wm --label', 'lua:bind label']}>
 
 ```lua
 bind("super+b", "firefox", {label = "Browser"})
@@ -70,7 +70,7 @@ bind("super+b", "firefox", {label = "Browser"})
 
 ## Bind keys at runtime
 
-Bindings from `shalec wm` last until the next reload. `--binds` lists all of them as JSON:
+Bindings from `shalec wm` last until shale restarts, also across a reload. `--binds` lists all of them as JSON:
 
 <Example shows={['shalec:wm --bind', 'shalec:wm --unbind', 'shalec:wm --binds', 'shalec:wm --repeat-delay', 'shalec:wm --repeat-interval', 'lua:bind', 'nix:programs.shale.binds']}>
 
@@ -80,14 +80,16 @@ Bindings from `shalec wm` last until the next reload. `--binds` lists all of the
 
 ## Chains, tables and repeat
 
-A chain is two keys in a row, `super+w;s`; a key table stays active until Escape, `super+w:h`. They and held keys use these settings:
+A chain is two keys in a row, `super+w;s`; a key table stays active until Escape, `super+w:h`. They and held keys use these settings, and a binding can have its own repeat:
 
-<Example shows={['setting:bindings.chain_timeout_ms', 'setting:bindings.repeat_delay_ms', 'setting:bindings.repeat_interval_ms']}>
+<Example shows={['setting:bindings.chain_timeout_ms', 'setting:bindings.repeat_delay_ms', 'setting:bindings.repeat_interval_ms', 'lua:bind repeat_delay_ms', 'lua:bind repeat_interval_ms', 'lua:bind repeats']}>
 
 ```lua
 config{["bindings.chain_timeout_ms"] = 1000, ["bindings.repeat_delay_ms"] = 300, ["bindings.repeat_interval_ms"] = 40}
 bind("super+w;s", "shalec subspace -l columns")
 bind("super+w:h", "shalec node -z west -40 0")
+bind("super+Right", "shalec node -f east", {repeat_delay_ms = 200, repeat_interval_ms = 30})
+bind("super+Return", "foot", {repeats = false})  -- held down, it opens one terminal
 ```
 
 </Example>

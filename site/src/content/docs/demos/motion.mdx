@@ -26,6 +26,24 @@ rule("mpv", {animation = "rise"})
 
 </Clip>
 
+## Every part of an animation
+
+A definition has a table for each kind of change, and each table the same fields. What a table leaves out comes from `default`:
+
+<Example shows={['lua:animation open', 'lua:animation show', 'lua:animation hide', 'lua:animation close', 'lua:animation geometry', 'lua:animation duration_ms', 'lua:animation opacity_from', 'lua:animation opacity_to', 'lua:animation scale_from', 'lua:animation offset_dx', 'lua:animation offset_dy', 'lua:animation curve', 'lua:animation tracks']}>
+
+```lua
+animation("all", {
+    open = {duration_ms = 200, opacity_from = 0, opacity_to = 1, scale_from = 0.9, curve = "ease-out"},
+    show = {duration_ms = 150, tracks = {"opacity"}},
+    hide = {duration_ms = 120, tracks = {"opacity", "offset"}, offset_dx = 0, offset_dy = 40},
+    close = {duration_ms = 120, opacity_to = 0, curve = "linear"},
+    geometry = {duration_ms = 180, curve = "cubic-bezier(0.2,0.9,0.3,1)"},
+})
+```
+
+</Example>
+
 ### A named animation, used for all windows
 
 <Example shows={[]}>

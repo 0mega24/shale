@@ -116,7 +116,7 @@ rule("*", {blur = true})
 
   ```sh
   mkdir -p ~/.config/shale/plugins
-  cp -r /usr/local/share/shale/plugins/smart_gaps ~/.config/shale/plugins/
+  cp -r /usr/share/shale/plugins/smart_gaps ~/.config/shale/plugins/   # from source: /usr/local/share
   ```
 
   [Lua](lua.md#plugins) describes each plugin, and how to write a hook, a command, a layout or a plugin.

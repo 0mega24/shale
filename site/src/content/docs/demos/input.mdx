@@ -15,13 +15,14 @@ Each input device can have its own settings. Shale recognizes a device by its ve
 
 ## A layout for each keyboard
 
-One keyboard types Russian while the other stays English, and a command switches the layout. Good for a second keyboard in another language.
+Each keyboard can have layouts of its own: one types Russian while the other stays English, and a command switches between the layouts of a keyboard. Good for a second keyboard in another language.
 
 <Clip name="n_layout" alt="One keyboard types Russian while the other one stays English, and a command switches the layout." shows={['setting:keyboard.layout', 'setting:keyboard.variant', 'setting:keyboard.options', 'shalec:wm --keyboard-layout', 'lua:input']}>
 
 ```lua
-config({["keyboard.layout"] = "us,ru", ["keyboard.options"] = "grp:alt_shift_toggle"})
-bind("super+space", "shalec wm --keyboard-layout next")
+config({["keyboard.layout"] = "us,de", ["keyboard.options"] = "caps:escape"})  -- every keyboard
+input("Keychron Keychron Q1", {layout = "ru"})  -- this one; shalec query --devices has the names
+bind("super+space", "shalec wm --keyboard-layout next")  -- us, de, us: the keyboards with these layouts
 ```
 
 </Clip>
@@ -33,8 +34,9 @@ A circle drawn with a laptop's pen stays round on a monitor of another shape, or
 <Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.tablet_monitor', 'setting:input.map_keep_shape', 'setting:input.map_position', 'setting:input.map_size', 'shalec:wm --map-position', 'shalec:wm -i']}>
 
 ```lua
-config({["input.tablet_monitor"] = "desk", ["input.map_keep_shape"] = true})
-bind("super+shift+p", "shalec wm --map-position pointer")
+input("type:tablet", {monitor = "DP-1", map_keep_shape = true})  -- a circle stays a circle
+input("type:tablet", {map_size = "actual"})  -- 1 cm of the pen is 1 cm on the monitor
+bind("super+shift+p", "shalec wm --map-position pointer")  -- that part of the monitor goes to the pointer
 ```
 
 </Clip>
@@ -53,9 +55,21 @@ input("type:touchpad", {disable_with_mouse = true, tap_to_click = true, natural_
 
 ## Lid, tablet mode and battery
 
-On battery a window loses its blur, and when the lid closes the laptop's windows move to the desk monitor. The event stream tells a bar about both.
+Shale reports the lid, tablet mode and the battery in the event stream, and keys and hooks can react to them. Here closing the lid turns the laptop panel off, so its windows move to the desk monitor, and a hook turns the blur off on battery.
 
-<Clip name="n_power" alt="A translucent window over a video loses its blur on battery, and a laptop window moves to the desk monitor when the lid closes." />
+<Clip name="n_power" alt="A translucent window over a video loses its blur on battery, and a laptop window moves to the desk monitor when the lid closes." shows={['lua:on', 'hook:session']}>
+
+```lua
+bind("lid_close", "shalec monitor eDP-1 --enabled false")
+bind("lid_open", "shalec monitor eDP-1 --enabled true")
+on("session", function(new, old)
+    if old and new.on_battery ~= old.on_battery then
+        shale.run("config", "blur.enabled", tostring(not new.on_battery))
+    end
+end)
+```
+
+</Clip>
 
 ## The cursor
 
@@ -129,7 +143,7 @@ shalec wm --keyboard-layout next
 
 ```lua
 input("Wacom HID 5256 Pen", {
-    monitor = "desk",
+    monitor = "DP-1",
     map_size = "actual",
 })
 bind("super+p", "shalec wm --map-position pointer",
@@ -142,7 +156,7 @@ bind("super+p", "shalec wm --map-position pointer",
 ```nix
 programs.shale = {
   inputs."Wacom HID 5256 Pen" = {
-    monitor = "desk";
+    monitor = "DP-1";
     map_size = "actual";
   };
   binds."super+p" = {

@@ -21,7 +21,9 @@ Unplug a monitor and its workspace moves to the next monitor in its list; reconn
 
 ```lua
 monitor("DEL:U2720Q:ABC123", {name = "desk"})
-workspace("3", {"desk", "eDP-1"})  -- on desk, and on the laptop while desk is away
+-- With a workspace() line, only the workspaces that the config names exist: name them all.
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("web", {"desk", "eDP-1"})  -- on desk, and on the laptop while desk is away
 ```
 
 </Clip>
@@ -33,7 +35,9 @@ A spanning workspace covers two monitors as one area: a new window fills the emp
 <Clip name="m_span" alt="A spanning workspace covers two monitors. A new window fills the empty monitor first, and the focus crosses the edge between them." shows={['setting:layout.span']}>
 
 ```lua
-config_for("2", "layout.span", true)
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("code", {"eDP-1"}, {"DP-1"})  -- a subspace on each monitor
+config_for("code", "layout.span", true)
 ```
 
 </Clip>
@@ -42,13 +46,31 @@ config_for("2", "layout.span", true)
 
 With the columns layout, one strip continues across the edge between two monitors. Good for a long row of windows over a desk of monitors.
 
-<Clip name="m_row" alt="One strip of columns continues across the edge between two monitors." />
+<Clip name="m_row" alt="One strip of columns continues across the edge between two monitors." shows={['setting:layout.span']}>
+
+```lua
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("row", {"eDP-1"}, {"DP-1"})
+config_for("row", "layout.span", true)
+config_for("row", "layout.default", "columns")
+```
+
+</Clip>
 
 ## One canvas across two monitors
 
 Two monitors show parts of the same canvas and pan together. Good for a large canvas that both monitors look into.
 
-<Clip name="m_canvas" alt="Two monitors show parts of the same canvas and pan together." />
+<Clip name="m_canvas" alt="Two monitors show parts of the same canvas and pan together." shows={['setting:layout.span']}>
+
+```lua
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("board", {"eDP-1"}, {"DP-1"})
+config_for("board", "layout.span", true)
+config_for("board", "layout.default", "canvas")
+```
+
+</Clip>
 
 ## Move a window to another monitor
 
@@ -84,7 +106,8 @@ Commands change the scale, rotation, position, name and mode of a monitor while 
 
 ```lua
 monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
-workspace("9", each("external"))
+for i = 1, 8 do workspace(tostring(i), {"any"}) end
+workspace("9", each("external"))  -- a subspace on each external monitor
 ```
 
 </Clip>
@@ -96,8 +119,8 @@ Windows keep away from each edge of the monitor by an amount of their own. Good 
 <Clip name="m_edges" alt="The windows move inward from each edge of the monitor by a different amount." shows={['setting:underscan.bottom', 'setting:underscan.left', 'setting:underscan.right', 'setting:underscan.top']}>
 
 ```lua
-config_for("HDMI-A-1", "underscan.left", 24)
-config_for("HDMI-A-1", "underscan.bottom", 32)
+config_for("DEL:U2720Q:ABC123", "underscan.left", 24)
+config_for("DEL:U2720Q:ABC123", "underscan.bottom", 32)
 ```
 
 </Clip>
@@ -109,7 +132,7 @@ The image of a monitor turns by a few degrees, from -5 to 5 in steps as small as
 <Clip name="tilt" alt="The image of a monitor rotates by a few degrees, and the pointer follows." shows={['setting:tilt']}>
 
 ```lua
-config_for("HDMI-A-1", "tilt", -1.5)
+config_for("DEL:U2720Q:ABC123", "tilt", -1.5)
 ```
 
 </Clip>
@@ -137,8 +160,8 @@ Shale can send HDR to a monitor that supports it, and SDR windows keep their bri
 <Example shows={['setting:hdr', 'setting:sdr_brightness']}>
 
 ```lua
-config_for("desk", "hdr", true)
-config_for("desk", "sdr_brightness", 203)
+config_for("DEL:U2720Q:ABC123", "hdr", true)
+config_for("DEL:U2720Q:ABC123", "sdr_brightness", 203)
 ```
 
 </Example>
@@ -183,6 +206,7 @@ monitor("DEL:U2720Q:ABC123", {
     scale = 1.25, position = {0, 0},
 })
 monitor("BOE:0x0BCA:eDP-1", {name = "laptop"})
+-- Only the workspaces that a workspace() line names exist.
 workspace("web", {"desk", "laptop"})
 workspace("code", {"laptop"}, {"desk", "laptop"})
 ```
@@ -199,6 +223,7 @@ programs.shale = {
     position = [ 0 0 ];
   };
   monitors."BOE:0x0BCA:eDP-1".name = "laptop";
+  # Only the workspaces in this list exist.
   workspaces = [
     { name = "web"; subspaces = [ [ "desk" "laptop" ] ]; }
     { name = "code"; subspaces = [ [ "laptop" ] [ "desk" "laptop" ] ]; }

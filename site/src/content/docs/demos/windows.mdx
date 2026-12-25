@@ -45,11 +45,11 @@ config("floating.snap", true)
 
 Each flag gives a window a border color of its own, and a protected window refuses `node -c` and Super+Q (`node -k` still ends it). Good to see at a glance which window stays on every workspace or waits for you.
 
-<Clip name="border_states" alt="Windows get the marked, protected, urgent, sticky and minimized flags in turn, each with its own border color. A protected window refuses to close." shows={['shalec:node --flag', 'shalec:node --close', 'shalec:node --kill', 'setting:floating_border_color', 'setting:marked_border_color', 'setting:protected_border_color', 'setting:sticky_border_color', 'setting:urgent_border_color', 'setting:unfocused_border_color', 'rule:sticky', 'rule:protected', 'rule:marked', 'rule:focused_border_color', 'rule:unfocused_border_color', 'rule:urgent_border_color', 'rule:marked_border_color', 'rule:protected_border_color', 'rule:sticky_border_color', 'rule:floating_border_color', 'rule:recording_border_color', 'rule:private_border_color', 'rule:keyboard_grabbed_border_color', 'rule:maximized_border_color', 'rule:keeps_awake_border_color', 'rule:monitor_focused_border_color', 'rule:unresponsive_border_color', 'key:super+q', 'key:super+ctrl+q']}>
+<Clip name="border_states" alt="Windows get the marked, protected, urgent and sticky flags in turn, each with its own border color, and one is minimized. A protected window refuses to close." shows={['shalec:node --flag', 'shalec:node --close', 'shalec:node --kill', 'setting:floating_border_color', 'setting:marked_border_color', 'setting:protected_border_color', 'setting:sticky_border_color', 'setting:urgent_border_color', 'setting:unfocused_border_color', 'rule:sticky', 'rule:protected', 'rule:marked', 'rule:focused_border_color', 'rule:unfocused_border_color', 'rule:urgent_border_color', 'rule:marked_border_color', 'rule:protected_border_color', 'rule:sticky_border_color', 'rule:floating_border_color', 'rule:recording_border_color', 'rule:private_border_color', 'rule:keyboard_grabbed_border_color', 'rule:maximized_border_color', 'rule:keeps_awake_border_color', 'rule:monitor_focused_border_color', 'rule:unresponsive_border_color', 'key:super+q', 'key:super+ctrl+q']}>
 
 ```lua
 config({sticky_border_color = "#9FD0E2", protected_border_color = "#34D399", urgent_border_color = "#FACC15"})
-rule("keepassxc", {protected = true})
+rule("org.keepassxc.KeePassXC", {protected = true})
 bind("super+y", "shalec node -g sticky=toggle")
 ```
 
@@ -126,7 +126,7 @@ Some X11 applications open popups that should not take the focus. A rule turns t
 <TabItem label="Lua">
 
 ```lua
-rule("firefox", {workspace = "web"})
+rule("firefox", {workspace = "3"})
 rule("mpv", {
     state = "floating",
     size = "640x50%", position = "-20,100%",
@@ -140,7 +140,7 @@ rule("org.keepassxc.KeePassXC", {private = "black"})
 ```nix
 programs.shale = {
   rules = [
-    { pattern = "firefox"; workspace = "web"; }
+    { pattern = "firefox"; workspace = "3"; }
     {
       pattern = "mpv";
       state = "floating";
