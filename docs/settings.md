@@ -68,7 +68,7 @@ own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 | `input.middle_emulation` | boolean | empty | - | The left and the right button together are the middle button |
 | `input.disable_while_typing` | boolean | empty | - | The touchpad does nothing while you type |
 | `gestures.follow_fingers` | boolean | `false` | - | Three fingers to the side pull the next workspace in, or move the [columns](windows.md#the-columns) or the view of a [canvas](windows.md#the-canvas); see [gestures](ipc.md) |
-| `input.tablet_monitor` | monitor name | empty | - | The monitor that a tablet draws on; empty: all of them |
+| `input.tablet_monitor` | monitor name | empty | - | The monitor that a tablet draws on, by its name, its connector or its identity; empty: all of them |
 | `cursor.theme` | XCursor theme | empty | - | The theme of the cursor. Programs that start later get it as `XCURSOR_THEME`. Empty: the default of libxcursor |
 | `cursor.size` | integer px | `24` | - | The size of the cursor, 8 to 256. Programs that start later get it as `XCURSOR_SIZE` |
 | `render.allow_tearing` | boolean | `false` | workspace | A fullscreen program that asks for tearing gets it: its picture shows at once, also in the middle of a refresh |

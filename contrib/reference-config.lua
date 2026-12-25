@@ -178,7 +178,7 @@ config({
     ["input.scroll_method"] = "",
     -- number: Factor for the distance of each scroll, 0 to 100
     ["input.scroll_speed"] = 1,
-    -- monitor name: The monitor that a tablet draws on; empty: all of them
+    -- monitor name: The monitor that a tablet draws on, by its name, its connector or its identity; empty: all of them
     ["input.tablet_monitor"] = "",
     -- boolean: A tap on the touchpad is a click
     ["input.tap_to_click"] = true,

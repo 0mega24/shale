@@ -593,6 +593,12 @@ def touch_and_pen():
     with Stage() as stage:
         three(stage, 'pointer', 'touch', 'pen', b=['pointer'])
         stage.start('bar', 'pen')
+        stage.ipc('monitor', 'HEADLESS-2', '-n', 'right')
+        for name in 'right', 'HEADLESS-2', 'unknown:unknown:HEADLESS-2':
+            stage.ipc('config', 'input.tablet_monitor', name)
+            stage.do('fake pen in .05 .5; fake pen out .05 .5')
+            stage.expect(f'a pen for the monitor {name}', s='pen-in; pen-motion 64 360; pen-out')
+        stage.ipc('config', 'input.tablet_monitor', '')
         run(stage, TOUCH)
 
 

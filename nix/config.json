@@ -460,7 +460,7 @@
    "key": "input.tablet_monitor",
    "type": "string",
    "default": "",
-   "help": "The monitor that a tablet draws on; empty: all of them"
+   "help": "The monitor that a tablet draws on, by its name, its connector or its identity; empty: all of them"
   },
   {
    "key": "input.tap_to_click",
