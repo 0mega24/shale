@@ -24,10 +24,10 @@ ROOT = Path(__file__).resolve().parents[2]
 class GitHub:
     """It takes the place of urlopen(). runs: {sha: conclusion}. It keeps the issues, the comments and the runs that somebody starts."""
     def __init__(self):
-        self.runs, self.started, self.issues, self.comments, self.away = {}, [], [], {}, False
+        self.runs, self.started, self.issues, self.comments, self.away, self.no_issues = {}, [], [], {}, False, False
 
     def __call__(self, request, timeout):
-        if self.away:
+        if self.away or self.no_issues and '/issues?' in request.full_url:
             raise urllib.error.URLError('no network')
         assert request.get_header('Authorization') == 'Bearer s3cret'
         body, path = json.loads(request.data or b'{}'), request.full_url.removeprefix('https://api/repos/me/shale/')
@@ -40,7 +40,7 @@ class GitHub:
         elif path.startswith('issues?'):
             out = self.issues if path.endswith('page=1') else []
         elif path == 'issues':
-            out = body | {'number': 100 + len(self.issues)}
+            out = body | {'number': 100 + len(self.issues), 'user': {'login': 'github-actions[bot]'}}
             self.issues.append(out)
         elif path.endswith('/comments'):
             self.comments[path.split('/')[1]] = body['body']
@@ -107,7 +107,7 @@ class Main:
         return self.git('show', 'origin/main:a')
 
 
-GREEN, FLAKY = ('success', ([], [], [])), ('success', ([], ['zoom_places'], []))
+GREEN, FLAKY, FLAKY_CLI = ('success', ([], [], [])), ('success', ([], ['zoom_places'], [])), ('success', ([], ['cli'], []))
 RED, BROKEN = ('failure', (['zoom_places'], [], ['zoom_places'])), ('failure', None)
 
 
@@ -121,6 +121,15 @@ def verdicts(main):
     expect(good, {'contract-1': FLAKY}, 0, 'VERDICT: flaky', 'the first time, #100')
     expect(good, {'contract-1': FLAKY}, 0, 'VERDICT: flaky', 'zoom_places: 2 times now, #100')
     assert [issue['title'] for issue in main.hub.issues] == ['flaky: zoom_places'] and 'Count: 2' in main.hub.issues[0]['body'], main.hub.issues
+    # Anybody can open an issue with that title, also without a body, and only the one of the bot counts.
+    others = [{'number': number, 'title': 'flaky: cli', 'body': body, 'user': user}
+              for number, body, user in ((7, None, {'login': 'stranger'}), (8, 'Count: 50', {'login': 'stranger'}), (9, 'Count: 60', None))]
+    main.hub.issues += [other.copy() for other in others]
+    expect(good, {'contract-1': FLAKY_CLI}, 0, 'VERDICT: flaky', 'cli: the first time, #104')
+    main.hub.issues[-1]['body'] = None  # somebody made it empty
+    expect(good, {'contract-1': FLAKY_CLI}, 0, 'VERDICT: flaky', 'cli: 1 times now, #104')
+    expect(good, {'contract-1': FLAKY_CLI}, 0, 'VERDICT: flaky', 'cli: 2 times now, #104')
+    assert main.hub.issues[1:-1] == others, main.hub.issues
     expect(good, {'contract-1': GREEN, 'nix': BROKEN, 'release': ('cancelled', None)}, 1, 'VERDICT: the runner broke', 'nix (failure), release (cancelled)')
     main.hub.away = True
     expect(good, {'contract-1': FLAKY}, 1, 'VERDICT: the runner broke', 'no network')
@@ -138,6 +147,14 @@ def verdicts(main):
         expect(ours, {'contract-1': RED}, 1, 'NOT taken back: the red commit takes back another one')
         assert main.git('rev-parse', 'origin/main') == ours and not main.hub.started
         main.hub.runs[ours] = 'success'
+
+    bad = main.merge('fix: bad and flaky (#8)', 'eight\n')  # the merge goes back also when the count of the flaky test fails
+    main.hub.no_issues = True
+    expect(bad, {'contract-1': RED, 'contract-2': FLAKY_CLI}, 1, 'no network')
+    main.hub.no_issues = False
+    assert (main.head(), main.text(), main.hub.started) == ('revert: bad and flaky (#8)', 'two', ['main']), (main.head(), main.hub.started)
+    assert 'taken back by' in main.hub.comments['8'], main.hub.comments
+    main.hub.runs[main.git('rev-parse', 'origin/main')] = 'success'
 
     bad = main.merge('fix: bad (#4)', 'four\n')
     later = main.merge('fix: later (#5)', 'five\n')
