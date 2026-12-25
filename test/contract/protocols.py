@@ -41,6 +41,13 @@ HEADS = ('bind m zwlr_output_manager_v1; expect m.head $h; expect m.head $i; exp
 TYPING = ('bind s wl_seat; bind i zwp_input_method_manager_v2; i.get_input_method s v; bind m zwp_text_input_manager_v3; '
           'm.get_text_input t s; expect t.enter a; t.enable; t.set_surrounding_text hello 5 5; t.commit; '
           'expect v.activate; expect v.surrounding_text hello 5 5; expect v.done')
+# A client with a seat of its own, whose pointer is on the window a
+REMOTE = ('bind s wl_seat; s.get_keyboard k; expect k.keymap 1 $map $size; bind m ext_transient_seat_manager_v1; m.create t; expect t.ready *; '
+          'bind r wl_seat 1; bind p zwlr_virtual_pointer_manager_v1; p.create_virtual_pointer r v; expect r.capabilities 1; r.get_pointer q; '
+          'middle a $x $y; v.motion_absolute 1 $x $y 2560 720; v.frame; expect q.enter $enter a * *')
+# A drag with the mouse that takes a window along
+TAKES = ('bind s wl_seat; s.get_pointer p; to a 640 360; press; expect p.button $press * 272 1; bind e wl_data_device_manager; e.get_data_device d s; '
+         'e.create_data_source x; x.offer text/plain; x.set_actions 1; bind g xdg_toplevel_drag_manager_v1; g.get_xdg_toplevel_drag y x')
 
 ROWS = [
     ('wl_subcompositor', 'bind c wl_subcompositor; surface b; c.get_subsurface u b a; u.set_position 10 10; '
@@ -161,6 +168,33 @@ ROWS = [
      'r.get_keyboard z; v.button 1 272 1; expect z.enter * a *; drop; v.motion 3 640 0; none q.leave; expect q.motion * 800.0 100.0; '
      'v.button 3 272 0; expect q.button * 3 272 0; expect q.leave * a; expect q.enter * b 160.0 100.0; ipc overview open; expect z.leave * a; '
      'ipc overview close; expect z.enter * a *; w.key 5 30 1; expect z.key * 5 30 1'),
+    ('ext_transient_seat: a wheel, a shape of the cursor and both selections', f'{REMOTE}; v.axis 2 0 15; v.frame; expect q.axis 2 0 15.0; '
+     'ipc config cursor.theme squares; q.set_cursor $enter null 0 0; color a 640 360 24 24 808080; bind c wp_cursor_shape_manager_v1; c.get_pointer h q; '
+     'h.set_shape $enter 1; color a 640 360 24 24 ff0000; ipc config cursor.theme default; v.button 3 272 1; v.button 4 272 0; v.frame; '
+     'expect q.button $press * 272 1; bind e wl_data_device_manager; e.get_data_device d r; e.create_data_source x; x.offer text/plain; '
+     'd.set_selection x $press; expect d.selection d.*; bind f zwp_primary_selection_device_manager_v1; f.get_device g r; f.create_source y; '
+     'y.offer text/plain; g.set_selection y $press; expect g.selection g.*'),
+    ('ext_transient_seat: under a lock it reaches nothing, and there is no new one', f'{REMOTE}; bind y zwp_virtual_keyboard_manager_v1; '
+     'y.create_virtual_keyboard r w; w.keymap 1 $map $size; r.get_keyboard z; v.button 1 272 1; v.button 1 272 0; expect z.enter * a *; '
+     'bind n ext_session_lock_manager_v1; n.lock l; expect q.leave * a; expect l.locked; settle; drop; v.motion 2 10 0; v.motion_absolute 3 $x $y 2560 720; '
+     'v.button 4 272 1; v.button 5 272 0; v.axis 6 0 15; v.frame; w.modifiers 4 0 0 0; w.key 7 30 1; w.key 8 30 0; settle; none [qz].*; '
+     'm.create u; expect u.denied; none u.ready; l.unlock_and_destroy; expect z.enter * a *; v.motion 9 10 0; v.frame; '
+     'expect q.enter * a * *; w.key 9 30 1; expect z.key * 9 30 1'),
+    ('ext_transient_seat: sixteen of them', 'bind m ext_transient_seat_manager_v1; '
+     + '; '.join(f'm.create t{i}; expect t{i}.ready *' for i in range(16)) + '; m.create last; expect last.denied; t3.destroy; m.create next; expect next.ready *'),
+    ('zwlr_virtual_pointer: of one monitor, on both kinds of seat', 'bind s wl_seat; s.get_pointer q; bind o wl_output 1; node a -m HEADLESS-2; '
+     'a.top.set_fullscreen null; on a o; buffer n 1280 720; a.attach n 0 0; a.damage 0 0 1280 720; a.commit; bind p zwlr_virtual_pointer_manager_v1; p.create_virtual_pointer_with_output s o v; to a -100 100; drop; '
+     'v.motion_absolute 1 1 1 4 4; v.frame; expect q.enter * a 320.0 180.0; bind m ext_transient_seat_manager_v1; m.create t; expect t.ready *; '
+     'bind r wl_seat 1; p.create_virtual_pointer_with_output r o w; expect r.capabilities 1; r.get_pointer u; w.motion_absolute 1 1 1 4 4; w.frame; '
+     'expect u.enter * a 320.0 180.0'),
+    ('wp_commit_timing: a time that is far away holds this window only', 'bind m wp_commit_timing_manager_v1; m.get_timer u a; window b; m.get_timer t b; '
+     't.set_timestamp 1000 0 0; b.frame far; b.commit; soon $high $low $nano; u.set_timestamp $high $low $nano; a.frame near; a.commit; '
+     'expect near.done *; passed; none far.done'),
+    ('xdg_toplevel_drag: a window that opens in the drag goes along, and one that is hidden stays behind', f'{TAKES}; {NEW}; y.attach b.top 20 10; '
+     'd.start_drag x a null $press; show b; is b state floating; box b 620 350 640 432; pointer_by 50 20; box b 670 370 640 432; '
+     'b.attach null 0 0; b.commit; b.top.set_app_id b; show b; is b state tiled; pointer_by 50 20; is b state tiled; release; expect x.cancelled; y.destroy; is b state tiled'),
+    ('xdg_toplevel_drag: a fullscreen window goes back when the drag is cancelled', f'{TAKES}; window b; b.top.set_fullscreen null; is b state fullscreen; '
+     'y.attach b.top 20 10; d.start_drag x a null $press; is b state floating; x.destroy; is b state fullscreen; release; g.destroy; is b state fullscreen'),
     ('zwlr_output_management: a test changes nothing', f'{HEADS}; configure c 1.5; c.test; expect c.succeeded; '
      'configure d 0.25; d.test; expect d.failed; none $h.*; configure e 1.5; e.apply; expect $h.scale 1.5; '
      'expect m.done $new; expect e.succeeded; configure f 1 $new; f.apply; expect $h.scale 1.0'),
@@ -181,6 +215,15 @@ ROWS = [
      'size a 300 180; surface b; v.get_input_popup_surface p b; buffer red 40 40 ffff0000; b.attach red 0 0; b.commit; '
      't.set_cursor_rectangle 10 20 1 20; t.commit; color a -10 20 40 40 ff0000; '
      'ipc rule -a a capture=off; color a -10 20 40 40 000000; unrule; color a -10 20 40 40 ff0000'),
+    ('zwp_input_method: its popup stays on the monitor, and a lock hides it', f'{TYPING}; surface b; v.get_input_popup_surface p b; buffer red 40 40 ffff0000; '
+     'b.attach red 0 0; b.commit; to a 5 5; t.set_cursor_rectangle 790 430 1 20; t.commit; color a 1240 650 40 40 ff0000; buffer all 1400 800 ffff0000; b.attach all 0 0; '
+     'b.damage 0 0 1400 800; b.commit; color a 0 40 1280 680 ff0000; bind n ext_session_lock_manager_v1; n.lock l; expect v.deactivate; expect l.locked; '
+     'color a 0 0 1280 720 000000; b.commit; settle; color a 0 0 1280 720 000000; l.unlock_and_destroy; expect t.enter a'),
+    ('zwp_input_method: the kind of the text, the modifiers, and no second one', f'{TYPING}; t.disable; t.commit; t.enable; t.set_content_type 2 6; t.commit; expect v.content_type 2 6; '
+     'expect v.done; i.get_input_method s w; expect w.unavailable; none v.unavailable; s.get_keyboard k; v.grab_keyboard g; drop; hand: modifiers 1; '
+     'expect g.modifiers * 1 0 0 0; none k.modifiers; hand: modifiers 0; expect g.modifiers * 0 0 0 0; w.commit_string stolen; w.commit 0; none t.commit_string'),
+    ('the keys of the text consoles are for no window', 'bind s wl_seat; s.get_keyboard k; hand: modifiers 12; drop; key 59; key 88; settle; none k.key; '
+     'ipc config session.vt_switching false; key 59; expect k.key * * 59 1; hand: modifiers 0; ipc config session.vt_switching true'),
 ]
 
 # A panel at the left of the first monitor, from the top to the bottom.
@@ -222,6 +265,23 @@ MISUSES = [
      'error zwlr_layer_shell_v1 1'),
     ('xdg_positioner: no size', 'wm.create_positioner q; q.set_size 0 5; error xdg_positioner 0'),
     ('wp_fifo: twice', 'bind m wp_fifo_manager_v1; m.get_fifo v a; m.get_fifo w a; error wp_fifo_manager_v1 0'),
+    *[(f'wp_fifo: {ask} of a surface that is gone', 'bind m wp_fifo_manager_v1; surface b; m.get_fifo f b; b.destroy; '
+       f'f.{ask}; error wp_fifo_v1 0') for ask in ('set_barrier', 'wait_barrier')],
+    ('wp_commit_timing: twice', 'bind m wp_commit_timing_manager_v1; m.get_timer v a; m.get_timer w a; error wp_commit_timing_manager_v1 0'),
+    ('wp_commit_timing: no such time', 'bind m wp_commit_timing_manager_v1; m.get_timer t a; t.set_timestamp 0 1 1000000000; error wp_commit_timer_v1 0'),
+    ('wp_commit_timing: two times for a commit', 'bind m wp_commit_timing_manager_v1; m.get_timer t a; t.set_timestamp 0 1 1; t.set_timestamp 0 1 1; '
+     'error wp_commit_timer_v1 1'),
+    ('wp_commit_timing: of a surface that is gone', 'bind m wp_commit_timing_manager_v1; surface b; m.get_timer t b; b.destroy; t.set_timestamp 0 1 1; '
+     'error wp_commit_timer_v1 2'),
+    ('xdg_toplevel_drag: a source for two', f'{TAKES}; release; g.get_xdg_toplevel_drag z x; error xdg_toplevel_drag_manager_v1 0'),
+    ('xdg_toplevel_drag: two windows', f'{TAKES}; release; y.attach a.top 0 0; y.attach a.top 0 0; error xdg_toplevel_drag_v1 0'),
+    ('xdg_toplevel_drag: it ends before the drag', f'{TAKES}; release; y.destroy; error xdg_toplevel_drag_v1 1'),
+    ('xdg_toplevel_drag: its source is no selection', f'{TAKES}; release; d.set_selection x $press; error wl_data_source 1'),
+    ('zwlr_output_management: no monitor left', f'{HEADS}; m.create_configuration c $serial; c.disable_head $h; c.disable_head $i; c.apply; expect c.failed; '
+     'none $h.enabled 0; is a visible True'),
+    ('zwlr_layer_shell: a monitor that is a mirror since the client bound it', 'bind o wl_output 1; ipc monitor HEADLESS-2 --mirror HEADLESS-1; surface b; '
+     'bind l zwlr_layer_shell_v1; l.get_layer_surface b.xdg b o 2 x; b.xdg.set_size 0 40; b.xdg.set_anchor 13; b.xdg.set_exclusive_zone 40; show b 1280 40; '
+     'box a 0 40 1280 680; ipc monitor HEADLESS-2 --mirror off; settle; box a 0 40 1280 680'),
     ('xdg_wm_dialog: twice', 'bind m xdg_wm_dialog_v1; m.get_xdg_dialog v a.top; m.get_xdg_dialog w a.top; '
      'error xdg_wm_dialog_v1 0'),
     ('zwlr_output_power: no such mode', 'bind o wl_output; bind m zwlr_output_power_manager_v1; m.get_output_power p o; '
@@ -421,6 +481,8 @@ WINDOWS = [
     ('a client does not close', 'ipc node -c; expect a.top.close; is a visible True'),
 ]
 
+PEN = ('ipc config cursor.theme squares; to a 10 10; bind s wl_seat; bind m zwp_tablet_manager_v2; m.get_tablet_seat ts s; '
+       'fake pen in .25 .5; ')
 # An animation of ten minutes, and a fade of a hundred, whose color stays the same for 6 s. The clock of the shim ends them (fake_input.c).
 SLOW = 'bind s wl_seat; s.get_pointer p; ipc config animation.profile slow; {0}; ipc config animation.profile none; drop'
 FRAME = '{0}.frame done; {0}.damage 0 0 9 9; {0}.commit; expect done.done *'  # until then a commit shows it at full size
@@ -454,6 +516,17 @@ ANIMATIONS = [
      'ipc config keyboard.layout us,de; fake keys plug; fake keys layout 1; key 30; drop; fake keys layout 0; fake keys layout 1; '
      'expect k.modifiers * 0 0 0 1; drop; ipc config keyboard.repeat_rate 30; expect k.keymap * * *; expect k.modifiers * 0 0 0 1; drop; '
      'ipc config keyboard.layout us; expect k.keymap * * *; none k.modifiers * 0 0 0 1; fake keys unplug'),
+    ('wl_touch: the events of one moment end with a frame', 'bind s wl_seat; s.get_touch t; fake panel HEADLESS-1; fake touch down 7 .5 .5; '
+     'fake touch down 8 .5 .6; none t.frame; fake touch frame; expect t.down * * a 7 * *; expect t.down * * a 8 * *; expect t.frame; fake touch up 7; '
+     'fake touch up 8; fake touch frame; expect t.up * * 8; expect t.frame'),
+    ('zwp_tablet: the cursor of the pen', PEN + 'expect ts.tool_added $tool; expect $tool.proximity_in $in * a; surface c; buffer blue 24 24 ff0000ff; c.attach blue 0 0; c.damage 0 0 24 24; c.commit; '
+     '$tool.set_cursor 1 c 0 0; settle; color a 640 360 24 24 ff0000; $tool.set_cursor $in c 0 0; color a 640 360 24 24 0000ff; $tool.set_cursor $in null 0 0; '
+     'color a 640 360 24 24 808080; fake pen out .25 .5; expect $tool.proximity_out; $tool.set_cursor $in c 0 0; settle; color a 640 360 24 24 808080; '
+     'ipc config cursor.theme default'),
+    ('zwp_tablet: the strip of a pad, whose window goes', PEN + 'expect ts.pad_added $pad; expect $pad.group $group; expect $group.strip $strip; fake pad attach; '
+     'expect $pad.enter * * a; fake pad strip; expect $strip.source 1; expect $strip.position 16383; expect $strip.frame *; a.top.destroy; a.xdg.destroy; a.destroy; '
+     'drop; fake pad strip; none $strip.*; window b 1280 720; to b 640 360; fake pen out .25 .5; fake pen in .25 .5; expect $pad.enter * * b; fake pad strip; '
+     'expect $strip.position 16383; fake pen out .25 .5; ipc config cursor.theme default'),
 ]
 
 

@@ -97,6 +97,7 @@ BAD = [
     ('an error', 'error("boom")', 'boom'),
     ('too few', 'return {area}', 'it returned 1 boxes for 2 windows'),
     ('a box without a side', 'return {{x = 0, y = 0, width = 9}, area}', 'height of box 1 is a nil, not a number'),
+    ('no box', 'return {5, area}', 'box 1 is a number, not a table'),
     ('outside', 'return {{x = -9, y = 0, width = 600, height = 720}, {x = 600, y = 0, width = 600, height = 720}}', 'box 1 is not inside the area of 1280x720'),
     ('no number', 'return {{x = 0/0, y = 0, width = 600, height = 720}, area}', 'box 1 is not inside the area'),
     ('over each other', 'return {area, area}', 'boxes 1 and 2 overlap'),

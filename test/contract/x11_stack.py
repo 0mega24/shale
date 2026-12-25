@@ -47,12 +47,31 @@ ROWS = [
     ('X hangs after a swap (shale-89ym)', 'w: open W; x: open P; x: open Q; late .3; node P -s Q; hand: key 29 1; hand: modifiers 4; to P 50 50; '
      'click; hand: key 29 0; hand: modifiers 0; gets P 48 48 4; '
      'x stop; node P -s Q; to P 50 50; click; to W 50 50; click; soon W'),
+    # What comes after a press that waits also waits, in its order, and goes out at once when the pointer or the keyboard leaves.
+    # Xwayland then reads the press and the leave together, and gives the press to no window.
+    ('a drag and a key in a press that waits', 'x: open P; x: open Q; late .3; node P -s Q; to P 50 50; press; to P 60 70; release; key 30; '
+     'heard x press P 48 48; heard x release P 58 68; heard x key P 30 1; heard x key P 30 0'),
+    ('the pointer leaves with a press that waits', 'x: open P; place P 200 200 300 200; pause .3; x stop; count; node P -v 10 0; to P 50 50; click; move 1200 700; '
+     'is_out; x go'),
+    ('the keyboard leaves with a press that waits', 'x: open P; place P 200 200 300 200; pause .3; x stop; count; node P -v 10 0; to P 50 50; click; ipc subspace -f two; '
+     'is_out; x go'),
+    ('a lock with a press that waits', 'w: open W; x: open P; place P 200 200 300 200; pause .3; x stop; node P -v 10 0; to P 50 50; click; w: lock; key 30; x go; '
+     'pause .3; w: unlock; silent'),
+    ('more motions than shale keeps', 'x: open P; place P 200 200 300 200; pause .3; x stop; count; node P -v 10 0; to P 50 50; press; flood 2100; is_out; x go; '
+     'release; heard x press P 48 48'),
     # shale-059y, shale-vbpt: late_open shows shale nothing of the window before its map request is there too.
     ('over a fullscreen window', 'x: open P; node P -t fullscreen; x: open Q; focus P; x: open R fullscreen; focus R; '
      'late_open S fullscreen; focus S'),
     # It asks for maximize and stays tiled, before and after its map. A floating one gets it, until the user sets a state (shale-qxry).
     ('it maximizes itself', f'x: open P; x: open Q maximized; box Q {TILE}; maximized no; x: maximize Q; maximized no; box Q {TILE}; '
      f'node Q -t floating; x: maximize Q; maximized yes; box Q 0 0 1280 720; node Q -t tiled; maximized no; box Q {TILE}'),
+    ('it moves and resizes itself while a button is down, and only as a float', 'x: open P; place P 200 200 300 200; pause .3; to P 50 50; press; heard x press P 48 48; '
+     'x: drag P 8; pause .3; pointer_by 40 30; release; box P 240 230 300 200; pointer_by 40 30; x: drag P 8; pause .3; pointer_by 40 30; box P 240 230 300 200; '
+     'to P 50 50; press; pause .3; x: drag P 4; pause .3; pointer_by 20 10; release; box P 240 230 320 210; '
+     'node P -t tiled; pause .3; box P 0 0 1280 720; to P 50 50; press; pause .3; x: drag P 8; pause .3; pointer_by 40 30; release; box P 0 0 1280 720'),
+    ('it minimizes itself, and not under a lock', 'x: open P; focus P; x: minimize P; focus None; node P -g hidden=off; node P -f; focus P; w: lock; heard w locked; '
+     'x: minimize P; pause .3; w: unlock; focus P'),
+    ('it opens with a call for attention', 'x: open P; ipc rule -a Q workspace=two; x: open Q urgent; pause .3; flags Q urgent'),
     ('a menu keeps the keyboard, and gives it back', 'x: open P; x: open Q; node P -f; ipc rule -a M focus=on; menu x M; focus None; '
      'node Q -g hidden=on; pause .2; focus None; x: close M; focus P'),
     # The launcher must not give the keyboard back to a menu that closed (shale-wkqx): the sanitizer build finds the read.
@@ -132,6 +151,25 @@ class Order(Stage):
         while self.sent() == self.before:
             assert time.monotonic() < end, f'the click does not go out {HOLD} s after it, while X stands'
             time.sleep(.02)
+
+    def is_out(self):
+        """No limit in time: with the sanitizers the steps alone can take longer than HOLD."""
+        assert self.sent() != self.before, 'the click still waits for X'
+
+    def silent(self):
+        """The X11 client got no press and no key."""
+        self.settle()
+        got = [event for event in self.named['x'].events if event.split()[0] in ('press', 'release', 'key')]
+        assert not got, f'{got} came'
+
+    def flood(self, count):
+        """So many motions, as from a mouse with 8000 in a second."""
+        x, y = map(int, self.at('P', 60, 60))
+        line = f'pointer {x - self.left} {y} {self.width} {self.height}\n'.encode()
+        self.hand.process.stdin.write(line * int(count))
+        self.hand.process.stdin.flush()
+        self.wait(lambda: self.hand.events.count('ok') >= int(count), 'the motions')
+        self.hand.events = [event for event in self.hand.events if event != 'ok']
 
     def place(self, name, x, y, width, height):
         """Makes the window a float with this box."""
@@ -249,7 +287,7 @@ def walk(stage):
     def check(what):
         end = time.monotonic() + 2
         while found := differences(stage, colors):
-            if time.monotonic() > end:
+            if time.monotonic() > end and (found := differences(stage, colors)):  # one look can take that time
                 wrong.append(f'{what}: {len(found)} points differ, x, y, on the monitor, in X: {found[:3]}')
                 return
     for name in 'TNDA':

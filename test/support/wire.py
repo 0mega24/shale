@@ -126,7 +126,7 @@ class Wire:
     def event(self, number, opcode, body):
         name, interface, version = self.objects[number]
         event, types = PROTOCOLS[interface]['event'][opcode]
-        args = []
+        args, start = [], body
         for kind, target in types:
             if kind == 'fd':
                 args.append(self.fds.pop(0))
@@ -149,7 +149,7 @@ class Wire:
         if event == 'global' and name == 'registry':
             self.globals.setdefault(args[1], []).append((args[0], args[2]))
         elif event == 'error' and name == 'display':
-            self.error = f'{self.objects[self.names[args[0]]][1]} {args[1]}'
+            self.error = f'{self.objects[struct.unpack("=I", start[:4])[0]][1]} {args[1]}'  # it can have no name any more
         elif event == 'ping' and interface == 'xdg_wm_base':
             self.request(name, 'pong', str(args[0]))
         elif event == 'configure' and interface in ('xdg_surface', 'zwlr_layer_surface_v1'):
@@ -221,14 +221,14 @@ class Wire:
         with open(int(file)) as stream:
             assert (got := stream.read()) == want, f'{got}, not {want}'
 
-    def buffer(self, name, width, height, color='ff808080'):
+    def buffer(self, name, width, height, color='ff808080', opaque='0'):
         size = int(width) * int(height)
         file = os.memfd_create('buffer')
         os.write(file, bytes.fromhex(color)[::-1] * size)
         if 'shm' not in self.names:
             self.bind('shm', 'wl_shm')
         self('shm.create_pool', 'pool', str(file), str(size * 4))
-        self('pool.create_buffer', name, '0', width, height, str(int(width) * 4), '0')
+        self('pool.create_buffer', name, '0', width, height, str(int(width) * 4), opaque)
 
     def surface(self, name):
         if 'compositor' not in self.names:

@@ -8,10 +8,17 @@ scripts/bench.py BEFORE_BUILD_DIR AFTER_BUILD_DIR   # in the Nix shell: two buil
 ```
 
 It uses the software renderer. `WLR_RENDERER_FORCE_SOFTWARE=0` takes the GPU, and
-`WLR_RENDER_DRM_DEVICE=/dev/dri/renderD<N>` picks one. The Nix shell knows only Mesa: for NVIDIA also set
-`LD_LIBRARY_PATH=/run/opengl-driver/lib`, and point `GBM_BACKENDS_PATH` and
-`__EGL_VENDOR_LIBRARY_FILENAMES` into `/run/opengl-driver`. The session is headless and has its own
+`WLR_RENDER_DRM_DEVICE=/dev/dri/renderD<N>` picks one. The session is headless and has its own
 runtime folder, so a live session does not notice it.
+
+The Nix shell sets the paths of Mesa, also over yours. NVIDIA needs its own, set inside the shell:
+
+```sh
+nix develop -c env WLR_RENDERER_FORCE_SOFTWARE=0 WLR_RENDER_DRM_DEVICE=/dev/dri/renderD<N> \
+  LD_LIBRARY_PATH=/run/opengl-driver/lib GBM_BACKENDS_PATH=/run/opengl-driver/lib/gbm \
+  __EGL_VENDOR_LIBRARY_FILENAMES=/run/opengl-driver/share/glvnd/egl_vendor.d/10_nvidia.json \
+  make test-render   # or make bench LOWPRIO=0
+```
 
 | Number | What it is |
 |---|---|

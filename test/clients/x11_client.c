@@ -100,6 +100,11 @@ static bool window_kind(struct window *w, const char *kind, const struct window 
 		set_property(w, atom("_NET_WM_STATE"), XCB_ATOM_ATOM, 1, &state);
 		return true;
 	}
+	if (strcmp(kind, "urgent") == 0) {
+		const uint32_t hints[9] = {1u << 8};
+		set_property(w, XCB_ATOM_WM_HINTS, XCB_ATOM_WM_HINTS, 9, hints);
+		return true;
+	}
 	if (strcmp(kind, "still") == 0) {
 		const uint32_t hints[9] = {1}; /* the input hint is there, and says no */
 		set_property(w, XCB_ATOM_WM_HINTS, XCB_ATOM_WM_HINTS, 9, hints);
@@ -218,6 +223,12 @@ static bool run_command(int argc, char **argv) {
 		ask_manager(*w, atom("_NET_WM_STATE"),
 			    (const uint32_t[5]){1, atom("_NET_WM_STATE_MAXIMIZED_HORZ"),
 						atom("_NET_WM_STATE_MAXIMIZED_VERT"), 1});
+	} else if (strcmp(argv[0], "minimize") == 0) {
+		ask_manager(*w, atom("WM_CHANGE_STATE"), (const uint32_t[5]){3});
+	} else if (strcmp(argv[0], "drag") == 0 &&
+		   argc > 2) { /* 8: a move, 4: the lower right corner */
+		ask_manager(*w, atom("_NET_WM_MOVERESIZE"),
+			    (const uint32_t[5]){0, 0, (uint32_t)atoi(argv[2]), 1, 1});
 	} else if (strcmp(argv[0], "id") == 0) {
 		say("id %s %u", (*w)->name, (*w)->id);
 	} else if (strcmp(argv[0], "color") == 0 && argc > 2) {

@@ -35,6 +35,8 @@ NODE = [
      'refused no_matching_node node 0xffffff -E; refused no_matching_node node 0xffffff -c; refused no_matching_node node 0xffffff -k; '
      'refused no_matching_node node a+wide.parent -F horizontal; refused no_matching_node node a+wide -g marked=on; '
      'refused no_matching_node node a+x -g marked=on; tree a|b; flags a; flags b'),
+    ('no window for a command', '; '.join(f'refused no_matching_node node {change}' for change in (
+        '-w far', '-m HEADLESS-1', '-n focused', '-s focused', '-l above', '-t floating', '-D focused east', '-z left 1 0', '-p east'))),
     ('floating leaves the tree and returns', f'{ABC}; node a -t floating; is a state floating; tree b/c; '
      'node a -t tiled; is a state tiled; tree a|(b/c)'),
     ('fullscreen twice', f'{AB}; node a -t fullscreen; is a state fullscreen; tree b; node a -t fullscreen; is a state tiled; tree a|b'),
@@ -156,7 +158,9 @@ SUBSPACE = [
      'tree .|.'),
     ('swap', f'{AB}; ipc subspace home -s far; spaces home,far; tree -; on far a,b; ipc subspace -s far; tree a|b; '
      'ipc subspace -s focused; tree a|b; refused no_such_subspace subspace -s none'),
-    ('one monitor', 'ipc monitor -f focused; refused no_such_monitor monitor -f none'),
+    ('one monitor', 'ipc monitor -f focused; refused no_such_monitor monitor -f none; refused invalid_mode monitor HEADLESS-1 --mode wide; '
+     'refused other_output_settings monitor HEADLESS-1 --enabled false --scale 2; refused logical_monitor_actions monitor HEADLESS-1 --enabled false -f; '
+     'refused no_such_monitor config -m none window_gap 1; refused no_such_workspace config -w none window_gap 1; refused no_such_output monitor none --scale 2'),
     ('the overview', 'refused not_one_of overview open --mode gird; '
      'refused not_one_of overview open --filter all-desktops; open a; '
      'ipc overview open; ipc overview open; ipc overview select newest; ipc overview close; ipc overview close; '

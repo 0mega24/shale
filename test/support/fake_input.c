@@ -243,6 +243,10 @@ static void run_line(const char *line) {
 			struct wlr_tablet_pad_button_event button = {
 			    .button = (uint32_t)a, .state = (enum wlr_button_state)b};
 			wl_signal_emit_mutable(&pad.events.button, &button);
+		} else if (strcmp(what, "strip") == 0) {
+			struct wlr_tablet_pad_strip_event strip = {
+			    .position = .25, .source = WLR_TABLET_PAD_STRIP_SOURCE_FINGER};
+			wl_signal_emit_mutable(&pad.events.strip, &strip);
 		} else {
 			wl_signal_emit_mutable(&pad.events.ring, &ring);
 		}
@@ -338,9 +342,11 @@ bool wlr_backend_start(struct wlr_backend *backend) {
 	*group = (struct wlr_tablet_pad_group){.button_count = 1,
 					       .buttons = &number,
 					       .ring_count = 1,
+					       .strip_count = 1,
+					       .strips = &number,
 					       .rings = &number,
 					       .mode_count = 1};
-	pad.button_count = pad.ring_count = 1;
+	pad.button_count = pad.ring_count = pad.strip_count = 1;
 	wl_list_insert(&pad.groups, &group->link);
 	wlr_pointer_init(&touchpad, &pointer_impl, "fake touchpad");
 	fake_libinput_plug(&touchpad.base);

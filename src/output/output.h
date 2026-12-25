@@ -60,6 +60,8 @@ struct shale_output {
 	uint32_t commit_failures;
 	struct wl_listener precommit, present; /* for shale_output_log_busy */
 	struct timespec last_flip;
+	uint64_t refused_due_ns; /* when a refused frame had to show, 0: none is */
+	uint32_t commits_refused, refreshes_missed;
 	uint32_t mirror_frame_seq;
 
 	/* A region mirror was placed overlapping its source and shows only

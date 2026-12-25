@@ -125,6 +125,8 @@ if wayland_client.found() and wlr_protocols.found()
     wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
     wlr_protocol_dir / 'wlr-gamma-control-unstable-v1.xml',
     wlr_protocol_dir / 'wlr-data-control-unstable-v1.xml',
+    wl_protocol_dir / 'staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml',
+    wl_protocol_dir / 'stable/tablet/tablet-v2.xml',
     wl_protocol_dir / 'stable/viewporter/viewporter.xml',
     wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml',
     wl_protocol_dir / 'staging/single-pixel-buffer/single-pixel-buffer-v1.xml',
@@ -342,6 +344,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
       contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'support/fail_commit.c', dependencies: [wlroots, wayland_server]),
+                        'FAKE_SYNC_SO': shared_library('fake_sync', 'support/fake_sync.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_VRR_SO': shared_library('fake_vrr', 'support/fake_vrr.c', dependencies: [wlroots, wayland_server]),
                         'FAKE_HDR_SO': shared_library('fake_hdr', 'support/fake_hdr.c', dependencies: [wlroots, wayland_server, libdrm.partial_dependency(compile_args: true, includes: true)]),
                         'KERNEL_MODES_SO': shared_library('kernel_modes', 'support/kernel_modes.c', dependencies: [wlroots, wayland_server]),
@@ -507,6 +510,8 @@ if wayland_client.found() and wlr_protocols.found()
         contract_tests += {'name': 'replug' + (seed == '' ? '' : '_' + seed), 'prog': 'contract/replug.py',
                            'args': seed == '' ? [] : [seed], 'bins': devices, 'timeout': 120}
       endforeach
+      contract_tests += {'name': 'explicit_sync', 'prog': 'contract/explicit_sync.py', 'bins': devices + ['FAKE_SYNC_SO'], 'suite': 'render',
+                         'env': {'PROTOCOL_XML': ':'.join(wire_xml)}, 'timeout': 120}
     endif
     if not bundled # these need a touch panel, a pen, a touchpad or a named monitor
       input_tables += ['touch', 'panels', 'games', 'travels', 'drags', 'settings', 'triggers', 'gestures', 'follow_1', 'follow_2', 'follow_3', 'follow_4', 'change_1', 'change_2', 'change_3']
