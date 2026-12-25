@@ -49,6 +49,8 @@ COMMANDS = [
      'close d; focus b; row a 384 896, b 1280 896, c 2176 896; ipc rule -r all'),
     ('a floating window whose monitor is away is seen in fullscreen', 'ipc subspace -f ends; ipc workspace -a ends; open a; open b; open c; node c -t floating; '
      'monitors SIGHUP 1; node c -t fullscreen; focus c; box c 0 0 1280 720; is_ c visible True; node c -t floating; monitors SIGUSR2 2; is_ c visible True'),
+    ('a panel has the keyboard, and the column with the focus goes to the next monitor', 'open a; open b; open c; node b -f; w: layer panel overlay 0 exclusive; still; '
+     'ipc subspace --add-spacer west; w: close panel; focus b; row a 0 640, b 1280 640, c 1920 640'),
     ('a column out of view is hidden and shown', f'{FIVE}; is_ a visible False; node a -f; is_ a visible True; is_ e visible False'),
 ]
 # b lies over the edge, with most of it on the left monitor.
