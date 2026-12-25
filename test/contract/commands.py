@@ -247,6 +247,19 @@ SCRATCHPAD = [
      'ipc scratchpad toggle b; ipc node focused -c; heard b closed b; '
      'ipc scratchpad toggle d; refused no_matching_node node focused.floating -c; ipc scratchpad hide; '
      'windows_are c; ipc node -c; heard c closed c'),
+    ('a command takes one by its id', f'open c; {SCRATCH_AB}; scratch a; scratch b; node @a -f; seen a; focus -; node @b -f; seen b; '
+     'ipc scratchpad hide; focus c; node @a -g protected; refused the_window_is_protected node @a -c; node @a -g protected=off; '
+     'node @b -g marked; node @a -c; heard a closed a; node @b -w far; seen -; focus c; on far b; windows_are b,c; ipc subspace -f far; '
+     'focus b; flags b marked; refused no_such_workspace node b -w none'),
+    ('or by the keyboard', f'open c; {SCRATCH_AB}; scratch a; node @a -f; node -g protected; refused is_protected node -c; focus -; '
+     'node -g protected=off; node -m HEADLESS-1; windows_are a,c; tree c|a; focus a'),
+    ('a place of its own', f'open c; {SCRATCH_AB}; scratch a; node @a --place 0,0,50%x100%; seen -; node @a -f; seen a; '
+     'placed a 0 0 640 720; ipc scratchpad hide; ipc scratchpad toggle a; placed a 0 0 640 720; node -g marked --place 100,50,320x200; '
+     'placed a 100 50 320 200'),
+    ('what it can not do has a reason', f'open c; {SCRATCH_AB}; scratch a; node @a -f; '
+     'refused scratchpad_hide_hides_it node -g minimized; refused shows_on_each_one node @a -g sticky; refused --place_sets_it node -v 5 5; '
+     'refused --place_sets_it node @a -v west; refused --place_sets_it node @a -z left 5 5; refused -w_takes_it_out node -t floating; '
+     'refused -w_takes_it_out node @a -s c; refused -w_takes_it_out node -l above; refused -w_takes_it_out node @a -n c; seen a'),
     ('kill the one in front', 'open c; open k; ipc scratchpad move; ipc scratchpad toggle last; seen k; ipc node -k; seen -; focus c; '
      'ipc scratchpad cycle; seen -; windows_are c'),
     ('to the tree and back', 'ipc rule -a a state=scratchpad; scratch a; windows_are -; ipc scratchpad toggle; ipc scratchpad move; tree a; flags a; '
@@ -383,6 +396,7 @@ class Commands(Stage):
             known = {'last': line.split(':')[0] for line in self.ipc('rule', '-l').splitlines()}  # noqa: B035
         else:
             known = {name: str(w['id']) for name, w in self.windows().items()}
+            known |= {'@' + w['app_id']: str(w['id']) for w in self.state().windows.values() if w['state'] == 'scratchpad'}
         known |= {f'{name}+wide': str(int(node) + 2**32) for name, node in known.items()} | {
             f'{name}+x': node + 'x' for name, node in known.items()}
         parts = [arg.partition('.') for arg in args]
@@ -522,6 +536,12 @@ class Commands(Stage):
         def got():
             return ','.join(w['app_id'] for w in self.state().windows.values() if w['state'] == 'scratchpad' and w['visible']) or '-'
         self.wait(lambda: got() == want, lambda: f'{want} to show, not {got()}')
+
+    def placed(self, name, *want):
+        """The box of a scratchpad window."""
+        def got():
+            return [str(self.record(name)['box'][k]) for k in ('x', 'y', 'width', 'height')]
+        self.until(lambda: got() == [*want], lambda: f'{name} to be at {want}, not {got()}')
 
     def unseen(self, name):
         self.wait(lambda: not self.record(name)['visible'], f'{name} to hide')

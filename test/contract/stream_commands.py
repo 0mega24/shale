@@ -56,9 +56,9 @@ def check_answers(session, client):
     boxes = {name: stream.windows[str(ids[name])]['box'] for name in 'ab'}
     assert stream.do('node', str(ids['a']), '-s', str(ids['b']))['ok']
     assert (stream.windows[str(ids['a'])]['box'], stream.windows[str(ids['b'])]['box']) == (boxes['b'], boxes['a'])
-    # The id is the same after the scratchpad, where no node command reaches a window.
+    # The id is the same after the scratchpad, where a node command for a window of a workspace says why not.
     assert stream.do('node', str(ids['a']), '-f')['ok'] and stream.do('scratchpad', 'move')['ok']
-    assert stream.do('node', str(ids['a']), '-c')['error'] == 'no matching node'
+    assert 'it is in the scratchpad' in stream.do('node', str(ids['a']), '-t', 'floating')['error']
     assert stream.do('scratchpad', 'toggle', 'last')['ok'] and stream.do('scratchpad', 'move')['ok']
     assert stream.do('node', str(ids['a']), '-g', 'marked=on')['ok']
     assert 'marked' in stream.windows[str(ids['a'])]['flags']
@@ -96,7 +96,7 @@ def check_locked(session, client, stream):
     assert 'node -g protected=off' in stream.do('node', window, '-c')['error'] and stays()
     assert stream.do('node', window, '-f')['ok'] and stream.do('scratchpad', 'move', 'pad')['ok']
     assert stream.do('scratchpad', 'toggle', 'pad')['ok']
-    assert 'scratchpad move takes it out' in stream.do('node', '-c')['error'] and stays()
+    assert 'node -g protected=off' in stream.do('node', '-c')['error'] and stays()
     # Back from the scratchpad it is as it was: locked, and with the flag off it closes.
     assert stream.do('scratchpad', 'move')['ok']
     assert stream.do('node', window, '-c')['error'] and stays()
