@@ -495,7 +495,8 @@ static shale_id find_filled(const struct shale_model *model, const struct shale_
 	return result->subspaces[shale_id_row(there)].monitor == filled->id ? filled->id : 0;
 }
 
-/* In a row it goes with its column, and a fullscreen one stays on the monitor that it covers. */
+/* In a row it goes with its column, and a fullscreen one stays on the monitor that it covers. One
+ * without a place in the row is on a monitor that shows the row while its own is away. */
 static shale_id find_monitor(const struct shale_model *model, const struct shale_window *window,
 			     const struct shale_arrangement *result) {
 	const struct shale_subspace_place *subspace =
@@ -505,13 +506,13 @@ static shale_id find_monitor(const struct shale_model *model, const struct shale
 		return filled;
 	}
 	shale_id found = subspace->monitor;
-	if (window->fullscreen != 0 && found == 0) { /* here nothing depends on the columns */
+	if (window->fullscreen == 0 && subspace->span.unit != 0 && window->node != 0 &&
+	    shale_window_has_space(window)) {
+		found = place_in_span(model, window, result)->monitor;
+	} else if (found == 0) {
 		struct shale_span span = shale_span_find(model, result, subspace->span.lead);
 		found = span.part_count > 0 ? span.parts[0].monitor : 0;
 		shale_span_finish(&span);
-	} else if (window->fullscreen == 0 && subspace->span.unit != 0 && window->node != 0 &&
-		   shale_window_has_space(window)) {
-		found = place_in_span(model, window, result)->monitor;
 	}
 	const struct shale_monitor *monitor = shale_monitor_find(model, found);
 	return monitor != NULL && monitor->connected ? monitor->id : 0;
@@ -533,8 +534,8 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		return;
 	}
 	if (window->state == SHALE_WINDOW_FLOATING) {
-		place->visible = !window->minimized &&
-				 (subspace->visible || (window->sticky && monitor != NULL));
+		place->visible =
+		    place->visible || (!window->minimized && window->sticky && monitor != NULL);
 		place->box =
 		    float_window(model, window, monitor != NULL ? monitor->area : PARKED_AREA,
 				 monitor != NULL ? monitor->box : PARKED_AREA);

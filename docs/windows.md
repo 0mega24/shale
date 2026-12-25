@@ -219,6 +219,7 @@ monitor to the left side of the next one, in the order in which they stand.
 - After the last column three fingers change the workspace of the focused monitor only.
 - A width is a share of the narrowest monitor of the workspace, so that each column fits on each of them.
 - Fullscreen covers the monitor where the column was. A floating window stays on its monitor.
+  While that one is away it is on one that shows the row, and home when it is back.
 - A window that leaves fullscreen comes back on the monitor where it was, with the focus: when its column would lie below a fullscreen
   window of another monitor, the columns move for it, as far as they go.
 - A column over the bezel has the scale of the monitor with most of it, and is less sharp on the other one when that has another scale.

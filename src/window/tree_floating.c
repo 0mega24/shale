@@ -345,6 +345,10 @@ void shale_floating_update_subspace(struct shale_toplevel *toplevel) {
 			return;
 		}
 	}
+	if (m == shale_toplevel_monitor(server, toplevel) &&
+	    m != shale_subspace_monitor(server, shale_toplevel_subspace(toplevel))) {
+		return; /* a guest here while its own monitor is away */
+	}
 	shale_id d = shale_subspace_at(server, x, y);
 	d = d != 0 ? d : shale_placement_open_blank(server, m);
 	if (d == 0 || shale_subspace_monitor(server, d) != m) {

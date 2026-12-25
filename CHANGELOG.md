@@ -26,6 +26,8 @@ and fixes to a security boundary are Security.
 - A window that leaves fullscreen and gets smaller again on the way no longer shows two pictures when its program is late.
 - A floating window whose middle is outside of all monitors keeps its place after a replug, and after fullscreen.
 - A maximized window fills its monitor also when two parts of a workspace are side by side there. It took one half.
+- A floating window of a row or a canvas over several monitors is on a monitor that shows it while its own is away. Before, with a workspace
+  line that names only that monitor, it was on none and the focus did not bring it.
 - While you drag a floating window below the fullscreen window of another monitor, that one has the keyboard, and your window
   has it again when you drag it away from there. Before, the fullscreen one got it only at the drop, also when you dropped elsewhere.
 - When you give a monitor its old scale back, with a command or a display tool, two canvases that had parted become one at once. Before,

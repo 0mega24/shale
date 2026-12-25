@@ -185,6 +185,21 @@ static bool is_dialog_of(const struct shale_model *model, const struct shale_win
 	return window != NULL;
 }
 
+/* A monitor that is here has a part of its canvas or row. */
+static bool is_span_shown(const struct shale_model *model, shale_id subspace) {
+	const struct shale_subspace_place *places = model->now.subspaces;
+	const shale_id lead = places[shale_id_row(subspace)].span.lead;
+	shale_for_each(struct shale_subspace, other, &model->subspaces) {
+		const struct shale_subspace_place *place = &places[shale_id_row(other->id)];
+		const struct shale_monitor *monitor =
+		    shale_monitor_find(model, place->span.monitor);
+		if (place->span.lead == lead && monitor != NULL && monitor->connected) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* In columns and canvas a window can lie partly beside its subspace, where it does not show. */
 static struct shale_box cut_to_subspace(const struct shale_model *model,
 					const struct shale_window *window, struct shale_box box) {
@@ -234,6 +249,7 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(!shale_window_follows(window) ||
 		      place->visible == (place->monitor != 0 && !window->minimized));
 		CHECK(!window->minimized || !place->visible || scratch);
+		CHECK(place->monitor != 0 || scratch || !is_span_shown(model, window->subspace));
 		parked_windows += place->monitor == 0;
 		if (!place->visible) {
 			continue;
