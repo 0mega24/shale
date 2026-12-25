@@ -123,13 +123,12 @@ includes: ## core and base without wlroots, and ipc.h, Lua and private wlroots f
 	  git grep -n WLR_PRIVATE -- src ':!src/render' ':!src/output'; \
 	  true; } | grep .
 
+# BASE limits clang-tidy and the analyzer to the .c files changed since that ref, and those that include a changed header.
+BASE ?=
 lint: build lint-nix lint-actions lint-scripts ## clang-tidy without the analyzer, and the linters of Nix, workflows and scripts
 	$(call need,clang-tidy)
-	$(DEV) scripts/clang-tidy.sh $(B) --checks=-clang-analyzer-*
+	$(DEV) scripts/clang-tidy.sh $(B) $(if $(BASE),--changed-since=$(BASE)) --checks=-clang-analyzer-*
 
-# BASE (CI sets it on pull requests) limits the run to the .c files changed since that ref, and those
-# that include a changed header.
-BASE ?=
 analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: changed files only)
 	$(call need,clang-tidy)
 	$(DEV) scripts/clang-tidy.sh $(B) $(if $(BASE),--changed-since=$(BASE))
@@ -160,7 +159,10 @@ shell-check: ## bash -n on every shell script
 	$(SHELL_FILES) | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-core test-contract test-random test-release test-render sanitize sanitize-contract
+# TESTS="NAME ..." runs these in place of the whole suite, SLICE=1/2 the first half of it, for two machines.
+TESTS ?=
+SLICE ?=
+.PHONY: test test-unit test-core test-contract test-touched test-random test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -168,7 +170,11 @@ test-unit: build ## Unit suite only
 	$(DEV) $(MESON_TEST) --suite shale:unit
 
 test-contract: build ## Headless IPC and protocol contracts only
-	$(DEV) $(MESON_TEST) --suite shale:contract
+	$(DEV) $(MESON_TEST) $(or $(TESTS),--suite shale:contract $(if $(SLICE),--slice $(SLICE)))
+
+test-touched: build ## The contracts that the changes since BASE touch (test/touches)
+	names=$$($(DEV) python3 scripts/pick-tests.py $(B) $(or $(BASE),origin/main)); \
+	  [ -z "$$names" ] || $(DEV) $(MESON_TEST) --no-rebuild --logbase touched $$names
 
 test-random: build ## One random walk on a live shale; SEED=N repeats one that failed
 	RANDOM_SEED=$(SEED) $(DEV) $(MESON_TEST) shale:random_session_1
@@ -182,13 +188,13 @@ test-render: build ## Blur render tests (needs a GPU render node)
 # The sanitizers make a test several times slower, so its time limit is longer by this factor.
 SAN_TIME = 3
 # The shared UBSan beside ASan ignores log_path, which sanitize-contract needs.
+SAN_TEST = $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs
 SAN_OPTIONS = -Db_sanitize=address,undefined -Db_lundef=false -Dc_link_args=-static-libubsan
 sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite and a leak check of a whole session
 	$(DEV) meson configure $(B)-asan $(SAN_OPTIONS)
 	$(DEV) meson compile -C $(B)-asan
-	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:unit
-	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 \
-	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs shale:stream_clients_1
+	$(if $(TESTS),,LSAN_OPTIONS=$(LSAN_SUPP) $(SAN_TEST) --suite shale:unit)
+	LSAN_OPTIONS=$(LSAN_SUPP) ASAN_OPTIONS=halt_on_error=1:verify_asan_link_order=0 $(SAN_TEST) $(or $(TESTS),shale:stream_clients_1)
 
 # Parts of 25 seeds (50,000 steps), each with its own seeds, on all cores. Some faults need more seeds
 # than the sanitizers have time for, so the debug build runs the first 2500.
@@ -217,12 +223,14 @@ sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer b
 quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (seconds)
 	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments licenses names includes docs-check shell-check typos
 
-# The contracts take longer, so check-full and CI run them.
-check: ## Merge gate: quick, then build, lint, unit tests and the copied-code cap in parallel (the pre-push hook runs it)
+# The merge gate. It reads and tests what differs from BASE; main gets all of it after the merge.
+check: ## Merge gate: quick, then build, lint, unit tests, the copied-code cap, and the contracts of what changed since BASE (the pre-push hook runs it)
+	$(DEV) $(MAKE) quick
+	$(DEV) $(MAKE) -j5 --output-sync=target lint test-unit dupes-check test-touched nix-config BASE=$(or $(BASE),origin/main)
+
+check-full: ## All files and all suites: check, contracts, the release build, the analyzer, the sanitizer runs and test-core
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j3 --output-sync=target lint test-unit dupes-check
-
-check-full: check ## check, plus the contracts, the release build, the analyzer, the sanitizer runs and test-core
 	$(DEV) $(MAKE) test-contract
 	$(DEV) $(MAKE) test-release
 	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize-contract
@@ -292,16 +300,18 @@ check-deps: ## New wlroots versions, and if the patch is still needed (ARGS=--bu
 	$(DEV) scripts/check-deps.sh $(ARGS)
 
 ##@ Nix
-.PHONY: nix-build nix-check nix-update
+.PHONY: nix-build nix-check nix-config nix-update
 nix-build: ## Build the Nix package (result/bin/shale)
 	nix build .#default -L
 
 # What the login in the virtual machine depends on. It takes over a minute, the rest some 15 s.
-LOGIN_FILES := flake.nix flake.lock nix contrib src/config
-nix-check: ## nix flake check, with a NixOS login in a virtual machine (BASE=origin/main: that only if its files changed)
-	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)..." -- $(LOGIN_FILES); then \
-	  nix flake check --no-build && nix build .\#checks.x86_64-linux.config --no-link -L; \
-	else nix flake check -L; fi
+nix-check: ## nix flake check, with a NixOS login in a virtual machine
+	nix flake check -L
+
+nix-config: ## The modules and their example config, if a file of theirs differs from BASE
+	@if git diff --quiet "$$(git merge-base $(or $(BASE),origin/main) HEAD)" -- flake.nix flake.lock nix contrib src/config; then \
+	  echo "nix-config: no file of the modules differs from $(or $(BASE),origin/main)"; \
+	else nix flake check --no-build && nix build .\#checks.x86_64-linux.config --no-link -L; fi
 
 nix-update: ## Update flake.lock (then run make check)
 	nix flake update

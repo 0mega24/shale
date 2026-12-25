@@ -23,6 +23,7 @@ changed() { # c or h
 }
 files=$(git ls-files -- 'src/*.c' 'shalec/*.c' 'test/*.c')
 if [ -n "$since" ]; then
+	since=$(git merge-base "$since" HEAD)
 	files=$(changed c)
 	headers=$(changed h)
 	if [ -n "$headers" ]; then

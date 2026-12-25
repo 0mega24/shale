@@ -14,6 +14,7 @@ declare -A CLASS=(
 	[support/overview_stage.py]="helper:imported by the Overview tests"
 	[support/stream.py]="helper:imported by the stream tests"
 	[support/wire.py]="helper:imported by the tables in contract/"
+	[touches]="helper:read by scripts/pick-tests.py"
 	[unit/lines.h]="helper:included by the unit tests"
 	[support/lsan.supp]="helper:LeakSanitizer suppressions for make sanitize (upstream leaks only)"
 	[tools/inventory.sh]="helper:this script (registered as test 'inventory')"

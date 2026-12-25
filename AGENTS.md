@@ -39,8 +39,8 @@ and IPC. `shalec` is its client. The shell (bar, launcher, lock) is another repo
 make build        # debug build
 make test-unit    # unit suite only
 make test         # unit and headless contracts
-make check        # the pre-push hook runs it too
-make check-full   # plus contracts, release build, analyzer and sanitizers
+make check        # the merge gate: also the contracts that the change touches (test/touches); the pre-push hook runs it
+make check-full   # all contracts, release build, analyzer and sanitizers
 ```
 
 ## Good to know
