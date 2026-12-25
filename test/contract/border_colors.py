@@ -393,11 +393,13 @@ def dim(stage):
         wrong.append('without a time it is not there at once')
     stage.do('ipc config dim_unfocused.strength 1; ipc config dim_unfocused.fade_ms 3000; still; ipc monitor -f HEADLESS-2')
     time.sleep(1.5)
+    looked, start = time.monotonic(), rgb(client)[1]
     there = middle(stage)
     stage.ipc('monitor', '-f', 'HEADLESS-1')
+    highest = there[1] + (time.monotonic() - looked) / 3 * (255 - start) + 2  # it went on until the focus came back
     back = middle(stage)
-    if not (rgb(client)[1] + 20 < there[1] < 235 and rgb(client)[1] < back[1] <= there[1] + 12):
-        wrong.append(f'the focus comes back on the way: from {there} it goes on at {back}')
+    if not (start + 20 < there[1] < 235 and start < back[1] <= highest):
+        wrong.append(f'the focus comes back on the way: from {there} it goes on at {back}, and {highest:.0f} is the most')
     return wrong
 
 
