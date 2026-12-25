@@ -391,7 +391,54 @@ static void test_spring_is_the_same_at_each_rate(void) {
 	}
 }
 
+/* In place of the one of libwayland: the test reads the time that shale asks for, and needs no
+ * clock. */
+static int timer_ms;
+
+int wl_event_source_timer_update(struct wl_event_source *source, int ms_delay) {
+	(void)source;
+	timer_ms = ms_delay;
+	return 0;
+}
+
+/* A step that changes no pixel brings no frame, and then the timer makes the next step in time for
+ * the next frame. With a frame on its way it only looks after it, and that is much later. */
+static void test_timer_follows_the_frames(void) {
+	static const struct {
+		const char *what;
+		bool runs, enabled, needs_frame, frame_pending;
+		int least, most;
+	} rows[] = {
+	    {"no frame comes", true, true, false, false, 1, 8},
+	    {"a frame is asked for", true, true, true, false, 100, 1000},
+	    {"a frame is on its way", true, true, false, true, 100, 1000},
+	    {"only of a monitor that is off", true, false, true, true, 1, 8},
+	    {"nothing runs", false, true, true, true, 0, 0},
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		int timer; /* nobody looks into it */
+		struct wlr_output monitors[2] = {{.enabled = true},
+						 {.enabled = rows[i].enabled,
+						  .needs_frame = rows[i].needs_frame,
+						  .frame_pending = rows[i].frame_pending}};
+		struct shale_output outputs[2] = {{.wlr_output = &monitors[0]},
+						  {.wlr_output = &monitors[1]}};
+		struct shale_server server = {.animation_timer = (void *)&timer};
+		wl_list_init(&server.outputs);
+		wl_list_insert(&server.outputs, &outputs[0].link);
+		wl_list_insert(&server.outputs, &outputs[1].link);
+		timer_ms = -1;
+		shale_animation_defer_watchdog(&server, rows[i].runs);
+		if (timer_ms < rows[i].least || timer_ms > rows[i].most) {
+			fprintf(stderr, "FAIL %s: the timer is at %d ms, not %d to %d\n",
+				rows[i].what, timer_ms, rows[i].least, rows[i].most);
+			failures++;
+		}
+	}
+}
+
 int main(void) {
+	test_timer_follows_the_frames();
 	test_ramp_turn_keeps_place_and_speed();
 	test_ramp_never_passes_its_end();
 	test_ramp_at_its_start();

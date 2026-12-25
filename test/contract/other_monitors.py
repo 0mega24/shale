@@ -112,20 +112,16 @@ for case, (state, back) in AGAIN.items():
         client.kill()
         assert now == first, f'{case}: from {first} to {left} by itself, and then {now}'
 
-# An edge moves by a pixel each 50 ms: most steps change nothing, and no frame brings the next one. The timer for that
-# makes a step each 4 ms: 47 to 56 frames. With only the timer that looks each 200 ms there are 20 to 27. A busy machine draws fewer,
-# never more, so one good try of five is enough.
-# The monitor is small and has no effects, so that a busy machine draws each pixel too.
-with Session('monitor("HEADLESS-1", {mode = "640x360@60"})\n' + PROFILE % 2000) as session:
+# An edge moves by a pixel each 100 ms: most steps change nothing, and no frame brings the next one. A timer does, else the
+# animation stands. How soon it does is in test_animation.c: the number of frames in a second depends on the machine too.
+SLOW = 'config("animation.profile", "none")\nanimation("slow", {geometry = {duration_ms = 20000, curve = "linear"}})\n'
+with Session(SLOW) as session:
     client = session.client()
     for window in 'ab':
         client('open', window)
     ids = {w['app_id']: w['id'] for w in session.state().listed()}
-    drawn = []
-    while not drawn or drawn[-1] <= 30 and len(drawn) < 5:
-        before = frames(session, 1)
-        session.ipc('node', ids['a'], '-z', 'right', '-40' if len(drawn) % 2 else '40', '0')
-        time.sleep(2)
-        drawn.append(frames(session)[0] - before[0])
+    session.ipc('config', 'animation.profile', 'slow')  # only now: windows that still make room move by more
+    before = frames(session)[0]
+    session.ipc('node', ids['a'], '-z', 'right', '200', '0')
+    session.until(lambda: frames(session, 0)[0] > before + 10, 'an edge that goes on by itself')
     client.kill()
-    assert drawn[-1] > 30, f'an edge moves by 40 pixels in {drawn} frames'

@@ -50,12 +50,19 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
         act(count)
         return time.monotonic() - start
 
+    def forget():
+        """The frames of before: else the next one that is waited for costs no time."""
+        while client.take('frame b'):
+            pass
+
     def draws(count):
         for _ in range(count):
+            forget()
             client('draw', 'b')
             frame('b', 'while something asks')
 
     def flips(count):
+        forget()
         client('flip', 'b', str(count))
         frame('b', 'the last of a FIFO queue')
 
@@ -104,7 +111,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
     overview('open')
     for act in draws, flips:
         took = seconds(FPS, act)
-        assert took < FPS / 2, f'a recording has the limit of a preview: {FPS} frames in {took:.2f} s'
+        assert took < .9 * (FPS - 1), f'a recording has the limit of a preview: {FPS} frames in {took:.2f} s'  # with it they take a second each
     frame('d', 'its card is shown')
 
     locker = session.client()
