@@ -199,7 +199,7 @@ plugin("terminal", {program = "ghostty"})
 - **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
   it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
 
-Six come with shale, in `contrib/plugins` and installed in `/usr/local/share/shale/plugins`. Copy a folder to
+Seven come with shale, in `contrib/plugins` and installed in `/usr/local/share/shale/plugins`. Copy a folder to
 `~/.config/shale/plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
 `src`, `options` and `enable`.
 
@@ -213,6 +213,21 @@ Six come with shale, in `contrib/plugins` and installed in `/usr/local/share/sha
   a reload, the windows come to the workspace that you look at. It needs the line `workspace("later", {"any"})` beside yours. Options: `minutes` (25), `dim` (0.5), `workspace` (`"later"`, the name of that workspace) and
   `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
   brings the windows back.
+- `swallow`: a program that you start from a terminal takes the place of the terminal, and the terminal comes back there when the
+  program closes. This works in the tree, the row, on the canvas and in a layout of the config, and a floating, fullscreen or
+  maximized terminal gives its box or its state on. The row and the canvas can show another part of themselves for it.
+  - Only a program that the terminal waits for. With `&`, `setsid`, or when it hands over to a copy that runs already (as a
+    browser does), you have your prompt back, and the terminal stays. In `tmux` and over `ssh` it stays too.
+  - A window that floats when it opens, such as a dialog, a splash screen, or one without room for its tile, takes no place.
+  - With two programs the terminal comes back after the last one. When you show the terminal yourself, it gets a tile again. When the program
+    is on another workspace by then, the terminal comes back there. One that closes first leaves the program in its place.
+  - A tile that hid has the size of its tile when you let it float later, not the size that it floated with before.
+  - A reload keeps all this, but not that the terminal was fullscreen or maximized. When you take the `plugin` line away, close the programs first:
+    nothing else brings the terminal back, except `node ID -f` or a click in a taskbar.
+  - Options: `terminals = {"app-id"}` in place of the built-in list of 13, and `skip = {"app-id"}` for programs that need the terminal
+    beside them, such as `wev`.
+  - It goes by the [`pid`](stream.md#objects) of the windows. A program behind the proxy of a sandbox can have that of the proxy, and then nothing
+    happens.
 - `restore`: after a login the programs of the last session start again, and each window goes back to its workspace, with its mode
   and, when it floats, its box. What a program had open is its own job. The splits and the ratios of the tiles do not come
   back: the programs start in the order that the windows had in the tree, and the faster one is there first.

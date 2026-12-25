@@ -85,6 +85,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Generated configuration and IPC reference.
 - `make` targets for build, run, test, lint, check and sanitizer runs; a pre-push hook;
   a Nix flake with package, app and checks.
+- The plugin `swallow`: a program that is started from a terminal takes the place of the terminal, which comes back when the program closes.
+- A window has the `pid` of its process in the event stream, in `shale.get` and in the hooks.
 
 ### Changed
 
