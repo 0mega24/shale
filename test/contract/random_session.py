@@ -513,12 +513,12 @@ class Walk:
         """The window has the focus already, and the order of the windows is right: nothing to draw."""
         def perf():
             return self.session.query('--perf')
-        if MOVES:
-            time.sleep(.3)  # a move takes 200 ms, and can change no pixel in the first half of them
         for _ in range(5):  # on a busy machine a window can still draw its last change: that is not of the focus
             before = {'damage_px': None}
             while before['damage_px'] != (before := perf())['damage_px']:
-                time.sleep(.1)
+                # A move takes 200 ms and can change no pixel before its end, and a change of size waits up to 150 ms
+                # for its clients.
+                time.sleep(.3)
             self.ipc('node', self.ids()[window.name], '-f')
             time.sleep(.1)
             now = perf()
