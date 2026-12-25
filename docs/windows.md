@@ -128,10 +128,11 @@ monitor to the left side of the next one, in the order in which they stand.
 - At the end of the row three fingers change the workspace of the focused monitor only.
 - A width is a share of the narrowest monitor of the workspace, so that each column fits on each of them.
 - Fullscreen covers the monitor where the column was. A floating window stays on its monitor.
+- A window that leaves fullscreen comes back on the monitor where it was, with the focus: when its column would lie below a fullscreen
+  window of another monitor, the row moves for it, as far as the row goes.
 - A column over the bezel has the scale of the monitor with most of it, and is less sharp on the other one when that has another scale.
-- Only monitors with the same top and the same height in the layout have one row. Others have a row each, as without `layout.span`, and
-  so has a [canvas](#the-canvas). When a monitor gets another height, the row breaks in two, and a column over the bezel ends at the
-  monitor of its own part.
+- Only monitors with the same top and the same height in the layout have one row. Others have a row each, as without `layout.span`.
+  When a monitor gets another height, the row breaks in two, and a column over the bezel ends at the monitor of its own part.
 
 ## The canvas
 
@@ -160,3 +161,18 @@ it: the view. One workspace can have it alone: `config_for("mail", "layout.mode"
 - Dialogs and other floating windows stay on the monitor when the view moves.
 - `subspace -l canvas` and `subspace -l tiled` change the layout of one subspace. At first each window lies where it was. Later
   the canvas has the places that it had, and the tree has its own. Preselections and empty cells are only for the tree.
+
+### One canvas over several monitors
+
+With `layout.span` the monitors that show a workspace show one plane, and each of them a part of it. The plane goes on at the next
+monitor, and the bezel takes no space. What is said of [one row](#one-row-over-several-monitors) holds here too: which monitors have one,
+that the window with the focus is whole on one of them, what stays when a monitor goes or shows another workspace, and that a size is a
+share of the narrowest one. The rest is as on one monitor, with these differences:
+
+- The view moves on all of them at once, by the fingers, by `subspace -v` or by the focus. A drag moves it at the outer edges only.
+- `node -v`, `node -m` and a drag take a window over the bezel. It then belongs to the monitor where you put it, and lies there in
+  the other layouts too. A move of the view changes no such thing.
+- When the view leaves the focused monitor without a window, none has the focus, also when another monitor shows one. The next `node -f`
+  or a move of the view gives it back.
+- When two canvases become one, each monitor goes on showing what it did. A window that is then in the way of another one goes to the
+  next free place at its right.

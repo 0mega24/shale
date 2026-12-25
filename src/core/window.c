@@ -22,11 +22,40 @@ static void enter_subspace(struct shale_model *model, struct shale_window *windo
 	if (!is_in_same_row(model, window->subspace, subspace)) {
 		window->width = 0;
 	}
-	if (window->subspace != subspace) {
+	if (window->subspace != subspace &&
+	    !shale_canvas_is_shared(model, window->subspace, subspace)) {
 		window->spot.width = 0;
 	}
 	window->fullscreen_monitor = model->now.subspaces[shale_id_row(subspace)].monitor;
 	window->subspace = subspace;
+}
+
+static bool is_in_layout(const struct shale_model *model, const struct shale_window *window,
+			 enum shale_subspace_layout layout) {
+	const struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
+	return subspace != NULL && subspace->layout == layout;
+}
+
+static bool is_in_row(const struct shale_model *model, const struct shale_window *window) {
+	return is_in_layout(model, window, SHALE_LAYOUT_SCROLL);
+}
+
+static bool is_on_canvas(const struct shale_model *model, const struct shale_window *window) {
+	return is_in_layout(model, window, SHALE_LAYOUT_CANVAS);
+}
+
+void shale_window_follow_monitor(struct shale_model *model, struct shale_window *window) {
+	const struct shale_window_place *place = place_of(model, window->id);
+	if (!is_on_canvas(model, window) || !shale_window_is_tiled(window) || !place->visible) {
+		return;
+	}
+	const shale_id subspace =
+	    shale_span_member_on(model, &model->now, window->subspace, place->monitor);
+	if (subspace != window->subspace && shale_table_has_room(&model->nodes, 2)) {
+		enter_subspace(model, window, subspace);
+		shale_node_insert(model, window, false);
+		shale_model_update(model);
+	}
 }
 
 static void end_scroll_rest(struct shale_model *model, const struct shale_window *window) {
@@ -118,9 +147,10 @@ shale_id shale_window_open(struct shale_model *model, struct shale_opening openi
 		       !shale_window_is_in_family(model, window, monitor->cover);
 	if (subspace == focused_subspace && !covered && !opening.hidden && !opening.leaves_focus) {
 		shale_window_take_focus(model, window, false);
-		return id;
+	} else {
+		shale_model_update(model);
 	}
-	shale_model_update(model);
+	shale_window_follow_monitor(model, window);
 	return id;
 }
 
@@ -375,6 +405,7 @@ static bool leave_scratch(struct shale_model *model, struct shale_window *window
 		window->mode = SHALE_WINDOW_FLOATING;
 	}
 	shale_window_take_focus(model, window, false);
+	shale_window_follow_monitor(model, window);
 	return true;
 }
 
@@ -393,6 +424,8 @@ bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_wi
 	    !shale_table_has_room(&model->nodes, 2)) {
 		return false;
 	}
+	const bool comes_back = window->fullscreen != 0 && shale_window_has_space(window) &&
+				mode != SHALE_WINDOW_FLOATING && model->now.focus == id;
 	window->fullscreen = 0;
 	if (mode == SHALE_WINDOW_SCRATCH) {
 		enter_scratch(model, window);
@@ -421,6 +454,9 @@ bool shale_window_set_mode(struct shale_model *model, shale_id id, enum shale_wi
 	}
 	window->mode = mode;
 	shale_model_update(model);
+	if (comes_back) {
+		shale_span_uncover(model, window, window->fullscreen_monitor);
+	}
 	return true;
 }
 
@@ -431,11 +467,15 @@ bool shale_window_set_fullscreen(struct shale_model *model, shale_id id, bool fu
 		return false;
 	}
 	if (!fullscreen) {
+		const bool had_focus = model->now.focus == id;
 		window->fullscreen = 0;
 		if (shale_window_is_tiled(window)) {
 			shale_subspace_find(model, window->subspace)->cell = window->node;
 		}
 		shale_model_update(model);
+		if (had_focus && shale_window_is_tiled(window)) {
+			shale_span_uncover(model, window, window->fullscreen_monitor);
+		}
 		return true;
 	}
 	struct shale_node *node = shale_node_find(model, window->node);
@@ -542,28 +582,21 @@ bool shale_window_move_to_subspace(struct shale_model *model, shale_id id, shale
 	shale_id entry = shale_window_has_space(window)
 			     ? shale_span_find_entry(model, subspace, window)
 			     : subspace;
+	const shale_id monitor = model->now.subspaces[shale_id_row(subspace)].monitor;
 	enter_subspace(model, window, entry);
-	window->fullscreen_monitor = model->now.subspaces[shale_id_row(subspace)].monitor;
+	window->fullscreen_monitor = monitor;
 	if (shale_window_has_space(window)) {
 		shale_node_insert(model, window, false);
+		if (shale_subspace_is_joined(model, &model->now, entry) &&
+		    is_on_canvas(model, window)) { /* it is at that monitor, and not only near */
+			const struct shale_window *beside =
+			    shale_canvas_newest_on(model, window, monitor);
+			window->spot = shale_canvas_find_spot(model, window, beside, monitor, true);
+		}
 	}
 	shale_model_update(model);
 	shale_model_store_focus(model);
 	return true;
-}
-
-static bool is_in_layout(const struct shale_model *model, const struct shale_window *window,
-			 enum shale_subspace_layout layout) {
-	const struct shale_subspace *subspace = shale_subspace_find(model, window->subspace);
-	return subspace != NULL && subspace->layout == layout;
-}
-
-static bool is_in_row(const struct shale_model *model, const struct shale_window *window) {
-	return is_in_layout(model, window, SHALE_LAYOUT_SCROLL);
-}
-
-static bool is_on_canvas(const struct shale_model *model, const struct shale_window *window) {
-	return is_in_layout(model, window, SHALE_LAYOUT_CANVAS);
 }
 
 bool shale_window_can_move_beside(const struct shale_model *model, shale_id id, shale_id target,
@@ -577,7 +610,8 @@ bool shale_window_can_move_beside(const struct shale_model *model, shale_id id, 
 		return false;
 	}
 	if (is_on_canvas(model, other)) {
-		return window->subspace != other->subspace || window->spot.width == 0 ||
+		return !is_in_same_row(model, window->subspace, other->subspace) ||
+		       window->spot.width == 0 ||
 		       !shale_canvas_is_at(shale_canvas_find_spot_at(model, window, other, side),
 					   window->spot);
 	}
@@ -634,6 +668,7 @@ bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id t
 	if (spot.width != 0) {
 		window->spot = spot;
 		shale_model_update(model);
+		shale_window_follow_monitor(model, window);
 	}
 	return true;
 }
@@ -654,10 +689,12 @@ bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id 
 	    shale_window_find(model, shale_node_find(model, cell)->window);
 	shale_node_insert_next_to(model, window, cell);
 	if (other != NULL && is_on_canvas(model, other)) {
-		window->spot = shale_canvas_find_spot(model, window, other);
+		window->spot = shale_canvas_find_spot(model, window, other,
+						      place_of(model, other->id)->monitor, false);
 		end_scroll_rest(model, window);
 	}
 	shale_model_update(model);
+	shale_window_follow_monitor(model, window);
 	shale_model_store_focus(model);
 	return true;
 }
@@ -687,8 +724,9 @@ struct shale_target shale_window_find_target(const struct shale_model *model, sh
 	if (target.window == 0) {
 		target.monitor = shale_monitor_find_toward(
 		    model,
-		    is_in_row(model, window) ? shale_row_last_monitor(model, window, direction)
-					     : place->monitor,
+		    is_in_row(model, window) || is_on_canvas(model, window)
+			? shale_row_last_monitor(model, window, direction)
+			: place->monitor,
 		    direction);
 		search.monitor = target.monitor;
 		search.subspace = search.column = 0;
@@ -748,16 +786,17 @@ static void put_in_cell(struct shale_model *model, shale_id window_id, shale_id 
 	}
 }
 
-/* On a canvas each one takes the place and the size of the other. One that leaves its subspace has
- * no spot when it met none. */
+/* On a canvas each one takes the place and the size of the other. One that leaves its canvas has no
+ * spot when it met none. */
 static void swap_spots(struct shale_model *model, const struct shale_node *a,
 		       const struct shale_node *b) {
 	struct shale_window *first = shale_window_find(model, a->window);
 	struct shale_window *second = shale_window_find(model, b->window);
 	struct shale_subspace *of_a = shale_node_find_subspace(model, a->id);
 	struct shale_subspace *of_b = shale_node_find_subspace(model, b->id);
-	if (of_a == of_b &&
-	    (of_a->layout != SHALE_LAYOUT_CANVAS || first == NULL || second == NULL)) {
+	if ((of_a == of_b && of_a->layout != SHALE_LAYOUT_CANVAS) ||
+	    (shale_canvas_is_shared(model, of_a->id, of_b->id) &&
+	     (first == NULL || second == NULL))) {
 		return;
 	}
 	const struct shale_spot none = {0};
@@ -769,10 +808,10 @@ static void swap_spots(struct shale_model *model, const struct shale_node *a,
 		second->spot = spot;
 	}
 	if (of_a->layout == SHALE_LAYOUT_CANVAS) {
-		of_a->scroll.rests = 0;
+		shale_span_set_rest(model, of_a->id, NULL);
 	}
 	if (of_b->layout == SHALE_LAYOUT_CANVAS) {
-		of_b->scroll.rests = 0;
+		shale_span_set_rest(model, of_b->id, NULL);
 	}
 }
 

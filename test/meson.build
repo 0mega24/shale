@@ -432,8 +432,12 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'scroll_layout_' + part.underscorify(), 'prog': 'contract/scroll_layout.py', 'args': part.split(),
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
-    foreach part : ['commands', 'pointer', 'overview', 'edge'] + (bundled ? [] : ['swipe', 'change', 'stream', 'scale', 'private'])
+    foreach part : ['commands', 'pointer', 'overview', 'told', 'edge'] + (bundled ? [] : ['swipe', 'change', 'stream', 'scale', 'private'])
       contract_tests += {'name': 'scroll_span_' + part, 'prog': 'contract/scroll_span.py', 'args': [part],
+                         'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO']), 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    endforeach
+    foreach part : ['commands', 'pointer', 'overview', 'told', 'edge'] + (bundled ? [] : ['swipe', 'change', 'stream', 'private'])
+      contract_tests += {'name': 'canvas_span_' + part, 'prog': 'contract/canvas_span.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO']), 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endforeach
     foreach part : ['commands', 'pointer', 'overview', 'x11', 'edges', 'leaves'] + (bundled ? [] : ['swipe'])

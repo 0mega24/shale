@@ -93,6 +93,9 @@ void shale_model_resolve(struct shale_model *model) {
 
 void shale_model_update(struct shale_model *model) {
 	shale_model_resolve(model);
+	if (shale_canvas_join(model)) {
+		shale_model_resolve(model);
+	}
 	shale_rows_store(model);
 	shale_canvas_store(model);
 }
@@ -119,8 +122,7 @@ void shale_model_store_focus(struct shale_model *model) {
 			     model->focus_subspace == model->now.focus_subspace;
 	model->focus_subspace = model->now.focus_subspace;
 	if (window != NULL) {
-		shale_canvas_pass_rest(model, window);
-		shale_row_pass_rest(model, window);
+		shale_span_pass_rest(model, window);
 		window->focused = ++model->clock;
 	}
 	shale_model_update(model); /* what is newest can decide what is in front */

@@ -87,25 +87,6 @@ struct wlr_box shale_subspace_full_rect(const struct shale_server *server, shale
 	return m != 0 ? shale_monitor_content_rect(server, m) : area_of(server, d);
 }
 
-void shale_subspace_set_visible(struct shale_server *server, shale_id d, bool visible) {
-	shale_workspace_swipe_stop(server);
-	shale_feedback_update(server);
-	shale_for_each_part(part, server, d) {
-		struct shale_toplevel *toplevel = shale_placement_window(server, part.window);
-		if (toplevel != NULL) {
-			shale_toplevel_set_visible(toplevel,
-						   visible && !shale_toplevel_is_hidden(toplevel));
-		}
-	}
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (shale_toplevel_subspace(toplevel) == d && !shale_toplevel_is_tiled(toplevel)) {
-			shale_toplevel_set_visible(toplevel,
-						   visible && !shale_toplevel_is_hidden(toplevel));
-		}
-	}
-}
-
 bool shale_subspace_show(struct shale_server *server, shale_id d) {
 	if (d == 0) {
 		return false;
@@ -154,14 +135,6 @@ bool shale_workspace_show_all(struct shale_server *server, const char *name) {
 	return true;
 }
 
-static void redraw(struct shale_server *server, shale_id d) {
-	shale_subspace_set_visible(server, d, shale_subspace_shown(server, d));
-	shale_for_each_part(part, server, d) {
-		shale_events_mark_window(shale_placement_window(server, part.window));
-	}
-	shale_tree_relayout_subspace(server, d);
-}
-
 bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, char *err,
 			  size_t errlen) {
 	if (a == 0 || b == 0) {
@@ -173,14 +146,15 @@ bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, c
 	}
 	shale_placement_open(server, a);
 	shale_placement_open(server, b);
-	shale_subspace_swap(&server->model, a, b);
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		shale_events_mark_window(toplevel);
-		shale_placement_place(toplevel);
+	if (!shale_subspace_swap(&server->model, a, b)) {
+		snprintf(err, errlen, "both show one %s, and this would move no window in it",
+			 shale_subspace_is_canvas(server, a) ? "canvas" : "row");
+		return false;
 	}
-	redraw(server, a);
-	redraw(server, b);
+	shale_workspace_swipe_stop(server);
+	shale_feedback_update(server);
+	shale_events_mark_windows(server);
+	shale_placement_relayout(server);
 	shale_refocus(server);
 	return true;
 }

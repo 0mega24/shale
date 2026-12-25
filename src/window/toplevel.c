@@ -211,6 +211,11 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 		toplevel->slide.active = toplevel->slide.comes_in = false;
 		shale_toplevel_set_slide(toplevel, 0, 0);
 	}
+	if (!enabled && toplevel->resize.waits) {
+		shale_resize_cancel(toplevel); /* its client goes on */
+		shale_toplevel_end_scale(toplevel);
+		place_at_rest(toplevel);
+	}
 	bool entering = enabled && !toplevel->scene_tree->node.enabled;
 	if (enabled && shale_toplevel_hiding(toplevel)) {
 		/* The end of the hide would disable the window. */

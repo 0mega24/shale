@@ -152,15 +152,20 @@ void shale_scroll_follow(struct shale_box *all, struct shale_box box, struct sha
 
 static inline bool shale_scroll_rests(const struct shale_subspace *subspace,
 				      const struct shale_window *newest) {
-	return newest != NULL && subspace->scroll.rests == newest->id &&
-	       subspace->scroll.rests_in == subspace->layout;
+	return newest != NULL &&
+	       (subspace->layout == SHALE_LAYOUT_CANVAS ? subspace->plane.rests
+							: subspace->scroll.rests) == newest->id;
 }
 
-/* NULL: the view does not rest. */
+/* In the layout that it has now. NULL: the view does not rest. */
 static inline void shale_scroll_set_rest(struct shale_subspace *subspace,
 					 const struct shale_window *window) {
-	subspace->scroll.rests = window != NULL ? window->id : 0;
-	subspace->scroll.rests_in = subspace->layout;
+	const shale_id id = window != NULL ? window->id : 0;
+	if (subspace->layout == SHALE_LAYOUT_CANVAS) {
+		subspace->plane.rests = id;
+	} else if (subspace->layout == SHALE_LAYOUT_SCROLL) {
+		subspace->scroll.rests = id;
+	}
 }
 
 /* The share is still right for a view of another size, where rounded edges can move all by a pixel.
@@ -169,39 +174,6 @@ bool shale_scroll_is_rounded(double share, double now, int size, int exact_size)
 
 /* The part of the subspace that shows whole windows. */
 struct shale_box shale_subspace_view(const struct shale_subspace *subspace, struct shale_box area);
-
-/* Canvas. The windows of the subspace that have no spot yet get one. False: none did. */
-bool shale_canvas_settle(struct shale_model *model);
-/* Before the layout changes to canvas: the first time each window gets a spot where it is now. */
-void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspace);
-/* Where the plane is, so that the newest window is in view. */
-void shale_canvas_place(const struct shale_model *model, const struct shale_subspace *subspace,
-			struct shale_subspace_place *place);
-struct shale_box shale_canvas_box(const struct shale_subspace *subspace,
-				  const struct shale_subspace_place *place, struct shale_spot spot);
-void shale_canvas_store(struct shale_model *model);
-/* The window becomes the newest one and is in view already: a view that rests goes on resting. */
-void shale_canvas_pass_rest(struct shale_model *model, const struct shale_window *window);
-/* The box around all its windows, and the view. */
-bool shale_canvas_find_extent(const struct shale_model *model,
-			      const struct shale_subspace *subspace, struct shale_box *all,
-			      struct shale_box *view);
-/* For a new window: a free side of the other one, first in view. NULL: the corner of the view. */
-struct shale_spot shale_canvas_find_spot(const struct shale_model *model,
-					 const struct shale_window *window,
-					 const struct shale_window *beside);
-/* The first free one from that side of the other window on. */
-struct shale_spot shale_canvas_find_spot_at(const struct shale_model *model,
-					    const struct shale_window *window,
-					    const struct shale_window *other,
-					    enum shale_direction side);
-bool shale_canvas_is_at(struct shale_spot a, struct shale_spot b);
-/* It comes back to its spot, unless another one is there now. */
-void shale_canvas_free_spot(struct shale_model *model, struct shale_window *window);
-/* Its left side stays. */
-bool shale_canvas_set_width(struct shale_model *model, struct shale_window *window, double width);
-bool shale_canvas_move_toward(struct shale_model *model, struct shale_window *window,
-			      enum shale_direction direction);
 
 /* A monitor that shows a layout: where whole windows are in view, and how far along that begins. */
 struct shale_span_part {
@@ -232,6 +204,11 @@ void shale_spans_find(const struct shale_model *model, struct shale_arrangement 
 struct shale_span shale_span_find(const struct shale_model *model,
 				  const struct shale_arrangement *result, shale_id lead);
 void shale_span_finish(struct shale_span *span);
+/* Nothing is between them: the same layout, which spans, and monitors beside each other. */
+bool shale_span_fits(const struct shale_model *model, const struct shale_arrangement *result,
+		     const struct shale_subspace *a, const struct shale_subspace *b);
+/* NULL: the monitor does not show it. */
+const struct shale_span_part *shale_span_find_part(const struct shale_span *span, shale_id monitor);
 /* The part with most of it, or the nearest one. */
 const struct shale_span_part *shale_span_part_at(const struct shale_span *span, int along,
 						 int width);
@@ -245,6 +222,10 @@ shale_id shale_span_member_on(const struct shale_model *model,
 /* NULL: it does not rest. */
 void shale_span_set_rest(struct shale_model *model, shale_id subspace,
 			 const struct shale_window *window);
+/* The window becomes the newest one and is in view already: what rests goes on resting. */
+void shale_span_pass_rest(struct shale_model *model, const struct shale_window *window);
+/* On a canvas the user put it there: it is in the tree of the monitor that shows it. */
+void shale_window_follow_monitor(struct shale_model *model, struct shale_window *window);
 /* A tile that enters goes beside the last used one that the monitor of the subspace shows, which
  * can be in the tree of another one. */
 shale_id shale_span_find_entry(struct shale_model *model, shale_id subspace,
@@ -263,9 +244,6 @@ struct shale_node *shale_row_neighbor(const struct shale_model *model,
 /* Of those that show the row of the window, the one at the end of that side. */
 shale_id shale_row_last_monitor(const struct shale_model *model, const struct shale_window *window,
 				enum shale_direction direction);
-/* The window becomes the newest one and is in view already: a row over several monitors that rests
- * goes on resting. */
-void shale_row_pass_rest(struct shale_model *model, const struct shale_window *window);
 /* The window whose column is in view: the newest focused one. A fullscreen one counts, so that it
  * comes back to the same place. */
 const struct shale_window *shale_row_newest(const struct shale_model *model,
@@ -281,7 +259,62 @@ void shale_row_leave_cell(struct shale_model *model, struct shale_subspace *subs
  * there, else in the next one. 0: it is alone at the end. */
 shale_id shale_row_find_side(const struct shale_model *model, shale_id cell, bool forward);
 /* Moves the right side of a column. */
+/* A tile that was fullscreen on `monitor` is below another fullscreen window now. The row or the
+ * plane goes so far that it is whole on `monitor`, and stays where it is when it ends before that.
+ */
+void shale_span_uncover(struct shale_model *model, const struct shale_window *window,
+			shale_id monitor);
 bool shale_row_move_edge(struct shale_model *model, struct shale_node *column, int delta);
+
+/* Canvas. The windows of the subspace that have no spot yet get one. False: none did. */
+/* By so many pixels, on each monitor that shows it. */
+void shale_canvas_move_plane(struct shale_model *model, shale_id id, int right, int down);
+bool shale_canvas_settle(struct shale_model *model);
+/* Before the layout changes to canvas: the first time each window gets a spot where it is now. */
+void shale_canvas_enter(struct shale_model *model, struct shale_subspace *subspace);
+/* Where the plane is, so that the newest window is in view. */
+void shale_canvas_place(const struct shale_model *model, const struct shale_span *span,
+			struct shale_arrangement *result);
+/* Where a window with that spot is now. */
+struct shale_box shale_canvas_box(const struct shale_model *model, shale_id subspace,
+				  struct shale_spot spot);
+/* Subspaces that go over several monitors together get one plane, and those that do not any more
+ * have one each. False: no window and no view moved. */
+bool shale_canvas_join(struct shale_model *model);
+void shale_canvas_store(struct shale_model *model);
+/* The spots of both are on one plane, also while they have another layout. */
+bool shale_subspace_shares_plane(const struct shale_model *model, shale_id a, shale_id b);
+/* And both are canvases now. Also when an unplug took them apart: they can be one again. */
+bool shale_canvas_is_shared(const struct shale_model *model, shale_id a, shale_id b);
+/* The box around all its windows, and the view. */
+bool shale_canvas_find_extent(const struct shale_model *model,
+			      const struct shale_subspace *subspace, struct shale_box *all,
+			      struct shale_box *view);
+bool shale_canvas_find_part(const struct shale_model *model, const struct shale_subspace *subspace,
+			    shale_id monitor, struct shale_box *all, struct shale_box *view);
+/* The last used one that has a spot, other than this one. Of several monitors only what that one
+ * shows counts. */
+const struct shale_window *shale_canvas_newest_on(const struct shale_model *model,
+						  const struct shale_window *except,
+						  shale_id monitor);
+/* For a new window: a free side of the other one, first in view on the monitor and then on another
+ * one. NULL: the corner of the view. `stays`: not on another one. */
+struct shale_spot shale_canvas_find_spot(const struct shale_model *model,
+					 const struct shale_window *window,
+					 const struct shale_window *beside, shale_id monitor,
+					 bool stays);
+/* The first free one from that side of the other window on. */
+struct shale_spot shale_canvas_find_spot_at(const struct shale_model *model,
+					    const struct shale_window *window,
+					    const struct shale_window *other,
+					    enum shale_direction side);
+bool shale_canvas_is_at(struct shale_spot a, struct shale_spot b);
+/* It comes back to its spot, unless another one is there now. */
+void shale_canvas_free_spot(struct shale_model *model, struct shale_window *window);
+/* Its left side stays. */
+bool shale_canvas_set_width(struct shale_model *model, struct shale_window *window, double width);
+bool shale_canvas_move_toward(struct shale_model *model, struct shale_window *window,
+			      enum shale_direction direction);
 
 /* Function. The tree gave the windows their boxes before, and these take their place. False: they
  * stay, as there is no answer, or a box is below the minimum. */

@@ -429,6 +429,17 @@ static shale_id monocle_window(const struct shale_model *model, shale_id subspac
 	return front != NULL ? front->id : 0;
 }
 
+/* On a canvas each window has a place of its own, and in a row it goes with its column. */
+static const struct shale_node_place *place_in_span(const struct shale_model *model,
+						    const struct shale_window *window,
+						    const struct shale_arrangement *result) {
+	const bool canvas =
+	    shale_subspace_find(model, window->subspace)->layout == SHALE_LAYOUT_CANVAS;
+	const shale_id node =
+	    canvas ? window->node : shale_node_find_column(model, window->node)->id;
+	return &result->nodes[shale_id_row(node)];
+}
+
 /* In a row it goes with its column, and a fullscreen one stays on the monitor that it covers. */
 static shale_id find_monitor(const struct shale_model *model, const struct shale_window *window,
 			     const struct shale_arrangement *result) {
@@ -448,8 +459,7 @@ static shale_id find_monitor(const struct shale_model *model, const struct shale
 		shale_span_finish(&span);
 	} else if (window->fullscreen == 0 && subspace->span.unit != 0 && window->node != 0 &&
 		   shale_window_has_space(window)) {
-		found = result->nodes[shale_id_row(shale_node_find_column(model, window->node)->id)]
-			    .monitor;
+		found = place_in_span(model, window, result)->monitor;
 	}
 	const struct shale_monitor *monitor = shale_monitor_find(model, found);
 	return monitor != NULL && monitor->connected ? monitor->id : 0;
@@ -481,18 +491,11 @@ static void place_window(const struct shale_model *model, const struct shale_win
 		place->visible = place->visible && subspace->monocle == window->id;
 		place->box = subspace->area;
 	}
-	if (own->layout == SHALE_LAYOUT_SCROLL && window->node != 0) {
-		const struct shale_node *column = shale_node_find_column(model, window->node);
-		place->visible = place->visible && result->nodes[shale_id_row(column->id)].in_view;
+	if (subspace->span.unit != 0 && window->node != 0) {
+		place->visible = place->visible && place_in_span(model, window, result)->in_view;
 	}
 	if (own->layout == SHALE_LAYOUT_CANVAS && window->spot.width != 0) {
-		const struct shale_box view = shale_subspace_view(own, subspace->area);
-		place->box = shale_canvas_box(own, subspace, window->spot);
-		place->visible = place->visible && place->box.x < view.x + view.width &&
-				 place->box.x + place->box.width > view.x &&
-				 place->box.y < view.y + view.height &&
-				 place->box.y + place->box.height > view.y;
-		result->nodes[shale_id_row(window->node)].content = place->box;
+		place->box = result->nodes[shale_id_row(window->node)].content;
 	}
 	if (window->mode == SHALE_WINDOW_PSEUDO_TILED && window->box.width != 0) {
 		place->box = center_box(window->box, place->box);
@@ -712,22 +715,25 @@ static void place_scratch(const struct shale_model *model, struct shale_arrangem
 	}
 }
 
-static void place_rows(const struct shale_model *model, struct shale_arrangement *result) {
+static void place_spans(const struct shale_model *model, struct shale_arrangement *result,
+			enum shale_subspace_layout layout) {
 	shale_for_each(struct shale_subspace, lead, &model->subspaces) {
-		if (lead->layout == SHALE_LAYOUT_SCROLL &&
+		if (lead->layout == layout &&
 		    result->subspaces[shale_id_row(lead->id)].span.lead == lead->id) {
 			struct shale_span span = shale_span_find(model, result, lead->id);
-			shale_row_place(model, &span, result);
+			(layout == SHALE_LAYOUT_CANVAS ? shale_canvas_place
+						       : shale_row_place)(model, &span, result);
 			shale_span_finish(&span);
 		}
 	}
 }
 
-/* A row over several monitors is there for each of its subspaces, also for one without a window. */
+/* What goes over several monitors is there for each subspace of it, also for one without a window.
+ */
 static void share_use(const struct shale_model *model, const struct shale_arrangement *result,
 		      bool *used) {
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
-		if (subspace->layout != SHALE_LAYOUT_SCROLL || used[shale_id_row(subspace->id)]) {
+		if (used[shale_id_row(subspace->id)]) {
 			continue;
 		}
 		shale_for_each(struct shale_subspace, other, &model->subspaces) {
@@ -766,14 +772,11 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		    result->monitors[shale_id_row(place->monitor)].workspace == subspace->workspace;
 		share_monitor(model, result, subspace, used);
 	}
-	place_rows(model, result);
+	place_spans(model, result, SHALE_LAYOUT_SCROLL);
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		struct shale_subspace_place *place = &result->subspaces[shale_id_row(subspace->id)];
 		if (subspace->layout == SHALE_LAYOUT_MONOCLE) {
 			place->monocle = monocle_window(model, subspace->id);
-		}
-		if (subspace->layout == SHALE_LAYOUT_CANVAS) {
-			shale_canvas_place(model, subspace, place);
 		}
 		if (subspace->root != 0) {
 			struct shale_box measure = shale_subspace_measure(place);
@@ -790,6 +793,7 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			}
 		}
 	}
+	place_spans(model, result, SHALE_LAYOUT_CANVAS); /* after the trees, which it hides */
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace != 0) {
 			place_window(model, window, result);

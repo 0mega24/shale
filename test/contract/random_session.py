@@ -676,6 +676,8 @@ class Walk:
                                       if w['state'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
                                       for k in ('width', 'height')), 'the floating windows to draw')
         before, order = self.places(), [m['name'] for m in self.monitors()]
+        heights = {m['connector']: (m['box']['y'], m['box']['height']) for m in self.monitors()}
+        tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['state'] == 'tiled']
         gone = []
         for _ in range(self.rng.randint(1, len(self.plugged))):
             gone.append(self.unplug())
@@ -686,9 +688,12 @@ class Walk:
             self.check()
         after = self.places()
         moved = {name: (before[name], after[name]) for name in before if before[name] != after[name]}
-        if SPANS and order != [m['name'] for m in self.monitors()]:  # one row goes over the monitors from left to right
-            for w in self.listed():
-                if w['state'] == 'tiled' and self.stream.subspaces[str(w['subspace']['id'])]['layout'] == 'scroll':
+        if SPANS:  # One row or plane goes over the monitors of the same height, from left to right.
+            other_order = order != [m['name'] for m in self.monitors()]
+            # A monitor that showed nothing of it takes a window that lost its monitor, and keeps it.
+            left = {(subspace['name'], heights[monitor]) for w, subspace, monitor in tiled if w['visible'] and monitor and monitor not in [m.split()[0] for m in gone]}
+            for w, subspace, monitor in tiled:
+                if subspace['layout'] in ('scroll', 'canvas') and (other_order or (subspace['name'], heights.get(monitor)) not in left):
                     moved.pop(w['app_id'], None)
         assert not moved, f'not in their place after {gone} went and {back} came: {moved}'
         return gone, back

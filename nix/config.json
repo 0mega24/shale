@@ -466,7 +466,7 @@
    "key": "layout.span",
    "type": "bool",
    "default": "false",
-   "help": "The monitors of a workspace are one: a new window takes an empty one, and the columns of `scroll` are one row over all of them"
+   "help": "The monitors of a workspace are one: a new window takes an empty one, and the columns of `scroll` are one row over all of them, the windows of `canvas` on one plane"
   },
   {
    "key": "locked_border_color",

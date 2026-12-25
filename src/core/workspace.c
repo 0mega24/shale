@@ -289,8 +289,9 @@ shale_id shale_span_find_entry(struct shale_model *model, shale_id id,
 	const struct shale_arrangement *now = &model->now;
 	const struct shale_subspace_place *place = &now->subspaces[shale_id_row(id)];
 	const struct shale_window *newest = NULL;
-	if (!shale_subspace_is_joined(model, now, id)) {
-		return id;
+	if (!shale_subspace_is_joined(model, now, id) ||
+	    shale_subspace_find(model, id)->layout == SHALE_LAYOUT_CANVAS) {
+		return id; /* a canvas does not read the trees */
 	}
 	shale_for_each(struct shale_window, other, &model->windows) {
 		const struct shale_window_place *at = &now->windows[shale_id_row(other->id)];
@@ -363,13 +364,18 @@ static bool take_layout(struct shale_model *model, struct shale_subspace *subspa
 
 bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
 			       enum shale_subspace_layout layout, const char *function) {
-	struct shale_subspace *subspace = shale_subspace_find(model, id);
-	if (subspace == NULL ||
-	    !take_layout(model, subspace, layout, function != NULL ? function : "")) {
-		return false;
+	bool changed = false;
+	/* All at once, so that a canvas has the windows where the user sees them now. */
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		if (shale_subspace_spans_to(model, id, subspace->id)) {
+			changed |=
+			    take_layout(model, subspace, layout, function != NULL ? function : "");
+		}
 	}
-	shale_model_update(model);
-	return true;
+	if (changed) {
+		shale_model_update(model);
+	}
+	return changed;
 }
 
 bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
@@ -395,10 +401,44 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 	return true;
 }
 
+bool shale_subspace_can_swap(const struct shale_model *model, shale_id first, shale_id second) {
+	const struct shale_arrangement *now = &model->now;
+	const struct shale_subspace *a = shale_subspace_find(model, first);
+	const struct shale_subspace *b = shale_subspace_find(model, second);
+	if (a == NULL || b == NULL || a == b || !shale_subspace_shares_row(model, first, second)) {
+		return a != NULL && b != NULL && a != b;
+	}
+	shale_for_each(struct shale_window, window, &model->windows) {
+		if (window->mode == SHALE_WINDOW_FLOATING &&
+		    (window->subspace == first || window->subspace == second)) {
+			return true; /* it goes to the other monitor */
+		}
+	}
+	if (a->layout == SHALE_LAYOUT_CANVAS) {
+		return false;
+	}
+	/* The columns are in the order of the subspaces. */
+	struct shale_span span =
+	    shale_span_find(model, now, now->subspaces[shale_id_row(first)].span.lead);
+	bool inside = false;
+	int with_columns = 0, between = 0;
+	for (int i = 0; i < span.member_count; i++) {
+		const struct shale_subspace *subspace = shale_subspace_find(model, span.members[i]);
+		const bool has_columns =
+		    subspace->root != 0 && now->nodes[shale_id_row(subspace->root)].cells > 0;
+		const bool swaps = subspace == a || subspace == b;
+		with_columns += swaps && has_columns;
+		between += inside && !swaps && has_columns;
+		inside ^= swaps;
+	}
+	shale_span_finish(&span);
+	return with_columns == 2 || (with_columns == 1 && between > 0);
+}
+
 bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id second) {
 	struct shale_subspace *a = shale_subspace_find(model, first);
 	struct shale_subspace *b = shale_subspace_find(model, second);
-	if (a == NULL || b == NULL || a == b) {
+	if (!shale_subspace_can_swap(model, first, second)) {
 		return false;
 	}
 	shale_subspace_open(model, first);
@@ -409,11 +449,18 @@ bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id sec
 	a->cell = b->cell;
 	a->chosen_space = b->chosen_space;
 	a->scroll = b->scroll;
+	if (!shale_subspace_shares_plane(model, first, second)) {
+		a->plane = b->plane;
+		b->plane = was.plane;
+	} else {
+		a->plane.left = b->plane.left = !shale_canvas_is_shared(model, first, second);
+	}
 	b->root = was.root;
 	b->cell = was.cell;
 	b->chosen_space = was.chosen_space;
 	b->scroll = was.scroll;
 	a->scroll.rests = b->scroll.rests = 0;
+	a->plane.rests = b->plane.rests = 0;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == first) {
 			window->subspace = second;

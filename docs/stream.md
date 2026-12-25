@@ -185,17 +185,18 @@ Shale draws no letters: a shell puts them in the boxes. Shale draws the preview,
 ### One row over several monitors
 
 With `layout.span` and the layout `scroll` one row of columns goes over the monitors of a workspace
-([windows.md](windows.md#one-row-over-several-monitors)). For a client three things are different then:
+([windows.md](windows.md#one-row-over-several-monitors)), and with `canvas` one plane
+([windows.md](windows.md#one-canvas-over-several-monitors)). For a client three things are different then:
 
 - Each monitor that shows the workspace has a subspace of its own with `shown: true`, as ever. A window keeps the subspace of its tree,
   and that can be on another monitor, or have `shown: false`, while the window is visible. So take the place of a window only from its
   `monitor` and `visible`, never from the monitor of its subspace. The `subspace` of the focus is that of the focused monitor, and need
   not be the one of the focused window.
-- The `monitor` of a window is the one with most of its column, and the left one at exactly half and half. A column that is out of view
-  has the nearest monitor that shows the row. A floating window has the monitor of its subspace, and a fullscreen one the monitor that it
+- The `monitor` of a window is the one with most of its column, or on a canvas of the window, and the left one at exactly half and half.
+  What is out of view has the nearest monitor that shows the row or the plane. A floating window has the monitor of its subspace, and a fullscreen one the monitor that it
   covers. All this is the place at rest: a swipe changes no `box` and no `monitor` until the fingers let go, and then one patch has all
   windows that moved.
-- In the Overview each monitor shows its own part of the row. A window has one card, on the panel of its `monitor`.
+- In the Overview each monitor shows its own part of it. A window has one card, on the panel of its `monitor`.
 
 ## Rules for a client
 

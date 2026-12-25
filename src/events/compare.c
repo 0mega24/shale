@@ -51,15 +51,22 @@ static void free_strings(const struct shale_record_type *type, void *row, void *
 	}
 }
 
-/* The windows of a subspace go to another monitor with it, and nobody marks each of them. */
-static void move_windows(struct shale_events *events,
-			 const struct shale_subspace_record *subspace) {
+/* When a subspace changes, windows can be on another monitor in the same place, and nobody marks
+ * each of them. In a row or on a canvas over several monitors these can be of another subspace. */
+static void move_windows(struct shale_events *events) {
+	const struct shale_model *model = &events->server->model;
 	struct shale_records *windows = &events->records[SHALE_RECORD_WINDOW];
 	for (size_t i = 0; i < windows->count; i++) {
 		struct shale_window_record *window = shale_records_row(windows, i);
-		if (window->subspace == subspace->head.id && window->monitor != subspace->monitor) {
-			window->monitor = subspace->monitor;
-			window->head.revision = subspace->head.revision;
+		const struct shale_window *own = shale_window_find(model, window->head.id);
+		if (own == NULL || own->subspace == 0) {
+			continue;
+		}
+		uint32_t monitor = shale_live_monitor(
+		    events->server, model->now.windows[shale_id_row(own->id)].monitor);
+		if (window->monitor != monitor) {
+			window->monitor = monitor;
+			window->head.revision = events->revision + 1;
 		}
 	}
 }
@@ -94,7 +101,7 @@ static void compare_record(struct shale_events *events, enum shale_record_kind k
 			shale_session_lock_focus_primary(events->server);
 		}
 	} else if (kind == SHALE_RECORD_SUBSPACE) {
-		move_windows(events, (void *)now);
+		move_windows(events);
 	}
 	if (was != NULL) {
 		free_strings(type, was, now);

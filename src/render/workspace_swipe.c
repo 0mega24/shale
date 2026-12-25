@@ -81,8 +81,10 @@ static struct shale_ipoint panned(const struct shale_workspace_swipe *swipe) {
 /* A window that is out of view shows once the fingers bring it in. */
 static bool is_reached(const struct shale_toplevel *top, struct shale_ipoint by) {
 	struct wlr_box box = top->box;
-	const struct wlr_box area =
-	    shale_subspace_layout_rect(top->server, shale_toplevel_subspace(top));
+	const struct wlr_box area = shale_subspace_layout_rect(
+	    top->server,
+	    shale_subspace_find_beside(&top->server->model, shale_toplevel_subspace(top),
+				       top->slide.monitor));
 	box.x += by.x;
 	box.y += by.y;
 	return wlr_box_intersection(&box, &box, &area);
@@ -116,12 +118,11 @@ static int row_way(struct shale_server *server, shale_id d, bool forward) {
 	return way;
 }
 
-/* A column goes along the row, from one monitor to the next one. */
-static struct shale_ipoint along_row(struct shale_toplevel *top, int by) {
+/* It goes along the row or the canvas, from one monitor to the next one. */
+static int along_span(struct shale_toplevel *top, int by) {
 	const struct shale_model *model = &top->server->model;
-	shale_id column = shale_node_column(model, top->id);
-	const int x = shale_row_find_place(model, column, by, &top->slide.monitor);
-	return (struct shale_ipoint){.x = x - model->now.nodes[shale_id_row(column)].box.x};
+	const int from = shale_span_find_place(model, top->id, 0, &top->slide.monitor);
+	return shale_span_find_place(model, top->id, by, &top->slide.monitor) - from;
 }
 
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
@@ -135,8 +136,11 @@ static void slide_window(struct shale_toplevel *top, shale_id target, double pro
 			     shale_subspace_scrolls(server, d) && shale_toplevel_is_tiled(top) &&
 			     !shale_toplevel_is_hidden(top);
 		struct shale_ipoint by = panned(swipe);
-		if (moves && !swipe->pans) {
-			by = along_row(top, sideways(server, progress * swipe->fingers.distance).x);
+		if (moves) {
+			by.x = along_span(
+			    top, swipe->pans
+				     ? by.x
+				     : sideways(server, progress * swipe->fingers.distance).x);
 		}
 		bool comes = moves && !is_drawn(top) && (!swipe->pans || is_reached(top, by));
 		slide_by(top, moves, comes, by);

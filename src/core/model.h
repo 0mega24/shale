@@ -118,19 +118,32 @@ struct shale_subspace_settings {
  * showed last, there with the newest window, or where the user holds it. The highest one counts. */
 enum shale_kept { SHALE_KEPT_OLD, SHALE_KEPT_SHOWN, SHALE_KEPT_NEWEST, SHALE_KEPT_HELD };
 
+/* What a subspace knows of the plane of a canvas. The spots of its windows are on it. */
+struct shale_plane {
+	uint64_t id; /* those of one canvas over several monitors have the same. 0 = none yet */
+	double x, y; /* where it begins, from the corner of the view of its own monitor, shares */
+	int width, height; /* of what the shares are exact for */
+	enum shale_kept kept;
+	shale_id monitor; /* that showed it, 0 = none */
+	shale_id rests;	  /* as in a row */
+	bool left;	  /* it had another layout, and others can have a spot of its windows */
+};
+
 /* A layout can be larger than its subspace, which then shows a part of it. What has this cell, in
  * scroll a column, has its left side at x, a share of the subspace. It moves from there as far as
- * it must. While `rests` is the newest window, it is enough that it is partly in view, in the
- * layout that the user moved the view in. A row over several monitors then does not move at all. */
+ * it must. While `rests` is the newest window, it is enough that it is partly in view. A row over
+ * several monitors then does not move at all. */
 struct shale_scroll {
 	shale_id cell, rests;
-	enum shale_subspace_layout rests_in;
 	double x;
 	enum shale_kept kept;
-	shale_id monitor;	 /* that showed its part of the row, 0 = none */
-	int rank;		 /* in a row over several monitors, while one of them is away */
-	double plane_x, plane_y; /* canvas: where its plane begins, from the corner of the view */
-	int view_width, view_height; /* of the view that the shares are exact for */
+	shale_id monitor; /* that showed its part of the row, 0 = none */
+	int rank;	  /* in a row over several monitors, while one of them is away */
+	int view_width;	  /* of the view that the share is exact for */
+
+	/* Where it was last, in pixels of a view this wide: the share can be rounded there, and
+	 * each monitor of a row must give the same place. */
+	int at, at_width;
 };
 
 struct shale_subspace {
@@ -140,6 +153,7 @@ struct shale_subspace {
 	shale_id chosen_space; /* the user chose the preselected space of this cell */
 
 	struct shale_scroll scroll;
+	struct shale_plane plane;
 	shale_id own_monitor;  /* from an "each" line: this monitor comes before the preferences */
 	shale_id last_monitor; /* where the user opened it: for "any", or on an unlisted monitor */
 	uint32_t order;	       /* as in the config */
@@ -209,16 +223,16 @@ struct shale_monitor_place {
 	shale_id subspace;
 };
 
-/* With layout.span one row of columns goes over the monitors of its workspace, and each of its
- * subspaces has the same values here. Alone it is a row over one. `along` is the way from the left
- * side of the first monitor that shows it, as if the next one began where that one ends. */
+/* With layout.span one row of columns or one canvas goes over the monitors of its workspace, and
+ * each of its subspaces has the same values here. Alone it is over one. `along` is the way from the
+ * left side of the first monitor that shows it, as if the next one began where that one ends. */
 struct shale_span_place {
 	shale_id lead;	  /* the subspace that stands for all of them */
 	shale_id monitor; /* its own; while all of them are away, the one that it waits for */
 	bool visible;	  /* a monitor shows it, maybe not its own */
-	int unit;	  /* the width of a column is a share of this */
-	int from;	  /* along: where the part of its own monitor begins */
-	struct shale_box all, view; /* scroll: the row, and what of it is in view, both along */
+	int unit; /* the width of a column, or of a window on a canvas, is a share of this */
+	int from; /* along: where the part of its own monitor begins */
+	struct shale_box all, view; /* the row, only for scroll, and what is in view, along */
 };
 
 struct shale_subspace_place {
@@ -228,7 +242,7 @@ struct shale_subspace_place {
 	bool takes_space; /* false: other subspaces share the monitor, and this one has no tile */
 	bool arranged;	  /* the function of the layout gave the boxes, not the tree */
 	shale_id monocle; /* the window that monocle shows */
-	int origin_x, origin_y; /* canvas: where its plane begins */
+	int origin_x, origin_y; /* canvas: where its plane begins, along */
 	struct shale_span_place span;
 	struct shale_box area;
 };
@@ -245,7 +259,7 @@ struct shale_node_place {
 	struct shale_box preselection;
 	struct shale_box content; /* of a cell: its box without the preselected space */
 	int cells; /* cells with space in or below this node: tiled windows and empty cells */
-	int along; /* of a column, as these: its left side */
+	int along; /* of a column or a window on a canvas, as these: its left side */
 	bool in_view;
 	shale_id monitor; /* out of view: the one that is nearest to it */
 };
@@ -474,7 +488,10 @@ typedef bool (*shale_seen_fn)(const void *data, shale_id monitor);
 shale_id shale_subspace_find_for_tile(const struct shale_model *model, shale_id id,
 				      shale_seen_fn is_seen, const void *data);
 bool shale_subspace_swap(struct shale_model *model, shale_id first, shale_id second);
-/* The function is the name of a layout of the config, else NULL. */
+/* False also for two with one row or one canvas, when what the user sees would stay as it is. */
+bool shale_subspace_can_swap(const struct shale_model *model, shale_id first, shale_id second);
+/* Those that span the monitors of the workspace with it get it too. The function is the name of a
+ * layout of the config, else NULL. */
 bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
 			       enum shale_subspace_layout layout, const char *function);
 /* Resolves model->now. All functions that change something do it at their end, but for the next
@@ -614,16 +631,16 @@ bool shale_subspace_find_scroll(const struct shale_model *model, shale_id id, st
 /* The same in the layout, for one monitor: with one row over several of them, its columns there. */
 bool shale_subspace_find_part(const struct shale_model *model, shale_id id, shale_id monitor,
 			      struct shale_box *all, struct shale_box *view);
-/* Both have their windows in one row, or are the same one. */
+/* Both have their windows in one row or on one canvas, or are the same one. */
 bool shale_subspace_shares_row(const struct shale_model *model, shale_id a, shale_id b);
 /* The next one of its row, from left to right. After 0 comes the first one. */
 shale_id shale_subspace_next_beside(const struct shale_model *model, shale_id id, shale_id after);
 /* The one of its row that is on the monitor, else itself. */
 shale_id shale_subspace_find_beside(const struct shale_model *model, shale_id id, shale_id monitor);
-/* Where the left side of a column would be if the row went so far to the right, and on which
- * monitor. */
-int shale_row_find_place(const struct shale_model *model, shale_id column, int by,
-			 shale_id *monitor);
+/* Where the left side of the column of a window, or on a canvas its own, would be if all went so
+ * far to the right, and on which monitor. */
+int shale_span_find_place(const struct shale_model *model, shale_id window, int by,
+			  shale_id *monitor);
 /* Canvas. How far the view can go: a part of the plane with windows stays in view. */
 void shale_subspace_limit_view(const struct shale_model *model, shale_id id, int *right, int *down);
 /* Canvas. Moves the view over the plane, by pixels, as far as there are windows. When the window

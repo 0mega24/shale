@@ -40,7 +40,7 @@ void *shale_records_find(const struct shale_records *records, uint32_t id, size_
 
 static const char *text_or_empty(const char *s) { return s != NULL ? s : ""; }
 
-static uint32_t live_monitor(const struct shale_server *server, shale_id m) {
+uint32_t shale_live_monitor(const struct shale_server *server, shale_id m) {
 	return shale_monitor_live(server, m) ? m : 0;
 }
 
@@ -163,7 +163,7 @@ static void collect_subspaces_on(struct shale_server *server, shale_id m,
 	shale_for_each_subspace(d, server, m) {
 		struct shale_subspace_record *r = shale_records_add(now, d);
 		r->workspace = shale_subspace_workspace(server, d);
-		r->monitor = live_monitor(server, m);
+		r->monitor = shale_live_monitor(server, m);
 		r->order = order++;
 		r->name = shale_subspace_name(server, d);
 		r->layout = shale_subspace_layout_name(server, d);
@@ -207,8 +207,8 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 		return true;
 	}
 	r->subspace = d;
-	r->monitor =
-	    live_monitor(toplevel->server, shale_toplevel_monitor(toplevel->server, toplevel));
+	r->monitor = shale_live_monitor(toplevel->server,
+					shale_toplevel_monitor(toplevel->server, toplevel));
 	return true;
 }
 
@@ -233,7 +233,7 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	if (toplevel != NULL) {
 		r->window = toplevel->id;
 	}
-	r->monitor = live_monitor(server, server->mon);
+	r->monitor = shale_live_monitor(server, server->mon);
 	shale_id d = shale_focused_subspace(server);
 	if (r->monitor != 0 && d != 0) {
 		r->subspace = d;

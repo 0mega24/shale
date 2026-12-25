@@ -53,6 +53,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - The layout `canvas` (`layout.mode`, `subspace -l canvas`): the windows of a subspace lie on a plane without an end, and it shows a part
   of it. A new window touches the focused one and moves no other. The view follows the focus, and three fingers (`gestures.follow`), a
   drag to the edge or `subspace -v DX DY` move it in each direction. `canvas.width` and `canvas.height` are the size of a new window.
+- With `layout.span` the layout `canvas` is one plane over all monitors of a workspace, if they have the same top and height. It goes on
+  at the next monitor, the view moves on all of them at once, and a window that you put on a monitor stays on it in the other layouts.
+- `subspace -s` for two monitors that show one row or one canvas is refused when it would move no window.
 - `layout(NAME, function(area, windows) ... end)` in `init.lua`: a Lua function gives the tiled windows their boxes, for `layout.mode`
   and `subspace -l NAME`. `columns`, `master_stack` and `centred_master` are in `contrib/plugins`.
 - `gestures.follow`: three fingers on a touchpad pull the next workspace in. In a row that goes on at that side they move the row.
@@ -114,6 +117,14 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A picture of the monitor shows no window that is gone from below a private one (`capture = false`): hidden, closed or on another workspace.
 - An urgent window that gets the focus only because its workspace shows keeps its mark until the first key, click or pointer move in it.
 - What a program calls opaque but has not drawn is black. Before, pixels of the frame before stayed there.
+- When shale itself gives the focus to a window of a row or a canvas over several monitors, as after `node -t floating`, all its windows
+  and the focused monitor go along. Before, the windows stayed where they were and the event stream had other monitors for them.
+- A window of such a row or canvas that leaves fullscreen comes back on its monitor, with the focus. Before, it could come back on the
+  next monitor, below a fullscreen window there.
+- A row over several monitors stands where it was after `window_gap` changed and changed back. It went 1 px to the left when the focused
+  column ended where two monitors meet.
+- `node -r` with the width that a window of a canvas has already is no error.
+- A window that is hidden while it changes its size does not keep its program waiting.
 - A bar or a panel gets its size once, and again when it changes. Each other one that opened sent it again, a Qt shell drew all of its
   windows for that, and it could stand still for a second when the Overview opened.
 - A menu in a row of columns no longer shows on the next monitor for a moment when its row stops and its program answers late.
@@ -121,6 +132,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A window that a rule floats no longer takes a tile for a moment when it opens, which moved a row of columns.
 - A row of columns and a canvas are at the same pixel again when their monitor goes and comes back.
 - After another layout and back, a row of columns and a canvas show the same part again.
+- `subspace -s` with a subspace whose row goes over another monitor shows the windows there. They had the focus and were not drawn.
 - `node -z` on a window of another monitor no longer keeps the row under the focus from coming in view at the next `node -f`.
 - A tap in the Overview does what a click does. A tap or a pen on a bar that takes the keyboard on demand gives it the keyboard.
 - A pen press that goes on over another window keeps its coordinates, and a drag by finger starts at the finger.
