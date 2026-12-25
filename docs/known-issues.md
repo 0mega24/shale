@@ -1,12 +1,17 @@
 # Known issues of drivers and programs
 
-What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues.
+What goes wrong around shale, and what helps. Bugs of shale itself are GitHub issues, but for [one](#a-bug-of-shale) that this version has.
 
 ## Not checked on real hardware
 
 This version of shale is tested on the software renderer and on one RTX 5060. Nobody has run it on Intel or AMD graphics, with a real
 touchpad, pen or touch panel, for a full day of work, or on a monitor that shows HDR. The tests pretend these devices. If you try
 one, an issue that says how it went helps, also when all is well.
+
+## A bug of shale
+
+When a workspace is on several monitors as one canvas (`layout.span`) and you change the scale of one of them, a window can be on the
+wrong monitor until the next change, and then it jumps.
 
 ## wlroots and drivers
 
