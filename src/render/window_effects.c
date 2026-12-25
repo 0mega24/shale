@@ -96,9 +96,6 @@ void shale_effects_apply_all(struct shale_server *server) {
 }
 
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return;
-	}
 	struct shale_rule_effects *effects = &toplevel->rule_effects;
 
 	bool border = true;
@@ -137,9 +134,6 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 }
 
 static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return;
-	}
 	toplevel->rule_effects = (struct shale_rule_effects){0};
 	toplevel->animation_profile_override[0] = '\0';
 	shale_toplevel_apply_rule_effects(toplevel);

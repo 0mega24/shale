@@ -8,9 +8,6 @@
 #include "shale.h"
 
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return NULL;
-	}
 	if (toplevel->xdg_toplevel != NULL) {
 		return toplevel->xdg_toplevel->base->surface;
 	}
@@ -21,9 +18,6 @@ struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
 }
 
 const char *shale_toplevel_app_id(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return NULL;
-	}
 	if (toplevel->xdg_toplevel != NULL) {
 		return toplevel->xdg_toplevel->app_id;
 	}
@@ -34,16 +28,13 @@ const char *shale_toplevel_app_id(struct shale_toplevel *toplevel) {
 }
 
 const char *shale_toplevel_instance(struct shale_toplevel *toplevel) {
-	if (toplevel != NULL && toplevel->xwayland_surface != NULL) {
+	if (toplevel->xwayland_surface != NULL) {
 		return toplevel->xwayland_surface->instance;
 	}
 	return "";
 }
 
 const char *shale_toplevel_title(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return NULL;
-	}
 	if (toplevel->xdg_toplevel != NULL) {
 		return toplevel->xdg_toplevel->title;
 	}
@@ -86,9 +77,6 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 }
 
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated) {
-	if (toplevel == NULL) {
-		return;
-	}
 	activated = activated || shale_transient_seats_focuses(toplevel->server, toplevel);
 	if (toplevel->xdg_toplevel != NULL) {
 		/* wlroots sends each call to the client, and many clients answer with a frame. */

@@ -8,7 +8,7 @@
 #include "shale.h"
 
 static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->foreign_handle == NULL) {
+	if (toplevel->foreign_handle == NULL) {
 		return false;
 	}
 	bool changed = false;
@@ -62,9 +62,6 @@ static bool foreign_str_changed(const char *current, const char *next) {
 /* wlroots sends title and app_id again whenever they are set, so set them only on a change. The
  * other setters ignore unchanged state. */
 bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return false;
-	}
 	bool changed = false;
 	char title_buf[SHALE_PROTOCOL_STRING_MAX + 1];
 	char app_id_buf[SHALE_PROTOCOL_STRING_MAX + 1];
@@ -129,17 +126,9 @@ static void foreign_unlink_listeners(struct shale_toplevel *toplevel) {
 	wl_list_remove(&toplevel->foreign_request_fullscreen.link);
 	wl_list_remove(&toplevel->foreign_request_maximize.link);
 	wl_list_remove(&toplevel->foreign_request_minimize.link);
-	wl_list_remove(&toplevel->foreign_handle_destroy.link);
-}
-
-static void ext_foreign_unlink_listener(struct shale_toplevel *toplevel) {
-	wl_list_remove(&toplevel->ext_foreign_handle_destroy.link);
 }
 
 void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return;
-	}
 	/* Detach listeners before handle destruction emits a signal. */
 	if (toplevel->foreign_handle != NULL) {
 		foreign_unlink_listeners(toplevel);
@@ -147,26 +136,9 @@ void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel) {
 		toplevel->foreign_handle = NULL;
 	}
 	if (toplevel->ext_foreign_handle != NULL) {
-		ext_foreign_unlink_listener(toplevel);
 		wlr_ext_foreign_toplevel_handle_v1_destroy(toplevel->ext_foreign_handle);
 		toplevel->ext_foreign_handle = NULL;
 	}
-}
-
-static void foreign_handle_destroy(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, foreign_handle_destroy);
-	foreign_unlink_listeners(toplevel);
-	toplevel->foreign_handle = NULL;
-}
-
-static void ext_foreign_handle_destroy(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, ext_foreign_handle_destroy);
-	ext_foreign_unlink_listener(toplevel);
-	toplevel->ext_foreign_handle = NULL;
 }
 
 static void foreign_request_activate(struct wl_listener *listener, void *data) {
@@ -219,9 +191,6 @@ static void foreign_request_minimize(struct wl_listener *listener, void *data) {
 }
 
 void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return;
-	}
 	if (toplevel->foreign_handle == NULL &&
 	    toplevel->server->foreign_toplevel_manager != NULL) {
 		toplevel->foreign_handle = wlr_foreign_toplevel_handle_v1_create(
@@ -244,9 +213,6 @@ void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
 			toplevel->foreign_request_minimize.notify = foreign_request_minimize;
 			wl_signal_add(&toplevel->foreign_handle->events.request_minimize,
 				      &toplevel->foreign_request_minimize);
-			toplevel->foreign_handle_destroy.notify = foreign_handle_destroy;
-			wl_signal_add(&toplevel->foreign_handle->events.destroy,
-				      &toplevel->foreign_handle_destroy);
 		}
 	}
 	if (toplevel->ext_foreign_handle == NULL &&
@@ -261,9 +227,6 @@ void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
 		    toplevel->server->ext_foreign_toplevel_list, &state);
 		if (toplevel->ext_foreign_handle != NULL) {
 			toplevel->ext_foreign_handle->data = toplevel;
-			toplevel->ext_foreign_handle_destroy.notify = ext_foreign_handle_destroy;
-			wl_signal_add(&toplevel->ext_foreign_handle->events.destroy,
-				      &toplevel->ext_foreign_handle_destroy);
 		}
 	}
 

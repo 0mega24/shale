@@ -159,9 +159,6 @@ void shale_fx_blur_configure(struct shale_server *server) {
 }
 
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL) {
-		return false;
-	}
 	toplevel->blur = wlr_scene_blur_create(toplevel->scene_tree, 0, 0);
 	if (toplevel->blur == NULL) {
 		return false;
@@ -228,9 +225,6 @@ void shale_fx_blur_picture_update(struct wlr_scene_blur *blur, struct shale_topl
 }
 
 void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return;
-	}
 	shale_fx_blur_toplevel_update_box(toplevel, toplevel->box);
 }
 
@@ -279,9 +273,6 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 }
 
 void shale_fx_blur_output_create(struct shale_output *output) {
-	if (output == NULL || output->server == NULL) {
-		return;
-	}
 	output->optimized_blur = wlr_scene_optimized_blur_create(
 	    shale_fx_layer(output->server, SHALE_FX_BLUR_CACHE), 0, 0);
 	shale_fx_blur_output_update(output);

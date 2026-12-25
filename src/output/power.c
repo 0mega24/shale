@@ -121,9 +121,6 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 			  ? shale_animation_opacity_at(&output->power_animation, now)
 			  : 1.0;
 	int duration = shale_config_get_int(output->server, "idle.power_fade_duration_ms", 500);
-	if (duration < 0) {
-		duration = 0;
-	}
 	if (duration > 60000) {
 		duration = 60000;
 	}

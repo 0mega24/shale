@@ -337,9 +337,6 @@ char *ipc_json_effects(struct shale_server *server, shale_id d) {
 		opacity_default = 1.0;
 	}
 	int corner_radius = shale_config_get_int_for_subspace(server, d, "corner.radius", 0);
-	if (corner_radius < 0) {
-		corner_radius = 0;
-	}
 	bool blur_enabled = shale_config_get_bool_for_subspace(server, d, "blur.enabled", false);
 	int blur_strength = shale_config_get_int_for_subspace(server, d, "blur.strength", -1);
 	/* -1 (the default) renders at full strength. */

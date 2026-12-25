@@ -269,8 +269,6 @@ struct shale_toplevel {
 	struct wl_listener foreign_request_fullscreen;
 	struct wl_listener foreign_request_maximize;
 	struct wl_listener foreign_request_minimize;
-	struct wl_listener foreign_handle_destroy;
-	struct wl_listener ext_foreign_handle_destroy;
 	struct wl_listener set_title;
 	struct wl_listener set_app_id;
 	struct wl_listener set_parent;
