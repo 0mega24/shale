@@ -153,7 +153,7 @@ def together(stage):
     wrong = []
     for profile in 'glide', 'none':
         for what, (before, step, late, *is_open) in CHANGES.items():
-            for _ in range(4):
+            for _ in range(12):
                 stage.prepare(before, profile)
                 frames = stage.change(step, *late)
                 print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)

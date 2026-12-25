@@ -35,7 +35,7 @@ ROWS = [
     ('escape ends the chord, and h is a key again', f'node B --chord; {K}; {ESCAPE}; {H}', 'A top, *B bottom'),
     ('A, then its west edge', f'node A -D B west; chord -; plain; node B --chord; {TARGETS}; seen; {H}; {EDGES}; '
      f'{MIDDLE}; {BACK}; {TARGETS}; seen; {H}; {EDGES}; {MIDDLE}; {H}; chord -', 'A right, *B left'),
-    ('the boxes follow the windows', f'node B -v east; ipc config window_gap 40; rest; still; plain; ipc config window_gap 0; '
+    ('the boxes follow the windows', f'node B -v east; ipc config window_gap 40; plain; ipc config window_gap 0; '
      f'node B --chord west; {EDGES}; ipc config window_gap 40; '
      'chord edge h=40,40,180,640 j=40,500,600,180 k=40,40,600,180 space=220,220,240,280; seen 220 220 240 280; '
      f'{ESCAPE}; chord -; seen; ipc config window_gap 0; node B -v west', 'A right, *B left'),
@@ -80,6 +80,8 @@ class Moves(Stage):
         assert step == '-' or names[self.stream.move['window']] in 'BD', self.stream.move
 
     def plain(self):
+        self.rest()  # the picture stands until the windows of a change have drawn
+        self.still()
         self.before = self.capture()
 
     def seen(self, *box):
