@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed, own_processes  # noqa: E402
-from stage import Stage  # noqa: E402
+from stage import FAKES, Stage  # noqa: E402
 
 SEED, STEPS = int(os.environ.get('SHALE_STACK_SEED', '19')), int(os.environ.get('SHALE_STACK_STEPS', '80'))
 SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '200')), float(os.environ.get('SHALE_STACK_STOP', '0'))
@@ -52,6 +52,8 @@ ROWS = [
     # Xwayland then reads the press and the leave together, and gives the press to no window.
     ('a drag and a key in a press that waits', 'x: open P; x: open Q; late .3; node P -s Q; to P 50 50; press; to P 60 70; release; key 30; '
      'heard x press P 48 48; heard x release P 58 68; heard x key P 30 1; heard x key P 30 0'),
+    *([('a wheel in a press that waits, both ways', 'fake mouse plug; x: open P; x: open Q; late .3; node P -s Q; to P 50 50; press; fake mouse scroll 15 120; '
+        'fake mouse hscroll 15 120; fake mouse scroll -15 -120; release; in_order press P 48 48, wheel P 5, wheel P 7, wheel P 4, release P 48 48; fake mouse unplug')] if FAKES else []),
     ('the pointer leaves with a press that waits', 'x: open P; place P 200 200 300 200; pause .3; x stop; count; node P -v 10 0; to P 50 50; click; move 1200 700; '
      'is_out; x go'),
     ('the keyboard leaves with a press that waits', 'x: open P; place P 200 200 300 200; pause .3; x stop; count; node P -v 10 0; to P 50 50; click; ipc subspace -f two; '
@@ -133,6 +135,15 @@ class Order(Stage):
         assert got == [want] or '|' in want and got[0].split()[0] in want, f'the click goes to {got}, not to {want}'
         for name in 'xw':
             self.named[name].events.clear()
+
+    def in_order(self, *want):
+        """What the pointer did in the X11 windows."""
+        want = ' '.join(want).split(', ')
+
+        def got():
+            return [event for event in self.named['x'].events if event.split()[0] in ('press', 'release', 'wheel')]
+        self.wait(lambda: len(got()) >= len(want), lambda: f'{want}, not {got()}')
+        assert got() == want, f'{got()}, not {want}'
 
     def soon(self, *want):
         """The press did not wait behind one that X holds up: that would last HOLD, from a moment after the stop."""

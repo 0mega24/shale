@@ -4,6 +4,7 @@
 is a new client with one window a. Afterwards the client dies with its objects, and no window may be left."""
 import os
 import re
+import signal
 import socket
 import sys
 import time
@@ -112,6 +113,10 @@ ROWS = [
      'm.get_idle_notification n 1 s; m.get_input_idle_notification all 1 s; expect all.idled; none n.idled; '
      'ipc subspace -f other; expect n.idled; ipc subspace -f home; expect n.resumed; x.destroy; expect n.idled; key 30; '
      'expect n.resumed'),
+    ('idle_inhibit: a bar, on each workspace, while it is on a monitor that is awake', 'bar b; bind s wl_seat; bind m ext_idle_notifier_v1; '
+     'bind i zwp_idle_inhibit_manager_v1; i.create_inhibitor x b; m.get_idle_notification n 1 s; m.get_input_idle_notification all 1 s; '
+     'expect all.idled; ipc subspace -f other; settle; none n.idled; ipc monitor HEADLESS-1 --awake false; expect n.idled; '
+     'ipc monitor HEADLESS-1 --awake true; expect n.resumed; settle; none n.idled; b.attach null 0 0; b.commit; expect n.idled'),
     ('zwlr_output_power', 'bind o wl_output; bind m zwlr_output_power_manager_v1; m.get_output_power p o; '
      'expect p.mode 1; p.set_mode 0; expect p.mode 0; p.set_mode 1; expect p.mode 1'),
     ('zwlr_foreign_toplevel', 'bind s wl_seat; bind o wl_output; bind m zwlr_foreign_toplevel_manager_v1; '
@@ -175,6 +180,10 @@ ROWS = [
      'expect q.button $press * 272 1; bind e wl_data_device_manager; e.get_data_device d r; e.create_data_source x; x.offer text/plain; '
      'd.set_selection x $press; expect d.selection d.*; bind f zwp_primary_selection_device_manager_v1; f.get_device g r; f.create_source y; '
      'y.offer text/plain; g.set_selection y $press; expect g.selection g.*'),
+    ('ext_transient_seat: the keyboard settings of a reload', f'{REMOTE}; bind y zwp_virtual_keyboard_manager_v1; '
+     'y.create_virtual_keyboard r w; w.keymap 1 $map $size; r.get_keyboard z; expect z.repeat_info 25 600; '
+     'reload keyboard.repeat_rate=50,keyboard.repeat_delay_ms=300,keyboard.layout=de; expect z.repeat_info 50 300; reload; expect z.repeat_info 25 600; '
+     'none z.keymap; none q.leave; v.button 3 272 1; expect z.enter * a *; w.key 4 30 1; expect z.key * 4 30 1'),
     ('ext_transient_seat: under a lock it reaches nothing, and there is no new one', f'{REMOTE}; bind y zwp_virtual_keyboard_manager_v1; '
      'y.create_virtual_keyboard r w; w.keymap 1 $map $size; r.get_keyboard z; v.button 1 272 1; v.button 1 272 0; expect z.enter * a *; '
      'bind n ext_session_lock_manager_v1; n.lock l; expect q.leave * a; expect l.locked; settle; drop; v.motion 2 10 0; v.motion_absolute 3 $x $y 2560 720; '
@@ -620,6 +629,14 @@ class Table(Stage):
         frames = sum(monitor['frames_rendered'] for monitor in self.query('--perf')['monitors'].values())
         assert not most or frames - self.frames <= int(*most), f'{frames - self.frames} frames'
         self.frames = frames
+
+    def reload(self, settings=''):
+        """The file with these settings more, or as it was."""
+        file = self.path/'config/shale/init.lua'
+        before, _, _ = file.read_text().partition('--more')
+        file.write_text(before + ('--more\n' if settings else '') + ''.join(
+            'config("{}", "{}")\n'.format(*setting.split('=')) for setting in settings.split(',') if setting))
+        self.signal(signal.SIGUSR1)
 
     def unrule(self):
         """The last rule goes."""
