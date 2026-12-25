@@ -2657,6 +2657,14 @@ static const struct test_case PLANE_CASES[] = {
      "unplug primary; plug primary; plug secondary",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 "
      "500x600"},
+    {"a third monitor of another height is here in that time", "pair",
+     "show 4; reload pair-any; plug reference; plane; open a; open b; open c; open d; unplug "
+     "secondary; unplug primary; close b; plug primary",
+     "primary 4: c 0,0 500x600, *d 500,0 500x600; reference -; hidden a"},
+    {"on the third monitor both halves are in reach", "pair",
+     "show 4; reload pair-any; plug reference; plane; open a; open b; open c; open d; unplug "
+     "secondary; unplug primary; close b; focus c",
+     "reference 4: *c 2000,0 250x400, d 2250,0 250x400; hidden a"},
     {"a floating window goes to a monitor that shows the canvas", "pair",
      "show 4; reload pair-any; plane; open a; open b; open c; open d; float d; unplug secondary; "
      "focus a; focus d",

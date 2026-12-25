@@ -9,9 +9,10 @@
 #include "internal.h"
 #include "base/log.h"
 
-const struct shale_monitor *shale_span_home(const struct shale_model *model,
-					    const struct shale_arrangement *result,
-					    const struct shale_subspace *subspace) {
+/* The monitor that it belongs to, also while that one is away. NULL: no name in its line ever was.
+ */
+static const struct shale_monitor *find_own_home(const struct shale_model *model,
+						 const struct shale_subspace *subspace) {
 	const struct shale_monitor *home =
 	    shale_monitor_find(model, shale_subspace_find_home(model, subspace->id));
 	for (int i = 0; i < subspace->preference_count && home == NULL; i++) {
@@ -21,6 +22,13 @@ const struct shale_monitor *shale_span_home(const struct shale_model *model,
 			}
 		}
 	}
+	return home;
+}
+
+const struct shale_monitor *shale_span_home(const struct shale_model *model,
+					    const struct shale_arrangement *result,
+					    const struct shale_subspace *subspace) {
+	const struct shale_monitor *home = find_own_home(model, subspace);
 	return home != NULL ? home
 			    : shale_monitor_find(
 				  model, result->subspaces[shale_id_row(subspace->id)].monitor);
@@ -37,15 +45,21 @@ static bool can_join(const struct shale_subspace *subspace) {
 	       subspace->settings.spans;
 }
 
-/* While no monitor is here, nobody knows where one belongs whose line names none that ever was. */
-static bool has_lost_home(const struct shale_model *model, const struct shale_monitor *a,
-			  const struct shale_monitor *b) {
-	shale_for_each(struct shale_monitor, monitor, &model->monitors) {
-		if (monitor->connected) {
-			return false;
+/* One without a home of its own is a guest wherever it stands. While no other one of the canvas has
+ * its monitor here, that says nothing about their places, so all of them stay together. */
+static bool is_plane_adrift(const struct shale_model *model, const struct shale_subspace *member) {
+	bool has_guest = false;
+	shale_for_each(struct shale_subspace, other, &model->subspaces) {
+		if (other->layout == SHALE_LAYOUT_CANVAS && other->workspace == member->workspace &&
+		    shale_subspace_shares_plane(model, member->id, other->id)) {
+			const struct shale_monitor *home = find_own_home(model, other);
+			if (home != NULL && home->connected) {
+				return false;
+			}
+			has_guest |= home == NULL;
 		}
 	}
-	return a == NULL || b == NULL;
+	return has_guest;
 }
 
 bool shale_span_fits(const struct shale_model *model, const struct shale_arrangement *result,
@@ -59,10 +73,9 @@ bool shale_span_fits(const struct shale_model *model, const struct shale_arrange
 	}
 	const struct shale_monitor *home = shale_span_home(model, result, a);
 	const struct shale_monitor *other = shale_span_home(model, result, b);
-	/* Those of one plane keep it until a monitor says that they are not beside each other. */
-	return is_beside(home, other) || (a->layout == SHALE_LAYOUT_CANVAS &&
-					  shale_subspace_shares_plane(model, a->id, b->id) &&
-					  has_lost_home(model, home, other));
+	return is_beside(home, other) ||
+	       (a->layout == SHALE_LAYOUT_CANVAS &&
+		shale_subspace_shares_plane(model, a->id, b->id) && is_plane_adrift(model, a));
 }
 
 /* Two canvases first need one plane, which only a command gives them: an unplug stores nothing. */
