@@ -755,6 +755,9 @@ static const struct test_case CASES[] = {
      "show 4; span; open a; open b; open c; open d; maximize a; maximize d; unplug secondary; "
      "plug secondary",
      "primary 4: a 0,0 1000x600; secondary 4: *d 1000,0 1000x600; hidden b c"},
+    {"a hidden one that the user focuses shows, also when another workspace is on its monitor",
+     "pair", "show 4; span; open a; open b; maximize b; conceal b; maximize a; show 1; focus b",
+     "primary 4: *b 0,0 1000x600; secondary 4; hidden a"},
 
     /* monocle */
     {"monocle shows the newest window", "one", "open a; open b; monocle",

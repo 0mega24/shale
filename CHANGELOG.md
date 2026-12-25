@@ -129,6 +129,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   the last use, so a press and a release go back to the window before, and `current-workspace` takes only the workspace of that monitor.
 - A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.
 - The event stream has the new place of a window out of view when a swipe or a drag to the edge moves a canvas, or a swipe moves a row.
+- With `layout.span` a minimized window that is maximized shows and has the focus when you pick it, also when its monitor shows another
+  workspace and another window was maximized there after it.
 - While a panel has the keyboard, the focused monitor goes along when a row takes the focused window to the next monitor.
 - A tile that you drop on another canvas lies over no window when two canvases become one at that moment.
 - A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
