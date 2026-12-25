@@ -422,7 +422,11 @@ char *ipc_json_perf(struct shale_server *server) {
 			sb_append(&sb, ",");
 		}
 		json_escape_append(&sb, output->wlr_output->name);
-		sb_appendf(&sb, ":{\"frames_rendered\":%u", output->frames_rendered);
+		sb_appendf(&sb,
+			   ":{\"frames_rendered\":%u,\"commits_refused\":%u,"
+			   "\"refreshes_missed\":%u",
+			   output->frames_rendered, output->commits_refused,
+			   output->refreshes_missed);
 		if (output->mirror_source != NULL) {
 			sb_append(&sb, ",\"mirror_of\":");
 			json_escape_append(&sb, output->mirror_source->wlr_output->name);

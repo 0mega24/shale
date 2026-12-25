@@ -246,6 +246,23 @@ bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchai
 	return *chain != NULL;
 }
 
+static uint64_t refresh_ns(const struct shale_output *output) {
+	int32_t mhz = output->wlr_output->refresh;
+	return 1000000000000ull / (uint64_t)(mhz > 0 ? mhz : 60000);
+}
+
+/* A refused frame had to show at the refresh after now. handle_present looks when one does. */
+static void count_refused(struct shale_output *output) {
+	output->commits_refused++;
+	if (output->refused_due_ns != 0) {
+		return;
+	}
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	uint64_t flip = timespec_to_ns(&output->last_flip), step = refresh_ns(output);
+	output->refused_due_ns = flip + ((timespec_to_ns(&now) - flip) / step + 1) * step;
+}
+
 static int retry_timer_cb(void *data) {
 	struct shale_output *output = data;
 	output->retry_waits = false;
@@ -262,6 +279,7 @@ void shale_output_retry_frame(struct shale_output *output) {
 	 * only at powers of two. The first retry comes at once and is no error: the kernel can be
 	 * busy for a moment after a flip (docs/known-issues.md). */
 	uint32_t n = ++output->commit_failures;
+	count_refused(output);
 	if (n > 1 && (n & (n - 1)) == 0) {
 		shale_log_error("output %s: commit failed %u times, retrying (render_locks=%d)",
 				output->wlr_output->name, n,
@@ -315,6 +333,12 @@ static void handle_present(struct wl_listener *listener, void *data) {
 	const struct wlr_output_event_present *event = data;
 	if (event->presented) {
 		output->last_flip = event->when;
+		if (output->refused_due_ns != 0 &&
+		    timespec_to_ns(&output->last_flip) >
+			output->refused_due_ns + refresh_ns(output) / 2) {
+			output->refreshes_missed++;
+		}
+		output->refused_due_ns = 0;
 	}
 }
 
