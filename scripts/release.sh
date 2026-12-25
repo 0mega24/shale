@@ -31,7 +31,7 @@ if [ "$mode" = tag ]; then
 	[ -z "$(git status --porcelain)" ] || bad 'the work tree has changes'
 	git fetch --quiet --tags origin
 	head=$(git rev-parse HEAD)
-	[ -n "$(git for-each-ref --contains "$head" refs/remotes/origin/main 'refs/remotes/origin/release-*')" ] || bad "${head:0:8} is not on main or a branch release-* of GitHub"
+	[ -n "$(git for-each-ref --contains "$head" refs/remotes/origin/main 'refs/remotes/origin/release/*')" ] || bad "${head:0:8} is not on main or a branch release/* of GitHub"
 	! git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null || bad "the tag v$version is there already"
 	# The revert gate, on exactly this commit.
 	verdict=$(gh api "repos/{owner}/{repo}/commits/$head/check-runs?check_name=verdict&filter=latest" --jq '.check_runs[0] | .conclusion // .status // "not run"') || verdict='not readable'

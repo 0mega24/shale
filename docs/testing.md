@@ -116,7 +116,7 @@ that the change touches. [`test/touches`](../test/touches) says which: a row has
 a file counts. A file without a row runs all of them. The run prints each file with its row. After a change of `test/touches`,
 `python3 scripts/pick-tests.py build-nix --check` says if a name in it is wrong.
 
-**Revert gate**, on each commit of main and of a branch `release-*`, one after another: all contracts, the sanitizers, the analyzer on
+**Revert gate**, on each commit of main and of a branch `release/*`, one after another: all contracts, the sanitizers, the analyzer on
 all files, the release build and `make nix-check`. What is red runs once more, alone.
 
 | The second time | What happens |

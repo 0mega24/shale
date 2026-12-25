@@ -35,7 +35,7 @@ fails() { # TEXT VERSION
 
 echo out >.git/info/exclude
 files 0.1.0-rc.1 v0.1.0-rc.1
-fails 'is not on main or a branch release-*' 0.1.0-rc.1
+fails 'is not on main or a branch release/*' 0.1.0-rc.1
 git push -q origin main
 fails "VERSION is X.Y.Z or X.Y.Z-rc.N, not 'v0.1.0'" v0.1.0
 fails "meson.build has the version '0.1.0-rc.1'" 0.1.0
@@ -58,6 +58,6 @@ TAGS=v0.1.0-rc.1 fails 'the tag v0.1.0-rc.1 is there already' 0.1.0-rc.1
 
 # A fix on a branch of the release, when main has gone on.
 files 0.1.1 v0.1.1
-git push -q origin main:release-0.1
+git push -q origin main:release/0.1
 bash scripts/release.sh 0.1.1 >out
 echo ok

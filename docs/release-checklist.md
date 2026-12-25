@@ -52,5 +52,5 @@ Record the hardware, the driver, the commit and the result. A step that you cann
       When all is right it makes the tag, else it names what is missing and makes none.
 - [ ] `git push origin vX.Y.Z`. The tag starts all checks once more, the nightly ones too, and then makes the release page.
 
-A fix for users is a new patch release from main. When main is not fit for users, make a branch `release-X.Y` at the tag and put the fix on it.
+A fix for users is a new patch release from main. When main is not fit for users, make a branch `release/X.Y` at the tag and put the fix on it.
 Each commit there gets its verdict as on main.
