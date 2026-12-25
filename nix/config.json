@@ -469,6 +469,13 @@
    "help": "A tap on the touchpad is a click"
   },
   {
+   "key": "keeps_awake_border_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The same for a window that keeps the session awake",
+   "scope": "workspace"
+  },
+  {
    "key": "keyboard.layout",
    "type": "string",
    "default": "",
@@ -523,6 +530,13 @@
    "type": "string",
    "default": "",
    "help": "Per-layout variants"
+  },
+  {
+   "key": "keyboard_grabbed_border_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The same for a window that gets the keys of the bindings too",
+   "scope": "workspace"
   },
   {
    "key": "layout.default",
@@ -582,10 +596,24 @@
    "scope": "workspace"
   },
   {
+   "key": "maximized_border_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The same for a maximized window",
+   "scope": "workspace"
+  },
+  {
    "key": "monitor.primary",
    "type": "list",
    "default": "",
    "help": "Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{\"desk\", \"laptop\"}`, and over IPC `\"desk; laptop\"`. The first one in use is primary. When none is, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen"
+  },
+  {
+   "key": "monitor_focused_border_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "In place of `unfocused_border_color`, for the window that gets the focus when you go to its monitor",
+   "scope": "workspace"
   },
   {
    "key": "move_step",
@@ -840,10 +868,24 @@
    "scope": "workspace"
   },
   {
+   "key": "private_border_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The same for a private window",
+   "scope": "workspace"
+  },
+  {
    "key": "protected_border_color",
    "type": "color_or_none",
    "default": "",
    "help": "The same for a protected window",
+   "scope": "workspace"
+  },
+  {
+   "key": "recording_border_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "The same for a window that a program records, itself or with its monitor",
    "scope": "workspace"
   },
   {
@@ -1058,6 +1100,13 @@
    "type": "colors",
    "default": "#2F4256",
    "help": "Border of the other windows",
+   "scope": "workspace"
+  },
+  {
+   "key": "unresponsive_border_color",
+   "type": "color_or_none",
+   "default": "",
+   "help": "In place of the color of the focus, for a window whose program does not answer",
    "scope": "workspace"
   },
   {
@@ -1292,22 +1341,57 @@
   {
    "key": "marked_border_color",
    "type": "color_or_none",
-   "help": "What its border shows for this flag"
+   "help": "What its border shows in this state"
   },
   {
    "key": "protected_border_color",
    "type": "color_or_none",
-   "help": "What its border shows for this flag"
+   "help": "What its border shows in this state"
   },
   {
    "key": "sticky_border_color",
    "type": "color_or_none",
-   "help": "What its border shows for this flag"
+   "help": "What its border shows in this state"
   },
   {
    "key": "floating_border_color",
    "type": "color_or_none",
-   "help": "What its border shows for this flag"
+   "help": "What its border shows in this state"
+  },
+  {
+   "key": "recording_border_color",
+   "type": "color_or_none",
+   "help": "What its border shows in this state"
+  },
+  {
+   "key": "private_border_color",
+   "type": "color_or_none",
+   "help": "What its border shows in this state"
+  },
+  {
+   "key": "keyboard_grabbed_border_color",
+   "type": "color_or_none",
+   "help": "What its border shows in this state"
+  },
+  {
+   "key": "maximized_border_color",
+   "type": "color_or_none",
+   "help": "What its border shows in this state"
+  },
+  {
+   "key": "keeps_awake_border_color",
+   "type": "color_or_none",
+   "help": "What its border shows in this state"
+  },
+  {
+   "key": "monitor_focused_border_color",
+   "type": "color_or_none",
+   "help": "What its border shows in this state"
+  },
+  {
+   "key": "unresponsive_border_color",
+   "type": "color_or_none",
+   "help": "What its border shows in this state"
   }
  ],
  "dynamic": [

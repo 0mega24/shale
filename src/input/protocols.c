@@ -80,40 +80,47 @@ static bool toplevel_visible(struct shale_toplevel *toplevel) {
 	return true;
 }
 
-/* A window whose rule is off keeps no session awake. Layer clients may also inhibit while their
- * mapped output is live. */
-static bool surface_inhibits(struct shale_server *server, struct wlr_surface *surface) {
-	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		char when[16];
-		if (shale_toplevel_surface(toplevel) == root) {
-			return surface->mapped && toplevel_visible(toplevel) &&
-			       !(shale_rule_match_option(server, toplevel, "idle_inhibit", when,
-							 sizeof(when)) &&
-				 strcmp(when, "off") == 0);
-		}
-	}
-	struct wlr_layer_surface_v1 *layer = wlr_layer_surface_v1_try_from_wlr_surface(root);
-	return layer != NULL && surface->mapped && layer->output != NULL && layer->output->enabled;
+static bool rule_keeps_awake(struct shale_toplevel *toplevel, const char *when) {
+	return strcmp(when, "visible") == 0 ||
+	       (strcmp(when, "focus") == 0 &&
+		shale_toplevel_is_focused(toplevel->server, toplevel)) ||
+	       (strcmp(when, "fullscreen") == 0 && shale_toplevel_is_fullscreen(toplevel));
 }
 
-static bool rule_inhibits(struct shale_server *server) {
-	struct shale_toplevel *toplevel;
-	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		char when[16];
-		if (!shale_rule_match_option(server, toplevel, "idle_inhibit", when,
-					     sizeof(when)) ||
-		    !toplevel_visible(toplevel)) {
-			continue;
+/* The rule says so, or one of its surfaces asks for it. With the rule off it never does. */
+bool shale_protocols_keeps_awake(struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
+	struct shale_protocols *p = server->protocols;
+	if (p == NULL || server->session_locked ||
+	    (wl_list_empty(&p->inhibitors) && !shale_rule_has_option(server, "idle_inhibit")) ||
+	    !toplevel_visible(toplevel)) {
+		return false;
+	}
+	char when[16];
+	if (shale_rule_match_option(server, toplevel, "idle_inhibit", when, sizeof(when))) {
+		if (strcmp(when, "off") == 0) {
+			return false;
 		}
-		if (strcmp(when, "visible") == 0 ||
-		    (strcmp(when, "focus") == 0 && shale_toplevel_is_focused(server, toplevel)) ||
-		    (strcmp(when, "fullscreen") == 0 && shale_toplevel_is_fullscreen(toplevel))) {
+		if (rule_keeps_awake(toplevel, when)) {
+			return true;
+		}
+	}
+	const struct idle_inhibitor *entry;
+	wl_list_for_each(entry, &p->inhibitors, link) {
+		struct wlr_surface *surface = entry->inhibitor->surface;
+		if (surface->mapped &&
+		    wlr_surface_get_root_surface(surface) == shale_toplevel_surface(toplevel)) {
 			return true;
 		}
 	}
 	return false;
+}
+
+/* While its mapped monitor is live. */
+static bool layer_keeps_awake(struct wlr_surface *surface) {
+	const struct wlr_layer_surface_v1 *layer =
+	    wlr_layer_surface_v1_try_from_wlr_surface(wlr_surface_get_root_surface(surface));
+	return layer != NULL && surface->mapped && layer->output != NULL && layer->output->enabled;
 }
 
 bool shale_protocols_update_idle(struct shale_server *server) {
@@ -122,15 +129,14 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 		return false;
 	}
 	bool inhibited = false, was = p->idle_inhibited;
-	struct idle_inhibitor *entry;
-	if (!server->session_locked) {
-		inhibited = shale_rule_has_option(server, "idle_inhibit") && rule_inhibits(server);
-		wl_list_for_each(entry, &p->inhibitors, link) {
-			if (surface_inhibits(server, entry->inhibitor->surface)) {
-				inhibited = true;
-				break;
-			}
-		}
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		inhibited = inhibited || shale_protocols_keeps_awake(toplevel);
+	}
+	const struct idle_inhibitor *entry;
+	wl_list_for_each(entry, &p->inhibitors, link) {
+		inhibited = inhibited || (!server->session_locked &&
+					  layer_keeps_awake(entry->inhibitor->surface));
 	}
 	if (p->idle_inhibited != inhibited) {
 		shale_log_debug("idle inhibition: %s", inhibited ? "active" : "inactive");
@@ -168,7 +174,7 @@ static void inhibitor_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&entry->unmap.link);
 	wl_list_remove(&entry->link);
 	free(entry);
-	shale_protocols_update_idle(server);
+	shale_events_changed(server, SHALE_EVENTS_FOCUS);
 }
 
 static void new_inhibitor(struct wl_listener *listener, void *data) {
@@ -184,7 +190,7 @@ static void new_inhibitor(struct wl_listener *listener, void *data) {
 	entry->unmap.notify = inhibitor_unmapped;
 	wl_signal_add(&inhibitor->surface->events.unmap, &entry->unmap);
 	wl_list_insert(&p->inhibitors, &entry->link);
-	shale_protocols_update_idle(entry->server);
+	shale_events_changed(entry->server, SHALE_EVENTS_FOCUS);
 }
 
 static void power_mode(struct wl_listener *listener, void *data) {
@@ -282,12 +288,28 @@ bool shale_protocols_shortcuts_inhibited(struct shale_server *server) {
 		if (active && !entry->active) {
 			shale_bindings_stop_repeat(server);
 			wlr_keyboard_shortcuts_inhibitor_v1_activate(entry);
+			shale_events_changed(server, SHALE_EVENTS_FOCUS);
 		} else if (!active && entry->active) {
 			wlr_keyboard_shortcuts_inhibitor_v1_deactivate(entry);
+			shale_events_changed(server, SHALE_EVENTS_FOCUS);
 		}
 		inhibited |= active;
 	}
 	return inhibited;
+}
+
+bool shale_protocols_grabs_keyboard(struct shale_toplevel *toplevel) {
+	if (toplevel->server->protocols == NULL) {
+		return false;
+	}
+	const struct wlr_keyboard_shortcuts_inhibitor_v1 *entry;
+	wl_list_for_each(entry, &toplevel->server->protocols->shortcuts_manager->inhibitors, link) {
+		if (entry->active && wlr_surface_get_root_surface(entry->surface) ==
+					 shale_toplevel_surface(toplevel)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void shale_protocols_release_shortcuts(struct shale_server *server) {
@@ -299,9 +321,26 @@ void shale_protocols_release_shortcuts(struct shale_server *server) {
 	shale_protocols_shortcuts_inhibited(server);
 }
 
-static void shortcuts_changed(struct wl_listener *listener, void *data) {
+struct shortcuts_end {
+	struct shale_server *server;
+	struct wl_listener destroy;
+};
+
+static void shortcuts_ended(struct wl_listener *listener, void *data) {
 	(void)data;
+	struct shortcuts_end *end = wl_container_of(listener, end, destroy);
+	shale_events_changed(end->server, SHALE_EVENTS_FOCUS);
+	wl_list_remove(&end->destroy.link);
+	free(end);
+}
+
+static void shortcuts_changed(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, new_shortcuts_inhibitor);
+	struct wlr_keyboard_shortcuts_inhibitor_v1 *inhibitor = data;
+	struct shortcuts_end *end = shale_xcalloc(1, sizeof(*end));
+	end->server = p->server;
+	end->destroy.notify = shortcuts_ended;
+	wl_signal_add(&inhibitor->events.destroy, &end->destroy);
 	shale_protocols_shortcuts_inhibited(p->server);
 }
 

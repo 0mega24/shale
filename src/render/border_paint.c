@@ -21,6 +21,13 @@ static const char *const color_keys[SHALE_BORDER_COLORS] = {
     [SHALE_BORDER_PROTECTED] = "protected_border_color",
     [SHALE_BORDER_STICKY] = "sticky_border_color",
     [SHALE_BORDER_FLOATING] = "floating_border_color",
+    [SHALE_BORDER_RECORDING] = "recording_border_color",
+    [SHALE_BORDER_PRIVATE] = "private_border_color",
+    [SHALE_BORDER_KEYBOARD_GRABBED] = "keyboard_grabbed_border_color",
+    [SHALE_BORDER_MAXIMIZED] = "maximized_border_color",
+    [SHALE_BORDER_KEEPS_AWAKE] = "keeps_awake_border_color",
+    [SHALE_BORDER_MONITOR_FOCUSED] = "monitor_focused_border_color",
+    [SHALE_BORDER_UNRESPONSIVE] = "unresponsive_border_color",
 };
 
 void shale_border_read_rules(struct shale_toplevel *toplevel) {
@@ -49,41 +56,58 @@ static struct fx_paint color_of(struct shale_toplevel *toplevel, enum shale_bord
 	return paint;
 }
 
-/* The states come after the colors of the focus, which give up their last ones when all are taken.
- */
+/* The first color of the focus stays, and the others give up their places for the states. The first
+ * state is at the end of the border, and the last ones are left out when there are too many. */
 static void add_states(struct shale_toplevel *toplevel, struct fx_paint *paint) {
-	unsigned int flags = shale_toplevel_flags(toplevel);
+	unsigned int flags = shale_toplevel_flags(toplevel), shown = toplevel->shown_states;
 	const struct {
 		enum shale_border_color color;
 		bool on;
 	} states[] = {
-	    {SHALE_BORDER_MARKED, (flags & SHALE_WINDOW_FLAG_MARKED) != 0},
+	    {SHALE_BORDER_RECORDING, (shown & SHALE_SHOWN_RECORDING) != 0},
+	    {SHALE_BORDER_PRIVATE, (shown & SHALE_SHOWN_PRIVATE) != 0},
+	    {SHALE_BORDER_KEYBOARD_GRABBED, (shown & SHALE_SHOWN_KEYBOARD_GRABBED) != 0},
 	    {SHALE_BORDER_PROTECTED, (flags & SHALE_WINDOW_FLAG_PROTECTED) != 0},
 	    {SHALE_BORDER_STICKY, (flags & SHALE_WINDOW_FLAG_STICKY) != 0},
+	    {SHALE_BORDER_MARKED, (flags & SHALE_WINDOW_FLAG_MARKED) != 0},
 	    {SHALE_BORDER_FLOATING, shale_toplevel_is_floating(toplevel)},
+	    {SHALE_BORDER_MAXIMIZED, (shown & SHALE_SHOWN_MAXIMIZED) != 0},
+	    {SHALE_BORDER_KEEPS_AWAKE, (shown & SHALE_SHOWN_KEEPS_AWAKE) != 0},
 	};
-	struct fx_paint shown = {0};
-	for (size_t i = 0; i < sizeof(states) / sizeof(states[0]); i++) {
-		struct fx_paint state = {0};
+	struct fx_paint colors[FX_MAX_COLORS - 1];
+	int count = 0;
+	for (size_t i = 0; i < sizeof(states) / sizeof(states[0]) && count < FX_MAX_COLORS - 1;
+	     i++) {
 		if (states[i].on) {
-			state = color_of(toplevel, states[i].color);
-		}
-		if (state.count > 0) {
-			memcpy(shown.colors[shown.count++], state.colors[0],
-			       sizeof(state.colors[0]));
+			colors[count] = color_of(toplevel, states[i].color);
+			count += colors[count].count > 0;
 		}
 	}
-	paint->count = min_int(paint->count, FX_MAX_COLORS - shown.count);
-	memcpy(paint->colors[paint->count], shown.colors,
-	       (size_t)shown.count * sizeof(shown.colors[0]));
-	paint->count += shown.count;
+	paint->count = min_int(paint->count, FX_MAX_COLORS - count);
+	while (count > 0) {
+		memcpy(paint->colors[paint->count++], colors[--count].colors[0],
+		       sizeof(paint->colors[0]));
+	}
+}
+
+struct fx_paint shale_toplevel_focus_paint(struct shale_toplevel *toplevel, bool focused,
+					   bool urgent) {
+	return color_of(toplevel, urgent    ? SHALE_BORDER_URGENT
+				  : focused ? SHALE_BORDER_FOCUSED
+					    : SHALE_BORDER_NORMAL);
 }
 
 struct fx_paint shale_toplevel_border_paint(struct shale_toplevel *toplevel, bool focused,
 					    bool urgent) {
-	struct fx_paint paint = color_of(toplevel, urgent    ? SHALE_BORDER_URGENT
-						   : focused ? SHALE_BORDER_FOCUSED
-							     : SHALE_BORDER_NORMAL);
+	struct fx_paint paint = {0};
+	if (!urgent && (toplevel->shown_states & SHALE_SHOWN_UNRESPONSIVE)) {
+		paint = color_of(toplevel, SHALE_BORDER_UNRESPONSIVE);
+	} else if (!urgent && !focused && (toplevel->shown_states & SHALE_SHOWN_MONITOR_FOCUSED)) {
+		paint = color_of(toplevel, SHALE_BORDER_MONITOR_FOCUSED);
+	}
+	if (paint.count == 0) {
+		paint = shale_toplevel_focus_paint(toplevel, focused, urgent);
+	}
 	add_states(toplevel, &paint);
 	for (int i = 0; i < paint.count; i++) {
 		scene_rect_color_apply_opacity(paint.colors[i], 1);

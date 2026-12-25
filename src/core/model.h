@@ -235,6 +235,8 @@ struct shale_monitor_place {
 	/* Where a window goes that is sent here. While the monitor is away it is one that waits for
 	 * it. 0 = the monitor is blank, or away and nothing waits. */
 	shale_id subspace;
+
+	shale_id next_focus; /* the window that gets the focus with it. 0 = none, or it has it */
 };
 
 /* With layout.span one row of columns or one canvas goes over the monitors of its workspace, and

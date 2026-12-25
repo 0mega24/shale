@@ -22,8 +22,16 @@ config({
     ["hdr"] = false,
     -- integer px: Gap between two windows side by side
     ["inner_gap"] = 0,
+    -- color or none: The same for a window that keeps the session awake
+    ["keeps_awake_border_color"] = "",
+    -- color or none: The same for a window that gets the keys of the bindings too
+    ["keyboard_grabbed_border_color"] = "",
     -- color or none: Shown in the border of a marked window, beside the color of the focus
     ["marked_border_color"] = "",
+    -- color or none: The same for a maximized window
+    ["maximized_border_color"] = "",
+    -- color or none: In place of `unfocused_border_color`, for the window that gets the focus when you go to its monitor
+    ["monitor_focused_border_color"] = "",
     -- integer px: How far `node -v DIR` moves a floating window, clamped to 0–10000
     ["move_step"] = 20,
     -- integer px: Gap between the windows and the edge of the monitor. At the first and the last column of the layout `columns` it is at least half of `inner_gap`. Gaps get smaller where a window has no room
@@ -32,8 +40,12 @@ config({
     ["pointer_follows_focus"] = false,
     -- boolean: A monitor focus change moves the pointer to the center of that monitor
     ["pointer_follows_monitor"] = false,
+    -- color or none: The same for a private window
+    ["private_border_color"] = "",
     -- color or none: The same for a protected window
     ["protected_border_color"] = "",
+    -- color or none: The same for a window that a program records, itself or with its monitor
+    ["recording_border_color"] = "",
     -- number: Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own
     ["sdr_brightness"] = 203,
     -- number: Share that the first of two windows gets in a new split
@@ -44,6 +56,8 @@ config({
     ["tilt"] = 0,
     -- colors: Border of the other windows
     ["unfocused_border_color"] = "#2F4256",
+    -- color or none: In place of the color of the focus, for a window whose program does not answer
+    ["unresponsive_border_color"] = "",
     -- colors: Border of an urgent window
     ["urgent_border_color"] = "#E5533D",
 

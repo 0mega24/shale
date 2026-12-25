@@ -26,6 +26,8 @@ static void setup_server(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
 	wl_list_init(&server->capture_toplevels);
+	wl_list_init(&server->recordings);
+	wl_list_init(&server->copiers);
 	wl_list_init(&server->outputs);
 	shale_scratchpad_init(server);
 	shale_placement_init(server);
@@ -160,6 +162,8 @@ int main(void) {
 	setenv("SHALE_CHECK_MODEL", "1", 1);
 	shale_events_init(&s);
 	wl_list_init(&s.capture_toplevels);
+	wl_list_init(&s.recordings);
+	wl_list_init(&s.copiers);
 	wl_list_insert(&s.capture_toplevels, &window.capture_link);
 	shale_events_changed_window(&window);
 	wl_event_loop_dispatch(wl_display_get_event_loop(s.wl_display), 0);

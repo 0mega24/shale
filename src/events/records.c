@@ -199,6 +199,12 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->level = toplevel->level;
 	r->flags = shale_toplevel_flags(toplevel);
 	r->private = toplevel->privacy != SHALE_PRIVATE_NO;
+	unsigned int shown = toplevel->shown_states;
+	r->recording = (shown & SHALE_SHOWN_RECORDING) != 0;
+	r->keyboard_grabbed = (shown & SHALE_SHOWN_KEYBOARD_GRABBED) != 0;
+	r->keeps_awake = (shown & SHALE_SHOWN_KEEPS_AWAKE) != 0;
+	r->monitor_focused = (shown & SHALE_SHOWN_MONITOR_FOCUSED) != 0;
+	r->unresponsive = (shown & SHALE_SHOWN_UNRESPONSIVE) != 0;
 	r->pid = (uint32_t)shale_toplevel_pid(toplevel);
 	r->state = window->state;
 	r->parent = window->parent;
@@ -396,6 +402,11 @@ static const struct shale_record_field window_fields[] = {
     WORDS(window, level, WORD, ipc_levels),
     WORDS(window, flags, FLAGS, ipc_node_flags),
     FIELD(window, private, BOOL),
+    FIELD(window, recording, BOOL),
+    FIELD(window, keyboard_grabbed, BOOL),
+    FIELD(window, keeps_awake, BOOL),
+    FIELD(window, monitor_focused, BOOL),
+    FIELD(window, unresponsive, BOOL),
     FIELD(window, pid, NUMBER),
 };
 static const struct shale_record_field focus_fields[] = {

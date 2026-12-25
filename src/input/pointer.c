@@ -513,6 +513,7 @@ void shale_press_focus(struct shale_server *server, struct shale_dpoint at,
 	if (toplevel == NULL && surface == NULL && shale_press_tab(server, at)) {
 		return;
 	}
+	shale_ping_surface(server, surface);
 	if (toplevel == NULL) {
 		shale_monitor_press(server, at.x, at.y);
 	}

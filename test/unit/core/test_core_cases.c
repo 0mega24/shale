@@ -1594,6 +1594,9 @@ static void setup(struct shale_model *model, const char *layout) {
 		}
 		configure(model, none || strcmp(layout, "any") == 0 ? "any" : "one");
 	}
+	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
+		subspace->settings.tabs = false; /* as the settings of shale */
+	}
 	shale_workspace_show(model, workspace_named(model, "1"));
 }
 
@@ -2446,6 +2449,10 @@ static const struct test_case SPAN_CASES[] = {
     {"nor when both were fullscreen on one monitor", "pair",
      "show 4; span; open a; open b; fullscreen a; fullscreen b; fullscreen b off",
      "primary 4: *a 0,0 1000x600, ~b 500,0 500x600; secondary 4"},
+    {"the focus goes to a monitor, and its window does not go below a fullscreen one", "pair",
+     "show 4; span; open a; width a 1; open b; width b 0.7; open c; width c 0.7; fullscreen c; "
+     "monitor primary",
+     "primary 4: a -400,0 1000x600, *b 600,0 700x600; secondary 4: c 1000,0 1000x600"},
     {"also when another monitor is in the place of its own", "other",
      "show 4; unplug reference; span; open a; open b; open c; open d; fullscreen c; unplug "
      "secondary; plug reference DP-3 600; focus a; width a 1; width b 1",

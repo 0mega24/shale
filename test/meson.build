@@ -146,7 +146,6 @@ if wayland_client.found() and wlr_protocols.found()
     wl_protocol_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
     wl_protocol_dir / 'staging/color-management/color-management-v1.xml',
     wl_protocol_dir / 'staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml',
-    wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
     wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
     wlr_protocol_dir / 'wlr-output-management-unstable-v1.xml',
     wl_protocol_dir / 'staging/content-type/content-type-v1.xml',
@@ -165,6 +164,7 @@ if wayland_client.found() and wlr_protocols.found()
     # src/meson.build also reads this copy and the output-power-management one.
     'wlr-layer-shell-unstable-v1': meson.project_source_root() / 'protocol/wlr-layer-shell-unstable-v1.xml',
     'idle-inhibit-unstable-v1': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
+    'keyboard-shortcuts-inhibit-unstable-v1': wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
     'xdg-activation-v1': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
     'xdg-dialog-v1': wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml',
     'xdg-toplevel-drag-v1': wl_protocol_dir / 'staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml',
@@ -486,9 +486,9 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
     contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
     contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}
-    foreach part : ['gradient', 'states', 'fade', 'dim', 'turn', 'battery'] + (bundled ? [] : ['places'])
+    foreach part : ['gradient', 'states', 'fade', 'dim', 'turn', 'battery'] + (bundled ? [] : ['places', 'shown', 'unplugged', 'answers'])
       contract_tests += {'name': 'border_colors_' + part, 'prog': 'contract/border_colors.py', 'args': [part],
-                         'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
+                         'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     foreach part : ['ways', 'ends']
       contract_tests += {'name': 'urgent_' + part, 'prog': 'contract/urgent.py', 'args': [part], 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}

@@ -11,6 +11,7 @@
  * - close NAME: destroys it, as an answer to the server too. Says closed NAME.
  * - title NAME TITLE
  * - inhibit NAME: the window keeps the session awake until it closes.
+ * - shortcuts NAME [off]: it asks for the keys that shale has bindings for, or gives them back.
  * - activate NAME [press]: asks for the focus, with the last press as the reason or with none.
  * - popup NAME PARENT X Y W H [grab]: a popup at X Y in the window PARENT. The server can close it.
  * - layer NAME LAYER HEIGHT [none|exclusive|demand]: a bar at the top of the monitor, or with
@@ -61,6 +62,7 @@
 #include "ext-session-lock-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
 #include "idle-inhibit-unstable-v1-client-protocol.h"
+#include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "linux-dmabuf-v1-client-protocol.h"
 #include "wayland_client.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
@@ -105,6 +107,7 @@ static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_fifo_manager_v1 *fifo_manager;
 static struct zwp_idle_inhibit_manager_v1 *idle_inhibit_manager;
+static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_manager;
 static struct xdg_activation_v1 *activation;
 static struct zwlr_layer_shell_v1 *layer_shell;
 static struct xdg_wm_dialog_v1 *dialogs;
@@ -657,6 +660,19 @@ static bool cmd_inhibit(UNUSED int argc, char **argv) {
 	return true;
 }
 
+static bool cmd_shortcuts(int argc, char **argv) {
+	static struct zwp_keyboard_shortcuts_inhibitor_v1 *inhibitor;
+	if (argc > 2) {
+		zwp_keyboard_shortcuts_inhibitor_v1_destroy(must(inhibitor));
+		inhibitor = NULL;
+	} else {
+		struct window *w = must(find_window(argv[1]));
+		inhibitor = zwp_keyboard_shortcuts_inhibit_manager_v1_inhibit_shortcuts(
+		    must(shortcuts_manager), w->surface, input_seat());
+	}
+	return true;
+}
+
 static void token_done(void *data, struct xdg_activation_token_v1 *token, const char *value) {
 	xdg_activation_v1_activate(activation, value, data);
 	xdg_activation_token_v1_destroy(token);
@@ -1181,6 +1197,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
 	    {&zwp_idle_inhibit_manager_v1_interface, 1, (void **)&idle_inhibit_manager},
+	    {&zwp_keyboard_shortcuts_inhibit_manager_v1_interface, 1, (void **)&shortcuts_manager},
 	    {&xdg_activation_v1_interface, 1, (void **)&activation},
 	    {&ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1,
 	     (void **)&source_manager},
@@ -1271,7 +1288,7 @@ static const struct command commands[] = {
     {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},     {"gpu", 2, cmd_gpu},
     {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},   {"place", 4, cmd_place},
     {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},	      {"stripes", 1, cmd_stripes},
-    {"pace", 1, cmd_pace},	 {"fields", 2, cmd_fields},
+    {"pace", 1, cmd_pace},	 {"fields", 2, cmd_fields},   {"shortcuts", 2, cmd_shortcuts},
 };
 
 static bool run_command(int argc, char **argv) {

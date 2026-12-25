@@ -58,7 +58,8 @@ struct shale_window_record {
 	enum shale_level level;
 	unsigned int flags; /* enum shale_window_flag */
 	bool private;	    /* black in each picture of the monitor */
-	uint32_t pid;	    /* 0 = not known */
+	bool recording, keyboard_grabbed, keeps_awake, monitor_focused, unresponsive;
+	uint32_t pid; /* 0 = not known */
 };
 
 /* There is always one. Its id is 1. */

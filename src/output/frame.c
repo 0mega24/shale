@@ -325,6 +325,7 @@ static void handle_precommit(struct wl_listener *listener, void *data) {
 	tried.output = wl_container_of(listener, tried.output, precommit);
 	tried.fields = event->state->committed;
 	tried.reconfigures = event->state->allow_reconfiguration;
+	shale_recording_precommit(tried.output);
 }
 
 static void handle_present(struct wl_listener *listener, void *data) {
@@ -392,6 +393,7 @@ void shale_output_frame_finish(struct shale_output *output) {
 	if (output->retry_timer != NULL) {
 		wl_event_source_remove(output->retry_timer);
 	}
+	shale_recording_output_finish(output);
 	wl_list_remove(&output->frame.link);
 	wl_list_remove(&output->needs_frame.link);
 	wl_list_remove(&output->precommit.link);

@@ -167,11 +167,19 @@ static void handle_new_session(struct wl_listener *listener, void *data) {
 		session->frame.notify = capture_session_frame;
 		wl_signal_add(&capture->output->events.frame, &session->frame);
 		shale_toplevel_demand(toplevel, 1);
+		shale_recording_watch(server, wlr_session, capture->output, toplevel);
 		return;
+	}
+	struct wlr_output *output =
+	    wlr_output_try_from_ext_image_capture_source_v1(wlr_session->source);
+	if (output != NULL) {
+		shale_recording_watch(server, wlr_session, output, NULL);
 	}
 }
 
 void shale_capture_init(struct shale_server *server) {
+	wl_list_init(&server->recordings);
+	wl_list_init(&server->copiers);
 	server->ext_image_copy_capture_manager =
 	    wlr_ext_image_copy_capture_manager_v1_create(server->wl_display, 1);
 	if (server->ext_image_copy_capture_manager != NULL) {

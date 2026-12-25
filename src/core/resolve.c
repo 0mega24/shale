@@ -694,6 +694,41 @@ static const struct shale_window *newest_window(const struct shale_model *model,
 	return newest;
 }
 
+/* The one that gets the focus with its monitor: of the last used subspace first, if that is there.
+ * NULL also when that subspace is to stay without the focus. */
+static const struct shale_window *newest_on(const struct shale_model *model,
+					    const struct shale_arrangement *result,
+					    shale_id monitor, const struct shale_subspace *last) {
+	const struct shale_window *newest = NULL;
+	if (last != NULL) {
+		newest = newest_window(model, result, monitor, last->id, false);
+	}
+	const bool stays_empty = last != NULL && model->focus_empty &&
+				 result->monitors[shale_id_row(monitor)].cover == 0;
+	return newest != NULL || stays_empty ? newest
+					     : newest_window(model, result, monitor, 0, false);
+}
+
+/* NULL: no monitor or another one shows it. */
+static const struct shale_subspace *shown_on(const struct shale_model *model,
+					     const struct shale_arrangement *result,
+					     shale_id subspace, shale_id monitor) {
+	const struct shale_subspace *found = shale_subspace_find(model, subspace);
+	return found != NULL && result->subspaces[shale_id_row(found->id)].visible &&
+		       result->subspaces[shale_id_row(found->id)].monitor == monitor
+		   ? found
+		   : NULL;
+}
+
+/* A window that follows, when nothing else is there. */
+static const struct shale_window *lone_guest(const struct shale_model *model,
+					     const struct shale_arrangement *result,
+					     shale_id monitor) {
+	return newest_window(model, result, monitor, 0, false) == NULL
+		   ? newest_window(model, result, monitor, 0, true)
+		   : NULL;
+}
+
 /* 6. The stored focus if it is visible, else the newest monitor: its newest window, first of the
  * subspace that had the focus. */
 static void place_focus(const struct shale_model *model, struct shale_arrangement *result) {
@@ -724,20 +759,9 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 	}
 	const struct shale_monitor_place *shown =
 	    &result->monitors[shale_id_row(result->focus_monitor)];
-	const struct shale_subspace *last = shale_subspace_find(model, model->focus_subspace);
-	if (last != NULL &&
-	    (!result->subspaces[shale_id_row(last->id)].visible ||
-	     result->subspaces[shale_id_row(last->id)].monitor != result->focus_monitor)) {
-		last = NULL;
-	}
-	const struct shale_window *newest = NULL;
-	if (last != NULL) {
-		newest = newest_window(model, result, result->focus_monitor, last->id, false);
-	}
-	bool stays_empty = last != NULL && model->focus_empty && shown->cover == 0;
-	if (newest == NULL && !stays_empty) {
-		newest = newest_window(model, result, result->focus_monitor, 0, false);
-	}
+	const struct shale_subspace *last =
+	    shown_on(model, result, model->focus_subspace, result->focus_monitor);
+	const struct shale_window *newest = newest_on(model, result, result->focus_monitor, last);
 	if (result->focus == 0 && newest != NULL) {
 		result->focus = newest->id;
 	}
@@ -762,9 +786,8 @@ static void place_focus(const struct shale_model *model, struct shale_arrangemen
 		    shale_subspace_find_for(model, result, shown->workspace, result->focus_monitor);
 	}
 	/* Nothing else is there. The next window still opens on the subspace above. */
-	if (result->focus == 0 &&
-	    newest_window(model, result, result->focus_monitor, 0, false) == NULL) {
-		newest = newest_window(model, result, result->focus_monitor, 0, true);
+	if (result->focus == 0) {
+		newest = lone_guest(model, result, result->focus_monitor);
 		result->focus = newest != NULL ? newest->id : 0;
 	}
 }
@@ -806,6 +829,13 @@ static void place_targets(const struct shale_model *model, struct shale_arrangem
 		}
 		const struct shale_window *newest =
 		    newest_window(model, result, monitor->id, 0, false);
+		if (monitor->id != result->focus_monitor) {
+			const struct shale_window *next =
+			    newest_on(model, result, monitor->id,
+				      shown_on(model, result, result->focus_subspace, monitor->id));
+			next = next != NULL ? next : lone_guest(model, result, monitor->id);
+			shown->next_focus = next != NULL ? next->id : 0;
+		}
 		if (monitor->id == result->focus_monitor) {
 			shown->subspace = result->focus_subspace;
 		} else if (newest != NULL) {

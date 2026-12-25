@@ -119,11 +119,13 @@ static void put_subspace(struct shale_model *model, const struct shale_rule *rul
 	}
 	bool was_any = shale_subspace_is_any(subspace);
 	if (is_new) {
+		/* With tabs until it gets its settings: those of the one it replaces stay. */
 		subspace->settings = (struct shale_subspace_settings){.min_width = 80,
 								      .min_height = 60,
 								      .min_width_ratio = 0.1,
 								      .min_height_ratio = 0.1,
-								      .column_width = 0.5};
+								      .column_width = 0.5,
+								      .tabs = true};
 	}
 	memcpy(subspace->key, rule->key, sizeof(subspace->key));
 	memcpy(subspace->preferences, rule->preferences, sizeof(subspace->preferences));

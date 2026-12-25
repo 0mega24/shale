@@ -120,6 +120,11 @@ void shale_xwayland_new_buffer(struct shale_server *server, struct wlr_xwayland_
 static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t *event) {
 	struct shale_server *server = xwayland->data;
 	const xcb_map_notify_event_t *map = (const xcb_map_notify_event_t *)event;
+	const xcb_client_message_event_t *message = (const xcb_client_message_event_t *)event;
+	if ((event->response_type & 0x7f) == XCB_CLIENT_MESSAGE && message->format == 32 &&
+	    message->data.data32[0] == server->xwayland_ping_atom) {
+		shale_ping_x11_answered(server, message->data.data32[2]); /* also a late answer */
+	}
 	if ((event->response_type & 0x7f) != XCB_MAP_NOTIFY) {
 		return false;
 	}
@@ -169,9 +174,11 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	server->xwayland_frame_extents_atom = 0;
 	server->xwayland_wm_state_atom = 0;
+	server->xwayland_ping_atom = 0;
 	server->xwm_read = 0;
 	server->x11_focus = NULL;
 	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(server->xwayland);
+	shale_xwayland_intern_atom(connection, "_NET_WM_PING", &server->xwayland_ping_atom);
 	server->x11_no_focus_id = xcb_generate_id(connection);
 	xcb_create_window(connection, 0, server->x11_no_focus_id,
 			  xcb_setup_roots_iterator(xcb_get_setup(connection)).data->root, -1, -1, 1,

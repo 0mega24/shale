@@ -72,6 +72,10 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - Borders with a gradient of up to 8 colors, for the focused, the other and the urgent windows, and by rule. They can fade to
   their next colors (`border.fade_ms`), show that a window is marked, protected, sticky or floating (`sticky_border_color` and so
   on), and turn slowly around the focused window (`border.turn_ms`). All of it is off until it is set.
+- Seven more states of a window for its border, each with a color of its own that is off until it is set: it is being recorded
+  (`recording_border_color`), it is private, it has the keys of the bindings, it is maximized, it keeps the session awake, it gets the
+  focus with its monitor (`monitor_focused_border_color`), or its program does not answer (`unresponsive_border_color`). The event
+  stream and Lua have `recording`, `keyboard_grabbed`, `keeps_awake`, `monitor_focused` and `unresponsive`.
 - `dim_unfocused.fade_ms`: the dimming of a window without the focus comes and goes slowly. Off until it is set.
 - `tilt`: turns the picture of a monitor by up to 5 degrees, for a tube that stands crooked.
 - The plugin `restore` in `contrib/plugins`: after a login the programs of the last session start again, and their windows go to
@@ -97,6 +101,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 - **Breaking:** many settings, rule options, flags and fields of the JSON have a new name, one word for each thing. An old one gives an
   error with the new one. [removed.md](docs/removed.md) has the table.
+- The color for a flag nearest to the end of a border is now that of protected, then sticky, marked and floating. Before, floating was
+  the last one, then sticky, protected and marked. So a sticky window that floats has the color for sticky at the end.
 - An unknown name of an animation is an error, in a setting, in a rule and over IPC. Before, the `default` animation ran.
 - `shalec workspace -f NAME` goes to a workspace, and the number keys of the first config use it.
 - Rendering moved to wlroots 0.20 (pinned to 0.20.3, with one patch) and a renderer of its own for the effects. A border is
@@ -141,6 +147,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
   was not drawn.
 - A pseudo-tiled window in columns or on a canvas is out of view when nothing of the window itself is in view, not only when its cell is not.
+- With `layout.span` `monitor -f` goes to a monitor also when the row has a fullscreen window on another one. Before, the row could take the
+  window with the focus below that one, and the focus stayed there.
 - With `layout.span` a new window goes to the monitor of a canvas that shows no window, also when windows of its subspace are out of view
   or on the next monitor.
 - Two canvases that become one, as when a monitor comes back, move no window by a pixel.

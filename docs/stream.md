@@ -44,13 +44,15 @@ shale:  {"type":"patch","revision":2,"monitors":{"65536":{"id":65536,"identity":
          "windows":{"65536":{"id":65536,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"pid":4242}},
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
+         "monitor_focused":false,"unresponsive":false,"pid":4242}},
          "focus":{"window":65536,"monitor":65536,"subspace":65546},"stack":{"windows":[65536]}}
 client: {"type":"do","id":"a","args":["node","65536","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"65536":{"id":65536,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":65546,"monitor":65536,"parent":null,"state":"tiled",
          "fullscreen":true,"maximized":false,"visible":true,
-         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"pid":4242}}}
+         "box":{"x":0,"y":0,"width":1280,"height":720},"level":"normal","flags":[],"private":false,"recording":false,"keyboard_grabbed":false,"keeps_awake":false,
+         "monitor_focused":false,"unresponsive":false,"pid":4242}}}
 shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
 client: {"type":"do","id":"b","args":["node","99","-f"]}
 shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
@@ -136,6 +138,11 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `level` | `below`, `normal` or `above` |
 | `flags` | a list with any of `minimized`, `sticky`, `protected`, `marked`, `urgent`, `borderless` |
 | `private` | `true` while no picture of the monitor shows the window, by the rule option `private`: `"hide"` and `"black"` look the same here. It comes in the same patch as a title that makes it so. A bar that shows the title then puts it in the picture: show the app instead |
+| `recording` | `true` while a program [records](windows.md#states-in-the-border) the window, itself or with its monitor. It is the window that is being recorded, not the program that records |
+| `keyboard_grabbed` | `true` while the window gets the keys of the bindings too, because its program asked for them |
+| `keeps_awake` | `true` while the window keeps the session awake, by its program or by the rule `idle_inhibit` |
+| `monitor_focused` | `true` for the window that gets the focus when the user goes to its monitor. On the focused monitor it is `false` for all |
+| `unresponsive` | `true` while its program does not answer. Shale asks it when the user turns to the window, and waits 10 s |
 | `pid` | the process that opened the window: the one at the other end of the Wayland connection, or for an X11 window the one that the X server names. `0` when it is not known. For a program behind a proxy, as some sandboxes have one, it is that of the proxy |
 
 | Tab | A window in a row of [tabs](windows.md#tabs) that a monitor shows. Its `id` is that of the window, and its title, app and flags are there. A row that no monitor shows, or that a fullscreen or maximized window covers, is not in the stream |

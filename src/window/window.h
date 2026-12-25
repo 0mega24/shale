@@ -113,6 +113,17 @@ struct shale_private_mark {
 	enum shale_privacy privacy;
 };
 
+/* What the border and the event stream tell beside the flags. */
+enum shale_shown_state {
+	SHALE_SHOWN_RECORDING = 1 << 0,
+	SHALE_SHOWN_PRIVATE = 1 << 1,
+	SHALE_SHOWN_KEYBOARD_GRABBED = 1 << 2,
+	SHALE_SHOWN_MAXIMIZED = 1 << 3,
+	SHALE_SHOWN_KEEPS_AWAKE = 1 << 4,
+	SHALE_SHOWN_MONITOR_FOCUSED = 1 << 5,
+	SHALE_SHOWN_UNRESPONSIVE = 1 << 6,
+};
+
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
@@ -252,7 +263,10 @@ struct shale_toplevel {
 	bool in_row, leaves_row; /* has its place in a row, or moves from there to another one */
 	bool has_outer_box;	 /* its picture is at box, or on its way there */
 	bool xwayland_frame_extents_set;
-	bool changes_role; /* it unmaps and maps at once: no close animation */
+	bool changes_role;	   /* it unmaps and maps at once: no close animation */
+	bool unresponsive;	   /* its program has not answered a ping */
+	unsigned int shown_states; /* enum shale_shown_state, as of the last turn */
+	struct wl_listener ping_timeout;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -467,6 +481,20 @@ void shale_placement_make_scratch(struct shale_toplevel *toplevel);
 bool shale_placement_is_scratchpad(const struct shale_toplevel *toplevel);
 /* Core shows it on a monitor. Another window can cover it. */
 bool shale_placement_is_visible(const struct shale_toplevel *toplevel);
+
+/* ping.c */
+void shale_toplevel_ping_init(struct shale_toplevel *toplevel);
+void shale_toplevel_ping_finish(struct shale_toplevel *toplevel);
+/* The user turns to the window of this surface. NULL, or not of a window: nothing. */
+void shale_ping_surface(struct shale_server *server, struct wlr_surface *surface);
+void shale_ping_x11_answered(struct shale_server *server, uint32_t window);
+/* At the end of a turn. */
+void shale_ping_update_logger(struct shale_server *server);
+void shale_ping_finish(struct shale_server *server);
+
+/* shown_states.c */
+/* At the end of a turn. True: something changed. */
+bool shale_shown_states_update(struct shale_server *server);
 
 /* popup.c */
 bool shale_popups_update(struct shale_server *server);
@@ -837,6 +865,8 @@ void shale_xwayland_finish(struct shale_server *server);
 struct xcb_connection_t;
 /* False: the socket is full, and nothing is sent. */
 bool shale_xwayland_send_wake(struct shale_server *server, struct xcb_connection_t *connection);
+bool shale_xwayland_intern_atom(struct xcb_connection_t *connection, const char *name,
+				uint32_t *atom);
 
 /* For a window whose picture shale has lost. The program does not notice. */
 void shale_xwayland_new_buffer(struct shale_server *server, struct wlr_xwayland_surface *surface);

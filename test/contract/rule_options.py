@@ -101,8 +101,13 @@ LOOKS = {
     'protected_border_color': (['#FF0000'], 'protected=on'),
     'sticky_border_color': (['#FF0000'], 'sticky=on'),
     'floating_border_color': (['#FF0000'], 'state=floating'),
+    'keyboard_grabbed_border_color': (['#FF0000'], '', 'w: shortcuts w'),
+    'maximized_border_color': (['#FF0000'], 'state=maximized'),
+    'keeps_awake_border_color': (['#FF0000'], 'idle_inhibit=visible'),
+    'monitor_focused_border_color': (['#FF0000'], '', 'ipc monitor -f HEADLESS-2'),
 }
-OTHERS = {'size', 'position', 'idle_inhibit', 'activation'}  # in the tables above
+OTHERS = {'size', 'position', 'idle_inhibit', 'activation',  # in the tables above
+          'recording_border_color', 'private_border_color', 'unresponsive_border_color'}  # border_colors.py
 
 
 def rule(stage, *words):

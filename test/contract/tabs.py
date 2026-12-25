@@ -61,6 +61,8 @@ COMMANDS = [
     ('a reload', f'{THREE}; reload; tabs a b *c'),
     ('its monitor goes and comes back', 'ipc subspace -f side; open a; open b; open c; node b --tab a; tabs a *b; monitors SIGHUP 1; monitors SIGUSR2 2; tabs a *b; is_ c visible True'),
     ('while its monitor is away no other one shows', f'ipc subspace -f side; {TWO}; monitors SIGHUP 1; says node b --tab-show next: the monitor is not in use; monitors SIGUSR2 2; tabs a *b'),
+    ('a workspace goes, and the one that gets its windows has no tabs', f'lines two; ipc subspace -f two; {TWO}; lines; tabs none; is_ a visible True; is_ b visible True; reload'),
+    ('the line of its workspace changes', f'ipc subspace -f two; {TWO}; other_line; tabs a *b; is_ a visible False; reload'),
     # Last: the setting of the monitor stays.
     ('one monitor alone', f'ipc config tabs.enabled false; ipc config -m HEADLESS-2 tabs.enabled true; open a; open b; fails node b --tab a; ipc subspace -f side; '
      'open s; open t; node t --tab s; tabs s *t; ipc config -m HEADLESS-2 tabs.enabled false; tabs none'),
@@ -77,7 +79,8 @@ FOCUSED, SHOWN, HIDDEN, URGENT, NOTHING, WINDOW = '7d4a5f', '4a3a55', '2b2034', 
 ROW = [
     ('the colors', f'{SIDE}; colors a {HIDDEN} b {SHOWN}; node b -f; colors a {HIDDEN} b {FOCUSED}; node a -f; colors a {FOCUSED} b {HIDDEN}; node b -g urgent=on; '
      f'colors a {FOCUSED} b {URGENT}; ipc config tabs.shown_color #112233; node c -f; colors a 112233 b {URGENT}; ipc config tabs.shown_color #4A3A55'),
-    ('the colors of the border', f'{SIDE}; plain; ipc config focused_border_color #AA0000; ipc config unfocused_border_color #008800; colors a 004400 b 008800; node b -f; colors a 004400 b aa0000'),
+    ('the colors of the border', f'{SIDE}; plain; ipc config focused_border_color #AA0000; ipc config unfocused_border_color #008800; colors a 004400 b 008800; node b -f; colors a 004400 b aa0000; '
+     'ipc config monitor_focused_border_color #FFFFFF; ipc monitor -f HEADLESS-2; colors a 004400 b 008800'),  # no state of the border
     ('a click', f'{SIDE}; forget; click a; focus a; tabs *a b; colors a {FOCUSED} b {HIDDEN}; click a; click b; focus b; tabs a *b; silence'),
     *([('a finger', f'{THREE}; finger_on a; focus a; tabs *a b c; finger_on c; focus c'),
        ('a pen', f'{THREE}; pen_on a; focus a; tabs *a b c; pen_on b; focus b')] if FAKES else []),
@@ -342,8 +345,18 @@ class Tabs(Maximize):
         worst = max((max(abs(a - b) for a, b in zip(pixel(self.frame, x, y), pixel(frame, x, y))), x, y) for x in range(120) for y in range(120))
         assert worst[0] <= 8, f'another pixel: {worst}'
 
-    def reload(self):
+    def reload(self, config=CONFIG):
+        (self.path/'config/shale/init.lua').write_text(config)
         self.signal(signal.SIGUSR1)
+        self.stream.catch_up()
+
+    def other_line(self):
+        self.reload(CONFIG.replace('workspace("two", {"HEADLESS-1"})', 'workspace("two", {"any"})'))
+
+    def lines(self, tabs=None):
+        """Tabs only in the workspace two, or no such workspace."""
+        config = CONFIG + 'config("tabs.enabled", false)\n'
+        self.reload(config + f'config_for("{tabs}", "tabs.enabled", true)\n' if tabs else config.replace('workspace("two", {"HEADLESS-1"})', ''))
 
     def reset(self):
         super().reset()
