@@ -113,6 +113,8 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 }
 
 void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
+	/* Nothing else would end the wait. First, as a held commit can change the animation. */
+	shale_resize_cancel(toplevel);
 	struct shale_animation_state *anim = &toplevel->anim;
 	void (*on_complete)(struct shale_toplevel *, void *) = anim->on_complete;
 	void *on_complete_data = anim->on_complete_data;

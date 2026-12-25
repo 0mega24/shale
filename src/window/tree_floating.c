@@ -198,7 +198,6 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box) {
 	bool fading = toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY);
-	shale_resize_cancel(toplevel);
 	if (toplevel->anim.active) {
 		shale_toplevel_finish_animation(toplevel); /* a hide disables the window */
 	}
