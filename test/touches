@@ -49,10 +49,11 @@ src/input/pick_place.c       @base keyboard_move input_drags tile_edge scroll_la
 src/input/gestures.c         @base input_gestures input_follow_* input_triggers scroll_layout_swipe canvas_swipe scroll_span_swipe canvas_span_swipe maximize_swipe
 src/input/keybind.c          @base input_keyboard input_triggers repeat lua_calls config_lines
 src/input/triggers.c         @base input_triggers input_gestures input_keyboard config_lines
-src/input/tablet.c           @base input_touch input_panels input_games input_travels lock_pen tilt_pointers
-src/input/touch.c            @base input_touch input_panels input_travels tilt_pointers lock zoom_places
+src/input/tablet.c           @base devices_monitor devices_shape devices_part input_touch input_panels input_games input_travels lock_pen tilt_pointers
+src/input/touch.c            @base devices_monitor devices_shape devices_part input_touch input_panels input_travels tilt_pointers lock zoom_places
 src/input/keyboard_layout.c  @base devices_* input_keyboard lua_calls
 src/input/input_devices      @base devices_* input_settings input_touch lua_calls
+src/input/input_map.c        @base devices_* input_touch input_panels input_travels tilt_pointers lock_pen
 src/input/text_input.c       @base input_keyboard input_focus lock
 src/input/input_method.c     @base input_keyboard input_focus lock
 src/input/                   @base input_moves input_stays input_changes input_holds input_covers input_focus input_drags input_games input_touch input_panels input_keyboard input_undrawn input_travels input_settings input_triggers input_dialogs_* input_dialogs input_snap devices_* keyboard_move slow_client tilt_pointers lock lock_pen urgent_ways scroll_layout_pointer canvas_pointer zoom_places overview_activation rule_options_places
