@@ -68,18 +68,8 @@ struct shale_config_device {
 void shale_config_init(struct shale_server *server);
 void shale_config_finish(struct shale_server *server);
 const char *shale_config_get(const struct shale_server *server, const char *key);
-/* Checks key and value against the config schema. False with a message in err when the key is
- * unknown or the value does not fit its type. Every config write calls it. */
-bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
-bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
-/* Whether the value is the name of an animation. */
-bool shale_config_is_animation(const char *key);
-/* Whether the setting is a list of names, as one text: "desk; laptop". */
-bool shale_config_is_list(const char *key);
-/* Takes the next name off the list, without the spaces around it. False at the end. */
-bool shale_config_list_next(const char **list, char *name, size_t size);
 /* Reapplies what a config write touches. A NULL key means that any key may have changed. */
 void shale_config_applied(struct shale_server *server, const char *key);
 /* Every Lua-owned key that is not in keep takes its built-in default again, or goes when it has
@@ -91,8 +81,6 @@ void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match,
 /* The value for the name, else for the type, else the global one. */
 const char *shale_config_get_for_device(struct shale_server *server,
 					struct shale_config_device device, const char *key);
-/* The built-in default of a global key, or NULL for a scoped or dynamic key. */
-const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(const struct shale_server *server, shale_id m,
 					 const char *key);
 /* The setting of its workspace, else of its monitor, else the global one. */
@@ -113,14 +101,35 @@ int shale_config_get_int_for_subspace(struct shale_server *server, shale_id d, c
 				      int fallback);
 /* The words true, on, 1, false, off and 0. Another word is false and leaves *value as it is. */
 bool shale_config_parse_bool(const char *text, bool *value);
-/* "#RRGGBB,#RRGGBBAA,45deg": the colors as they are written, not multiplied by their alpha. */
-bool shale_config_parse_paint(const char *text, struct fx_paint *paint);
 /* The border_width setting, never negative. NULL: the global one. */
 int shale_subspace_border_width(struct shale_server *server, shale_id d);
 bool shale_config_get_bool_for_subspace(struct shale_server *server, shale_id d, const char *key,
 					bool fallback);
 void shale_config_get_color_for_subspace(struct shale_server *server, shale_id d, const char *key,
 					 float out[4]);
+
+/* config_schema.c */
+/* The start of a key that is for one input device: "device:<name>:input.KEY", or
+ * "device:type:<type>:input.KEY". */
+#define SHALE_DEVICE_SCOPE "device:"
+/* Checks key and value against the config schema. False with a message in err when the key is
+ * unknown or the value does not fit its type. Every config write calls it. */
+bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
+bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
+/* The built-in default of a global key, or NULL for a scoped or dynamic key. */
+const char *shale_config_default(const char *key);
+/* Sets each global key to its built-in default. */
+void shale_config_set_defaults(struct shale_server *server);
+/* Whether the value is the name of an animation. */
+bool shale_config_is_animation(const char *key);
+/* Whether the setting is a list of names, as one text: "desk; laptop". */
+bool shale_config_is_list(const char *key);
+/* Takes the next name off the list, without the spaces around it. False at the end. */
+bool shale_config_list_next(const char **list, char *name, size_t size);
+/* "#RRGGBB" or "#RRGGBBAA". Gray for a text that is no color. */
+void shale_config_parse_color(const char *value, float out[4]);
+/* "#RRGGBB,#RRGGBBAA,45deg": the colors as they are written, not multiplied by their alpha. */
+bool shale_config_parse_paint(const char *text, struct fx_paint *paint);
 
 /* lua_apply.c */
 /* Runs autostart() of init.lua, once at the start: a reload runs what is new in it. */

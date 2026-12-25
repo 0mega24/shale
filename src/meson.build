@@ -32,6 +32,7 @@ init_lua_h = custom_target('init-lua.h', input: '../contrib/init.lua', output: '
 
 shale_lib_sources = files(
   'config/config.c',
+  'config/config_schema.c',
   'config/lua_api.c',
   'config/lua_apply.c',
   'config/lua_bind.c',
@@ -61,6 +62,7 @@ shale_lib_sources = files(
   'input/keybind.c',
   'input/pick_place.c',
   'input/pointer.c',
+  'input/pointer_button.c',
   'input/pointer_drag.c',
   'input/protocols.c',
   'input/seat.c',

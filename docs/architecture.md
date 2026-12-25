@@ -21,7 +21,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 | `src/render/` | Blur, borders, corners, opacity and animations |
 | `src/base/` | What needs no window and no wlroots: log, geometry, child processes, the session environment |
 | `src/core/` | The window model of stage 6 ([below](#the-core-library)) |
-| `src/config/` | `init.lua`: load, checks, staged items, apply. `src/config/config.c` has the key table |
+| `src/config/` | `init.lua`: load, checks, staged items, apply. `src/config/config_schema.c` has the key table |
 | `src/events/` | State records and the [event stream](stream.md) ([below](#state-records)) |
 | `src/ipc/` | The commands of `shalec`: parser, selectors, queries ([ipc](ipc.md)) |
 | `shalec/` | The client |
