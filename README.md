@@ -3,7 +3,7 @@
 Shale is a tiling Wayland compositor on wlroots 0.20, with its own renderer for blur, corners and shadows. You configure it in Lua
 and control it with `shalec`, whose commands follow bspwm.
 
-![Programs open as tiles, two of them become tabs, a build runs in a drop-down terminal, and in the Overview a film is dragged to another workspace](https://github.com/0mega24/shale/blob/media/readme-work.webp?raw=true)
+![Programs open as tiles, two of them become tabs, a build runs in a drop-down terminal, and in the Overview a film is dragged from workspace 1 to workspace 2](https://github.com/0mega24/shale/blob/media/readme-workspaces.webp?raw=true)
 
 - Tiles in a tree that you shape yourself, columns side by side that are wider than the monitor, a plane without an end, or a layout that you write in Lua.
 - An Overview of all windows, live, to drag them from one workspace to another.
