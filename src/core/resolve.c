@@ -590,6 +590,7 @@ static void place_maximized(const struct shale_model *model, const struct shale_
 	const struct shale_subspace *own = shale_subspace_find(model, window->subspace);
 	place->visible = !window->hidden && monitor != NULL &&
 			 result->monitors[shale_id_row(monitor->id)].workspace == own->workspace;
+	place->behind = false; /* one on the monitor of its cell can have come before */
 	if (window->hidden) {
 		return;
 	}
