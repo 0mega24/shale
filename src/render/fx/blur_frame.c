@@ -867,6 +867,17 @@ static bool needs_drawing(const struct wlr_scene_output *scene_output) {
 	return false;
 }
 
+void fx_scene_output_widen_damage(struct wlr_scene_output *scene_output) {
+	const struct fx_view view = fx_view_of(scene_output);
+	if (floorf(view.scale) == view.scale) {
+		return;
+	}
+	pixman_region32_t *damage = &scene_output->WLR_PRIVATE.pending_commit_damage;
+	fx_expand(damage, 1);
+	clip_to_target(&view, damage);
+	wlr_damage_ring_add(&scene_output->damage_ring, damage);
+}
+
 void fx_scene_output_add_drawn(const struct wlr_scene_output *scene_output,
 			       pixman_region32_t *region) {
 	const struct fx_output *output = output_find(scene_output, false);

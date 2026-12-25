@@ -202,6 +202,9 @@ struct wlr_scene_node *fx_scene_node_at(struct wlr_scene_node *node, double lx, 
 					double *nx, double *ny);
 bool fx_scene_output_build_state(struct wlr_scene_output *output, struct wlr_output_state *state,
 				 const struct wlr_scene_output_state_options *options);
+/* Before a frame: at an uneven scale the damage gets a pixel more on each side. wlroots rounds the
+ * place of new content apart from where it draws it, also from the buffer before our crop. */
+void fx_scene_output_widen_damage(struct wlr_scene_output *output);
 /* Adds what the last frame drew more than its damage, because a blur looks at it. */
 void fx_scene_output_add_drawn(const struct wlr_scene_output *output, pixman_region32_t *region);
 bool fx_scene_output_commit(struct wlr_scene_output *output,

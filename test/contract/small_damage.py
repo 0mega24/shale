@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """A client that changes a few pixels, as the cursor of a terminal does, makes shale draw only these, whatever
-shale adds to its window, also on a turned monitor. The monitor shows the change and nothing else moves. When its tile has grown,
-a client that draws its old size again comes to the middle."""
+shale adds to its window, also on a turned monitor. The monitor shows the change and nothing else moves. At an uneven scale
+it shows what a whole redraw does. When its tile has grown, a client that draws its old size again comes to the middle."""
 import sys
 import time
 from pathlib import Path
@@ -27,7 +27,7 @@ CASES = {  # the rule of the window beside PLAIN, how the client opens it, setti
 }
 RULES = ''.join('rule("w%d", {%s})\n' % (i, ', '.join(f'{k} = {v}' for k, v in (PLAIN | rule).items()))
                 for i, (rule, _, _) in enumerate(CASES.values()))
-RULES += 'rule("f*", {state = "floating"})\n'
+RULES += 'rule("f*", {state = "floating"})\nrule("uneven", {opacity = 0.8, corner = 12, border = "on"})\n'
 
 
 with Session(RULES) as session:
@@ -71,6 +71,25 @@ with Session(RULES) as session:
             if 'shadow' in case and boxes[0][:2] != (40, 40):  # the window fills the monitor
                 wrong.append(f'{turn}, {case}: the cursor is at {boxes[0][:2]}, not 40, 40')
             client('close', window)
+
+    def check_uneven():
+        """The buffer has a shadow, which shale cuts off, and its border puts it off the whole pixels."""
+        session.ipc('config', 'animation.profile', 'none')
+        for scale in '1.25', '1.75':
+            session.ipc('monitor', 'HEADLESS-1', '--scale', scale)
+            client('open', 'uneven', 'shadow')
+            change('draw', 'uneven')
+            for _ in range(2):  # on and off again
+                change('blink', 'uneven')
+                small = session.capture()
+                for turn in '180', 'normal':  # the monitor draws all of it
+                    session.ipc('monitor', 'HEADLESS-1', '--transform', turn)
+                    drawn()
+                whole = session.capture()
+                most = max(abs(a - b) for a, b in zip(small[2], whole[2]))
+                if most > 1:  # llvmpipe rounds a pixel by the box it draws
+                    wrong.append(f'scale {scale}: a small redraw and a whole one differ in {changed(small, whole)}, by up to {most}')
+            client('close', 'uneven')
 
     def check_others():
         # Its card in the Overview draws no more than that either.
@@ -159,7 +178,7 @@ with Session(RULES) as session:
             wrong.append(f'a subsurface goes below its parent: the monitor shows {pictures}')
         wire.close()
 
-    for check in share([lambda: check_cases('normal'), lambda: check_cases('flipped-270'), check_others]):
+    for check in share([lambda: check_cases('normal'), lambda: check_cases('flipped-270'), check_others, check_uneven]):
         check()
     client.kill()
     assert not wrong, '\n'.join(wrong)
