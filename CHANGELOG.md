@@ -107,6 +107,9 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   has the devices, and `on("device", ...)` runs when one comes, goes or is turned off.
 - `input.monitor`, for `input()`: the monitor that a touch screen or a tablet belongs to. With several monitors a touch screen that
   names none did nothing; the log says so now.
+- A pen or a touch screen for another monitor: `input.map_keep_shape` keeps a circle a circle on a monitor of another shape.
+  `input.map_size` and `input.map_position` give it a part of the monitor, with `actual` one as large as the device really is.
+  `wm --map-position pointer|window|config` moves the part, which shows for a moment, and `query --devices` has it as `map`.
 - `wm --keyboard-layout next|prev|NAME` changes the layout of the keyboards. `keyboard` in the session of the event stream has the
   layout, the ones to choose from, Caps Lock and Num Lock.
 - `wm --stay-awake on|off|toggle` holds the session awake until it is let go. `held_awake` and `stay_awake` in the session of the event

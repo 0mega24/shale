@@ -131,9 +131,9 @@ rule("x", {size="800x"}) --> rule('x', ...): invalid value '800x' for size ==> x
 rule("x", {size="0x600"}) --> rule('x', ...): invalid value '0x600' for size ==> x{}
 rule("x", {size="101%x5"}) --> rule('x', ...): invalid value '101%x5' for size ==> x{}
 rule("x", {size="800x600px"}) --> rule('x', ...): invalid value '800x600px' for size ==> x{}
-rule("x", {position="20"}) --> rule('x', ...): invalid value '20' for position ==> x{}
-rule("x", {position="20x40"}) --> rule('x', ...): invalid value '20x40' for position ==> x{}
-rule("x", {position="-5%,0"}) --> rule('x', ...): invalid value '-5%,0' for position ==> x{}
+rule("x", {position="20"}) --> rule('x', ...): invalid value '20' for position: a place such as 50%,50% or 20,-40 ==> x{}
+rule("x", {position="20x40"}) --> rule('x', ...): invalid value '20x40' for position: a place such as 50%,50% or 20,-40 ==> x{}
+rule("x", {position="-5%,0"}) --> rule('x', ...): invalid value '-5%,0' for position: a place such as 50%,50% or 20,-40 ==> x{}
 rule("x", {idle_inhibit=true}) --> rule('x', ...): invalid value 'true' for idle_inhibit, not one of: off visible focus fullscreen ==> x{}
 rule("x", {activation="on"}) --> rule('x', ...): invalid value 'on' for activation, not one of: focus urgent off ==> x{}
 monitor("G:H:I", {hdr=true, scale=1}) --> monitor('G:H:I', ...): no field 'hdr'

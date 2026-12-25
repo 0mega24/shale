@@ -107,18 +107,28 @@ static int resolve_offset(struct shale_length length, int free_room) {
 	return length.value < 0 ? free_room + length.value : length.value;
 }
 
+struct wlr_box shale_box_resize(struct wlr_box box, const struct shale_length size[2],
+				struct wlr_box bounds) {
+	box.width = resolve_size(size[0], bounds.width);
+	box.height = resolve_size(size[1], bounds.height);
+	return fit_box_to_bounds(box_center_in(box, bounds), bounds);
+}
+
+struct wlr_box shale_box_move(struct wlr_box box, const struct shale_length position[2],
+			      struct wlr_box bounds) {
+	box.x = bounds.x + resolve_offset(position[0], bounds.width - box.width);
+	box.y = bounds.y + resolve_offset(position[1], bounds.height - box.height);
+	return fit_box_to_bounds(box, bounds);
+}
+
 struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box box,
 				struct wlr_box bounds) {
 	struct shale_length size[2], position[2];
 	if (shale_rule_get_size(toplevel, size)) {
-		box.width = resolve_size(size[0], bounds.width);
-		box.height = resolve_size(size[1], bounds.height);
-		box = fit_box_to_bounds(box_center_in(box, bounds), bounds);
+		box = shale_box_resize(box, size, bounds);
 	}
 	if (shale_rule_get_position(toplevel, position)) {
-		box.x = bounds.x + resolve_offset(position[0], bounds.width - box.width);
-		box.y = bounds.y + resolve_offset(position[1], bounds.height - box.height);
-		box = fit_box_to_bounds(box, bounds);
+		box = shale_box_move(box, position, bounds);
 	}
 	return box;
 }

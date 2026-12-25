@@ -831,17 +831,16 @@ DRAGS = [
      {'a': 'enter 50 50; focus; press; leave; unfocus; drag-cancelled; enter 50 50',
       'b': 'unfocus; focus',
       's': 'leave'}),
-    ('a finger moves the drag of the mouse', 'to a 50 50; press; a: drag a; finger down 7 b 30 30; finger motion 7 b 40 30; finger motion 7 s 90 80; settle; '
-     'finger up 7; release',
+    ('fingers move the drag of the mouse, each on its own monitor', 'to a 50 50; press; a: drag a; finger down 7 b 30 30; '
+     'finger motion 7 b 40 30; finger up 7; finger down 8 s 80 80; finger motion 8 s 90 80; settle; finger up 8; release',
      {'a': 'focus; press; leave; drag-dropped; unfocus; drag-finished; drag-cancelled',
-      'b': 'unfocus; down 7 30 30; drag-enter 40 30; drag-leave; up 7; focus',
-      's': 'drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
+      'b': 'unfocus; down 7 30 30; drag-enter 40 30; up 7; drag-leave',
+      's': 'down 8 80 80; drag-enter 90 80; up 8; drop text/plain; drag-leave; focus; enter 90 80'}),
     ('the pointer is back', 'to a 50 50', None),
     # By finger
-    ('by finger', 'finger down 7 a 50 50; a: drag a; finger motion 7 s 90 80; settle; finger up 7',
+    ('by finger', 'finger down 7 a 50 50; a: drag a; finger motion 7 b 90 80; settle; finger up 7',
      {'a': 'focus; down 7 50 50; drag-enter 50 50; drag-leave; drag-dropped; drag-finished; drag-cancelled',
-      'b': 'unfocus',
-      's': 'drag-enter 90 80; drop text/plain; drag-leave'}),
+      'b': 'drag-enter 90 80; drop text/plain; drag-leave', 's': 'unfocus'}),
     ('without a source', 'finger down 7 a 50 50; a: drag a own; finger up 7',
      {'a': 'down 7 50 50; drag-leave -; up 7'}),
     ('the finger is cancelled', 'finger down 7 a 50 50; a: drag a; finger cancel 7',

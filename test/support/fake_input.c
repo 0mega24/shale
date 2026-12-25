@@ -4,7 +4,9 @@
  *
  * - touch down|motion ID X Y, touch up|cancel ID, touch frame
  * - panel OUTPUT: the monitor that the touch panel belongs to; without a name: not known
- * - pen in|out|down|up|move X Y, pen button CODE STATE, pen axes: one value for each axis
+ * - size WIDTH HEIGHT: of the panel and of the tablet in mm, which do not know it at first
+ * - pen plug|unplug, pen in|out|down|up|move X Y, pen button CODE STATE, pen axes: one value for
+ * each axis
  * - pad attach, pad ring, pad button NUMBER STATE
  * - swipe|pinch|hold begin FINGERS, swipe update DX DY TIME, pinch update DX DY SCALE,
  *   swipe|pinch|hold end|cancel TIME; each number has a default, and a time is in ms
@@ -16,6 +18,7 @@
  * - lid|tablet_mode on|off
  * - power changed: udev tells of the files in $SHALE_POWER_SUPPLY_DIR
  * - session on|off: back from a text console, or to one. Only with $FAKE_SESSION
+ * - $FAKE_GLASS WIDTHxHEIGHT is the size of each monitor in mm
  * - unplug: the panel, the pen, the pad and the lid go away
  * - clock SECONDS [MS]: so much later for shale, not for the libraries: their timers stay right.
  * And MS more at each look at the clock, as on a machine where each step takes long */
@@ -40,6 +43,7 @@
 #include <wlr/interfaces/wlr_tablet_pad.h>
 #include <wlr/interfaces/wlr_tablet_tool.h>
 #include <wlr/interfaces/wlr_touch.h>
+#include <wlr/types/wlr_output.h>
 
 static struct wl_event_loop *loop;
 static struct wlr_touch panel;
@@ -113,7 +117,21 @@ static void touch(const char *what, int id, double x, double y) {
 	}
 }
 
+static const struct wlr_tablet_impl tablet_impl = {.name = "fake"};
+
 static void pen_do(const char *what, double x, double y) {
+	if (strcmp(what, "unplug") == 0) {
+		wlr_tablet_finish(&tablet);
+		return;
+	}
+	if (strcmp(what, "plug") == 0) {
+		double width = tablet.width_mm, height = tablet.height_mm;
+		wlr_tablet_init(&tablet, &tablet_impl, "fake tablet");
+		tablet.width_mm = width;
+		tablet.height_mm = height;
+		wl_signal_emit_mutable(&first_backend->events.new_input, &tablet.base);
+		return;
+	}
 	if (strcmp(what, "in") == 0 || strcmp(what, "out") == 0) {
 		struct wlr_tablet_tool_proximity_event e = {
 		    .tablet = &tablet, .tool = &pen, .x = x, .y = y, .state = *what == 'i'};
@@ -280,6 +298,9 @@ static void run_line(const char *line) {
 	} else if (strcmp(device, "panel") == 0) {
 		free(panel.output_name);
 		panel.output_name = what[0] != '\0' ? strdup(what) : NULL;
+	} else if (strcmp(device, "size") == 0) {
+		panel.width_mm = tablet.width_mm = strtod(what, NULL);
+		panel.height_mm = tablet.height_mm = a;
 	} else if (strcmp(device, "pad") == 0) {
 		struct wlr_tablet_pad_ring_event ring = {
 		    .position = 45, .source = WLR_TABLET_PAD_RING_SOURCE_FINGER};
@@ -351,11 +372,34 @@ static int pipe_ready(int fd, uint32_t mask, void *data) {
 	return 0;
 }
 
+static void output_comes(struct wl_listener *listener, void *data) {
+	(void)listener;
+	struct wlr_output *output = data;
+	const char *glass = getenv("FAKE_GLASS");
+	if (glass != NULL) {
+		sscanf(glass, "%dx%d", &output->phys_width, &output->phys_height);
+	}
+}
+
+static struct wl_listener new_output = {.notify = output_comes};
+
+static void backend_goes(struct wl_listener *listener, void *data) {
+	(void)data;
+	wl_list_remove(&new_output.link);
+	wl_list_remove(&listener->link);
+}
+
+static struct wl_listener backend_destroy = {.notify = backend_goes};
+
 struct wlr_backend *wlr_backend_autocreate(struct wl_event_loop *l, struct wlr_session **session) {
 	struct wlr_backend *(*real)(struct wl_event_loop *, struct wlr_session **);
 	*(void **)&real = dlsym(RTLD_NEXT, "wlr_backend_autocreate");
 	loop = l;
 	struct wlr_backend *backend = real(l, session);
+	if (backend != NULL) {
+		wl_signal_add(&backend->events.new_output, &new_output);
+		wl_signal_add(&backend->events.destroy, &backend_destroy);
+	}
 	if (backend != NULL && getenv("FAKE_SESSION") != NULL) {
 		console.active = true;
 		console.event_loop = l;
@@ -382,7 +426,6 @@ bool wlr_backend_start(struct wlr_backend *backend) {
 		return false;
 	}
 	static const struct wlr_touch_impl touch_impl = {.name = "fake"};
-	static const struct wlr_tablet_impl tablet_impl = {.name = "fake"};
 	static const struct wlr_tablet_pad_impl pad_impl = {.name = "fake"};
 	first_backend = backend;
 	wlr_touch_init(&panel, &touch_impl, "fake panel");

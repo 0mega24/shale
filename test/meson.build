@@ -2,7 +2,11 @@
 # A shale session exports SHALE_STREAM. A test must never reach that live compositor.
 # Each test runs through isolate.sh, with its own X displays.
 isolate = find_program('support/isolate.sh')
-add_test_setup('default', env: {'SHALE_STREAM': ''}, exe_wrapper: isolate, is_default: true)
+# LP_NUM_THREADS=0: llvmpipe draws in the thread of shale. A thread of its own can signal a fence that is already freed (Mesa 26.3.2),
+# and by default each shale starts one for each core. The tests share their compiled shaders: Mesa finds them by the shader, its own
+# build and the processor.
+add_test_setup('default', exe_wrapper: isolate, is_default: true, env: {
+  'SHALE_STREAM': '', 'LP_NUM_THREADS': '0', 'MESA_SHADER_CACHE_DIR': meson.project_build_root() / 'shader-cache'})
 test('isolate', python3, args: [files('support/isolate_check.py'), isolate], suite: 'unit', timeout: 10)
 
 subdir('unit/core')
@@ -391,7 +395,7 @@ if wayland_client.found() and wlr_protocols.found()
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
     if not bundled
-      foreach part : ['keyboard', 'monitor', 'use', 'laptop', 'boards']
+      foreach part : ['keyboard', 'monitor', 'shape', 'part', 'use', 'laptop', 'boards', 'nowhere']
         contract_tests += {'name': 'devices_' + part, 'prog': 'contract/devices.py', 'args': [part], 'bins': devices}
       endforeach
     endif

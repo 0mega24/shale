@@ -188,6 +188,12 @@ config({
     ["input.enabled"] = true,
     -- boolean: Swap the left and the right button
     ["input.left_handed"] = "",
+    -- boolean: A circle on a tablet or a touch screen is one on a monitor of another shape; see a tablet for another monitor
+    ["input.map_keep_shape"] = false,
+    -- position: Where that part is, as `position` of a rule: `X,Y`, each in px or % of the free room. `-20,-40` is from the right and bottom edge
+    ["input.map_position"] = "50%,50%",
+    -- size: How much of its monitor the device covers: `actual` for as large as it really is, or `WIDTHxHEIGHT`, each in px or % of the monitor. Empty: all of it. A larger size is cut to the monitor
+    ["input.map_size"] = "",
     -- boolean: The left and the right button together are the middle button
     ["input.middle_emulation"] = "",
     -- monitor name: The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet

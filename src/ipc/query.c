@@ -197,7 +197,17 @@ static void append_device(struct strbuf *sb, struct input_record *record) {
 			comma = ",";
 		}
 	}
-	sb_append(sb, "]}");
+	sb_append(sb, "]");
+	struct wlr_box map;
+	if (shale_input_has_place(record->device)) {
+		if (shale_input_map_box(record, &map)) {
+			sb_appendf(sb, ",\"map\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}",
+				   map.x, map.y, map.width, map.height);
+		} else {
+			sb_append(sb, ",\"map\":null");
+		}
+	}
+	sb_append(sb, "}");
 }
 
 char *ipc_json_devices(struct shale_server *server) {

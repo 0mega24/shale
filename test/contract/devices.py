@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Failed  # noqa: E402
+from session import Failed, pixel  # noqa: E402
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
@@ -137,6 +137,190 @@ end)
 '''
 
 
+# What is on the device, the size of the device in mm, a place on it, and where that is on the monitor of 1280x720.
+SHAPES = (
+    ('taller than the monitor', '160 100', '.5 .5', '640 400'),
+    ('its far edge', '160 100', '.5 .9', '640 719.996'),
+    ('the strip below', '160 100', '.5 .99', '640 719.996'),
+    ('between two pixels', '160 100', '.3333 .4321', '426.625 345.68'),
+    ('wider than the monitor', '200 100', '.4 .5', '576 360'),
+    ('the strip on the right', '200 100', '.99 .5', '1280 360'),
+    ('the same shape', '160 90', '.25 .75', '320 540'),
+)
+
+
+def shape():
+    """A circle on a tablet or a touch screen is one on a monitor of another shape, and the whole monitor stays within reach."""
+    with Devices() as stage:
+        stage.ipc('monitor', 'HEADLESS-1', '-f')
+        stage.open('left', 'touch', 'pen')
+
+        def info(name):
+            return next(d for d in json.loads(stage.ipc('query', '--devices')) if d['name'] == name)
+
+        def reaches(what, place, want):
+            stage.forget()
+            stage.do(f'fake pen in {place}; fake pen out {place}; fake touch down 7 {place}; fake touch up 7')
+            stage.expect(what, left=f'pen-in; pen-motion {want}; pen-out; down 7 {want}; up 7')
+
+        def turn(value):
+            for kind in 'touch', 'tablet':
+                stage.ipc('config', '-i', f'type:{kind}', 'input.map_keep_shape', value)
+
+        def complaints():
+            return [line for line in stage.log.read_text().splitlines() if 'map_keep_shape' in line and 'size' in line]
+
+        for device in 'fake panel', 'fake tablet':
+            stage.ipc('config', '-i', device, 'input.monitor', 'HEADLESS-1')
+        stage.fake('size 160 100')
+        reaches('off', '.5 .5', '640 360')
+        turn('true')
+        assert info('fake tablet')['settings']['map_keep_shape'] is True, info('fake tablet')
+        for what, size, place, want in SHAPES:
+            stage.fake('size', size)
+            reaches(what, place, want)
+
+        stage.fake('size 160 100')
+        stage.ipc('config', '-m', 'HEADLESS-1', 'underscan.top', '40')
+        reaches('with underscan: the shape of the whole monitor', '.5 .5', '640 360')
+        stage.ipc('config', '-m', 'HEADLESS-1', 'underscan.top', '0')
+        stage.ipc('monitor', 'HEADLESS-1', '--transform', '90')
+        reaches('a monitor on its side', '.5 .5', '400 640')
+        stage.ipc('monitor', 'HEADLESS-1', '--transform', 'normal')
+
+        stage.ipc('config', '-i', 'fake tablet', 'input.monitor', '')
+        stage.fake('pen out .5 .5')
+        stage.forget()
+        stage.do('fake pen in .25 .225; fake pen out .25 .225')
+        stage.expect('a tablet for both monitors: their shape', left='pen-in; pen-motion 640 360; pen-out')
+        stage.ipc('config', '-i', 'fake tablet', 'input.monitor', 'HEADLESS-1')
+
+        assert complaints() == [], complaints()
+        stage.fake('size 0 0')
+        assert "'fake tablet' does not say its size in mm" in stage.refused('config', '-i', 'fake tablet', 'input.map_keep_shape', 'true')
+        for _ in range(2):
+            stage.ipc('config', 'input.map_keep_shape', 'true')  # each one reads the settings again
+        reaches('a device without a size', '.5 .5', '640 360')
+        assert info('fake tablet')['unsupported'] == ['map_keep_shape'], info('fake tablet')
+        assert [sum(name in line for line in complaints()) for name in ("'fake panel'", "'fake tablet'")] == [1, 1], complaints()
+
+
+def part():
+    """A pen covers a part of its monitor. The part has the real size of the tablet or one that the user gives, a command
+    moves it, and it holds over all but the next command. The monitor has 2 px for each mm."""
+    config = """config("drop_preview.fill_alpha", 1) config("drop_preview.fade_duration_ms", 0) config("drop_preview.duration_ms", 0)
+        input("fake tablet", {monitor = "HEADLESS-1", map_size = "%s"})"""
+    with Devices(config % '', FAKE_GLASS='640x360') as stage:
+        stage.ipc('monitor', 'HEADLESS-1', '-f')
+        stage.open('left', 'touch', 'pen')
+
+        def info(name='fake tablet'):
+            return next(d for d in json.loads(stage.ipc('query', '--devices')) if d['name'] == name)
+
+        def configure(option, value, device='fake tablet'):
+            stage.ipc('config', '-i', device, f'input.{option}', value)
+
+        def covers(what, x, y, width, height):
+            """What the query says, and where the pen is in two corners of the tablet."""
+            assert info()['map'] == dict(x=x, y=y, width=width, height=height), f"{what}: {info()['map']}"
+            for at, (px, py) in {'0 0': (x, y), '.5 .5': (x + width / 2, y + height / 2)}.items():
+                stage.forget()
+                stage.do(f'fake pen in {at}; fake pen out {at}')
+                stage.expect(what, left=f'pen-in; pen-motion {px:g} {py:g}; pen-out')
+
+        def is_shown(x, y, width, height):
+            """The colour of the preview in two corners of the box."""
+            frame = stage.capture('HEADLESS-1')
+            return [pixel(frame, *at)[:3] == (0x5c, 0xc4, 0xc4) for at in ((x + 20, y + 20), (x + width - 20, y + height - 20))] == [True] * 2
+
+        assert info()['map'] is None and info()['settings']['map_size'] == '', info()
+        assert 'covers its whole monitor' in stage.refused('wm', '-i', 'fake tablet', '--map-position', 'pointer')
+        assert 'input.map_size' in stage.refused('wm', '--map-position', 'pointer')
+        assert 'does not say its size in mm' in stage.refused('config', '-i', 'fake tablet', 'input.map_size', 'actual')
+        assert 'actual, or a size' in stage.refused('config', '-i', 'fake tablet', 'input.map_size', 'big')
+
+        stage.fake('size 160 100')
+        configure('map_size', 'actual')
+        stage.until(lambda: is_shown(480, 260, 320, 200), 'the outline when it is turned on')
+        stage.until(lambda: not is_shown(480, 260, 320, 200), 'no outline a moment later')
+        covers('the real size, in the middle', 480, 260, 320, 200)
+        configure('map_position', '0,-10')
+        covers('a place of the config', 0, 510, 320, 200)
+        configure('map_size', '50%x400')
+        covers('a size of the config', 0, 310, 640, 400)
+        configure('map_size', '4000x4000')
+        covers('a size that is too large', 0, 0, 1280, 720)
+        configure('map_size', 'actual')
+        configure('map_position', '50%,50%')
+
+        # The command. The part stays on the monitor, and a new one counts when the pen comes near the next time.
+        stage.move(400, 300)
+        stage.ipc('wm', '--map-position', 'pointer')
+        stage.until(lambda: is_shown(240, 200, 320, 200), 'the outline when it moves')
+        covers('around the pointer', 240, 200, 320, 200)
+        stage.forget()
+        stage.do('fake pen in .5 .5; fake pen down .5 .5')
+        stage.move(1270, 5)
+        stage.ipc('wm', '-i', 'type:tablet', '--map-position', 'pointer')
+        assert info()['map']['x'] == 960 and not is_shown(960, 0, 320, 200), info()  # no outline while somebody draws
+        stage.do('fake pen move .25 .25; fake pen up .25 .25; fake pen out .25 .25')
+        stage.expect('a stroke stays where it began', left='pen-in; pen-motion 400 300; pen-motion 400 300; '
+                     'pen-down; pen-motion 320 250; pen-motion 320 250; pen-up; pen-out')
+        covers('in the corner', 960, 0, 320, 200)
+
+        # Beside the shape, and a touch screen that has a part too.
+        stage.ipc('wm', '--map-position', 'config')
+        configure('map_size', '400x400')
+        configure('map_keep_shape', 'true')
+        stage.forget()
+        stage.do('fake pen in .25 .5; fake pen out .25 .5')
+        stage.expect('the shape of the part', left='pen-in; pen-motion 600 360; pen-out')
+        for option, value in ('monitor', 'HEADLESS-1'), ('map_size', '50%x50%'), ('map_position', '0,0'):
+            configure(option, value, 'fake panel')
+        stage.forget()
+        stage.do('fake touch down 7 .5 .5')
+        configure('map_position', '100%,100%', 'fake panel')
+        stage.do('fake touch motion 7 .25 .5; fake touch up 7; fake touch down 7 .5 .5; fake touch up 7')
+        stage.expect('a finger, and its next stroke', left='down 7 320 180; slide 7 160 180; up 7; down 7 960 540; up 7')
+        configure('map_size', '', 'fake panel')
+        configure('map_keep_shape', 'false')
+        configure('map_size', 'actual')
+
+        # It holds: another scale, a reload, the tablet and the monitor away and back.
+        stage.move(640, 360)
+        stage.ipc('wm', '--map-position', 'pointer')
+        stage.ipc('monitor', 'HEADLESS-1', '--scale', '2')
+        covers('another scale', 240, 130, 160, 100)
+        stage.ipc('monitor', 'HEADLESS-1', '--scale', '1')
+        stage.move(400, 300)
+        stage.ipc('wm', '--map-position', 'pointer')
+        stage.load(config % 'actual' + ' config{border_width = 0, outer_gap = 0}')
+        stage.wait(lambda: stage.stream.session['config']['loads'] == 2, 'the reload')
+        covers('a reload', 240, 200, 320, 200)
+        stage.fake('pen unplug')
+        stage.fake('pen plug')
+        covers('the tablet again', 240, 200, 320, 200)
+        stage.ipc('monitor', 'HEADLESS-1', '--enabled', 'false')
+        assert info()['map'] is None, info()
+        stage.ipc('monitor', 'HEADLESS-1', '--enabled', 'true')
+        stage.measure()
+        stage.wait(lambda: info()['map'] is not None, 'the monitor')
+        left = next(m['box']['x'] for m in stage.state().monitors.values() if m['connector'] == 'HEADLESS-1')
+        assert info()['map'] == dict(x=left + 240, y=200, width=320, height=200), info()
+
+        stage.move(1280 - left + 200, 300)
+        assert "not on 'HEADLESS-1'" in stage.refused('wm', '--map-position', 'pointer')
+        stage.ipc('monitor', 'HEADLESS-1', '-f')
+        stage.open('beside')
+        stage.ipc('wm', '--map-position', 'window')
+        box = stage.windows()['beside']['box']
+        assert box['width'] == 640 and info()['map'] == dict(x=box['x'] + 160, y=260, width=320, height=200), (box, info())
+        stage.ipc('wm', '--map-position', 'config')
+        assert info()['map']['x'] == left + 480, info()
+        assert "no touch screen or tablet 'fake mouse'" in stage.refused('wm', '-i', 'fake mouse', '--map-position', 'pointer')
+        assert 'pointer|window|config' in stage.refused('wm', '--map-position', 'here')
+
+
 def use():
     """A touchpad goes off by a setting, which a key can turn, or while a mouse is there. The stream and a hook say so."""
     with Devices(TOGGLE) as stage:
@@ -250,9 +434,9 @@ def laptop():
             time.sleep(.1)
             stage.session_is('a stage runs once in an idle time', idle='true')
             assert ran.read_text().splitlines() == ['lock'], ran.read_text()
-            stage.key(30)
+            stage.hand('key', '30', '1')  # without the release: each input starts an idle time, and a stage can run between the two
             stage.session_is('the next idle time', idle='true or false')
-            stage.until(lambda: ran.read_text().splitlines() == ['lock'] * 2, 'the first stage again')
+            stage.until(lambda: ran.read_text().splitlines() == ['lock'] * 2, lambda: f'the first stage again: {ran.read_text().split()}')
 
 
 Q1, CORNE, CORNE_BLUETOOTH = '3434:0100:Keychron Keychron Q1', '1d50:615e:ZMK Project Corne:0A1B2C3D', '1d50:615e:Corne:c1:23:45:67:89:ab'
@@ -334,6 +518,22 @@ def boards():
         stage.ipc('config', '-i', 'fake mouse', 'keyboard.layout', 'fr')
         mouse = next(d for d in json.loads(stage.ipc('query', '--devices')) if d['name'] == 'fake mouse')
         assert mouse['unsupported'] == ['layout'] and mouse['identity'] == 'unknown:unknown:fake mouse', mouse
+
+
+def nowhere():
+    """A layout that does not exist leaves a keyboard without a keymap. shale goes on, and one with a layout of its own works."""
+    with Devices(f'input("fake keys", {{options = "ctrl:nocaps"}})\ninput("{Q1}", {{layout = "de"}})', XKB_DEFAULT_LAYOUT='nowhere') as stage:
+        for device, text in ('keys plug', 'keys layout 1 2'), ('board plug 3', 'board type 3'):  # with a line of its own, and without
+            stage.fake(device)
+            stage.fake(text)
+        assert stage.stream.session['keyboard'] is None, stage.stream.session
+        assert 'no keyboard with a layout' in stage.refused('wm', '--keyboard-layout', 'next')
+        stage.fake('board plug 0')
+        stage.fake('board type 0')
+        stage.session_is('a layout of its own', keyboard={'layout': DE, 'layouts': [DE], 'capslock': False, 'numlock': False})
+        stage.ipc('config', 'keyboard.layout', 'fr')
+        stage.fake('board type 3')
+        stage.session_is('a layout that exists', keyboard={'layout': FR, 'layouts': [FR], 'capslock': False, 'numlock': False})
 
 
 globals()[sys.argv[1]]()

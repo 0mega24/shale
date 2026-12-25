@@ -177,13 +177,15 @@ enum ipc_wm_verb {
 	WM_BINDS,
 	WM_STAY_AWAKE,
 	WM_KEYBOARD_LAYOUT,
+	WM_MAP_POSITION,
 };
 
 struct ipc_wm_command {
 	enum ipc_wm_verb verb;
-	char arg[256];	 /* unbind combo, keyboard layout */
-	int value;	 /* stay-awake: 0 off, 1 on, 2 toggle */
-	char combo[256]; /* bind's COMBO */
+	char arg[256]; /* unbind combo, keyboard layout */
+	int value;     /* stay-awake: 0 off, 1 on, 2 toggle; map-position: a shale_map_target */
+	char device[SHALE_MONITOR_IDENTITY_SIZE]; /* of map-position, or empty: all */
+	char combo[256];			  /* bind's COMBO */
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
 	struct shale_bind_options options;

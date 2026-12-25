@@ -760,6 +760,11 @@ void shale_floating_end_snap(struct shale_toplevel *toplevel);
 void shale_floating_update_subspace(struct shale_toplevel *toplevel);
 bool shale_size_parse(const char *text, struct shale_length size[2]);
 bool shale_position_parse(const char *text, struct shale_length position[2]);
+/* In the middle of bounds. A larger one is cut to them. */
+struct wlr_box shale_box_resize(struct wlr_box box, const struct shale_length size[2],
+				struct wlr_box bounds);
+struct wlr_box shale_box_move(struct wlr_box box, const struct shale_length position[2],
+			      struct wlr_box bounds);
 bool shale_rule_get_size(struct shale_toplevel *toplevel, struct shale_length size[2]);
 bool shale_rule_get_position(struct shale_toplevel *toplevel, struct shale_length position[2]);
 /* The box of a window that floats or is a scratchpad, after its rules. No rule: as it is. */

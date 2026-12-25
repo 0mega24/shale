@@ -435,6 +435,24 @@
    "help": "Swap the left and the right button"
   },
   {
+   "key": "input.map_keep_shape",
+   "type": "bool",
+   "default": "false",
+   "help": "A circle on a tablet or a touch screen is one on a monitor of another shape; see a tablet for another monitor"
+  },
+  {
+   "key": "input.map_position",
+   "type": "position",
+   "default": "50%,50%",
+   "help": "Where that part is, as `position` of a rule: `X,Y`, each in px or % of the free room. `-20,-40` is from the right and bottom edge"
+  },
+  {
+   "key": "input.map_size",
+   "type": "map_size",
+   "default": "",
+   "help": "How much of its monitor the device covers: `actual` for as large as it really is, or `WIDTHxHEIGHT`, each in px or % of the monitor. Empty: all of it. A larger size is cut to the monitor"
+  },
+  {
    "key": "input.middle_emulation",
    "type": "bool",
    "default": "",

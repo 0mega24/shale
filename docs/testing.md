@@ -87,6 +87,7 @@ these tests run on the debug build only.
 
 **The renderer.** The contracts draw on the software renderer of Mesa (`WLR_RENDERER_FORCE_SOFTWARE=1`), with the same code as on a card, so
 the pixels are the same on each machine. Set it to 0 to use the GPU. Pixman does not work: it draws none of our effects.
+Each shale draws in its own thread, and all tests share the compiled shaders in `build-nix/shader-cache`.
 
 ## What the tests do not show
 

@@ -26,6 +26,9 @@ enum device_option {
 	OPTION_MIDDLE_EMULATION,
 	OPTION_TYPING,
 	OPTION_MONITOR,
+	OPTION_MAP_KEEP_SHAPE,
+	OPTION_MAP_SIZE,
+	OPTION_MAP_POSITION,
 	OPTION_ENABLED,
 	OPTION_DISABLE_WITH_MOUSE,
 	OPTION_LAYOUT,
@@ -67,6 +70,9 @@ static const struct {
     [OPTION_MIDDLE_EMULATION] = {.key = "input.middle_emulation"},
     [OPTION_TYPING] = {.key = "input.disable_while_typing"},
     [OPTION_MONITOR] = {.key = "input.monitor"},
+    [OPTION_MAP_KEEP_SHAPE] = {.key = "input.map_keep_shape"},
+    [OPTION_MAP_SIZE] = {.key = "input.map_size"},
+    [OPTION_MAP_POSITION] = {.key = "input.map_position"},
     [OPTION_ENABLED] = {.key = "input.enabled"},
     [OPTION_DISABLE_WITH_MOUSE] = {.key = "input.disable_with_mouse"},
     [OPTION_LAYOUT] = {.key = "keyboard.layout"},
@@ -80,10 +86,6 @@ static const struct {
 
 static bool is_pointer(const struct wlr_input_device *device) {
 	return device->type == WLR_INPUT_DEVICE_POINTER;
-}
-
-static bool can_have_monitor(const struct wlr_input_device *device) {
-	return device->type == WLR_INPUT_DEVICE_TOUCH || device->type == WLR_INPUT_DEVICE_TABLET;
 }
 
 static struct libinput_device *libinput_of(struct wlr_input_device *device) {
@@ -191,6 +193,13 @@ struct shale_config_device shale_input_find_config_device(struct shale_server *s
 	return (struct shale_config_device){.name = match};
 }
 
+bool shale_input_matches(struct input_record *record, const char *match) {
+	const struct shale_config_device all = shale_input_config_device(record);
+	return strcmp(all.identity, match) == 0 || strcmp(all.name, match) == 0 ||
+	       strcmp(all.board, match) == 0 ||
+	       (strncmp(match, "type:", 5) == 0 && strcmp(all.type, match + 5) == 0);
+}
+
 /* A line for a board is for the devices of it that have the option. */
 static bool is_for_board(struct input_record *record, const char *key, const char *text) {
 	const struct shale_config_device all = shale_input_config_device(record);
@@ -223,6 +232,9 @@ static bool device_has(struct libinput_device *device, enum device_option option
 		return libinput_device_config_dwt_is_available(device) != 0;
 	case OPTION_SCROLL_SPEED: /* these are of shale, not of libinput */
 	case OPTION_MONITOR:
+	case OPTION_MAP_KEEP_SHAPE:
+	case OPTION_MAP_SIZE:
+	case OPTION_MAP_POSITION:
 	case OPTION_ENABLED:
 	case OPTION_DISABLE_WITH_MOUSE:
 	case OPTION_LAYOUT: /* and these of xkb */
@@ -377,6 +389,31 @@ void shale_input_update_active(struct shale_server *server) {
 	}
 }
 
+static bool is_map_option(enum device_option option) {
+	return option == OPTION_MAP_KEEP_SHAPE || option == OPTION_MAP_SIZE ||
+	       option == OPTION_MAP_POSITION;
+}
+
+/* Some of these need the mm of the device. */
+static bool apply_map_option(struct input_record *record, enum device_option option,
+			     const char *text) {
+	if (!shale_input_has_place(record->device)) {
+		return false;
+	}
+	bool sized = shale_input_has_size(record->device);
+	if (option == OPTION_MAP_KEEP_SHAPE) {
+		bool on = text[0] != '\0' && parse_value(option, text) != 0;
+		record->map_keep_shape = on && sized;
+		return sized || !on;
+	}
+	if (option == OPTION_MAP_SIZE) {
+		bool lacks = strcmp(text, "actual") == 0 && !sized;
+		snprintf(record->map_size, sizeof(record->map_size), "%s", lacks ? "" : text);
+		return !lacks;
+	}
+	return shale_position_parse(text, record->map_position);
+}
+
 /* Sets the option to the text of the config; empty is the default. False if the device cannot. */
 static bool apply_option(struct input_record *record, enum device_option option, const char *text) {
 	if (option >= OPTION_LAYOUT) { /* shale_input_apply_keyboard sets them all at once */
@@ -392,7 +429,10 @@ static bool apply_option(struct input_record *record, enum device_option option,
 	if (option == OPTION_MONITOR) {
 		snprintf(record->monitor, sizeof(record->monitor), "%s", text);
 		record->lost_touch = false;
-		return can_have_monitor(record->device);
+		return shale_input_has_place(record->device);
+	}
+	if (is_map_option(option)) {
+		return apply_map_option(record, option, text);
 	}
 	if (option == OPTION_ENABLED) {
 		bool off = text[0] != '\0' && parse_value(option, text) == 0;
@@ -431,19 +471,24 @@ void shale_input_device_configure(struct input_record *record) {
 	for (int i = 0; i < OPTION_COUNT; i++) {
 		const char *global = shale_config_get(server, options[i].key);
 		const char *text = shale_config_get_for_device(server, device, options[i].key);
+		bool lacks_size =
+		    is_map_option((enum device_option)i) && shale_input_has_place(record->device);
 		/* A global setting is for the devices that have it. */
-		if (apply_option(record, (enum device_option)i, text) || text == global ||
-		    text[0] == '\0') {
+		if (apply_option(record, (enum device_option)i, text) ||
+		    (text == global && !lacks_size) || text[0] == '\0') {
 			continue;
 		}
 		record->lacks |= 1U << i;
 		if ((record->told & (1U << i)) == 0 &&
 		    !is_for_board(record, options[i].key, text)) {
-			shale_log_warn("input: '%s' has no %s = %s", device.name, options[i].key,
-				       text);
+			shale_log_warn("input: '%s' has no %s = %s%s", device.name, options[i].key,
+				       text, lacks_size ? ": it does not say its size in mm" : "");
 		}
 	}
 	record->told = record->lacks;
+	if (shale_input_has_place(record->device)) {
+		shale_input_map_configured(record);
+	}
 }
 
 bool shale_input_device_setting(struct input_record *record, size_t index,
@@ -469,9 +514,22 @@ bool shale_input_device_setting(struct input_record *record, size_t index,
 		return true;
 	}
 	if (option == OPTION_MONITOR) {
-		out->has = can_have_monitor(record->device);
+		out->has = shale_input_has_place(record->device);
 		out->is_word = true;
 		snprintf(out->text, sizeof(out->text), "%s", record->monitor);
+		return true;
+	}
+	if (is_map_option(option)) {
+		out->has = shale_input_has_place(record->device);
+		out->is_word = option != OPTION_MAP_KEEP_SHAPE;
+		const char *text = shale_config_get_for_device(
+		    record->server, shale_input_config_device(record), options[option].key);
+		if (option == OPTION_MAP_KEEP_SHAPE) {
+			text = record->map_keep_shape ? "true" : "false";
+		} else if (option == OPTION_MAP_SIZE) {
+			text = record->map_size;
+		}
+		snprintf(out->text, sizeof(out->text), "%s", text);
 		return true;
 	}
 	if (option == OPTION_ENABLED || option == OPTION_DISABLE_WITH_MOUSE) {
@@ -509,8 +567,8 @@ bool shale_input_device_setting(struct input_record *record, size_t index,
 	return true;
 }
 
-static struct input_record *record_of(struct shale_server *server,
-				      const struct wlr_input_device *device) {
+struct input_record *shale_input_record(struct shale_server *server,
+					const struct wlr_input_device *device) {
 	struct input_record *record;
 	wl_list_for_each(record, &server->input_state->devices, link) {
 		if (record->device == device) {
@@ -521,18 +579,18 @@ static struct input_record *record_of(struct shale_server *server,
 }
 
 double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer) {
-	const struct input_record *record = record_of(server, &pointer->base);
+	const struct input_record *record = shale_input_record(server, &pointer->base);
 	return record != NULL ? record->scroll_speed : 1;
 }
 
 const char *shale_input_monitor(struct shale_server *server,
 				const struct wlr_input_device *device) {
-	const struct input_record *record = record_of(server, device);
+	const struct input_record *record = shale_input_record(server, device);
 	return record != NULL ? record->monitor : "";
 }
 
 void shale_input_touch_is_lost(struct shale_server *server, const struct wlr_input_device *device) {
-	struct input_record *record = record_of(server, device);
+	struct input_record *record = shale_input_record(server, device);
 	if (record != NULL && !record->lost_touch) {
 		record->lost_touch = true;
 		shale_log_warn("input: '%s' is dead: there are several monitors, and none is known "

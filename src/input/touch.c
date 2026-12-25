@@ -14,7 +14,7 @@
 #include <wlr/util/box.h>
 #include <wlr/xwayland.h>
 
-#include "shale.h"
+#include "input_devices.h"
 
 /* One contact from touch-down through touch-up/cancel. Its initial surface
  * remains the target while the finger moves. */
@@ -193,7 +193,7 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 
 /* Resolve on every event so hotplug, position, scale and transform changes
  * take effect together. The user's choice wins, then what the device says. */
-static struct wlr_output *touch_output(struct shale_server *server, struct wlr_touch *touch) {
+struct wlr_output *shale_touch_output(struct shale_server *server, struct wlr_touch *touch) {
 	struct wlr_output *single = NULL, *internal = NULL;
 	unsigned count = 0, internal_count = 0;
 	const char *chosen = shale_input_monitor(server, &touch->base);
@@ -230,21 +230,19 @@ static struct wlr_output *touch_output(struct shale_server *server, struct wlr_t
 	if (count != 1) {
 		single = internal_count == 1 ? internal : NULL;
 	}
-	if (single == NULL && count > 1) {
-		shale_input_touch_is_lost(server, &touch->base);
-	}
 	return single;
 }
 
 static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *touch, double x,
 				double y, double *lx, double *ly) {
-	struct wlr_output *output = touch_output(server, touch);
-	if (!output) {
-		return false;
-	}
-	struct wlr_box box;
-	wlr_output_layout_get_box(server->output_layout, output, &box);
-	if (box.width <= 0 || box.height <= 0) {
+	const struct shale_input_map map = shale_input_map_of(server, &touch->base);
+	struct wlr_output *output = map.output;
+	if (output == NULL || wlr_box_empty(&map.all)) {
+		bool is_named = shale_input_monitor(server, &touch->base)[0] != '\0' ||
+				(touch->output_name != NULL && touch->output_name[0] != '\0');
+		if (!is_named && wl_list_length(&server->output_layout->outputs) > 1) {
+			shale_input_touch_is_lost(server, &touch->base);
+		}
 		return false;
 	}
 	/* Native panel coordinates are output-buffer coordinates. Scene
@@ -253,7 +251,10 @@ static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *t
 	 * logical space. */
 	struct wlr_fbox point = {.x = x, .y = y};
 	wlr_fbox_transform(&point, &point, output->transform, 1, 1);
-	struct shale_dpoint at = {point.x * box.width, point.y * box.height};
+	struct shale_dpoint at =
+	    shale_input_map_point(&map, (struct shale_dpoint){point.x, point.y});
+	at.x -= map.all.x;
+	at.y -= map.all.y;
 	struct shale_output *shown;
 	wl_list_for_each(shown, &server->outputs, link) {
 		if (shown->wlr_output == output) {
@@ -263,8 +264,8 @@ static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *t
 			at = shale_zoom_point(shown, at);
 		}
 	}
-	*lx = box.x + at.x;
-	*ly = box.y + at.y;
+	*lx = map.all.x + at.x;
+	*ly = map.all.y + at.y;
 	return true;
 }
 
@@ -274,6 +275,10 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	shale_input_count_action(server);
 	shale_workspace_change_land(server);
 	shale_input_activity(server, server->seat);
+	shale_input_map_hide(server);
+	if (wl_list_empty(&server->touch_points)) {
+		shale_input_map_renew(server, &event->touch->base);
+	}
 
 	double lx, ly;
 	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx, &ly)) {
