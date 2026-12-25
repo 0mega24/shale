@@ -82,8 +82,8 @@ shale:  {"type":"patch","revision":4,"monitors":{"65536":{"id":65536,"identity":
 ([ipc](ipc.md)). A client that sends no `watch` gets the answers and no state.
 
 - A number names a window by its `id`, or an empty cell by the one from `query -T`. A split is `.parent` of a window in
-  it ([selectors](ipc.md#4-selectors)). A command for `node` does not reach a window in the scratchpad, `scratchpad` does.
-  Only `-c` and `-k` without a window act on the one in front.
+  it ([selectors](ipc.md#4-selectors)). A window in the [scratchpad](ipc.md#scratchpad--windows-on-call) takes a part of the commands
+  for `node`, and the others give a reason.
 - `id` is any JSON value of the client, and comes back. It is `null` when it was missing.
 - `revision` is the state after the command, and the patches up to it come before the answer. For a client that
   reads slowly it can be a newer state, the one of the last patch. It never goes back. What an app does
@@ -131,7 +131,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | Window | |
 |---|---|
 | `title`, `app_id` | of an X11 window: its class |
-| `instance` | of an X11 window: the first part of `WM_CLASS`, as a program names one of its windows. `null` for a Wayland window |
+| `instance` | of an X11 window: the first part of `WM_CLASS`, as a program names one of its windows. Empty for a Wayland window |
 | `identifier` | the window in `ext-foreign-toplevel-list-v1`, as `grim -T` takes it. It stays the same until the window closes. Empty for a window that a rule put in the scratchpad, until it leaves it for the first time |
 | `subspace`, `monitor` | where it is. Both are `null` for a window of the scratchpad, also while it shows: `scratchpad_monitor` says where. `monitor` is `null` while no monitor is there for it. With [columns over several monitors](#columns-over-several-monitors) the monitor can be another one than that of the subspace |
 | `parent` | the window that this one is a dialog of, or `null`. When that one closes, its own parent takes its place |

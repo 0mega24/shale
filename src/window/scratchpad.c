@@ -148,6 +148,11 @@ struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel) {
 	shale_id d = shale_monitor_subspace(server, m);
 	struct wlr_box box = d == 0 && m != 0 ? shale_monitor_free_rect(server, m)
 					      : shale_subspace_layout_rect(server, d);
+	if (toplevel->scratchpad_placed) {
+		return shale_floating_keep_reachable(
+		    toplevel,
+		    shale_floating_resolve_place(toplevel, toplevel->scratchpad_place, box));
+	}
 	double width_ratio =
 	    shale_config_get_double_for_subspace(server, d, "scratchpad.width_ratio", 0.5);
 	double height_ratio =
@@ -379,6 +384,18 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	shale_scene_restack(server);
 }
 
+bool shale_scratchpad_show(struct shale_toplevel *toplevel) {
+	show_and_focus(toplevel->server, toplevel);
+	return !toplevel->server->session_locked;
+}
+
+void shale_scratchpad_set_place(struct shale_toplevel *toplevel,
+				const struct shale_length place[4]) {
+	memcpy(toplevel->scratchpad_place, place, sizeof(toplevel->scratchpad_place));
+	toplevel->scratchpad_placed = true;
+	position_entry(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
+}
+
 static bool is_focused_visible_scratch(struct shale_server *server, struct shale_toplevel *entry) {
 	return shale_toplevel_in_family_of(server->focused_toplevel, entry) &&
 	       entry->scene_tree->node.enabled;
@@ -488,21 +505,32 @@ void shale_scratchpad_show_family(struct shale_toplevel *dialog) {
 	}
 }
 
+void shale_scratchpad_take_out(struct shale_toplevel *toplevel, shale_id d) {
+	struct shale_server *server = toplevel->server;
+	const shale_id focus = server->model.now.focus;
+	shale_scratchpad_remove(toplevel);
+	shale_toplevel_set_visible(toplevel, true);
+	shale_placement_open(server, d);
+	shale_tree_insert_toplevel_on_subspace(server, toplevel, d);
+	shale_foreign_toplevel_create(toplevel); /* it has none when it opened in there */
+	if (focus != 0 && focus != toplevel->id) {
+		shale_window_focus(&server->model, focus);
+	}
+	shale_toplevel_set_enabled(toplevel, shale_toplevel_drawn(toplevel));
+	shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
+	shale_overview_request_rebuild(server);
+}
+
 /* It becomes a window of the focused subspace. */
 static bool move_out(struct shale_server *server, struct shale_toplevel *toplevel, char *err,
 		     size_t errlen) {
-	shale_scratchpad_remove(toplevel);
-	shale_toplevel_set_visible(toplevel, true);
-	shale_tree_insert_toplevel(server, toplevel);
-	if (shale_toplevel_subspace(toplevel) == 0) {
+	shale_id d = shale_placement_open_blank(server, server->focused_monitor);
+	if (d == 0) {
 		snprintf(err, errlen, "focused workspace cannot accept scratchpad window");
 		return false;
 	}
-	/* It has none when it opened in the scratchpad. */
-	shale_foreign_toplevel_create(toplevel);
+	shale_scratchpad_take_out(toplevel, d);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
-	shale_border_update(toplevel, true);
-	shale_overview_request_rebuild(server);
 	return true;
 }
 

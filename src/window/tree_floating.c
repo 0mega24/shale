@@ -144,9 +144,8 @@ struct wlr_box shale_rule_place(struct shale_toplevel *toplevel, struct wlr_box 
 }
 
 struct wlr_box shale_floating_resolve_place(struct shale_toplevel *toplevel,
-					    const struct shale_length place[4]) {
-	const struct wlr_box room =
-	    shale_subspace_layout_rect(toplevel->server, shale_toplevel_subspace(toplevel));
+					    const struct shale_length place[4],
+					    struct wlr_box room) {
 	struct wlr_box box = toplevel->box;
 	if (!shale_toplevel_has_fixed_size(toplevel)) {
 		box.width = max_int(resolve_size(place[2], room.width), 1);

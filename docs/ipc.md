@@ -368,8 +368,10 @@ shalec scratchpad move [NAME]
   shows neither gets the oldest launch of the last 10 seconds.
 - `move` makes the one in front a normal window of this subspace, and `toggle` then focuses it. With another window in
   front, `move` puts that one in, under the name that it had, else its app id.
-- `node -c` and `node -k` without a selector close and kill the one in front, as any focused window. They do so only as the
-  first action: after another one they act on the tile behind it, as all other actions do.
+- `node` takes such a window by its `id` from the event stream, and without a selector the one in front, as any focused window: `-f` shows
+  it, `-c` and `-k` close it, `-g` sets `protected`, `marked` and `urgent`, `-w` and `-m` take it out to a workspace or a monitor, and
+  `--place` gives it a place that it keeps in the scratchpad. The others say why they do nothing.
+- Without a selector `-p`, `-o`, `-r`, `-F`, `-E`, `-B`, `-C`, `-i` and `--split` are for the tile behind it.
 
 ### `overview` — all windows at a glance
 
