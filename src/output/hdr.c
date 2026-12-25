@@ -117,7 +117,8 @@ bool shale_hdr_make_buffers(struct shale_output *output, struct wlr_output_state
 }
 
 void shale_hdr_refuse(struct shale_output *output) {
-	shale_log_error("monitor %s refuses HDR, and stays as it was", output->wlr_output->name);
+	shale_log_error("monitor %s rejected HDR and keeps its current mode",
+			output->wlr_output->name);
 	output->hdr = false;
 	shale_output_redraw(output);
 	shale_last_pass_update(output);

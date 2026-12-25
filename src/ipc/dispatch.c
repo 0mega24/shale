@@ -601,7 +601,8 @@ static struct ipc_response exec_config_device(struct shale_server *server,
 			return resp_err("%s", err);
 		}
 		if (!shale_config_set(server, key, value)) {
-			return resp_err("the keyboard settings of '%s' make no keymap (%s '%s')",
+			return resp_err("the keyboard settings of '%s' do not produce a "
+					"valid keymap (%s '%s')",
 					cmd->device, strrchr(key, '.') + 1, value);
 		}
 		return resp_ok(NULL);
@@ -671,8 +672,8 @@ static struct ipc_response set_config(struct shale_server *server,
 		return set_scoped_config(server, cmd, scope);
 	}
 	if (!shale_config_set(server, cmd->key, cmd->value)) {
-		return resp_err("the keyboard settings make no keymap (%s '%.128s')", cmd->key,
-				cmd->value);
+		return resp_err("the keyboard settings do not produce a valid keymap (%s '%.128s')",
+				cmd->key, cmd->value);
 	}
 	if (strcmp(cmd->key, "xwayland.enabled") == 0 && !shale_xwayland_update(server)) {
 		return resp_err("failed to update xwayland");

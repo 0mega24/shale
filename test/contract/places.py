@@ -115,7 +115,7 @@ SPAN = [
     ('the focus goes over the bezel', 'open a; open b; node -f west; focus a; refused no_matching_node_to_focus node -f east.local; node -f east; focus b; '
      'node b -c; gone b; ipc subspace -f side; open s; node a -f; refused no_matching_node_to_focus node -f east'),
     ('a layout and a balance are for all monitors', 'open a; open b; open c; open d; node c -r 0.7; lies d home 3456,0; node a -f; node -B; lies d home 3200,0; '
-     'refused node_is_in_no_split node -E; ipc subspace -l monocle; layouts monocle monocle monocle; ipc subspace -l next; layouts tree tree tree'),
+     'refused the_node_is_not_in_a_split node -E; ipc subspace -l monocle; layouts monocle monocle monocle; ipc subspace -l next; layouts tree tree tree'),
     ('off', 'ipc config -w home layout.span false; open a; open b; tree a|b'),
 ]
 

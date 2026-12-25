@@ -104,33 +104,33 @@ let
   fields = options: types.submodule { inherit options; };
 
   action = {
-    command = optional types.str "Shell command.";
-    lua = optional types.lines "Body of a Lua function, in place of a command: `shale.run(\"node\", \"-f\", \"west\")`.";
+    command = optional types.str "Shell command to run.";
+    lua = optional types.lines "Body of a Lua function to run instead of a command, such as `shale.run(\"node\", \"-f\", \"west\")`.";
   };
   orCommand = types.coercedTo types.str (command: {
     inherit command;
   });
 
-  label = optional types.str "What it does, for a panel that shows the keys, such as `Terminal`.";
+  label = optional types.str "Short description of the action, for a panel that lists the key bindings, such as `Terminal`.";
 
   bind = fields {
     inherit (action) command lua;
     inherit label;
-    while_locked = optional types.bool "Whether it runs while the session is locked too. Only for one key with its modifiers.";
+    while_locked = optional types.bool "Whether the binding also runs while the session is locked. Only for a single key with its modifiers.";
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
-    repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
-    repeat_interval_ms = optional count "Time between two repeats.";
+    repeat_delay_ms = optional count "Delay before the first repeat, in milliseconds; 0 turns repeat off.";
+    repeat_interval_ms = optional count "Time between two repeats, in milliseconds.";
   };
 
   hook = fields {
     on = mkOption {
       type = types.str;
       example = "window";
-      description = "What changes: `monitor`, `workspace`, `subspace`, `window`, `card`, `thumbnail`, `focus`, `stack`, `overview`, `pick_place`, `session` or `device`, or `exit` for the end of shale.";
+      description = "The kind of change to react to: `monitor`, `workspace`, `subspace`, `window`, `card`, `thumbnail`, `focus`, `stack`, `overview`, `pick_place`, `session` or `device`, or `exit` when shale exits.";
     };
     lua = mkOption {
       type = types.lines;
-      description = "Body of a Lua function that gets `new` and `old`.";
+      description = "Body of a Lua function that receives `new` and `old`.";
     };
   };
 
@@ -138,7 +138,7 @@ let
     enable = mkOption {
       type = types.bool;
       default = true;
-      description = "Whether to load it.";
+      description = "Whether to load the plugin.";
     };
     src = mkOption {
       type = types.path;
@@ -150,7 +150,7 @@ let
       example = {
         gap = 12;
       };
-      description = "What the function gets.";
+      description = "Options passed to the function that the plugin's `init.lua` returns.";
     };
   };
 
@@ -166,12 +166,12 @@ let
   );
 
   monitor = fields {
-    name = optional types.str "Name of the monitor for the rest of the config.";
+    name = optional types.str "Name by which the rest of the config refers to this monitor.";
     mode = optional types.str "`WIDTHxHEIGHT` or `WIDTHxHEIGHT@RATE`.";
     position = optional (types.addCheck (types.listOf place) (
       l: lib.length l == 2
-    )) "`[ x y ]` in the layout.";
-    scale = optional (types.numbers.between 0.5 8) "Scale, also a fraction such as 1.5.";
+    )) "Position `[ x y ]` in the output layout.";
+    scale = optional (types.numbers.between 0.5 8) "Scale factor; fractions such as 1.5 are allowed.";
     transform = optional (types.enum [
       "normal"
       "0"
@@ -182,13 +182,16 @@ let
       "flipped-90"
       "flipped-180"
       "flipped-270"
-    ]) "Rotation.";
-    vrr = optional (types.enum [
-      "off"
-      "on"
-      "fullscreen"
-    ]) "Variable refresh rate. `fullscreen` has it only while a fullscreen window is on the monitor.";
-    enabled = optional types.bool "Whether the monitor is on.";
+    ]) "Rotation, optionally flipped.";
+    vrr =
+      optional
+        (types.enum [
+          "off"
+          "on"
+          "fullscreen"
+        ])
+        "Variable refresh rate. `fullscreen` turns it on only while a fullscreen window is on the monitor.";
+    enabled = optional types.bool "Whether the monitor is enabled.";
   };
 
   # At most four names, as in shale.
@@ -213,18 +216,18 @@ let
           monitors = mkOption {
             type = monitors types.str;
             default = [ ];
-            description = "Where a subspace goes while its own monitor is away, best first.";
+            description = "Monitors for the subspace while its own monitor is disconnected, most preferred first.";
           };
         })
       );
-      description = "A list of monitors for each subspace, the best first: names of `monitors`, ports, identities or `any`.";
+      description = "For each subspace, a list of monitors, most preferred first: names from `monitors`, connectors, identities or `any`.";
     };
   };
 
   idle = fields {
     timeout_ms = mkOption {
       type = count;
-      description = "Time without input.";
+      description = "Time without input before the action runs, in milliseconds.";
     };
     action = mkOption {
       type = types.str;
@@ -234,11 +237,11 @@ let
     power = optional (types.enum [
       "battery"
       "plugged_in"
-    ]) "The stage is only for this power. Without it, for both.";
+    ]) "Apply this step only on battery or only when plugged in. When not set, it applies to both.";
   };
 
   animation = fields {
-    duration_ms = optional count "Length.";
+    duration_ms = optional count "Duration in milliseconds.";
     opacity_from = optional types.number "Opacity at the start.";
     opacity_to = optional types.number "Opacity at the end.";
     scale_from = optional types.number "Scale at the start.";
@@ -251,7 +254,7 @@ let
         "scale"
         "offset"
       ]
-    )) "What moves.";
+    )) "The properties that animate.";
   };
   animations = fields (
     lib.genAttrs [ "open" "show" "hide" "close" "geometry" ] (
@@ -279,7 +282,7 @@ in
     extendFirstConfig = mkOption {
       type = types.bool;
       default = false;
-      description = "Whether the first config of shale, with its keys, stands below the options here. They overrule it. Without this, one bind of your own is the end of all its keys.";
+      description = "Whether to load the default config, with its key bindings, before the options here. The options here take precedence over it. Without this, a single key binding of your own removes all default key bindings.";
     };
     settings = mkOption {
       type = settings;
@@ -288,7 +291,7 @@ in
         outer_gap = 8;
         blur.enabled = true;
       };
-      description = "`config()`: the settings of docs/settings.md. One that is left out keeps shale's default.";
+      description = "`config()`: the settings in docs/settings.md. A setting that is left out keeps shale's default.";
     };
     scopes = set scoped {
       desk.outer_gap = 12;
@@ -298,18 +301,20 @@ in
         {
           "type:touchpad".disable_while_typing = true;
         }
-        "`input()`: `settings.input` for one input device, by its identity, its name or `type:` and its type. A keyboard can have its own keymap.";
-    mirrors = set types.str { HDMI-A-1 = "primary"; } "Monitor that shows the picture of another one.";
+        "`input()`: `settings.input` for one input device, selected by its identity, its name, or `type:` followed by its type. A keyboard can have its own keymap.";
+    mirrors = set types.str {
+      HDMI-A-1 = "primary";
+    } "Mirrored monitors: each monitor named here shows the image of the given monitor.";
     scratchpads = set types.str {
       notes = "ghostty -e nvim ~/notes.md";
-    } "Command of each named scratchpad.";
+    } "The command that starts each named scratchpad.";
     layerAnimations =
       set types.str
         {
           "lattice-*" = "none";
         }
-        "Animation for each layer namespace (glob). `lattice-*` is lattice, the bar and launcher that the maintainer uses with shale.";
-    animations = set animations { fast.open.duration_ms = 140; } "`animation()`: animations by name.";
+        "Animation for each layer-shell namespace (a glob). `lattice-*` matches Lattice, the desktop shell with bar and launcher that the maintainer uses with shale.";
+    animations = set animations { fast.open.duration_ms = 140; } "`animation()`: named animations.";
     monitors = set monitor {
       "DEL:U2720Q:ABC123" = {
         name = "desk";
@@ -331,16 +336,19 @@ in
             ];
           }
         ]
-        "`workspace()`: the workspaces and their monitors, in this order. Without one there are ten that open anywhere.";
+        "`workspace()`: the workspaces and their monitors, in this order. Without any, there are ten workspaces that open on any monitor.";
     rules = list rule [
       {
         pattern = "firefox:*:*";
         workspace = "2";
       }
     ] "`rule()`: window and layer rules, in this order.";
-    binds = set (orCommand bind) {
-      "super+Return" = "ghostty";
-    } "`bind()`: a shell command or a Lua function for each key, mouse button, scroll or switch.";
+    binds =
+      set (orCommand bind)
+        {
+          "super+Return" = "ghostty";
+        }
+        "`bind()`: key bindings, a shell command or a Lua function for each key, mouse button, scroll direction or switch.";
     gestures = set (orCommand (fields (action // { inherit label; }))) {
       "swipe:3:left" = "shalec subspace -f next";
     } "`gesture()`: a shell command or a Lua function for each touchpad gesture.";
@@ -349,10 +357,10 @@ in
         on = "session";
         lua = ''if new.locked and not old.locked then shale.spawn("playerctl pause") end'';
       }
-    ] "`on()`: Lua functions that shale calls after a change.";
+    ] "`on()`: hooks, Lua functions that shale calls after a change.";
     commands = set types.lines {
       gap = ''shale.run("config", "outer_gap", args[1])'';
-    } "`command()`: Lua functions for `shalec lua NAME`, with the words after the name in `args`.";
+    } "`command()`: Lua functions for `shalec lua NAME`, with the arguments after the name in `args`.";
     layouts =
       set types.lines
         {
@@ -364,13 +372,13 @@ in
             return boxes
           '';
         }
-        "`layout()`: Lua functions that give the tiled windows their boxes, for `layout.default` and `shalec subspace -l`.";
+        "`layout()`: Lua functions that return the boxes of the tiled windows, for `layout.default` and `shalec subspace -l`.";
     autostart =
       list types.str
         [
           "latticectl start"
         ]
-        "`autostart()`: commands that run once, at the start or when a reload brings them. `latticectl start` starts lattice, the bar and launcher that the maintainer uses.";
+        "`autostart()`: commands that run once, at startup or when a reload adds them. `latticectl start` starts Lattice, the desktop shell that the maintainer uses.";
     idle = list idle [
       {
         timeout_ms = 300000;
@@ -381,19 +389,19 @@ in
       type = types.lines;
       default = "";
       example = ''require("rules").setup()'';
-      description = "Lua at the end of `init.lua`.";
+      description = "Lua code appended to `init.lua`.";
     };
     plugins = mkOption {
       type = types.attrsOf plugin;
       default = { };
       example = lib.literalExpression "{ smart_gaps.src = ./plugins/smart_gaps; }";
-      description = "`plugin()`: folders of Lua by name. They load in the order of the names. The other options overrule them: `rules` stand above the plugins in the file, the rest below.";
+      description = "`plugin()`: Lua plugin folders, by name. They load in the order of their names. The other options take precedence over them: `rules` are written above the plugins in the file, everything else below.";
     };
     luaModules = mkOption {
       type = types.attrsOf (types.either types.path types.lines);
       default = { };
       example = lib.literalExpression "{ rules = ./rules.lua; }";
-      description = "Lua files beside `init.lua`, for `require` in `extraLua`. The name is without `.lua`.";
+      description = "Lua files next to `init.lua`, for `require` in `extraLua`. Names are given without `.lua`.";
     };
   };
 }

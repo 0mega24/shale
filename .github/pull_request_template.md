@@ -4,11 +4,12 @@
 
 ## Tests
 
-<!-- The regression test you added, and the commands you ran (make check, make test). -->
+<!-- The regression test that you added, and the commands that you ran (make check, make test). -->
 
 ## Checklist
 
 - [ ] `make check` passes.
-- [ ] Each commit has a `Signed-off-by` line (`git commit -s`). Owner and agent pull requests: not needed.
-- [ ] Docs changed with the behavior (`docs/ipc.md`, `docs/settings.md`).
-- [ ] AI tools helped with this change: yes / no. If yes, I read and tested every line. Owner and agent pull requests: not needed.
+- [ ] Each commit has a `Signed-off-by` line (`git commit -s`). Not needed for pull requests by the owner or by agents.
+- [ ] The docs change with the behavior (`docs/ipc.md`, `docs/settings.md`).
+- [ ] AI tools helped with this change: yes / no. If yes, I read and tested every line. Not needed for pull requests by the owner
+      or by agents.

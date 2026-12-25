@@ -1,23 +1,26 @@
 # First steps
 
-Shale is [installed](building.md), and you chose **Shale** in the login manager or ran `shale-session` on a text console.
-Until you have a config of your own, a terminal opens with the first keys in it. The rest of the monitor is black: shale draws windows,
-and all else is a program that you choose.
+This page is for your first session in shale. It assumes shale is [installed](building.md) and running: you chose **Shale** in
+your login manager or ran `shale-session` on a text console (TTY).
 
-## The keys
+Until you have a config of your own, shale opens a terminal that lists the default key bindings. The rest of the screen stays
+black. Shale only manages and draws windows; the wallpaper, bar and notifications come from programs you choose, as described below.
 
-Without a config of your own, shale runs [contrib/init.lua](../contrib/init.lua), which is built in. To begin:
+## Default keys
 
-- Super+Enter opens a terminal: the first of `foot`, `ghostty`, `kitty`, `alacritty`, `konsole` and `xterm` that is installed.
+Without a config of your own, shale runs the default config, [contrib/init.lua](../contrib/init.lua), which is built in. To
+begin:
+
+- Super+Enter opens a terminal: the first one installed of `foot`, `ghostty`, `kitty`, `alacritty`, `konsole` and `xterm`.
 - Super+D opens a launcher: `fuzzel`, `wmenu-run` or `bemenu-run`.
-- Super+Q closes the window, and Super+Shift+E, twice within a second, quits shale.
+- Super+Q closes the window. Super+Shift+E, pressed twice within a second, quits shale.
 
-The [key map](keys.md) has all keys, and those of the [examples](keys.md#more-keys-and-features) that you can add.
+The [key reference](keys.md) lists every key binding and the [examples](keys.md#more-keys-and-features) that you can add.
 
-With the mouse: Super and the left button drags a window, Super and the right button changes its size.
+With the mouse, Super and the left button drag a window, and Super and the right button resize it.
 
-When no terminal is installed, `shale-session` says so, and the monitor stays empty. Go to another text console with Ctrl+Alt+F3,
-log in and install one. Ctrl+Alt+F1, or the console that you came from, brings you back.
+If no terminal is installed, `shale-session` reports it and the screen stays empty. Switch to another text console with
+Ctrl+Alt+F3, log in and install one. Ctrl+Alt+F1, or the console you came from, brings you back.
 
 ## Your own config
 
@@ -26,35 +29,42 @@ mkdir -p ~/.config/shale
 cp /usr/local/share/shale/init.lua ~/.config/shale/    # with another prefix: PREFIX/share/shale
 ```
 
-With Nix the first config is in the package, where each file is read-only. This makes a copy that you can write:
+With Nix, the default config is inside the package, where every file is read-only. This command makes a copy that you can
+edit:
 
 ```sh
 install -Dm644 "$(dirname "$(readlink -f "$(command -v shalec)")")/../share/shale/init.lua" ~/.config/shale/init.lua
 ```
 
-It has a comment for each part. Change a line, save, and press Super+Shift+R. Two settings to try are in it already:
-`outer_gap` and `border_width`. `shale --check-config` names each mistake with its line.
+The copy has a comment for each section. Change a line, save, and press Super+Shift+R to reload. Two settings to try are
+already in it: `outer_gap` and `border_width`. `shale --check-config` reports each mistake with its line number.
 
-Start from this copy, not from an empty file: with one key of your own, only the keys in your file are there. A file with no working
-key gets those above, so you can always open a terminal and repair it. A mistake costs only the line that it is in. When a file that
-worked breaks, a reload changes nothing.
+Start from this copy rather than an empty file. As soon as your config binds one key, none of the default key bindings apply;
+only Super+Tab, which opens the Overview, stays until you bind that key yourself. If your config binds no working key at all,
+shale adds the default bindings, so you can always open a terminal and fix it.
 
-- [Settings](settings.md) has every key of `config()`. `reference-config.lua`, in the same folder as the first config, has them as a file.
-- [Configuration](configuration.md) says how the file loads, and lists the other calls.
+Most mistakes skip only the item they are in. A syntax error on reload keeps the running config unchanged.
+[Configuration](configuration.md#load-and-reload) lists what each kind of error does.
+
+- [Settings](settings.md) lists every setting of `config()`. `reference-config.lua`, in the same folder as the default config,
+  contains all of them as a file.
+- [Configuration](configuration.md) explains how the file loads, and lists the other calls.
 - With NixOS or home-manager you can also [write the config in Nix](building.md#the-configuration-in-nix).
 
-## A bar, a wallpaper, notifications
+## Bar, wallpaper and notifications
 
-The programs for wlroots compositors work here. Install the ones that you want, and this line starts them with the session:
+The usual programs for wlroots compositors work with shale. Install the ones you want, and this line starts them with the
+session:
 
 ```lua
 autostart({"waybar", "mako", "swaybg -i ~/wallpaper.png"})
 ```
 
-A bar that asks for the workspaces by `ext-workspace-v1` shows those of shale; in Waybar that is the module `ext/workspaces`. A shell
-of your own can read [the event stream](stream.md), which has all windows, workspaces and monitors, and each change.
+A bar that reads workspaces through `ext-workspace-v1` shows shale's workspaces; in Waybar that is the `ext/workspaces`
+module. A desktop shell of your own can read [the event stream](stream.md), which reports every window, workspace and monitor,
+and each change.
 
-## When you are away
+## Idle and lock
 
 ```lua
 idle({
@@ -65,24 +75,25 @@ idle({
 bind("super+Escape", "swaylock -f")
 ```
 
-Any locker with `ext-session-lock-v1` works. If it crashes, the session stays locked: log in on another console and start it again
-with the `WAYLAND_DISPLAY` of the session. A [hook](lua.md#hooks) can start it again by itself.
+Any screen locker that supports `ext-session-lock-v1` works. If the locker crashes, the session stays locked. To recover, log
+in on another console and restart the locker with the session's `WAYLAND_DISPLAY`. A [hook](lua.md#hooks) can restart it for
+you.
 
 ## Monitors
 
 ```sh
-shalec watch --once | python3 -m json.tool | grep '"identity"'    # what each monitor is called
+shalec watch --once | python3 -m json.tool | grep '"identity"'    # the identity of each monitor
 ```
 
 ```lua
 monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
-workspace("web", {"desk", "eDP-1"})   -- on the desk while it is there, else on the laptop
+workspace("web", {"desk", "eDP-1"})   -- on the desk monitor while it is connected, otherwise on the laptop
 ```
 
-The identity stays the same on another connector. More is in [Monitors and workspaces](monitors.md): mirrors, a workspace on several
-monitors, zoom and HDR.
+A monitor's identity stays the same on any connector. [Monitors and workspaces](monitors.md) covers mirrors, spanning
+workspaces (one workspace across several monitors), zoom and HDR.
 
-## A look
+## Effects
 
 ```lua
 config({
@@ -94,25 +105,26 @@ config({
 rule("*", {blur = true})
 ```
 
-## Make it your own
+## Layouts, rules and plugins
 
-- **Another layout:** `config("layout.default", "columns")` for [columns side by side](windows.md#the-columns), or `"canvas"` for
-  [a plane without an end](windows.md#the-canvas). `shalec subspace -l monocle` changes only the one in front of you.
-- **Rules:** `rule("mpv", {state = "floating"})`, see [Windows](windows.md). The name of each open window:
+- **Layouts:** `config("layout.default", "columns")` selects [scrolling columns](windows.md#columns-layout), and `"canvas"`
+  selects [a canvas](windows.md#canvas-layout) that you pan in any direction. `shalec subspace -l monocle` changes the layout of
+  the current workspace on this monitor only.
+- **Rules:** `rule("mpv", {state = "floating"})`; see [Windows](windows.md). To list the app ID of each open window:
   `shalec watch --once | python3 -m json.tool | grep app_id`.
-- **A plugin:** copy its folder, and write `plugin("smart_gaps")` in the config:
+- **Lua plugins:** copy the plugin's folder, and add `plugin("smart_gaps")` to your config:
 
   ```sh
   mkdir -p ~/.config/shale/plugins
   cp -r /usr/local/share/shale/plugins/smart_gaps ~/.config/shale/plugins/
   ```
 
-  [Lua](lua.md#plugins) says what each one does, and how to write a hook, a command, a layout or a plugin.
-- **A script:** [`shalec`](ipc.md) can do all that a key can.
+  [Lua](lua.md#plugins) describes each plugin, and how to write a hook, a command, a layout or a plugin.
+- **Scripts:** [`shalec`](ipc.md) can do everything a key binding can.
 
-## When something is wrong
+## Troubleshooting
 
-- `shale-doctor` names what is missing for screen sharing, passwords and X11 programs ([the session](session-integration.md)).
-- A key opens no program: the log has `found no program` with the names that shale looked for.
-- The log is `~/.local/state/shale/shale.log`. `shalec watch --once` has the mistakes of the config, under `config`.
-- [Known issues](known-issues.md) has what we know of drivers and programs. Otherwise open an issue.
+- `shale-doctor` reports what is missing for screen sharing, passwords and X11 applications ([session setup](session-integration.md)).
+- If a key starts no program, search the log for `program not found`. That line names the programs that shale tried.
+- The log is `~/.local/state/shale/shale.log`. `shalec watch --once` lists config errors under `config`.
+- [Known issues](known-issues.md) lists known problems with drivers and applications. For anything else, open an issue.

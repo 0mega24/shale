@@ -127,8 +127,8 @@ static bool take_actual_size(struct shale_input_map *map, struct shale_dpoint si
 static void say_no_glass(struct input_record *record, const struct wlr_output *output) {
 	if (!record->told_glass) {
 		record->told_glass = true;
-		shale_log_warn("input: '%s' covers the whole monitor: '%s' does not say its size "
-			       "in mm, which input.map_size = actual needs",
+		shale_log_warn("input: '%s' covers the whole monitor: input.map_size = actual "
+			       "needs the monitor's size in mm, and '%s' does not report it",
 			       record->device->name != NULL ? record->device->name : "",
 			       output->name);
 	}
@@ -321,7 +321,7 @@ static const char *move_part(struct input_record *record, enum shale_map_target 
 	struct wlr_box all, part;
 	if (!shale_input_map_box(record, &part)) {
 		snprintf(err, errlen,
-			 "monitor '%s' does not say its size in mm: give '%s' an input.map_size "
+			 "monitor '%s' does not report its size in mm: give '%s' an input.map_size "
 			 "such as 800x600 or 50%%x50%%",
 			 output->name, name);
 		return err;
@@ -385,18 +385,20 @@ bool shale_input_map_check(struct shale_server *server, const char *match,
 		}
 		const struct wlr_output *output = part_output(record, output_of(record));
 		if (!shale_input_has_size(record->device)) {
-			snprintf(
-			    err, errlen, "'%s' does not say its size in mm, which %s = %s needs%s",
-			    record->device->name != NULL ? record->device->name : "", kv.key,
-			    kv.value, is_actual ? "; a size such as 800x600 or 50%x50% works" : "");
+			snprintf(err, errlen,
+				 "'%s' does not report its size in mm, which %s = %s needs%s",
+				 record->device->name != NULL ? record->device->name : "", kv.key,
+				 kv.value,
+				 is_actual ? "; a size such as 800x600 or 50%x50% works" : "");
 			return false;
 		}
 		if (is_actual && output != NULL &&
 		    (output->phys_width <= 0 || output->phys_height <= 0)) {
-			snprintf(err, errlen,
-				 "monitor '%s' does not say its size in mm, which %s = %s needs; a "
-				 "size such as 800x600 or 50%%x50%% works",
-				 output->name, kv.key, kv.value);
+			snprintf(
+			    err, errlen,
+			    "monitor '%s' does not report its size in mm, which %s = %s needs; a "
+			    "size such as 800x600 or 50%%x50%% works",
+			    output->name, kv.key, kv.value);
 			return false;
 		}
 	}

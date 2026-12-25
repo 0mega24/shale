@@ -115,8 +115,8 @@ static struct xkb_keymap *keymap_of(const struct input_record *record, struct xk
 	}
 	struct xkb_keymap *keymap = own ? keymap_from(device_value, &values) : NULL;
 	if (own && keymap == NULL) {
-		shale_log_error("input: the keyboard settings of '%s' make no keymap, so it has "
-				"those of all keyboards",
+		shale_log_error("input: the keyboard settings of '%s' do not produce a "
+				"valid keymap; it uses the settings for all keyboards",
 				values.device.name);
 	}
 	/* Those can make none either, and xkb_keymap_ref reads what it gets. */

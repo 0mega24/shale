@@ -814,7 +814,7 @@ static bool parse_config(struct words *in, struct ipc_command *cmd) {
 static bool read_label(struct words *in, char *label, size_t size) {
 	const char *text = in->argv[in->next + 1];
 	if (text[0] == '\0' || strlen(text) >= size) {
-		return fail(in, "--label takes a text of 1 to %zu bytes", size - 1);
+		return fail(in, "--label requires 1 to %zu bytes of text", size - 1);
 	}
 	snprintf(label, size, "%s", text);
 	in->next += 2;

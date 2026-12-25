@@ -21,8 +21,8 @@
 .Nm shale-doctor
 .Sh DESCRIPTION
 .Nm shale
-puts windows in tiles.
-It draws blur, shadows and round corners with its own renderer.
+is a tiling Wayland compositor.
+It arranges windows in tiles, scrolling columns or a canvas, and draws blur, shadows and rounded corners with its own renderer.
 .Xr shalec 1
 controls it.
 .Pp
@@ -30,82 +30,86 @@ Choose
 .Sy Shale
 in the login manager, or run
 .Nm shale-session
-on a text console.
-It sets up the session, writes a log, and gives its options to
+on a text console (TTY).
+It sets up the session, writes a log, and passes its options to
 .Nm shale .
-Inside another Wayland or X11 session
+Inside another Wayland or X11 session,
 .Nm shale
 opens as a window.
 .Pp
 .Nm shale-doctor ,
-in a terminal of the session, names each part that is missing or wrong.
+run in a terminal inside the session, reports each part of the session that is missing or misconfigured.
 .Pp
-Without a config, Super+Enter opens a terminal and Super+D a launcher.
-Super+Shift+E, twice within a second, quits.
+Without a config, Super+Enter opens a terminal and Super+D opens a launcher.
+Pressing Super+Shift+E twice within a second quits.
 .Sh OPTIONS
 .Bl -tag -width Ds
 .It Fl d
-Log more, to find a fault.
+Log more detail, for debugging.
 .It Fl l Ar file
-Log to
-.Ar file
-too.
-A new file starts at 5 MiB.
+Also log to
+.Ar file .
+A new file starts when it reaches 5 MiB.
 .It Fl s Ar command
 Run
 .Ar command
 when the session starts.
 .It Fl -check-config Op Ar path
-Print the mistakes in a config, a folder or an
-.Pa init.lua ,
-and end.
+Report the mistakes in a config, a folder or an
+.Pa init.lua
+file, and exit.
 No display is needed.
 .It Fl -no-hooks
-Call no function of
+Do not call the functions that the config registers with
 .Fn on
 and
-.Fn shale.after
-in the config.
+.Fn shale.after .
 .It Fl h , Fl -help
-Show the options.
+Print the options.
 .It Fl v , Fl -version
-Show the version.
+Print the version.
 .El
 .Sh SIGNALS
 .Bl -tag -width SIGUSR1
 .It Dv SIGUSR1
-Load the config again.
-A file that is broken changes nothing.
+Reload the config.
+If the file fails to run, for example because of a syntax error, the running config stays unchanged.
 .It Dv SIGTERM
 End the session.
 .El
 .Sh ENVIRONMENT
 .Bl -tag -width Ds
 .It Ev SHALE_LOG_FILE
-As
+Same as
 .Fl l .
 .It Ev WLR_DRM_DEVICES
-The graphics cards to use, with colons between them.
+The GPUs to use, separated by colons.
 .It Ev WLR_RENDERER_FORCE_SOFTWARE
-With 1, draw without a graphics card.
+Set to 1 to render without a GPU.
 .El
 .Sh FILES
-The first of these configs that exists is used:
+.Nm shale
+uses the first of these configs that exists:
 .Bl -tag -width Ds
 .It Pa $XDG_CONFIG_HOME/shale/init.lua
-The config of the user, else in
+The user's config.
+Without
+.Ev XDG_CONFIG_HOME ,
+it is in
 .Pa ~/.config .
 .It Pa /etc/xdg/shale/init.lua
 The config for all users.
 .El
 .Pp
-Else shale runs the one that is built in, and opens a terminal with the first keys in it.
+Otherwise
+.Nm shale
+runs the built-in default config and opens a terminal that lists the first keys.
 .Bl -tag -width Ds
 .It Pa share/shale/init.lua
-The built-in config, to copy.
-Beside it are
+The default config, to copy.
+Next to it are
 .Pa reference-config.lua
-with every setting,
+with every setting, and the folders
 .Pa examples
 and
 .Pa plugins .
@@ -115,14 +119,14 @@ The log of
 .El
 .Sh EXIT STATUS
 .Nm shale
-ends with 1 when it cannot start, or when
+exits with 1 when it cannot start, or when
 .Fl -check-config
 finds a mistake.
 .Nm shale-doctor
-ends with 1 when a part is missing that a normal day needs.
+exits with 1 when something that normal use needs is missing.
 .Sh SEE ALSO
 .Xr shalec 1
 .Pp
-All pages:
+All documentation:
 .br
 .Lk https://github.com/0mega24/shale/tree/main/docs

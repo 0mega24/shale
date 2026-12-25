@@ -108,7 +108,8 @@ static void check_keymap(struct shale_lua_pending *pending, const char *scope) {
 	char err[768];
 	if (scope[0] != '\0') {
 		snprintf(err, sizeof(err),
-			 "%sthe keyboard settings of '%s' make no keymap (layout '%s')",
+			 "%sthe keyboard settings of '%s' do not produce a valid keymap "
+			 "(layout '%s')",
 			 candidate.where, scope + strlen("device:"), layout != NULL ? layout : "");
 	} else {
 		snprintf(err, sizeof(err), "%skeyboard settings are invalid (layout '%s')",

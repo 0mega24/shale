@@ -80,7 +80,7 @@ void shale_battery_init(struct shale_server *server) {
 	    udev_monitor_filter_add_match_subsystem_devtype(battery->monitor, "power_supply",
 							    NULL) < 0 ||
 	    udev_monitor_enable_receiving(battery->monitor) < 0) {
-		shale_log_warn("no events from udev: on_battery stays as it is");
+		shale_log_warn("no udev events: on_battery keeps its current value");
 		return;
 	}
 	battery->source = wl_event_loop_add_fd(wl_display_get_event_loop(server->wl_display),

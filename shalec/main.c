@@ -40,7 +40,7 @@ static int connect_to_shale(void) {
 		return -1;
 	}
 	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-		fprintf(stderr, "shalec: shale does not run: %s: %s\n", path, strerror(errno));
+		fprintf(stderr, "shalec: shale is not running: %s: %s\n", path, strerror(errno));
 		close(fd);
 		return -1;
 	}
@@ -202,10 +202,10 @@ int main(int argc, char **argv) {
 		       "Subjects: node subspace workspace monitor query config "
 		       "rule wm\n"
 		       "          overview scratchpad lua\n"
-		       "watch prints the state and each change, one JSON object on a line.\n"
-		       "watch --once prints the state and ends.\n"
-		       "See the shale IPC reference for each subject's "
-		       "flags.\n"
+		       "watch prints the state, then each change, one JSON object per line.\n"
+		       "watch --once prints the state and exits.\n"
+		       "See the shale IPC reference for the flags of each "
+		       "subject.\n"
 		       "  -h, --help     show this help\n"
 		       "  -v, --version  show the version\n",
 		       argv[0]);

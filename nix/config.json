@@ -4,14 +4,14 @@
    "key": "animation.profile",
    "type": "string",
    "default": "default",
-   "help": "The animation of the windows",
+   "help": "The animation used for windows",
    "scope": "workspace"
   },
   {
    "key": "animation.workspace_change",
    "type": "choice",
    "default": "none",
-   "help": "How a key or a command changes the workspace. `none`: each window by its own animation. `slide`: the old and the new workspace move to the side as one picture. `fade`: one fades into the other. See a change of the workspace",
+   "help": "How the display changes when a key or a command switches the workspace. `none`: each window uses its own animation. `slide`: the old and new workspace slide sideways as one image. `fade`: one fades into the other. See workspace change animation",
    "choices": [
     "none",
     "fade",
@@ -22,37 +22,37 @@
    "key": "bindings.chain_timeout_ms",
    "type": "int",
    "default": "1000",
-   "help": "How long a chain waits for its next key"
+   "help": "How long a key chain waits for its next key"
   },
   {
    "key": "bindings.repeat_delay_ms",
    "type": "int",
    "default": "0",
-   "help": "How long the key of a bind is held before the bind repeats; `0`: it does not repeat"
+   "help": "How long the keys of a key binding are held before the binding repeats; `0`: no repeat"
   },
   {
    "key": "bindings.repeat_interval_ms",
    "type": "int",
    "default": "40",
-   "help": "Time between two repeats; `0`: no repeat"
+   "help": "Time between two repeats of a held key binding; `0`: no repeat"
   },
   {
    "key": "blur.brightness",
    "type": "double",
    "default": "0.9",
-   "help": "Blur brightness, clamped to 0\u20132"
+   "help": "Brightness of the blur, clamped to 0\u20132"
   },
   {
    "key": "blur.contrast",
    "type": "double",
    "default": "0.9",
-   "help": "Blur contrast, clamped to 0\u20132"
+   "help": "Contrast of the blur, clamped to 0\u20132"
   },
   {
    "key": "blur.enabled",
    "type": "bool",
    "default": "false",
-   "help": "Enable the blur behind windows. A window also needs a rule: `rule(\"*\", {blur = true})` for all of them",
+   "help": "Turns on blur behind windows. A window also needs a rule, such as `rule(\"*\", {blur = true})` for all windows",
    "scope": "workspace"
   },
   {
@@ -66,38 +66,38 @@
    "key": "blur.noise",
    "type": "double",
    "default": "0.02",
-   "help": "Blur noise, clamped to 0\u20131"
+   "help": "Noise added to the blur, clamped to 0\u20131"
   },
   {
    "key": "blur.passes",
    "type": "int",
    "default": "3",
-   "help": "How often the blur runs, for all windows; more is softer, clamped to 0\u201310"
+   "help": "Number of blur passes, for all windows; more is softer, clamped to 0\u201310"
   },
   {
    "key": "blur.radius",
    "type": "int",
    "default": "5",
-   "help": "Radius of the blur, for all windows, clamped to 0\u201310"
+   "help": "Blur radius, for all windows, clamped to 0\u201310"
   },
   {
    "key": "blur.saturation",
    "type": "double",
    "default": "1.1",
-   "help": "Blur saturation, clamped to 0\u20132"
+   "help": "Saturation of the blur, clamped to 0\u20132"
   },
   {
    "key": "blur.strength",
    "type": "double",
    "default": "-1",
-   "help": "How strong the blur is, 0 to 10. `-1` is full strength",
+   "help": "Blur strength, 0 to 10; `-1` is full strength",
    "scope": "workspace"
   },
   {
    "key": "blur.tiled_backdrop",
    "type": "choice",
    "default": "wallpaper",
-   "help": "`wallpaper`: a tile blurs only the wallpaper, as in SwayFX, also while it moves over others. That is calculated once, so a change of a window beside it costs nothing. `exact`: the colors of the tiles beside it are in its edge too, and the blur is calculated again in each frame in which they change",
+   "help": "What the blur behind a tile shows. `wallpaper`: only the wallpaper, as in SwayFX, also while the tile moves over others; it is computed once, so a change in a neighboring window costs nothing. `exact`: the colors of neighboring tiles also show at its edge, and the blur is computed again in each frame in which they change",
    "choices": [
     "wallpaper",
     "exact"
@@ -107,14 +107,14 @@
    "key": "blur.xray",
    "type": "bool",
    "default": "false",
-   "help": "Each blur shows only the wallpaper, not the windows between. That costs less",
+   "help": "Each blur shows only the wallpaper, not the windows in between. This costs less",
    "scope": "workspace"
   },
   {
    "key": "border.fade_ms",
    "type": "int",
    "default": "0",
-   "help": "How long a border takes to other colors, 0 to 10000; `0`: at once",
+   "help": "Duration of a border color transition, 0 to 10000; `0`: immediate",
    "scope": "workspace",
    "range": [
     0.0,
@@ -125,7 +125,7 @@
    "key": "border.turn_ms",
    "type": "int",
    "default": "0",
-   "help": "How long one turn of the gradient of the focused window takes, 0 to 600000; `0`: it stands still",
+   "help": "Duration of one rotation of the focused window's gradient, 0 to 600000; `0`: the gradient stands still",
    "scope": "workspace",
    "range": [
     0.0,
@@ -136,7 +136,7 @@
    "key": "border_width",
    "type": "int",
    "default": "2",
-   "help": "Width of the border of a window and of the drop preview; `0`: no border",
+   "help": "Width of window borders and of the drop preview; `0`: no border",
    "scope": "workspace",
    "range": [
     0.0,
@@ -147,21 +147,21 @@
    "key": "borderless_monocle",
    "type": "bool",
    "default": "true",
-   "help": "No border in the layout `monocle`",
+   "help": "No border in the `monocle` layout",
    "scope": "workspace"
   },
   {
    "key": "canvas.free_placement",
    "type": "bool",
    "default": "false",
-   "help": "A window on a canvas stays where you drop it, and `node -v DX DY` and `node --place` move it. Off: it goes to a side of another one",
+   "help": "A window on a canvas stays where you drop it, and `node -v DX DY` and `node --place` move it freely. Off: it goes to a side of another window",
    "scope": "workspace"
   },
   {
    "key": "canvas.height",
    "type": "double",
    "default": "1",
-   "help": "Height of a new window on a canvas as a share of the subspace, 0.05 to 1",
+   "help": "Height of a new window on a canvas, as a share of the subspace, 0.05 to 1",
    "scope": "workspace",
    "range": [
     0.05,
@@ -172,7 +172,7 @@
    "key": "canvas.width",
    "type": "double",
    "default": "0.5",
-   "help": "Width of a new window on a canvas as a share of the subspace, 0.05 to 1",
+   "help": "Width of a new window on a canvas, as a share of the subspace, 0.05 to 1",
    "scope": "workspace",
    "range": [
     0.05,
@@ -183,7 +183,7 @@
    "key": "columns.width",
    "type": "double",
    "default": "0.5",
-   "help": "Width of a new column as a share of the subspace, 0.05 to 1",
+   "help": "Width of a new column, as a share of the subspace, 0.05 to 1",
    "scope": "workspace",
    "range": [
     0.05,
@@ -194,40 +194,40 @@
    "key": "columns.widths",
    "type": "widths",
    "default": "1/3 1/2 2/3 1",
-   "help": "The steps of `node -r next` and `prev`",
+   "help": "Column widths that `node -r next` and `node -r prev` step through",
    "scope": "workspace"
   },
   {
    "key": "corner.radius",
    "type": "int",
    "default": "0",
-   "help": "Radius of the corners; `0`: square",
+   "help": "Corner radius of windows; `0`: square corners",
    "scope": "workspace"
   },
   {
    "key": "cursor.size",
    "type": "cursor_size",
    "default": "24",
-   "help": "The size of the cursor, 8 to 256. Programs that start later get it as `XCURSOR_SIZE`"
+   "help": "Cursor size, 8 to 256. Applications started later get it as `XCURSOR_SIZE`"
   },
   {
    "key": "cursor.theme",
    "type": "string",
    "default": "",
-   "help": "The theme of the cursor. Programs that start later get it as `XCURSOR_THEME`. Empty: the default of libxcursor"
+   "help": "XCursor theme of the cursor. Applications started later get it as `XCURSOR_THEME`. Empty: the libxcursor default"
   },
   {
    "key": "dim_unfocused.color",
    "type": "color",
    "default": "#000000FF",
-   "help": "The color of the dimming",
+   "help": "Color used to dim windows without focus",
    "scope": "workspace"
   },
   {
    "key": "dim_unfocused.fade_ms",
    "type": "int",
    "default": "0",
-   "help": "How long the dimming takes to change, for example when the focus goes, 0 to 10000; `0`: at once",
+   "help": "Duration of a change in dimming, such as when the focus moves, 0 to 10000; `0`: immediate",
    "scope": "workspace",
    "range": [
     0.0,
@@ -238,142 +238,142 @@
    "key": "dim_unfocused.strength",
    "type": "double",
    "default": "0.0",
-   "help": "How much the windows without the focus are dimmed, clamped to 0\u20131",
+   "help": "How much windows without focus are dimmed, clamped to 0\u20131",
    "scope": "workspace"
   },
   {
    "key": "dim_unfocused.urgent_color",
    "type": "color",
    "default": "#900000FF",
-   "help": "The same for an urgent window",
+   "help": "Color used to dim an urgent window without focus",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.color",
    "type": "color",
    "default": "#5CC4C4",
-   "help": "Color of the preview that shows where a dragged window goes",
+   "help": "Color of the preview that shows where a dragged window will land",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.duration_ms",
    "type": "int",
    "default": "120",
-   "help": "How long the preview takes to its next place, clamped to 0\u2013500",
+   "help": "How long the drop preview takes to move to its next position, clamped to 0\u2013500",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.empty_fill_alpha",
    "type": "double",
    "default": "0.14",
-   "help": "How solid it is on an empty subspace, clamped to 0\u20131",
+   "help": "Opacity of the drop preview on an empty subspace, clamped to 0\u20131",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.empty_scale",
    "type": "double",
    "default": "0.72",
-   "help": "How large it is on an empty subspace, as a share of it, clamped to 0.1\u20131",
+   "help": "Size of the drop preview on an empty subspace, as a share of the subspace, clamped to 0.1\u20131",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.fade_duration_ms",
    "type": "int",
    "default": "100",
-   "help": "How long the preview takes to appear, clamped to 0\u2013500",
+   "help": "How long the drop preview takes to appear, clamped to 0\u2013500",
    "scope": "workspace"
   },
   {
    "key": "drop_preview.fill_alpha",
    "type": "double",
    "default": "0.35",
-   "help": "How solid the preview is over a window, clamped to 0\u20131",
+   "help": "Opacity of the drop preview over a window, clamped to 0\u20131",
    "scope": "workspace"
   },
   {
    "key": "floating.height_ratio",
    "type": "double",
    "default": "0.6",
-   "help": "Height of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default",
+   "help": "Height of a window that floats for the first time, as a share of the subspace. An invalid value counts as the default",
    "scope": "workspace"
   },
   {
    "key": "floating.snap",
    "type": "bool",
    "default": "false",
-   "help": "A floating window that is dragged to an edge of the monitor fills that half",
+   "help": "A floating window dragged to an edge of the monitor fills that half of it",
    "scope": "workspace"
   },
   {
    "key": "floating.width_ratio",
    "type": "double",
    "default": "0.5",
-   "help": "Width of a window that floats for the first time, as a share of the subspace. A wrong value counts as the default",
+   "help": "Width of a window that floats for the first time, as a share of the subspace. An invalid value counts as the default",
    "scope": "workspace"
   },
   {
    "key": "floating_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a floating window",
+   "help": "Color added to the border of a floating window, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "focus_follows_pointer",
    "type": "bool",
    "default": "false",
-   "help": "The pointer gives keyboard focus to a window it enters"
+   "help": "The pointer gives keyboard focus to the window it enters"
   },
   {
    "key": "focused_border_color",
    "type": "colors",
    "default": "#5CC4C4",
-   "help": "Border of the focused window: one color or a gradient",
+   "help": "Border color of the focused window: one color or a gradient",
    "scope": "workspace"
   },
   {
    "key": "gapless_monocle",
    "type": "bool",
    "default": "true",
-   "help": "No gap at the edge of the monitor in the layout `monocle`",
+   "help": "No gap at the edge of the monitor in the `monocle` layout",
    "scope": "workspace"
   },
   {
    "key": "gestures.follow_fingers",
    "type": "bool",
    "default": "false",
-   "help": "Three fingers to the side pull the next workspace in, or move the columns or the view of a canvas; see gestures"
+   "help": "A three-finger swipe to the side pulls in the next workspace, or moves the columns or the view of a canvas, following the fingers; see gestures"
   },
   {
    "key": "hdr",
    "type": "bool",
    "default": "false",
-   "help": "Drives a monitor in HDR, if it can",
+   "help": "Drives a monitor in HDR, if it supports it",
    "scope": "monitor"
   },
   {
    "key": "idle.dim_color",
    "type": "color",
    "default": "#00000090",
-   "help": "The color that `dim` of `idle()` puts over everything"
+   "help": "Color that the `dim` action of `idle()` lays over everything"
   },
   {
    "key": "idle.fade_ms",
    "type": "int",
    "default": "500",
-   "help": "How long `dim` takes, and its end, up to `60000`; `0`: at once"
+   "help": "Duration of the fade of the `dim` action of `idle()`, in and out, up to `60000`; `0`: immediate"
   },
   {
    "key": "idle.power_fade_ms",
    "type": "int",
    "default": "500",
-   "help": "How long a monitor fades to black before it sleeps, and back when it wakes, also by a program such as wlopm, up to `60000`; `0`: at once"
+   "help": "How long a monitor fades to black before it sleeps, and back when it wakes, also when a program such as wlopm turns it off, up to `60000`; `0`: immediate"
   },
   {
    "key": "inner_gap",
    "type": "int",
    "default": "0",
-   "help": "Gap between two windows side by side",
+   "help": "Gap between two adjacent windows",
    "scope": "workspace",
    "range": [
     0.0,
@@ -384,7 +384,7 @@
    "key": "input.accel_profile",
    "type": "choice",
    "default": "",
-   "help": "`adaptive` or `flat`",
+   "help": "Pointer acceleration profile: `adaptive` or `flat`",
    "choices": [
     "adaptive",
     "flat"
@@ -404,7 +404,7 @@
    "key": "input.click_method",
    "type": "choice",
    "default": "",
-   "help": "Which button a press of the touchpad is: `button_areas` (by place), `clickfinger` (by the number of fingers) or `none`",
+   "help": "Which button a touchpad press is: `button_areas` (by position), `clickfinger` (by the number of fingers) or `none`",
    "choices": [
     "none",
     "button_areas",
@@ -415,73 +415,73 @@
    "key": "input.disable_while_typing",
    "type": "bool",
    "default": "",
-   "help": "The touchpad does nothing while you type"
+   "help": "The touchpad is ignored while you type"
   },
   {
    "key": "input.disable_with_mouse",
    "type": "bool",
    "default": "false",
-   "help": "The device does nothing while a mouse is plugged in or connected. A mouse itself has no such option"
+   "help": "The device is ignored while a mouse is connected. A mouse itself has no such option"
   },
   {
    "key": "input.drag_lock",
    "type": "bool",
    "default": "",
-   "help": "A drag that began with a tap goes on for a moment after the finger lifts"
+   "help": "A drag started with a tap continues for a moment after the finger lifts"
   },
   {
    "key": "input.enabled",
    "type": "bool",
    "default": "true",
-   "help": "A mouse, a touchpad, a touch screen or a tablet works"
+   "help": "Whether a mouse, touchpad, touchscreen or drawing tablet works"
   },
   {
    "key": "input.left_handed",
    "type": "bool",
    "default": "",
-   "help": "Swap the left and the right button"
+   "help": "Swaps the left and right buttons"
   },
   {
    "key": "input.map_keep_shape",
    "type": "bool",
    "default": "false",
-   "help": "A circle on a tablet or a touch screen is one on a monitor of another shape; see a tablet for another monitor"
+   "help": "Keeps the device's shape when it maps to a monitor of another shape, so a circle stays a circle; see a tablet for another monitor"
   },
   {
    "key": "input.map_position",
    "type": "position",
    "default": "50%,50%",
-   "help": "Where that part is, as `position` of a rule: `X,Y`, each in px or % of the free room. `-20,-40` is from the right and bottom edge"
+   "help": "Where the mapped area of a touchscreen or tablet lies on its monitor, in the form of the `position` of a rule: `X,Y`, each in px or % of the free space. `-20,-40` counts from the right and bottom edges"
   },
   {
    "key": "input.map_size",
    "type": "map_size",
    "default": "",
-   "help": "How much of its monitor the device covers: `actual` for as large as it really is, or `WIDTHxHEIGHT`, each in px or % of the monitor. Empty: all of it. A larger size is cut to the monitor"
+   "help": "How much of its monitor a touchscreen or tablet covers: `actual` for its physical size, or `WIDTHxHEIGHT`, each in px or % of the monitor. Empty: the whole monitor. A larger size is cut to the monitor"
   },
   {
    "key": "input.middle_emulation",
    "type": "bool",
    "default": "",
-   "help": "The left and the right button together are the middle button"
+   "help": "Pressing the left and right buttons together is a middle click"
   },
   {
    "key": "input.monitor",
    "type": "string",
    "default": "",
-   "help": "The monitor that a touch screen or a tablet belongs to, by its name, its connector or its identity. Empty: what the device says, else the only monitor or the one of a laptop for a touch screen, and `input.tablet_monitor` for a tablet"
+   "help": "The monitor that a touchscreen or drawing tablet maps to, by name, connector or identity. Empty: the monitor that the device reports; otherwise the only monitor, or the laptop panel for a touchscreen, and `input.tablet_monitor` for a tablet"
   },
   {
    "key": "input.natural_scroll",
    "type": "bool",
    "default": "",
-   "help": "The content follows the fingers or the wheel"
+   "help": "Natural scrolling: the content moves with the fingers or the wheel"
   },
   {
    "key": "input.scroll_method",
    "type": "choice",
    "default": "",
-   "help": "What scrolls: `none`, `two_finger`, `edge` or `on_button_down`",
+   "help": "How the device scrolls: `none`, `two_finger`, `edge` or `on_button_down`",
    "choices": [
     "none",
     "two_finger",
@@ -493,7 +493,7 @@
    "key": "input.scroll_speed",
    "type": "double",
    "default": "1",
-   "help": "Factor for the distance of each scroll, 0 to 100",
+   "help": "Multiplier for the distance of each scroll, 0 to 100",
    "range": [
     0.0,
     100.0
@@ -503,7 +503,7 @@
    "key": "input.tablet_monitor",
    "type": "string",
    "default": "",
-   "help": "The monitor that a tablet draws on, by its name, its connector or its identity; empty: all of them"
+   "help": "The monitor that drawing tablets map to, by name, connector or identity; empty: all monitors"
   },
   {
    "key": "input.tap_to_click",
@@ -515,38 +515,38 @@
    "key": "keeps_awake_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a window that keeps the session awake",
+   "help": "Color added to the border of a window that keeps the session awake, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "keyboard.layout",
    "type": "string",
    "default": "",
-   "help": "Comma-separated layouts, e.g. `us,de`"
+   "help": "Comma-separated XKB layouts, such as `us,de`"
   },
   {
    "key": "keyboard.model",
    "type": "string",
    "default": "",
-   "help": "XKB model; empty inherits the environment"
+   "help": "XKB model; empty uses the environment"
   },
   {
    "key": "keyboard.numlock",
    "type": "bool",
    "default": "false",
-   "help": "Turn Num Lock on when a keyboard appears (at the start, or when it is plugged in); a reload does not"
+   "help": "Turns Num Lock on when a keyboard appears, at startup or when it is connected; a reload does not"
   },
   {
    "key": "keyboard.options",
    "type": "string",
    "default": "",
-   "help": "XKB options, e.g. `caps:escape`"
+   "help": "XKB options, such as `caps:escape`"
   },
   {
    "key": "keyboard.repeat_delay_ms",
    "type": "int",
    "default": "600",
-   "help": "How long a key is held before it repeats in a program",
+   "help": "How long a key is held before it repeats in applications",
    "range": [
     0.0,
     60000.0
@@ -556,7 +556,7 @@
    "key": "keyboard.repeat_rate",
    "type": "int",
    "default": "25",
-   "help": "How fast a held key repeats in a program; `0`: not at all",
+   "help": "Repeats per second of a held key in applications; `0` turns key repeat off",
    "range": [
     0.0,
     1000.0
@@ -566,33 +566,33 @@
    "key": "keyboard.rules",
    "type": "string",
    "default": "",
-   "help": "XKB rules; empty inherits `XKB_DEFAULT_RULES`"
+   "help": "XKB rules; empty uses `XKB_DEFAULT_RULES`"
   },
   {
    "key": "keyboard.variant",
    "type": "string",
    "default": "",
-   "help": "Per-layout variants"
+   "help": "XKB variants, one per layout"
   },
   {
    "key": "keyboard_grabbed_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a window that gets the keys of the bindings too",
+   "help": "Color added to the border of a window that also receives the keys of key bindings, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "layout.default",
    "type": "string",
    "default": "tree",
-   "help": "The layout of a subspace: a tree of tiles, one window at a time, columns side by side, a plane without an end, or a `layout()` of the config",
+   "help": "Layout of a subspace: `tree` (tiles in a split tree), `monocle` (one window at a time), `columns` (scrolling columns), `canvas` (windows on an area larger than the monitor), or the name of a Lua layout",
    "scope": "workspace"
   },
   {
    "key": "layout.min_window_height",
    "type": "int",
    "default": "60",
-   "help": "The least height of a tile, clamped to 0\u201310000",
+   "help": "Minimum tile height, clamped to 0\u201310000",
    "scope": "workspace",
    "range": [
     0.0,
@@ -603,14 +603,14 @@
    "key": "layout.min_window_height_ratio",
    "type": "double",
    "default": "0.10",
-   "help": "The least height of a tile as a share of the monitor",
+   "help": "Minimum tile height as a share of the monitor. The larger of this and `layout.min_window_height` applies",
    "scope": "workspace"
   },
   {
    "key": "layout.min_window_width",
    "type": "int",
    "default": "80",
-   "help": "The least width of a tile, clamped to 0\u201310000. A split that would make a smaller one is refused, and a new window without room floats",
+   "help": "Minimum tile width, clamped to 0\u201310000. A split that would make a narrower tile is rejected, and a new window without room floats",
    "scope": "workspace",
    "range": [
     0.0,
@@ -621,41 +621,41 @@
    "key": "layout.min_window_width_ratio",
    "type": "double",
    "default": "0.10",
-   "help": "The least width of a tile as a share of the monitor. The larger of the two counts",
+   "help": "Minimum tile width as a share of the monitor. The larger of this and `layout.min_window_width` applies",
    "scope": "workspace"
   },
   {
    "key": "layout.span",
    "type": "bool",
    "default": "false",
-   "help": "The monitors of a workspace are one: a new window takes an empty one, and the columns of `columns` go over all of them, the windows of `canvas` on one plane",
+   "help": "Makes the workspace a spanning workspace: a new window goes to an empty monitor, the columns of the `columns` layout run across all monitors, and the windows of the `canvas` layout share one canvas",
    "scope": "workspace"
   },
   {
    "key": "marked_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "Shown in the border of a marked window, beside the color of the focus",
+   "help": "Color added to the border of a marked window, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "maximized_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a maximized window",
+   "help": "Color added to the border of a maximized window, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "monitor.primary",
    "type": "list",
    "default": "",
-   "help": "Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{\"desk\", \"laptop\"}`, and over IPC `\"desk; laptop\"`. The first one in use is primary. When none is, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen"
+   "help": "Primary monitor candidates, best first, each by name, connector or `MAKE:MODEL:SERIAL`: `{\"desk\", \"laptop\"}`, or `\"desk; laptop\"` over IPC. The first connected one is primary. When none is connected, or without a list, the top-left monitor (by position) is primary. A sleeping monitor stays primary; a mirror never is. At startup the primary monitor is also the first `wl_output`, which some applications use for fullscreen"
   },
   {
    "key": "monitor_focused_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "In place of `unfocused_border_color`, for the window that gets the focus when you go to its monitor",
+   "help": "Replaces `unfocused_border_color` for the window that gets the focus when you switch to its monitor",
    "scope": "workspace"
   },
   {
@@ -673,14 +673,14 @@
    "key": "navigation.cross_monitor",
    "type": "bool",
    "default": "false",
-   "help": "`node -f DIR` goes on to the next monitor when no window is on that side",
+   "help": "`node -f DIR` moves on to the next monitor when no window is on that side",
    "scope": "workspace"
   },
   {
    "key": "opacity.default",
    "type": "double",
    "default": "1.0",
-   "help": "Opacity of the windows, clamped to 0\u20131",
+   "help": "Opacity of windows, clamped to 0\u20131",
    "scope": "workspace"
   },
   {
@@ -694,7 +694,7 @@
    "key": "outer_gap",
    "type": "int",
    "default": "0",
-   "help": "Gap between the windows and the edge of the monitor. At the first and the last column of the layout `columns` it is at least half of `inner_gap`. Gaps get smaller where a window has no room",
+   "help": "Gap between the windows and the edge of the monitor. At the first and last column of the columns layout it is at least half of `inner_gap`. Gaps shrink where a window has no room",
    "scope": "workspace",
    "range": [
     0.0,
@@ -705,13 +705,13 @@
    "key": "overview.animation",
    "type": "string",
    "default": "quick",
-   "help": "How the Overview opens and closes, and how its cards move"
+   "help": "How the Overview opens and closes, and how the window cards in it move"
   },
   {
    "key": "overview.blur",
    "type": "bool",
    "default": "false",
-   "help": "Blur behind cards"
+   "help": "Blur behind the window cards in the Overview"
   },
   {
    "key": "overview.card_fps",
@@ -727,13 +727,13 @@
    "key": "overview.dim_color",
    "type": "color",
    "default": "#000000A0",
-   "help": "What darkens the wallpaper behind the cards; in the style `switcher`, the desktop"
+   "help": "Color that darkens the wallpaper behind the Overview; in the `switcher` style, the desktop"
   },
   {
    "key": "overview.direction",
    "type": "choice",
    "default": "horizontal",
-   "help": "The small workspaces from left to right, or `vertical`: from top to bottom, with the names beside them",
+   "help": "Direction of the thumbnails in the Overview: `horizontal` from left to right, or `vertical` from top to bottom, with the names beside them",
    "choices": [
     "horizontal",
     "vertical"
@@ -743,13 +743,13 @@
    "key": "overview.empty_workspaces",
    "type": "bool",
    "default": "false",
-   "help": "Show each empty workspace. Without it only the current one, and one after the last window as a place to drop a window"
+   "help": "The Overview shows every empty workspace. Off: only the current one, plus one after the last window as a place to drop a window"
   },
   {
    "key": "overview.filter",
    "type": "choice",
    "default": "all-workspaces",
-   "help": "`all-workspaces`, `current-workspace`, or `current-app`. `current-workspace` is what each monitor shows, and in the style `switcher` only the workspace of the focused monitor",
+   "help": "Which windows the Overview shows: `all-workspaces`, `current-workspace` or `current-app`. `current-workspace` is what each monitor shows, and in the `switcher` style only the workspace of the focused monitor",
    "choices": [
     "all-workspaces",
     "current-workspace",
@@ -760,49 +760,49 @@
    "key": "overview.inner_gap",
    "type": "int",
    "default": "20",
-   "help": "Gap between the windows, where they are not in their own places"
+   "help": "Gap between windows in the Overview, where they are not shown at their own positions"
   },
   {
    "key": "overview.max_card_scale",
    "type": "double",
    "default": "1.0",
-   "help": "The largest scale of a window in the styles `windows` and `switcher`"
+   "help": "Largest scale of a window card in the `windows` and `switcher` styles of the Overview"
   },
   {
    "key": "overview.min_scale",
    "type": "double",
    "default": "0.5",
-   "help": "The least size of a small workspace, as a part of its monitor (0.05 to 1). When all of them fit larger than this they are larger, so one workspace alone is as large as fits. When they do not fit, the ones at the ends are past the edge"
+   "help": "Smallest size of a thumbnail in the Overview, as a share of its monitor (0.05 to 1). When all thumbnails fit at a larger size they are shown larger, so a single workspace is as large as fits. When they do not fit, those at the ends extend past the edge"
   },
   {
    "key": "overview.outer_gap",
    "type": "int",
    "default": "32",
-   "help": "Distance to the edge of the monitor, and to the bar"
+   "help": "Distance of the Overview from the edge of the monitor and from the bar"
   },
   {
    "key": "overview.select_on_hover",
    "type": "bool",
    "default": "true",
-   "help": "The pointer selects the card that it is on"
+   "help": "The pointer selects the window card in the Overview that it is over"
   },
   {
    "key": "overview.selection_color",
    "type": "color",
    "default": "#5CC4C4FF",
-   "help": "The line around the selected card"
+   "help": "Color of the outline around the selected window card in the Overview"
   },
   {
    "key": "overview.selection_width",
    "type": "int",
    "default": "4",
-   "help": "Width of that line, clamped to 1\u201332"
+   "help": "Width of the outline around the selected window card in the Overview, clamped to 1\u201332"
   },
   {
    "key": "overview.style",
    "type": "choice",
    "default": "workspaces",
-   "help": "`workspaces`: each workspace is a small copy of its monitor; `windows`: all windows in lines, those of a workspace together; `switcher`: one line in the middle, for a held key (pictures of each)",
+   "help": "Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key. Each window appears as a card, a live preview of the window (images of each)",
    "choices": [
     "workspaces",
     "windows",
@@ -813,25 +813,25 @@
    "key": "overview.switcher_release_key",
    "type": "string",
    "default": "Super_L",
-   "help": "The release of this key takes the selected window in the style `switcher`"
+   "help": "Releasing this key switches to the selected window in the `switcher` style of the Overview"
   },
   {
    "key": "overview.workspace_gap",
    "type": "int",
    "default": "32",
-   "help": "Gap between the workspaces"
+   "help": "Gap between the thumbnails in the Overview"
   },
   {
    "key": "overview.workspace_label_height",
    "type": "int",
    "default": "40",
-   "help": "Room for the name of a workspace, which a shell draws (`label`), and in the style `switcher` for that of a window below its card"
+   "help": "Space in the Overview for the name of a workspace, which a shell draws (`label`), and in the `switcher` style for the name of a window below its card"
   },
   {
    "key": "pointer.left_drag",
    "type": "choice",
    "default": "move",
-   "help": "Modifier and the left button: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click",
+   "help": "What the modifier and the left button do: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click",
    "choices": [
     "move",
     "resize_side",
@@ -844,7 +844,7 @@
    "key": "pointer.middle_drag",
    "type": "choice",
    "default": "resize_side",
-   "help": "Modifier and the middle button, the same words",
+   "help": "What the modifier and the middle button do: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click",
    "choices": [
     "move",
     "resize_side",
@@ -857,7 +857,7 @@
    "key": "pointer.modifier",
    "type": "choice",
    "default": "super",
-   "help": "`super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over the three `pointer.*_drag`",
+   "help": "Modifier for dragging windows with the mouse: `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A key binding of the same button takes precedence over the three `pointer.*_drag` settings",
    "choices": [
     "super",
     "hyper",
@@ -875,7 +875,7 @@
    "key": "pointer.right_drag",
    "type": "choice",
    "default": "resize_corner",
-   "help": "Modifier and the right button, the same words",
+   "help": "What the modifier and the right button do: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click",
    "choices": [
     "move",
     "resize_side",
@@ -894,55 +894,55 @@
    "key": "pointer_follows_monitor",
    "type": "bool",
    "default": "false",
-   "help": "A monitor focus change moves the pointer to the center of that monitor"
+   "help": "A change of the focused monitor moves the pointer to the center of that monitor"
   },
   {
    "key": "preselect.color",
    "type": "color",
    "default": "#5CC4C4",
-   "help": "Color of the space that a preselection keeps",
+   "help": "Color of the area that a preselection reserves",
    "scope": "workspace"
   },
   {
    "key": "preselect.fill_alpha",
    "type": "double",
    "default": "0.12",
-   "help": "How solid the inside of that space is, 0 to 1",
+   "help": "Opacity of the inside of a preselected area, 0 to 1",
    "scope": "workspace"
   },
   {
    "key": "private_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a private window",
+   "help": "Color added to the border of a private window, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "protected_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a protected window",
+   "help": "Color added to the border of a protected window, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "recording_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a window that a program records, itself or with its monitor",
+   "help": "Color added to the border of a window that an application records, alone or with its monitor, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "render.allow_tearing",
    "type": "bool",
    "default": "false",
-   "help": "A fullscreen program that asks for tearing gets it: its picture shows at once, also in the middle of a refresh",
+   "help": "A fullscreen application that asks for tearing gets it: each frame shows immediately, even in the middle of a refresh",
    "scope": "workspace"
   },
   {
    "key": "scratchpad.default",
    "type": "string",
    "default": "",
-   "help": "The scratchpad that `scratchpad toggle` without a name takes"
+   "help": "Scratchpad that `scratchpad toggle` acts on when no name is given"
   },
   {
    "key": "scratchpad.height_ratio",
@@ -962,7 +962,7 @@
    "key": "sdr_brightness",
    "type": "double",
    "default": "203",
-   "help": "Light of white on a monitor in HDR in nits, 80 to 1000. A window with HDR keeps its own",
+   "help": "Brightness of SDR white on an HDR monitor, in nits, 80 to 1000. HDR windows keep their own brightness",
    "scope": "monitor",
    "range": [
     80.0,
@@ -973,34 +973,34 @@
    "key": "session.vt_switching",
    "type": "bool",
    "default": "true",
-   "help": "Ctrl+Alt+F1 to F12 go to another text console"
+   "help": "Ctrl+Alt+F1 to F12 switch to another text console (TTY)"
   },
   {
    "key": "shadow.blur_sigma",
    "type": "double",
    "default": "20",
-   "help": "How soft the edge of the shadow is; less than 0 counts as 0",
+   "help": "Softness of the shadow's edge; less than 0 counts as 0",
    "scope": "workspace"
   },
   {
    "key": "shadow.color",
    "type": "color",
    "default": "#0000007F",
-   "help": "Color of the shadow",
+   "help": "Color of window shadows",
    "scope": "workspace"
   },
   {
    "key": "shadow.enabled",
    "type": "bool",
    "default": "false",
-   "help": "Enable window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can lie over the next one",
+   "help": "Turns on window shadows. A tile and its shadow end at the edge of the monitor; a floating window and its shadow can extend over the next monitor",
    "scope": "workspace"
   },
   {
    "key": "shadow.offset_x",
    "type": "int",
    "default": "0",
-   "help": "How far the shadow is to the right",
+   "help": "Horizontal offset of the shadow; positive values move it to the right",
    "scope": "workspace",
    "range": [
     -10000.0,
@@ -1011,7 +1011,7 @@
    "key": "shadow.offset_y",
    "type": "int",
    "default": "0",
-   "help": "How far the shadow is down",
+   "help": "Vertical offset of the shadow; positive values move it down",
    "scope": "workspace",
    "range": [
     -10000.0,
@@ -1022,20 +1022,20 @@
    "key": "split_ratio",
    "type": "double",
    "default": "0.5",
-   "help": "Share that the first of two windows gets in a new split"
+   "help": "Share of a new split that the first of its two windows gets"
   },
   {
    "key": "sticky_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The same for a sticky window",
+   "help": "Color added to the border of a sticky window, beside its focus color",
    "scope": "workspace"
   },
   {
    "key": "tabs.drawn_by",
    "type": "choice",
    "default": "shale",
-   "help": "Who draws the row. With `shell` shale keeps its space free and draws nothing there",
+   "help": "Who draws the tab row: `shale`, or `shell`, which leaves the space free for the desktop shell to draw",
    "scope": "workspace",
    "choices": [
     "shale",
@@ -1046,21 +1046,21 @@
    "key": "tabs.enabled",
    "type": "bool",
    "default": "false",
-   "help": "Windows can share a cell as tabs",
+   "help": "Windows can share a tile as tabs",
    "scope": "workspace"
   },
   {
    "key": "tabs.focused_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The tab with the focus. Empty: the first color of `focused_border_color`",
+   "help": "Color of the focused tab. Empty: the first color of `focused_border_color`",
    "scope": "workspace"
   },
   {
    "key": "tabs.height",
    "type": "int",
    "default": "18",
-   "help": "Height of the row of tabs, 0 to 200. With `0` there is no row, and the tabs work as before",
+   "help": "Height of the tab row, 0 to 200. `0` hides the row, and the tabs still work",
    "scope": "workspace",
    "range": [
     0.0,
@@ -1071,14 +1071,14 @@
    "key": "tabs.hidden_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The other tabs. Empty: the first color of `unfocused_border_color`, half as solid",
+   "help": "Color of hidden tabs. Empty: the first color of `unfocused_border_color` at half opacity",
    "scope": "workspace"
   },
   {
    "key": "tabs.new_window",
    "type": "choice",
    "default": "join",
-   "help": "A new window becomes a tab of the row with the focus, or gets a cell beside it",
+   "help": "Where a new window goes: `join` makes it a tab in the focused tab row, `beside` gives it a tile beside the row",
    "scope": "workspace",
    "choices": [
     "join",
@@ -1089,21 +1089,21 @@
    "key": "tabs.shown_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The tab that shows, without the focus. Empty: the first color of `unfocused_border_color`",
+   "help": "Color of the visible tab in a tab row without focus. Empty: the first color of `unfocused_border_color`",
    "scope": "workspace"
   },
   {
    "key": "tabs.urgent_color",
    "type": "color_or_none",
    "default": "",
-   "help": "The tab of an urgent window. Empty: the first color of `urgent_border_color`",
+   "help": "Color of the tab of an urgent window. Empty: the first color of `urgent_border_color`",
    "scope": "workspace"
   },
   {
    "key": "tilt",
    "type": "double",
    "default": "0",
-   "help": "Turns the picture of a monitor clockwise, -5 to 5 degrees",
+   "help": "Rotates the image of a monitor clockwise, -5 to 5 degrees",
    "scope": "monitor",
    "range": [
     -5.0,
@@ -1114,68 +1114,68 @@
    "key": "underscan.bottom",
    "type": "int",
    "default": "0",
-   "help": "Free room at the bottom edge",
+   "help": "Free space at the bottom edge of the monitor",
    "scope": "monitor"
   },
   {
    "key": "underscan.left",
    "type": "int",
    "default": "0",
-   "help": "Free room at the left edge",
+   "help": "Free space at the left edge of the monitor",
    "scope": "monitor"
   },
   {
    "key": "underscan.right",
    "type": "int",
    "default": "0",
-   "help": "Free room at the right edge",
+   "help": "Free space at the right edge of the monitor",
    "scope": "monitor"
   },
   {
    "key": "underscan.top",
    "type": "int",
    "default": "0",
-   "help": "Free room at the top edge of the monitor, above the bars",
+   "help": "Free space at the top edge of the monitor, above the bars",
    "scope": "monitor"
   },
   {
    "key": "unfocused_border_color",
    "type": "colors",
    "default": "#2F4256",
-   "help": "Border of the other windows",
+   "help": "Border color of windows without focus",
    "scope": "workspace"
   },
   {
    "key": "unresponsive_border_color",
    "type": "color_or_none",
    "default": "",
-   "help": "In place of the color of the focus, for a window whose program does not answer",
+   "help": "Replaces the focus color for a window whose application does not respond",
    "scope": "workspace"
   },
   {
    "key": "urgent_border_color",
    "type": "colors",
    "default": "#E5533D",
-   "help": "Border of an urgent window",
+   "help": "Border color of an urgent window",
    "scope": "workspace"
   },
   {
    "key": "xwayland.enabled",
    "type": "bool",
    "default": "true",
-   "help": "X11 programs can run"
+   "help": "X11 applications can run"
   },
   {
    "key": "zoom.curve",
    "type": "curve",
    "default": "ease-out",
-   "help": "How the zoom goes to a new level: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of an `animation()`"
+   "help": "Easing curve of a zoom level change: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of an `animation()`"
   },
   {
    "key": "zoom.duration_ms",
    "type": "int",
    "default": "0",
-   "help": "How long the zoom takes to a new level, 0 to 10000; `0`: it is there at once",
+   "help": "Duration of a change to a new zoom level, 0 to 10000; `0`: immediate",
    "range": [
     0.0,
     10000.0
@@ -1185,7 +1185,7 @@
    "key": "zoom.follow",
    "type": "choice",
    "default": "edge",
-   "help": "What the zoom shows: it moves when the pointer is near its edge, or keeps the pointer in the middle",
+   "help": "How the zoomed view follows the pointer: `edge` moves it when the pointer nears its edge, `center` keeps the pointer in the middle",
    "choices": [
     "edge",
     "center"
@@ -1195,7 +1195,7 @@
    "key": "zoom.max",
    "type": "double",
    "default": "1",
-   "help": "The largest level of the zoom, 1 to 8; with 1 there is none",
+   "help": "Highest zoom level, 1 to 8; `1` turns zoom off",
    "range": [
     1.0,
     8.0
@@ -1205,7 +1205,7 @@
    "key": "zoom.smoothing",
    "type": "int",
    "default": "0",
-   "help": "How long the zoom takes to come after the pointer, 0 to 10000; `0`: it moves with it",
+   "help": "How long the zoomed view takes to catch up with the pointer, 0 to 10000; `0`: it moves with the pointer",
    "range": [
     0.0,
     10000.0
@@ -1216,17 +1216,17 @@
   {
    "key": "workspace",
    "type": "string",
-   "help": "The workspace it opens on: `3`, or `desk/3` for its subspace on that monitor"
+   "help": "Workspace to open on: `3`, or `desk/3` for the subspace of workspace 3 on monitor `desk`"
   },
   {
    "key": "monitor",
    "type": "string",
-   "help": "The monitor it opens on"
+   "help": "Monitor to open on"
   },
   {
    "key": "state",
    "type": "choice",
-   "help": "How it opens. `floating` wins over a window that asks to open maximized",
+   "help": "Window state to open in. `floating` overrides a window's request to open maximized",
    "choices": [
     "tiled",
     "floating",
@@ -1238,7 +1238,7 @@
   {
    "key": "level",
    "type": "choice",
-   "help": "Below the others, between them or above them: the other tiles for a tile, the other floating windows for a floating one. A floating window is always in front of the tiles",
+   "help": "Stacking level among windows of the same kind: tiles among tiles, floating windows among floating windows. Floating windows are always in front of tiles",
    "choices": [
     "below",
     "normal",
@@ -1248,22 +1248,22 @@
   {
    "key": "go_to_window",
    "type": "bool",
-   "help": "With `workspace` or `monitor`: shale shows the place where the window opens, and the window gets the focus. Without it the focus stays where it is"
+   "help": "With `workspace` or `monitor`: shale shows the place where the window opens and focuses the window. Without it the focus stays where it is"
   },
   {
    "key": "x11_popup_focus",
    "type": "bool",
-   "help": "Whether an X11 popup (override-redirect), such as a menu or a launcher, gets the keyboard"
+   "help": "Whether an X11 popup (override-redirect), such as a menu or a launcher, receives keyboard input"
   },
   {
    "key": "sticky",
    "type": "bool",
-   "help": "The window floats, and is on each subspace that its monitor shows"
+   "help": "The window floats and appears on every subspace that its monitor shows"
   },
   {
    "key": "protected",
    "type": "bool",
-   "help": "The window opens protected: `node -c` and a taskbar do not close it. `node -k` and the window itself still do. `node -g protected=off` ends it"
+   "help": "The window opens protected: `node -c` and taskbars cannot close it, but `node -k` and the application itself can. `node -g protected=off` removes the flag"
   },
   {
    "key": "marked",
@@ -1283,12 +1283,12 @@
   {
    "key": "border",
    "type": "bool",
-   "help": "Draw the border; without it the content takes its room. Open windows follow too"
+   "help": "Draw the border. Without it the content fills the border's space. Applies to open windows too"
   },
   {
    "key": "private",
    "type": "choice",
-   "help": "`\"hide\"`: a picture of the monitor leaves the window out and shows what is behind it. `\"black\"`: it is black there. The monitor shows it as always; see private windows. Open windows follow too",
+   "help": "`\"hide\"`: captures of the monitor leave the window out and show what is behind it. `\"black\"`: captures show black in its place. The monitor itself shows the window as usual; see private windows. Applies to open windows too",
    "choices": [
     "false",
     "hide",
@@ -1298,17 +1298,17 @@
   {
    "key": "size",
    "type": "size",
-   "help": "Size with the border when the window floats for the first time, or as a scratchpad: `800x600`, `50%x80%`. A % is of the subspace without the bars. A larger size is cut to that room. A window of one fixed size keeps it"
+   "help": "Size including the border, when the window floats for the first time or opens as a scratchpad: `800x600`, `50%x80%`. A percentage is of the subspace without the bars. A larger size is reduced to that area. A window with a fixed size keeps it"
   },
   {
    "key": "position",
    "type": "position",
-   "help": "Place of a window that has no tile, at the same time as `size` and in the same subspace. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the subspace. No rule: the middle"
+   "help": "Position of a window without a tile, applied together with `size` and on the same subspace. `20,40` counts from the left and top edges, `-20,-40` from the right and bottom edges. A percentage is a share of the free space: `50%,100%` is centered at the bottom. The window stays inside the subspace. Without this option the window is centered"
   },
   {
    "key": "idle_inhibit",
    "type": "choice",
-   "help": "Holds the idle stages and the idle clients while the window is on the monitor, has the focus, or is fullscreen on the monitor. `off`: not even when the window asks for it. A locked session is never held",
+   "help": "Pauses the idle stages and idle clients while the window is visible on its monitor, is focused, or is fullscreen on its monitor. `off`: not even when the window asks for it. A locked session is never kept awake",
    "choices": [
     "off",
     "visible",
@@ -1319,7 +1319,7 @@
   {
    "key": "activation",
    "type": "choice",
-   "help": "What the window gets when it asks for the focus: the focus, also with no press or key before it and also on a hidden subspace; the urgent mark; or nothing. No rule: the focus after a press or key, else the mark. A new window gets its first focus as before, and a click or a bar can always focus it",
+   "help": "What a window receives when it asks for focus: focus, even without a click or key press before and on a hidden subspace; the urgent flag; or nothing. Without a rule: focus after a click or key press, otherwise the urgent flag. A new window receives its first focus as usual, and a click or a bar can always focus it",
    "choices": [
     "focus",
     "urgent",
@@ -1329,112 +1329,112 @@
   {
    "key": "opacity",
    "type": "double",
-   "help": "In place of `opacity.default`"
+   "help": "Overrides `opacity.default`"
   },
   {
    "key": "corner",
    "type": "int",
-   "help": "In place of `corner.radius`"
+   "help": "Overrides `corner.radius`"
   },
   {
    "key": "blur",
    "type": "bool",
-   "help": "Blur what is behind the window. It also needs `blur.enabled`"
+   "help": "Blur what is behind the window. Also needs `blur.enabled`"
   },
   {
    "key": "blur_xray",
    "type": "bool_auto",
-   "help": "In place of `blur.xray`"
+   "help": "Overrides `blur.xray`"
   },
   {
    "key": "blur_strength",
    "type": "double",
-   "help": "Blur strength of a layer surface, up to the strongest `blur.strength`. A lower one is blurred again on each change below or in it, also with xray"
+   "help": "Blur strength of a layer surface, up to the strongest `blur.strength`. A weaker surface is blurred again on every change behind or inside it, with xray too"
   },
   {
    "key": "blur_ignore_transparent",
    "type": "bool",
-   "help": "In place of `blur.ignore_transparent`"
+   "help": "Overrides `blur.ignore_transparent`"
   },
   {
    "key": "dim_unfocused",
    "type": "double",
-   "help": "In place of `dim_unfocused.strength`"
+   "help": "Overrides `dim_unfocused.strength`"
   },
   {
    "key": "animation",
    "type": "string",
-   "help": "The animation of the window, in place of `animation.profile`"
+   "help": "The window's animation, overriding `animation.profile`"
   },
   {
    "key": "focused_border_color",
    "type": "colors",
-   "help": "The border of the window in this state"
+   "help": "The window's border in this state"
   },
   {
    "key": "unfocused_border_color",
    "type": "colors",
-   "help": "The border of the window in this state"
+   "help": "The window's border in this state"
   },
   {
    "key": "urgent_border_color",
    "type": "colors",
-   "help": "The border of the window in this state"
+   "help": "The window's border in this state"
   },
   {
    "key": "marked_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "protected_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "sticky_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "floating_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "recording_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "private_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "keyboard_grabbed_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "maximized_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "keeps_awake_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "monitor_focused_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   },
   {
    "key": "unresponsive_border_color",
    "type": "color_or_none",
-   "help": "What its border shows in this state"
+   "help": "Color that the window's border shows for this state"
   }
  ],
  "dynamic": [

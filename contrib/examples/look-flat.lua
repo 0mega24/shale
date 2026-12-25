@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- The flat look: no gaps, no corners, a thin border, and nothing moves.
--- It costs the least. Take one look-*.lua, not several.
+-- The flat look: no gaps, square corners, a thin border and no animations.
+-- It is the cheapest of the three looks to draw. Load only one look-*.lua file.
 
 config({
     outer_gap = 0,

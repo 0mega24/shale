@@ -98,7 +98,7 @@ static bool can_apply(struct shale_server *server,
 		}
 		if (head->state.enabled && head->state.x != NO_PLACE &&
 		    !shale_output_place_valid(head->state.x, head->state.y)) {
-			shale_log_warn("output-management place must be from -%d to %d",
+			shale_log_warn("output-management position must be from -%d to %d",
 				       SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX);
 			return false;
 		}

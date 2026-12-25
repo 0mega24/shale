@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Shale does not include bars, widgets or native plugins.
+        Shale includes no bars or widgets, and has no interface for compiled plugins.
         Read "Out of scope" in README.md before you propose a feature.
   - type: input
     id: version
@@ -25,7 +25,7 @@ body:
     id: proposal
     attributes:
       label: Proposal
-      description: The behavior, config key or IPC command you propose. Name similar features in other compositors if they exist.
+      description: The behavior, setting or `shalec` command that you propose. Name similar features in other compositors, if any.
     validations:
       required: true
   - type: textarea

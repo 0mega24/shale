@@ -101,7 +101,7 @@ def main():
         busy.unlink()
         reset.write_text('0')
         session.ipc('monitor', MONITOR, '--scale', 1.5)
-        session.until(lambda: 'a new renderer after a reset' in session.log.read_text(), 'the new renderer')
+        session.until(lambda: 'GPU reset: renderer recreated' in session.log.read_text(), 'the new renderer')
         shows(SIZE * 3 // 2, 'normal', 'after a reset of the GPU')
         session.ipc('monitor', MONITOR, '--scale', 2)
         shows(SIZE * 2, 'normal', 'the next picture after the reset')

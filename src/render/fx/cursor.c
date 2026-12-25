@@ -214,8 +214,8 @@ void shale_fx_cursor_plane(struct wlr_output *output) {
 		chain->slots[i].buffer = buffer_create(plane, fd, drawn);
 		if (chain->slots[i].buffer == NULL) {
 			shale_log_error(
-			    "monitor %s: no memory for the cursor plane, so each move of "
-			    "the pointer draws a frame",
+			    "monitor %s: cannot allocate the cursor plane; every pointer "
+			    "motion renders a frame",
 			    output->name);
 			if (i == 0) {
 				plane_destroy(plane);

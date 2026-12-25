@@ -97,7 +97,7 @@ void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked)
 		} else if (toplevel->image_capture_scene == NULL) {
 			if (!shale_toplevel_capture_create(toplevel)) {
 				shale_log_error(
-				    "the picture of a window: its scene is not back in place");
+				    "window capture: cannot recreate the window's scene");
 			}
 		}
 	}

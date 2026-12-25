@@ -40,7 +40,7 @@ class Card(Stage):
         self.resets += 1
 
     def back(self):
-        self.until(lambda: self.log.read_text().count('a new renderer after a reset') == self.resets, 'the new renderer')
+        self.until(lambda: self.log.read_text().count('GPU reset: renderer recreated') == self.resets, 'the new renderer')
         self.still()
 
     def glass(self, monitor):
@@ -83,7 +83,7 @@ def windows(stage):
         stage.do('c: draw c')
         stage.back()
         stage.same(before, f'the reset with {refusals} refusals')
-    assert 'try 1' in stage.log.read_text(), 'nothing in the log about the refusals'
+    assert '(attempt 1)' in stage.log.read_text(), 'nothing in the log about the refusals'
     # A window draws, opens, moves and closes as always, and the blur below the glass one is new
     stage.do('a: blink a')
     changed = stage.both()
@@ -136,7 +136,7 @@ def in_between(stage):
     stage.reset(3)
     stage.do('a: draw a')
     # Commands, which check the model, right after a refusal too
-    stage.until(lambda: stage.query('--perf') and 'try 2' in stage.log.read_text(), 'the second refusal')
+    stage.until(lambda: stage.query('--perf') and '(attempt 2)' in stage.log.read_text(), 'the second refusal')
     stage.do('b: close b')
     stage.keep('d')
     stage.do('a: blink a')
@@ -159,10 +159,10 @@ def in_between(stage):
             wire('expect', f'{monitor}.mode', mode)
     stage.do('a: draw a')
     before = stage.both()
-    refusals = stage.log.read_text().count('try 1')
+    refusals = stage.log.read_text().count('(attempt 1)')
     stage.reset(1)
     stage.do('a: draw a')
-    stage.until(lambda: stage.log.read_text().count('try 1') > refusals, 'the refusal')
+    stage.until(lambda: stage.log.read_text().count('(attempt 1)') > refusals, 'the refusal')
     power('0')
     stage.back()
     power('1')
@@ -226,7 +226,7 @@ def dark(stage):
     stage.reset(5)
     stage.move(550, 300)
     stage.do('c: draw c')  # on the right monitor: the left one draws nothing
-    stage.until(lambda: stage.log.read_text().count('no new renderer after a reset of the GPU, try 1') > 2, 'a reset')
+    stage.until(lambda: stage.log.read_text().count('GPU reset: no new renderer yet (attempt 1)') > 2, 'a reset')
     idle('off')
     lit([False, False], 'the idle time while it refuses')
     stage.refuse()
@@ -280,7 +280,7 @@ def plug(stage):
         stage.until(lambda: len([m for m in stage.query('--perf')['monitors'].values()]) == count, f'{count} monitors')
 
     def tried():
-        return stage.log.read_text().count('no new renderer after a reset of the GPU, try 1')
+        return stage.log.read_text().count('GPU reset: no new renderer yet (attempt 1)')
 
     # The kernel refuses it: the next input tries again
     stage.refuse(third)
@@ -314,7 +314,7 @@ def plug(stage):
         stage.do('a: draw a')
         stage.until(lambda: tried() > refusals, 'a refusal')
         plugged(3)
-        assert stage.log.read_text().count('a new renderer after a reset') < stage.resets, 'plugged in too late'
+        assert stage.log.read_text().count('GPU reset: renderer recreated') < stage.resets, 'plugged in too late'
         stage.back()
         stage.until(lambda: look() == want, lambda: f'{third} with {what} to be as without a reset, and not: {told(want)}')
         plugged(2)
@@ -388,7 +388,7 @@ def menus(stage):
         for refusal in refusals:
             stage.reset(refusal)
             stage.do('c: draw c')
-            stage.until(lambda: stage.log.read_text().count('a new renderer after a reset') == stage.resets, 'the new renderer')
+            stage.until(lambda: stage.log.read_text().count('GPU reset: renderer recreated') == stage.resets, 'the new renderer')
         stage.back()
         stage.same(before, f'{what} with open menus')
     sizes = [event for event in bar.events if event.startswith('size bar')]
@@ -490,7 +490,7 @@ def lock(stage):
     stage.resets += 1
     Path(stage.env['GPU_RESET'] + '.shown').write_text('1')
     locker = locked('that is lost with its frame')
-    assert stage.log.read_text().count('a new renderer after a reset') == stage.resets, 'locked without a renderer'
+    assert stage.log.read_text().count('GPU reset: renderer recreated') == stage.resets, 'locked without a renderer'
     stage.back()
     stage.same(picture, 'the lock that was lost with its frame')
     unlock(locker)

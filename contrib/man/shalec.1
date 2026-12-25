@@ -17,26 +17,26 @@
 sends one command to
 .Xr shale 1
 and prints the answer.
-The commands follow bspwm.
+The commands follow those of bspwm.
 .Bl -tag -width scratchpad
 .It Cm node
-A window or a cell: focus, move, resize, close, float, fullscreen.
+A window, or a node of the split tree: focus, move, resize, close, float, fullscreen.
 .It Cm subspace
-The tiles of a workspace on one monitor, and their layout.
+The part of a workspace on one monitor, and its layout.
 .It Cm workspace
-Go to a workspace.
+Switch to a workspace.
 .It Cm monitor
-Focus or set up a monitor.
+Focus or configure a monitor.
 .It Cm query
 Print the state as JSON.
 .It Cm config
-Read a setting, or change it until shale ends or its line in
+Read a setting, or change it until shale exits or its line in
 .Pa init.lua
 changes.
 .It Cm rule
-Add, list or remove a rule for windows.
+Add, list or remove window rules.
 .It Cm wm
-Shale itself: binds, keyboard layout, quit.
+Shale itself: key bindings, keyboard layout, quit.
 .It Cm overview
 Open, close or search the Overview.
 .It Cm scratchpad
@@ -44,35 +44,37 @@ Show or hide a scratchpad.
 .It Cm lua
 Run a function that
 .Pa init.lua
-has made with
+defines with
 .Fn command .
 .It Cm watch
-Print the full state, then each change, one JSON object on a line.
+Print the full state, then each change, one JSON object per line.
 With
-.Fl -once
-end after the state.
+.Fl -once ,
+exit after the full state.
 .El
 .Bl -tag -width Ds
 .It Fl h , Fl -help
-Show the subjects.
+Print the subjects.
 .It Fl v , Fl -version
-Show the version.
+Print the version.
 .El
 .Sh ENVIRONMENT
 .Bl -tag -width Ds
 .It Ev SHALE_STREAM
-The socket of shale.
-Without it, the one in
+The path of the shale socket.
+Without it,
+.Nm
+uses the socket in
 .Ev XDG_RUNTIME_DIR .
 .El
 .Sh EXIT STATUS
 .Bl -tag -width 1
 .It 0
-Done.
+Success.
 .It 1
-Refused, with the reason on standard error, or shale does not run.
+The command was rejected, with the reason on standard error, or shale is not running.
 .It 2
-Wrong use of
+Invalid use of
 .Nm
 itself.
 .El

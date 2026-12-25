@@ -94,7 +94,7 @@ void shale_child_reap(struct shale_child **children) {
 			child->exited = rv == child->pid || (rv < 0 && errno == ECHILD);
 			/* What a shell answers for a name that is not on PATH. */
 			if (rv == child->pid && WIFEXITED(status) && WEXITSTATUS(status) == 127) {
-				shale_log_error("found no program: %s", child->command);
+				shale_log_error("program not found: %s", child->command);
 			}
 		}
 		if (child->exited && !processes_alive(child->pid)) {

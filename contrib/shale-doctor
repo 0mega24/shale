@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause
-# Name each missing or wrong part of a running Shale session. Run it in a terminal of the session.
-# Exit 1 when a part is missing that a normal day needs; a warning does not change the status.
-# It cannot check the polkit agent: polkit does not list agents.
+# Reports each missing or misconfigured part of a running shale session. Run it in a terminal inside the session.
+# Exits with 1 when something that normal use needs is missing; a warning does not change the exit status.
+# It cannot check the polkit agent, because polkit does not list agents.
 set -u
 status=0
 ok() { echo "ok: $1"; }
@@ -14,7 +14,7 @@ owned() { printf '%s\n' "$names" | grep -q "^$1 "; }
 if [ -n "${SHALE_SESSION:-}" ] && [ "${XDG_CURRENT_DESKTOP:-}" = shale ]; then
 	ok "session started by shale-session"
 else
-	missing "session from shale-session (XDG_CURRENT_DESKTOP is '${XDG_CURRENT_DESKTOP:-}'); choose Shale at the login screen"
+	missing "session: not started by shale-session (XDG_CURRENT_DESKTOP is '${XDG_CURRENT_DESKTOP:-}'); choose Shale at the login screen"
 fi
 
 shale=$(readlink -f "$(command -v shale)")
@@ -22,56 +22,56 @@ shalec=$(readlink -f "$(command -v shalec)")
 if [ -n "$shale" ] && [ "$(dirname "$shale")" = "$(dirname "$shalec")" ]; then
 	ok "one version in $(dirname "$shale")"
 else
-	missing "one version: shale is '$shale', shalec is '$shalec'"
+	missing "one version of shale and shalec: shale is '$shale', shalec is '$shalec'"
 fi
 
 if command -v Xwayland >/dev/null; then
 	ok "Xwayland"
 else
-	missing "Xwayland on PATH; X11 programs do not start"
+	missing "Xwayland: not found on PATH, so X11 applications cannot start"
 fi
 
 if [ -S "${XDG_RUNTIME_DIR:-}/pipewire-0" ]; then
 	ok "audio and screen share (PipeWire)"
 else
-	missing "audio and screen share: PipeWire does not run"
+	missing "audio and screen share: PipeWire is not running"
 fi
 
 if command -v systemctl >/dev/null; then
 	if systemctl --user --quiet is-active shale-session.target; then
 		ok "shale-session.target"
 	else
-		missing "shale-session.target is not active; portals may refuse to start"
+		missing "shale-session.target is not active; portals may fail to start"
 	fi
 fi
 
-# This call starts the portal, so the list of names comes after it.
+# This call starts the portal, so the bus names are listed after it.
 sources=$(property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop \
 	org.freedesktop.portal.ScreenCast AvailableSourceTypes)
 if ! names=$(busctl --user list --acquired --no-legend 2>/dev/null); then
-	missing "session bus: busctl gets no answer, so portals, keyring, notifications and tray are unknown"
+	missing "session bus: busctl gets no answer, so portals, keyring, notifications and tray cannot be checked"
 	exit 1
 fi
 case $sources in
 "u 3" | "u 7") ok "portal shares screens and windows" ;;
 "") missing "portal: no ScreenCast; install xdg-desktop-portal and xdg-desktop-portal-wlr" ;;
-*) missing "portal shares only some sources (AvailableSourceTypes $sources, want u 3)" ;;
+*) missing "portal shares only some sources (AvailableSourceTypes $sources, expected u 3)" ;;
 esac
 for name in $(printf '%s\n' "$names" | grep -o '^org\.freedesktop\.impl\.portal\.desktop\.[^ ]*'); do
 	case ${name##*.} in
 	wlr | gtk) ;;
-	*) warning "$name also answers portal calls; it belongs to another desktop" ;;
+	*) warning "$name also answers portal requests; it belongs to another desktop" ;;
 	esac
 done
 
-# Only the lock state, never an item. Not get-property: a client that reads a property first can crash
-# gnome-keyring 50, which comes back locked. introspect sends another message before.
+# Reads only the lock state, never an item. It avoids get-property: in gnome-keyring 50, a client whose first message reads a
+# property can crash the keyring, which then restarts locked. introspect sends a different message first.
 case $(busctl --user --timeout=10 introspect org.freedesktop.secrets \
 	/org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection 2>/dev/null |
 	grep '^\.Locked ') in
 *" false "*) ok "keyring is unlocked" ;;
-*" true "*) warning "keyring is locked; the login does not unlock it (PAM)" ;;
-*) warning "keyring: none, or no default collection; programs cannot store passwords" ;;
+*" true "*) warning "keyring is locked; the login did not unlock it (PAM)" ;;
+*) warning "keyring: none, or no default collection; applications cannot store passwords" ;;
 esac
 
 if owned org.freedesktop.Notifications; then

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- The soft look: room between the windows, round corners, a shadow, and short animations.
--- Take one look-*.lua, not several.
+-- The soft look: gaps between the windows, rounded corners, a shadow and short animations.
+-- Load only one look-*.lua file.
 
 animation("soft", {
     open = {duration_ms = 140, scale_from = 0.96, curve = "ease-out"},

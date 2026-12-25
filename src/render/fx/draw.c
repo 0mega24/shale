@@ -370,7 +370,8 @@ static bool is_made(struct program *program) {
 static bool works(struct program *program) {
 	if (!is_made(program) && !fx_draw_failed) {
 		fx_draw_failed = true;
-		shale_log_error("windows have no round corners, borders, shadows and blur");
+		shale_log_error("windows are drawn without rounded corners, borders, shadows "
+				"or blur");
 	}
 	return program->id != 0;
 }

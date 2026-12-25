@@ -276,7 +276,7 @@ def changes(stage):
 
     Path(stage.env['HDR_REFUSE']).touch()
     stage.hdr(True)
-    stage.until(lambda: 'HEADLESS-1 refuses HDR' in stage.log.read_text(), 'the refusal in the log')
+    stage.until(lambda: 'HEADLESS-1 rejected HDR' in stage.log.read_text(), 'the refusal in the log')
     stage.still()
     assert stage.last()[:2] == ['sdr', 'XR24'], stage.last()
     Path(stage.env['HDR_REFUSE']).unlink()
@@ -350,7 +350,7 @@ def window(stage):
     says(4000, 2000, 400)
     stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'] and stage.last()[7] == '0/0/0', stage.last)
     Path(stage.env['HDR_REFUSE']).unlink()
-    assert 'refuses HDR' not in stage.log.read_text()
+    assert 'rejected HDR' not in stage.log.read_text()
     says(1000, 800, 300)
     stage.until(lambda: stage.last()[:2] == ['hdr', 'AR24'] and stage.last()[4] == '10' and stage.last()[7] == '1000/800/300', stage.last)
     stage.move(600, 300)
@@ -474,7 +474,7 @@ def night(stage):
 
     Path(stage.env['HDR_REFUSE']).touch()
     stage.hdr(True)
-    stage.until(lambda: 'HEADLESS-1 refuses HDR' in stage.log.read_text(), 'the refusal in the log')
+    stage.until(lambda: 'HEADLESS-1 rejected HDR' in stage.log.read_text(), 'the refusal in the log')
     stage.still()
     kernel('sdr', 'table')
     Path(stage.env['HDR_REFUSE']).unlink()
@@ -548,10 +548,10 @@ def fresh(stage):
     grey('the zoom')
     for zoom in '2', '1':
         stage.ipc('monitor', MONITOR, '--zoom', zoom)
-        resets = stage.log.read_text().count('a new renderer after a reset')
+        resets = stage.log.read_text().count('GPU reset: renderer recreated')
         Path(stage.env['GPU_RESET']).write_text('0')
         stage.named['one']('draw', 'one')
-        stage.until(lambda: stage.log.read_text().count('a new renderer after a reset') == resets + 1, 'the new renderer')
+        stage.until(lambda: stage.log.read_text().count('GPU reset: renderer recreated') == resets + 1, 'the new renderer')
         grey(f'a reset with zoom {zoom}')
 
 

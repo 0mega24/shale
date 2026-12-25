@@ -62,8 +62,8 @@ void shale_tree_add_floating_toplevel_on_subspace(struct shale_server *server,
 	start_floating(server, toplevel, box);
 	shale_scene_restack(server);
 	if (log_overflow) {
-		shale_log_info("bsp: subspace 0x%x is full (min window size reached), "
-			       "window 0x%x floats instead of tiling",
+		shale_log_info("tree layout: subspace %u is full (minimum window size reached); "
+			       "window %u floats instead of tiling",
 			       d, toplevel->id);
 	}
 }

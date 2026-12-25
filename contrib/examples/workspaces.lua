@@ -1,15 +1,15 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- Workspaces: the next one, the last one, and all windows of one minimized or closed at once.
+-- Workspaces: next, previous and last used, and keys that minimize or close all windows of a workspace.
 
--- In the order of the config. With several monitors a workspace shows on all that it has.
+-- In the order of the config. With several monitors, a workspace appears on all its monitors.
 bind("super+Page_Down", "shalec workspace -f next", {label = "Next workspace"})
-bind("super+Page_Up", "shalec workspace -f prev", {label = "Workspace before"})
-bind("super+b", "shalec workspace -f last", {label = "Back to the last workspace"})
+bind("super+Page_Up", "shalec workspace -f prev", {label = "Previous workspace"})
+bind("super+b", "shalec workspace -f last", {label = "Back to the last used workspace"})
 
--- A minimized window is in the Overview too (Super+O), and a click there shows it.
+-- The Overview (Super+O) also shows minimized windows, and a click there restores one.
 bind("super+x", "shalec node -g minimized=on", {label = "Minimize the window"})
 bind("super+shift+x", "shalec workspace --minimize", {label = "Minimize all windows of the workspace"})
-bind("super+ctrl+x", "shalec node newest.local.minimized -f", {label = "Show a minimized window of the workspace again"})
+bind("super+ctrl+x", "shalec node newest.local.minimized -f", {label = "Restore the newest minimized window"})
 
--- Twice within a second, because it closes all of them. Protected windows and those on all workspaces stay.
+-- Twice within a second, because it closes all windows. Protected and sticky windows stay open.
 bind("super+shift+q;super+shift+q", "shalec workspace --close", {label = "Close all windows of the workspace"})

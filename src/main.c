@@ -89,17 +89,18 @@ static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, 
 }
 
 static void print_usage(FILE *out, const char *argv0) {
-	fprintf(out,
-		"Usage: %s [options]\n"
-		"       %s --check-config [<directory or init.lua>]\n"
-		"  -d                 enable debug logging\n"
-		"  -s <command>       run a command once the session starts\n"
-		"  -l <file>          also log to <file> (rotated at 5 MiB)\n"
-		"      --check-config print the errors of a config and exit (1 if there are any)\n"
-		"      --no-hooks     call no function of on() and shale.after() in the config\n"
-		"  -h, --help         show this help\n"
-		"  -v, --version      show the version\n",
-		argv0, argv0);
+	fprintf(
+	    out,
+	    "usage: %s [options]\n"
+	    "       %s --check-config [<directory or init.lua>]\n"
+	    "  -d                 enable debug logging\n"
+	    "  -s <command>       run a command once the session starts\n"
+	    "  -l <file>          also log to <file> (rotated at 5 MiB)\n"
+	    "      --check-config print the errors in a config and exit (status 1 if any)\n"
+	    "      --no-hooks     do not run the on() and shale.after() functions of the config\n"
+	    "  -h, --help         show this help\n"
+	    "  -v, --version      show the version\n",
+	    argv0, argv0);
 }
 
 struct options {
@@ -186,8 +187,8 @@ static bool create_renderer(struct shale_server *server) {
 
 	server->renderer = fx_renderer_create(server->backend);
 	if (server->renderer == NULL) {
-		shale_log_error("shale cannot draw: there is no graphics card that it can use. "
-				"WLR_RENDERER_FORCE_SOFTWARE=1 draws without one");
+		shale_log_error("shale cannot render: no usable GPU found. "
+				"WLR_RENDERER_FORCE_SOFTWARE=1 renders without one");
 		return false;
 	}
 	/* The v5 dmabuf global below owns advertisement; the combined helper
@@ -207,8 +208,8 @@ static bool create_renderer(struct shale_server *server) {
 
 	server->allocator = wlr_allocator_autocreate(server->backend, server->renderer);
 	if (server->allocator == NULL) {
-		shale_log_error("shale cannot draw: there is no memory for pictures. Without a "
-				"graphics card it needs /dev/udmabuf");
+		shale_log_error("shale cannot render: no buffer allocator is available. "
+				"Without a GPU it needs /dev/udmabuf");
 		return false;
 	}
 	return true;
@@ -303,8 +304,7 @@ static bool start(struct shale_server *server) {
 
 	shale_headless_start(server);
 	if (shale_output_none_draws(server)) {
-		shale_log_error(
-		    "shale cannot draw in a window of this session: that needs a graphics card");
+		shale_log_error("shale cannot run nested without a GPU");
 		return false;
 	}
 

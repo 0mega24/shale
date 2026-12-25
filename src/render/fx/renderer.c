@@ -326,8 +326,8 @@ struct wlr_renderer *fx_renderer_create(struct wlr_backend *backend) {
 		return NULL;
 	}
 	if (!wlr_renderer_is_gles2(inner)) {
-		shale_log_error("this renderer is not GLES2: windows have no round corners, "
-				"borders, shadows and blur");
+		shale_log_error("this renderer is not GLES2: windows are drawn without rounded "
+				"corners, borders, shadows or blur");
 		fx_handover_holds = false;
 		return inner;
 	}

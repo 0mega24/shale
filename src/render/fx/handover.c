@@ -555,14 +555,14 @@ void fx_handover_check(struct wlr_scene_output *output) {
 	}
 	if (!fx_damage_holds) {
 		shale_log_error(
-		    "this wlroots draws other parts of a frame than expected: at an uneven "
-		    "scale old pixels can stay at the edge of a window");
+		    "this wlroots version draws different parts of a frame than expected: "
+		    "at a fractional scale, stale pixels can remain at a window's edge");
 	}
 	if (check.rect_arrived && check.buffer_arrived) {
 		return;
 	}
-	shale_log_error("this wlroots does not hand over %s: windows have no round corners, "
-			"borders, shadows and blur",
+	shale_log_error("this wlroots does not hand over %s: windows are drawn without "
+			"rounded corners, borders, shadows or blur",
 			!check.rect_arrived ? "rectangles" : "buffers");
 	fx_handover_give_up();
 }

@@ -24,7 +24,7 @@ echo "open ${0##*/}$(ls -d "$XDG_RUNTIME_DIR"/words.* | wc -l)" >&3
 exec "$WAYLAND_CLIENT_BIN" <&3 >/dev/null
 '''
 # What the first terminal says of the keys, which it has from the binds.
-SAID = {'Terminal': 'Super+Enter', 'Launcher': 'Super+D', 'Close the window': 'Super+Q', 'Load the config again': 'Super+Shift+R',
+SAID = {'Terminal': 'Super+Enter', 'Launcher': 'Super+D', 'Close the window': 'Super+Q', 'Reload the config': 'Super+Shift+R',
         'Quit': 'Super+Shift+E, twice within a second'}
 MORE = 'config("border_width", 7) bind("super+x", "true")\n'
 
@@ -178,7 +178,7 @@ def run_nested():
     with Session() as session:
         inside = session.env | {'WLR_BACKENDS': 'wayland', 'WAYLAND_DISPLAY': session.env['WAYLAND_DISPLAY']}
         nested = subprocess.run([os.environ['SHALE_BIN']], env=inside, capture_output=True, text=True, timeout=30)
-        assert nested.returncode == 1 and 'shale cannot draw in a window' in nested.stderr, (nested.returncode, nested.stderr[-800:])
+        assert nested.returncode == 1 and 'shale cannot run nested without a GPU' in nested.stderr, (nested.returncode, nested.stderr[-800:])
     print('nested without a GPU PASS')
 
 

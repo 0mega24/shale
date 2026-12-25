@@ -1112,7 +1112,7 @@ def keyboard():
         launcher(stage)
         stage.do('ipc wm --bind b -- /no/such/program; key 48')
         stage.do('ipc wm --bind b -- sh -c no-such-terminal; key 48')
-        for reason in 'cannot run /no/such/program', 'found no program: no-such-terminal':
+        for reason in 'cannot run /no/such/program', 'program not found: no-such-terminal':
             stage.until(lambda reason=reason: reason in stage.log.read_text(errors='replace'), f'the log to say: {reason}')
 
 
@@ -1155,7 +1155,7 @@ SETTINGS = [
     ('nor is a setting of something else', ['config', '-i', PAD, 'outer_gap', '4'],
      "'outer_gap' is not a setting of one device"),
 ]
-LACKS = "'fake mouse' has no "
+LACKS = "'fake mouse' does not support "
 
 
 def settings():

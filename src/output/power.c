@@ -57,7 +57,7 @@ static bool commit_power(struct shale_output *output, bool enabled) {
 	output->wake_failed = enabled && !ok;
 	output->wake_tried_ms = shale_now_msec();
 	if (!ok) {
-		shale_log_error("monitor %s refuses to go on or off", output->wlr_output->name);
+		shale_log_error("monitor %s rejected the power change", output->wlr_output->name);
 	} else {
 		shale_session_lock_output_update(output);
 		shale_session_lock_maybe_acknowledge(
