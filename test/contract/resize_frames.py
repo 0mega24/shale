@@ -254,6 +254,8 @@ def ends(stage):
         ('the Overview opens', 'ipc overview open; ipc overview close'),
         ('it is minimized and comes back', 'node a -g hidden=on; node a -g hidden=off'),
         ('it floats', 'node a -t floating'),
+        ('it floats, its client chooses the size, and it moves', 'ipc config floating.width_ratio 0.53; node a -t floating; a: sync; node a -v 10 10'),
+        ('and it is hidden', 'node a -t floating; a: sync; ipc subspace -f two; ipc subspace -f one'),
         ('it goes to the scratchpad and comes back', 'ipc scratchpad move a; ipc scratchpad toggle a'),
         ('somebody records it', 'hand capture a'),
         ('it unmaps', 'unmap a; open a'),

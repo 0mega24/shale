@@ -243,8 +243,10 @@ void shale_resize_cancel(struct shale_toplevel *toplevel) {
 	if (!toplevel->resize.waits) {
 		return;
 	}
-	toplevel->resize.waits = toplevel->resize.answers = toplevel->resize.full = false;
-	let_go(toplevel->server, toplevel);
+	do { /* the size that its client chose comes with a held commit, and waits again */
+		toplevel->resize.waits = toplevel->resize.answers = toplevel->resize.full = false;
+		let_go(toplevel->server, toplevel);
+	} while (toplevel->resize.waits);
 	schedule_settle(toplevel->server); /* the others can start */
 }
 
