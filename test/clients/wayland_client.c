@@ -2,9 +2,10 @@
 /* The Wayland client of the tests. client_loop.h describes how a test talks to it, and
  * wayland_input.c has the commands and events of the input devices.
  *
- * - open NAME [fixed|shadow|gtk]: a window with this app_id; fixed: of one size, so it floats;
- * shadow: its buffer is 20 pixels larger on each side; gtk: the same, and it draws in a subsurface,
- * as Firefox does. Says mapped NAME.
+ * - open NAME [fixed|shadow|uneven|gtk|dark]: a window with this app_id; fixed: of one size, so it
+ * floats; shadow: its buffer is 20 pixels larger on each side; uneven: and 12 more at the right, in
+ * a color of its own; gtk: as shadow, and it draws in a subsurface, as Firefox does; dark: the
+ * same, and the surface below that one is black. Says mapped NAME.
  * - open NAME child|modal PARENT: a dialog of the window PARENT.
  * - parent NAME [PARENT]: the window becomes a dialog of PARENT, or of none.
  * - unmap NAME: takes the window off the monitor; open shows it again.
@@ -22,6 +23,11 @@
  * - layer NAME background 0 wall: a wallpaper in a darker grey than the windows.
  * - freeze NAME, thaw NAME: the window answers no configure, as a busy client.
  * - pace: from now on a window draws a new size only after the frame of the one before, as GTK.
+ * - late NAME first|with|page [view]: when its size changes it draws the last size for two more
+ * frames, as a browser. first: its new geometry comes alone; with: with a picture of the last size,
+ * or of the shadow alone when it draws in a subsurface; page: in the new size it draws the left
+ * part of the last picture, for a page that has no new layout yet. view: a viewport gives its
+ * picture the size.
  * - draw NAME: commits new content and asks for its frame callback. Says frame NAME.
  * - blink NAME: as draw, but only the 8x16 pixels at 40,40 change, to white and back, as with the
  * cursor of a terminal.
@@ -34,8 +40,9 @@
  * the opaque region is the whole window, its upper 300 rows, or empty.
  * - gpu NAME [linear]: from the next draw on EGL draws the window, with alpha 0; linear: it is a
  * linear dmabuf in the memory of the CPU. Says no-dmabuf NAME when the server takes none.
- * - stripes: from now on each window has stripes of 8 px. A pixel is NNSSWW: the first letter of
- * the name, 80 in each second stripe, and the width of the window / 8.
+ * - stripes: from now on each window has stripes of 8 px. A pixel is NNSSWW: 8 times the number of
+ * the first letter of the name, so that a mix of two pictures has it too, 80 in each second stripe,
+ * and the width of the window / 8.
  * - flip NAME COUNT: COUNT new contents, each waits until the one before was shown (FIFO). Says
  * frame NAME for the last.
  * - list: the windows of the foreign toplevel list. Says listed NAME IDENTIFIER for each.
@@ -65,6 +72,7 @@
 #include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "linux-dmabuf-v1-client-protocol.h"
+#include "viewporter-client-protocol.h"
 #include "wayland_client.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
@@ -107,6 +115,7 @@ bool says_sizes;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct wp_content_type_manager_v1 *content_type_manager;
+static struct wp_viewporter *viewporter;
 static struct wp_fifo_manager_v1 *fifo_manager;
 static struct zwp_idle_inhibit_manager_v1 *idle_inhibit_manager;
 static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_manager;
@@ -226,17 +235,24 @@ void surface_draw(struct wl_surface *surface, int width, int height, int grey) {
 }
 
 /* --- windows */
+/* In steps of 8, as a terminal draws in cells. The software renderer crashes in a capture of
+ * another width (docs/known-issues.md). */
+static int picture_width(int width) { return width >= 8 ? width & ~7 : 200; }
+
+static int picture_height(int height) { return height > 0 ? height : 150; }
+
 static void buffer_draw(struct window *w, struct wl_surface *surface, int margin,
 			bool only_cursor) {
-	/* In steps of 8, as a terminal draws in cells. The software renderer crashes in a capture
-	 * of another width (docs/known-issues.md). */
-	int width = w->drawn_width >= 8 ? w->drawn_width & ~7 : 200;
-	int height = w->drawn_height > 0 ? w->drawn_height : 150;
+	int width = picture_width(w->drawn_width), height = picture_height(w->drawn_height);
 	if (w->gpu) {
 		gpu_draw(w, surface, width, height);
 		return;
 	}
-	int stride = width + 2 * margin, cursor = margin + 40;
+	if (w->view != NULL && margin == 0) {
+		wp_viewport_set_destination(w->view, width, height);
+		height *= 2;
+	}
+	int stride = width + 2 * margin + w->uneven, cursor = margin + 40;
 	bool striped = stripes, plain = !w->no_alpha && !w->cursor && !striped;
 	uint32_t *pixels = NULL;
 	struct wl_buffer *buffer =
@@ -249,7 +265,16 @@ static void buffer_draw(struct window *w, struct wl_surface *surface, int margin
 	}
 	for (int i = 0; striped && i < stride * (height + 2 * margin); i++) {
 		int column = (i % stride - margin) / 8;
-		pixels[i] = (uint32_t)(w->name[0] << 16 | (column & 1) << 15 | width / 8);
+		if (w->dark && surface == w->surface) {
+			pixels[i] = 0;
+			continue;
+		}
+		if (w->uneven > 0 && i % stride >= margin + width) {
+			pixels[i] = (uint32_t)((w->name[0] & 31) << 19 | 4 << 16);
+			continue;
+		}
+		pixels[i] = (uint32_t)((w->name[0] & 31) << 19 | (column & 1) << 15 |
+				       (w->page_width > 0 ? w->page_width : width) / 8);
 	}
 	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
 		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
@@ -278,10 +303,77 @@ static void window_draw(struct window *w, bool only_cursor) {
 	buffer_draw(w, drawn_surface(w), w->content != NULL ? 0 : w->margin, only_cursor);
 }
 
+static void window_show(struct window *w);
+
+static void late_shown(void *data, struct wl_callback *callback, UNUSED uint32_t time);
+
+static const struct wl_callback_listener late_listener = {.done = late_shown};
+
+/* The surface with the picture asks: a hidden one gets no frame. */
+static void late_wait(struct window *w) {
+	w->late_frame = wl_surface_frame(drawn_surface(w));
+	wl_callback_add_listener(w->late_frame, &late_listener, w);
+	wl_surface_commit(drawn_surface(w));
+}
+
+static void late_shown(void *data, struct wl_callback *callback, UNUSED uint32_t time) {
+	struct window *w = data;
+	wl_callback_destroy(callback);
+	w->late_frame = NULL;
+	if (--w->late_frames > 0) {
+		late_wait(w);
+	} else {
+		window_show(w);
+	}
+}
+
+/* Commits the new geometry with the picture that it has. False: now the new picture comes. */
+static bool draws_late(struct window *w) {
+	if (w->late_frame != NULL) {
+		wl_surface_commit(w->surface);
+		return true;
+	}
+	if (!w->mapped || (w->width == w->drawn_width && w->height == w->drawn_height) ||
+	    w->late_frames == 0) {
+		w->late_frames = 2;
+		return false;
+	}
+	if (strcmp(w->late, "first") == 0) {
+		wl_surface_commit(w->surface);
+	} else if (strcmp(w->late, "page") == 0) {
+		w->page_width = picture_width(w->drawn_width);
+		w->drawn_width = w->width;
+		w->drawn_height = w->height;
+		if (w->content != NULL) {
+			buffer_draw(w, w->surface, w->margin, false);
+		}
+		window_draw(w, false);
+		w->page_width = 0;
+	} else if (w->content == NULL) {
+		window_draw(w, false);
+	} else { /* the size of the shadow is new, and that of the picture in it is not */
+		const int width = w->drawn_width, height = w->drawn_height;
+		w->drawn_width = w->width;
+		w->drawn_height = w->height;
+		buffer_draw(w, w->surface, w->margin, false);
+		w->drawn_width = width;
+		w->drawn_height = height;
+	}
+	late_wait(w);
+	return true;
+}
+
 static void window_show(struct window *w) {
 	if (says_sizes &&
 	    (!w->mapped || w->width != w->drawn_width || w->height != w->drawn_height)) {
 		say("size %s %d %d", w->name, w->width, w->height);
+	}
+	if (w->late[0] != '\0') {
+		xdg_surface_set_window_geometry(w->xdg_surface, w->margin, w->margin,
+						picture_width(w->width), picture_height(w->height));
+		if (draws_late(w)) {
+			return;
+		}
 	}
 	w->drawn_width = w->width;
 	w->drawn_height = w->height;
@@ -367,6 +459,12 @@ static void window_destroy(struct window *w) {
 	say("closed %s", w->name);
 	if (w->size_frame != NULL) {
 		wl_callback_destroy(w->size_frame);
+	}
+	if (w->late_frame != NULL) {
+		wl_callback_destroy(w->late_frame);
+	}
+	if (w->view != NULL) {
+		wp_viewport_destroy(w->view);
 	}
 	if (w->toplevel != NULL) {
 		xdg_toplevel_destroy(w->toplevel);
@@ -495,7 +593,9 @@ static bool cmd_open(int argc, char **argv) {
 		xdg_toplevel_set_max_size(w->toplevel, size[2], size[3]);
 	} else if (argc > 2 && strcmp(argv[2], "fixed") != 0) {
 		w->margin = 20;
-		if (strcmp(argv[2], "gtk") == 0) {
+		w->dark = strcmp(argv[2], "dark") == 0;
+		w->uneven = strcmp(argv[2], "uneven") == 0 ? 12 : 0;
+		if (w->dark || strcmp(argv[2], "gtk") == 0) {
 			w->content = wl_compositor_create_surface(compositor);
 			w->inside = wl_subcompositor_get_subsurface(must(subcompositor), w->content,
 								    w->surface);
@@ -830,6 +930,16 @@ static bool cmd_pace(UNUSED int argc, UNUSED char **argv) {
 
 static bool cmd_stripes(UNUSED int argc, UNUSED char **argv) {
 	stripes = true;
+	return true;
+}
+
+static bool cmd_late(int argc, char **argv) {
+	struct window *w = must(find_window(argv[1]));
+	snprintf(w->late, sizeof(w->late), "%s", argv[2]);
+	w->late_frames = 2;
+	if (argc > 3) {
+		w->view = wp_viewporter_get_viewport(must(viewporter), drawn_surface(w));
+	}
 	return true;
 }
 
@@ -1245,6 +1355,7 @@ static void registry_global(UNUSED void *data, struct wl_registry *registry, uin
 	    {&xdg_wm_dialog_v1_interface, 1, (void **)&dialogs},
 	    {&ext_session_lock_manager_v1_interface, 1, (void **)&lock_manager},
 	    {&wp_content_type_manager_v1_interface, 1, (void **)&content_type_manager},
+	    {&wp_viewporter_interface, 1, (void **)&viewporter},
 	    {&wp_fifo_manager_v1_interface, 1, (void **)&fifo_manager},
 	    {&zwp_idle_inhibit_manager_v1_interface, 1, (void **)&idle_inhibit_manager},
 	    {&zwp_keyboard_shortcuts_inhibit_manager_v1_interface, 1, (void **)&shortcuts_manager},
@@ -1327,19 +1438,19 @@ static void receive(void) {
 static void roundtrip(void) { check(wl_display_roundtrip(display)); }
 
 static const struct command commands[] = {
-    {"open", 2, cmd_open},	     {"unmap", 2, cmd_unmap},	  {"vanish", 2, cmd_vanish},
-    {"close", 2, cmd_close},	     {"popup", 7, cmd_popup},	  {"layer", 4, cmd_layer},
-    {"freeze", 2, cmd_freeze},	     {"thaw", 2, cmd_freeze},	  {"draw", 2, cmd_draw},
-    {"blink", 2, cmd_draw},	     {"lock", 1, cmd_lock},	  {"unlock", 1, cmd_unlock},
-    {"capture", 2, cmd_capture},     {"look", 6, cmd_look},	  {"watch", 6, cmd_look},
-    {"list", 1, cmd_list},	     {"flip", 3, cmd_flip},	  {"title", 3, cmd_title},
-    {"parent", 2, cmd_parent},	     {"inhibit", 2, cmd_inhibit}, {"activate", 2, cmd_activate},
-    {"token", 3, cmd_token},	     {"size", 4, cmd_size},	  {"take", 4, cmd_take},
-    {"full", 2, cmd_full},	     {"alpha", 3, cmd_alpha},	  {"gpu", 2, cmd_gpu},
-    {"keep", 1, cmd_keep},	     {"commit", 2, cmd_commit},	  {"place", 4, cmd_place},
-    {"reach", 3, cmd_reach},	     {"play", 4, cmd_play},	  {"stripes", 1, cmd_stripes},
-    {"film", 2, cmd_film},	     {"pace", 1, cmd_pace},	  {"fields", 2, cmd_fields},
-    {"shortcuts", 2, cmd_shortcuts},
+    {"open", 2, cmd_open},	 {"unmap", 2, cmd_unmap},	  {"vanish", 2, cmd_vanish},
+    {"close", 2, cmd_close},	 {"popup", 7, cmd_popup},	  {"layer", 4, cmd_layer},
+    {"freeze", 2, cmd_freeze},	 {"thaw", 2, cmd_freeze},	  {"draw", 2, cmd_draw},
+    {"blink", 2, cmd_draw},	 {"lock", 1, cmd_lock},		  {"unlock", 1, cmd_unlock},
+    {"capture", 2, cmd_capture}, {"look", 6, cmd_look},		  {"watch", 6, cmd_look},
+    {"list", 1, cmd_list},	 {"flip", 3, cmd_flip},		  {"title", 3, cmd_title},
+    {"parent", 2, cmd_parent},	 {"inhibit", 2, cmd_inhibit},	  {"activate", 2, cmd_activate},
+    {"token", 3, cmd_token},	 {"size", 4, cmd_size},		  {"take", 4, cmd_take},
+    {"full", 2, cmd_full},	 {"alpha", 3, cmd_alpha},	  {"gpu", 2, cmd_gpu},
+    {"keep", 1, cmd_keep},	 {"commit", 2, cmd_commit},	  {"place", 4, cmd_place},
+    {"reach", 3, cmd_reach},	 {"play", 4, cmd_play},		  {"stripes", 1, cmd_stripes},
+    {"late", 3, cmd_late},	 {"film", 2, cmd_film},		  {"pace", 1, cmd_pace},
+    {"fields", 2, cmd_fields},	 {"shortcuts", 2, cmd_shortcuts},
 };
 
 static bool run_command(int argc, char **argv) {

@@ -510,6 +510,17 @@ static bool backdrop_update(struct shale_toplevel *toplevel, struct wlr_surface 
 	return waits;
 }
 
+/* The size of the picture that is there. A browser has its new geometry before the picture of that
+ * size, which can be in a subsurface. Less than the last picture is a new one with its shadow. */
+static struct shale_isize picture_size(struct wlr_surface *surface, struct wlr_box geo,
+				       struct shale_isize last) {
+	struct wlr_box all;
+	wlr_surface_get_extents(surface, &all);
+	const bool is_last = all.width >= last.width && all.height >= last.height;
+	return (struct shale_isize){max_int(geo.width, is_last ? last.width : 0),
+				    max_int(geo.height, is_last ? last.height : 0)};
+}
+
 static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint position, int dest_w,
 			  int dest_h, bool keep_pad) {
 	apply_limits(toplevel, position);
@@ -535,10 +546,18 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 	double scale_x = (double)dest_w / full.width, scale_y = (double)dest_h / full.height;
 	const bool covers = animating && !zooms && toplevel->anim.covers;
 	struct shale_ipoint over = {0, 0};
-	if (covers) { /* a client that has not answered is larger, and is cut */
+	struct shale_isize picture = {geo.width, geo.height};
+	bool waits_for_new = false;
+	if (covers) { /* a picture that has not its new size yet is larger, and is cut */
+		picture = picture_size(surface, geo, toplevel->anim.last);
 		const int borders = 2 * shale_toplevel_border_width(toplevel);
-		full.width = max_int(toplevel->anim.box_to.width - borders, geo.width);
-		full.height = max_int(toplevel->anim.box_to.height - borders, geo.height);
+		const struct shale_isize to = {toplevel->anim.box_to.width - borders,
+					       toplevel->anim.box_to.height - borders};
+		full.width = max_int(to.width, picture.width);
+		full.height = max_int(to.height, picture.height);
+		waits_for_new = (full.width > to.width || full.height > to.height) &&
+				full.width == toplevel->anim.last.width &&
+				full.height == toplevel->anim.last.height;
 		const double x = fmax(1, (double)dest_w / full.width);
 		const double y = fmax(1, (double)dest_h / full.height);
 		scale_x = scale_y = fmax(x, y);
@@ -552,8 +571,8 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 	    .offset_y = geo.y,
 	    .dest_w = dest_w,
 	    .dest_h = dest_h,
-	    .pad_x = (int)lround(rest_pad(geo.width, full.width) * scale_x),
-	    .pad_y = (int)lround(rest_pad(geo.height, full.height) * scale_y),
+	    .pad_x = (int)lround(rest_pad(picture.width, full.width) * scale_x),
+	    .pad_y = (int)lround(rest_pad(picture.height, full.height) * scale_y),
 	    .scale_x = scale_x,
 	    .scale_y = scale_y,
 	    .radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
@@ -594,6 +613,10 @@ static void apply_content(struct shale_toplevel *toplevel, struct shale_ipoint p
 		    toplevel, (struct shale_isize){dest_w, dest_h},
 		    (struct shale_isize){ctx.pad_x + geo.width, ctx.pad_y + geo.height},
 		    ctx.limited ? &ctx.limits : NULL, ctx.radius);
+	} else if (covers) {
+		shale_toplevel_place_cover(toplevel, (struct shale_isize){dest_w, dest_h},
+					   !waits_for_new, ctx.limited ? &ctx.limits : NULL,
+					   ctx.radius);
 	} else {
 		shale_toplevel_drop_picture(toplevel);
 	}

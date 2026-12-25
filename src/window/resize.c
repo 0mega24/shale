@@ -154,10 +154,22 @@ static void start(struct shale_toplevel *toplevel, uint32_t now) {
 	const int filled = shale_resize_update_filled(toplevel);
 	const bool shrinks = from.width > toplevel->box.width || from.height > toplevel->box.height;
 	const bool covers = shrinks && is_one_picture(toplevel, filled);
-	if (spec.duration_ms > 0 && shrinks && !covers) {
-		shale_toplevel_leave_picture(toplevel);
+	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+	const struct wlr_box last = surface == NULL
+					? (struct wlr_box){0}
+					: shale_toplevel_content_geometry(toplevel, surface);
+	if (spec.duration_ms > 0 && covers) {
+		shale_toplevel_leave_cover(toplevel);
+	} else {
+		shale_toplevel_drop_cover(toplevel);
+		if (spec.duration_ms > 0 && shrinks) {
+			shale_toplevel_leave_picture(toplevel);
+		}
 	}
+	const bool covered = toplevel->anim.covers;
+	toplevel->anim.covers = false; /* the way of before would end the cover of the next one */
 	let_go(toplevel->server, toplevel);
+	toplevel->anim.covers = covered;
 	if (toplevel->resize.waits || shale_toplevel_subspace(toplevel) == 0) {
 		return; /* the new content brought another change */
 	}
@@ -173,6 +185,7 @@ static void start(struct shale_toplevel *toplevel, uint32_t now) {
 	shale_toplevel_start_geometry_animation(toplevel, from, to, spec.duration_ms, spec.curve);
 	toplevel->anim.start_ms = now;
 	toplevel->anim.covers = covers;
+	toplevel->anim.last = (struct shale_isize){last.width, last.height};
 	toplevel->anim.on_complete = on_complete;
 }
 

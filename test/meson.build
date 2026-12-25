@@ -169,6 +169,7 @@ if wayland_client.found() and wlr_protocols.found()
     'idle-inhibit-unstable-v1': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
     'keyboard-shortcuts-inhibit-unstable-v1': wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
     'xdg-activation-v1': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
+    'viewporter': wl_protocol_dir / 'stable/viewporter/viewporter.xml',
     'content-type-v1': wl_protocol_dir / 'staging/content-type/content-type-v1.xml',
     'xdg-dialog-v1': wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml',
     'xdg-toplevel-drag-v1': wl_protocol_dir / 'staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml',
@@ -469,7 +470,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
     if not bundled
-      foreach part, parts : {'together': 5, 'limit': 4, 'drag': 1, 'ends': 4, 'fills': 4, 'again': 2}
+      foreach part, parts : {'together': 8, 'limit': 4, 'drag': 1, 'ends': 4, 'fills': 4, 'again': 2}
         contract_tests += {'name': 'resize_frames_' + part, 'parts': parts, 'prog': 'contract/resize_frames.py', 'args': [part],
                            'bins': devices + ['MONITOR_MEMORY_SO']}
       endforeach
