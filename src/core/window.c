@@ -982,6 +982,7 @@ bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second)
 	}
 	shale_model_update(model);
 	shale_model_store_focus(model);
+	shale_tabs_end(model);
 	return true;
 }
 

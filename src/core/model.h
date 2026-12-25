@@ -511,11 +511,14 @@ bool shale_subspace_can_swap(const struct shale_model *model, shale_id first, sh
 bool shale_subspace_set_layout(struct shale_model *model, shale_id id,
 			       enum shale_subspace_layout layout, const char *custom_layout);
 /* Resolves model->now. All functions that change something do it at their end, but for the next
- * one. */
+ * one. It adds no row to a table, so a pointer to one stays. */
 void shale_model_update(struct shale_model *model);
-/* An update must follow, one for all subspaces: else the parts of a row differ for a moment. */
+/* shale_model_take_settings must follow, once for all subspaces: else the parts of a row differ for
+ * a moment. */
 bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 				 struct shale_subspace_settings settings);
+/* An update, and where tabs are off now each window gets a cell of its own. */
+void shale_model_take_settings(struct shale_model *model);
 bool shale_subspace_rotate_windows(struct shale_model *model, shale_id id, bool forward);
 /* The box that the next tiled window would get. False: it would float. */
 bool shale_subspace_find_next_box(const struct shale_model *model, shale_id id,

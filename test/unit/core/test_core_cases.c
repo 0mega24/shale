@@ -1625,7 +1625,7 @@ static bool run_place_step(const struct world *world, char words[5][16], bool *a
 static bool give_settings(struct shale_model *model, shale_id id,
 			  struct shale_subspace_settings settings) {
 	bool changed = shale_subspace_set_settings(model, id, settings);
-	shale_model_update(model);
+	shale_model_take_settings(model);
 	return changed;
 }
 
@@ -1913,7 +1913,7 @@ static bool run_words(struct world *world, char words[5][16]) {
 				shale_subspace_set_settings(model, other_one->id, settings);
 			}
 		}
-		shale_model_update(model);
+		shale_model_take_settings(model);
 		return true;
 	}
 	if (subspace != NULL && strcmp(verb, "inset") == 0) {

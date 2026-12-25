@@ -440,6 +440,8 @@ static void check_tabs(const struct shale_model *model) {
 				  window->state == SHALE_WINDOW_PSEUDO_TILED;
 		CHECK(front != NULL && front->node == cell->id);
 		CHECK(front->subspace == window->subspace);
+		CHECK(front == window ||
+		      shale_subspace_find(model, window->subspace)->settings.tabs);
 		CHECK(!tile || window->minimized || window->focused <= front->focused ||
 		      front->maximized > window->focused || front->fullscreen > window->focused);
 		CHECK(window == front || !tile || window->fullscreen != 0 ||
@@ -841,7 +843,7 @@ static void setup(struct shale_model *model, bool laptop) {
 		}
 		shale_subspace_set_settings(model, subspace->id, settings);
 	}
-	shale_model_update(model);
+	shale_model_take_settings(model);
 }
 
 /* Every third seed stays on one workspace and mostly on a canvas, so that its steps meet. */
@@ -901,8 +903,7 @@ static void check_next_box(struct shale_model *model, shale_id subspace) {
 	CHECK(shale_window_close(model, id));
 }
 
-/* As a reload, which gives them to all subspaces of the workspace. Then no cell of a subspace
- * without tabs has two windows, also when it came from another one. */
+/* As a reload, which gives them to all subspaces of the workspace. */
 static void set_settings(struct shale_model *model, shale_id id,
 			 struct shale_subspace_settings settings) {
 	shale_id workspace = shale_subspace_find(model, id)->workspace;
@@ -911,12 +912,7 @@ static void set_settings(struct shale_model *model, shale_id id,
 			shale_subspace_set_settings(model, subspace->id, settings);
 		}
 	}
-	shale_model_update(model);
-	shale_for_each(struct shale_window, window, &model->windows) {
-		const struct shale_node *cell = shale_node_find(model, window->node);
-		CHECK(cell == NULL || cell->window == window->id ||
-		      shale_subspace_find(model, window->subspace)->settings.tabs);
-	}
+	shale_model_take_settings(model);
 }
 
 static void change_cell(struct shale_model *model) {
