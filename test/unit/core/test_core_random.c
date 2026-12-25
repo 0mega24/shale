@@ -1227,7 +1227,9 @@ static void check_part_away(struct shale_model *model, shale_id subspace) {
 static void check_open_on_canvas(struct shale_model *model, shale_id subspace) {
 	static struct shale_spot was[WINDOWS_MAX * 2];
 	shale_model_store_focus(model); /* it can join canvases */
-	if (shale_subspace_find(model, subspace)->layout != SHALE_LAYOUT_CANVAS) {
+	/* Without a monitor there is no focus to store, and the open joins them. */
+	if (shale_subspace_find(model, subspace)->layout != SHALE_LAYOUT_CANVAS ||
+	    model->now.focus_monitor == 0) {
 		return;
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
