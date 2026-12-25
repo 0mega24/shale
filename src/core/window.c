@@ -563,6 +563,15 @@ bool shale_window_set_maximized(struct shale_model *model, shale_id id, bool max
 	return true;
 }
 
+void shale_window_restore_maximized(struct shale_model *model, const struct shale_window *before) {
+	struct shale_window *window = shale_window_find(model, before->id);
+	if (window == NULL) {
+		return;
+	}
+	window->maximized = before->maximized;
+	shale_model_update(model);
+}
+
 bool shale_window_set_snapped(struct shale_model *model, shale_id id, bool snapped,
 			      enum shale_direction side) {
 	struct shale_window *window = shale_window_find(model, id);

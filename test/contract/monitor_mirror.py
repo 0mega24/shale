@@ -18,6 +18,9 @@ from stage import FAKES, Stage  # noqa: E402
 LEFT, RIGHT = (f'monitor("unknown:unknown:HEADLESS-{i}", {{name = "%s"%s}}) ' for i in (1, 2))
 NAMES = LEFT % ('left', '') + RIGHT % ('right', '')
 SPACES = NAMES + 'workspace("own", {"HEADLESS-2", "any"}) workspace("guest", {"HEADLESS-1", "any"})'
+MIRROR, ALONE = 'ipc monitor right --mirror left', 'ipc monitor HEADLESS-2 --mirror off'
+OFF, ON = 'ipc monitor right --enabled false', 'ipc monitor HEADLESS-2 --enabled true'
+IN_A_ROW = 'ipc monitor HEADLESS-3 --mirror off; ipc monitor HEADLESS-3 --scale 1 --position 3840,0; ipc monitor HEADLESS-2 --position 2560,0; ipc monitor left --scale 0.5 --position 0,0'
 AWAY = (('--position 100,50', '--position 1280,0'), ('--enabled false', '--enabled true'))
 
 
@@ -62,13 +65,42 @@ ROWS = [
     # Its settings do not make it a monitor again: that one would show the picture of the other
     ('a mirror with other settings', 'ipc monitor right --mirror left; ipc monitor HEADLESS-2 --mode 800x600 --scale 2 --position 3000,0; draws; '
      'ipc monitor HEADLESS-2 --mode 1280x720 --scale 1 --enabled true; draws', '*left@0,0 HEADLESS-2=left'),
-    ('the source is off, and one monitor stays', 'ipc monitor left --enabled false; refused HEADLESS-2 --enabled false', '*right@0,0'),
+    ('the source is off, and it has the place that it got', 'ipc monitor left --enabled false; refused HEADLESS-2 --enabled false', '*right@3000,0'),
     ('a mirror that is off is no mirror', 'ipc monitor left --enabled true; ipc monitor left --position 0,0; ipc monitor right --mirror left; '
      'ipc monitor HEADLESS-2 --enabled false; refused left --enabled false', '*left@0,0'),
     ('and a monitor when it is on', 'ipc monitor HEADLESS-2 --enabled true; ipc monitor right --position 1280,0', '*left@0,0 right@1280,0'),
-    ('the source by the setting is off', 'config mirror.HEADLESS-2 HEADLESS-1; ipc monitor left --enabled false', '*right@0,0'),
+    ('the source by the setting is off', 'config mirror.HEADLESS-2 HEADLESS-1; ipc monitor left --enabled false', '*right@1280,0'),
     ('and on', 'ipc monitor left --enabled true', '*left@0,0 HEADLESS-2=left'),
     ('without the setting', 'config mirror.HEADLESS-2; ipc monitor left --position 0,0; ipc monitor right --position 1280,0', '*left@0,0 right@1280,0'),
+    # Out of the layout and back: to the chosen place, or to an automatic one
+    *[(f'its place after {what}', f'ipc monitor right --position 0,720; {steps}', '*left@0,0 right@' + place) for what, steps, place in (
+        ('a mirror', f'{MIRROR}; {ALONE}', '0,720'),
+        ('the setting', 'config mirror.HEADLESS-2 left; config mirror.HEADLESS-2', '0,720'),
+        ('off', f'{OFF}; {ON}', '0,720'),
+        ('a mirror that was off', f'{MIRROR}; {OFF}; {ON}', '0,720'),
+        ('a mirror that slept', f'{MIRROR}; ipc monitor HEADLESS-2 --awake false; {ALONE}; dark HEADLESS-2; ipc monitor right --awake true', '0,720'),
+        ('a mirror that was moved', f'{MIRROR}; ipc monitor HEADLESS-2 --position 0,900; {ALONE}', '0,900'),
+        ('off, and moved', f'{OFF}; ipc monitor HEADLESS-2 --position 0,900; {ON}', '0,900'),
+        ('the file took it from a mirror', f'reload {LEFT % ("left", ", position = {0, 0}")}{RIGHT % ("right", ", position = {0, 720}")}; {MIRROR}; '
+         f'reload {LEFT % ("left", ", position = {0, 0}")}{RIGHT % ("right", "")}; {ALONE}', '1280,0'))],
+    ('automatic, it is beside the others', f'{MIRROR}; ipc monitor left --position 100,0; {ALONE}; ipc monitor left --position 0,0', '*left@0,0 right@1280,0'),
+    ('one that lies over it is a mirror of it', f'ipc monitor right --position 1280,0; {MIRROR}; {ALONE}; monitors SIGUSR2 3; ipc monitor HEADLESS-3 --scale 2 --position 1380,50',
+     '*left@0,0 right@1280,0 HEADLESS-3~right@1380,50'),
+    *[(f'back at a place that another one has now, after {what}', f'ipc monitor HEADLESS-3 --position 1280,720; {away}; ipc monitor HEADLESS-3 --position 1280,0; {back}',
+       '*left@0,0 right@1280,0 HEADLESS-3~right@1280,0') for what, away, back in (('off', OFF, ON), ('a mirror', MIRROR, ALONE))],
+    # In a row again, and left is the larger one
+    *[(f'back over one that has a mirror, after {what}', f'{IN_A_ROW}; {away}; ipc monitor right --position 0,0; ipc monitor HEADLESS-3 --mirror right; {back}',
+       '*left@0,0 right@2560,0 HEADLESS-3=right') for what, away, back in (
+           ('off', 'ipc monitor left --enabled false', 'ipc monitor HEADLESS-1 --enabled true'),
+           ('a mirror', 'ipc monitor left --mirror right', 'ipc monitor HEADLESS-1 --mirror off'))],
+    ('back over one that has a mirror of a part: both show their part of it', f'{IN_A_ROW}; ipc monitor left --enabled false; ipc monitor right --position 0,0; '
+     'ipc monitor HEADLESS-3 --scale 2 --position 100,100; ipc monitor HEADLESS-1 --enabled true', '*left@0,0 HEADLESS-2~left@0,0 HEADLESS-3~left@100,100'),
+    ('awake at a place that another one has now', f'{IN_A_ROW}; {MIRROR}; ipc monitor HEADLESS-2 --awake false; ipc monitor HEADLESS-3 --scale 2 --position 2560,0; {ALONE}; dark HEADLESS-2; ipc monitor right --awake true',
+     '*left@0,0 right@2560,0 HEADLESS-3~right@2560,0'),
+    ('another one wakes before the source of a part', f'{IN_A_ROW}; ipc monitor HEADLESS-3 --scale 2 --position 100,100; ipc monitor left --awake false; ipc monitor right --awake false; dark HEADLESS-1; dark HEADLESS-2; ipc monitor right --awake true',
+     '*left@0,0 right@2560,0 HEADLESS-3~left@100,100'),
+    ('and then the source', 'ipc monitor left --awake true --scale 1', '*left@0,0 right@2560,0 HEADLESS-3~left@100,100'),
+    ('and alone', f'monitors SIGHUP 2; reload {NAMES}; ipc monitor left --position 0,0; ipc monitor right --position 1280,0', '*left@0,0 right@1280,0'),
     # The source shows a subspace of its mirror and goes. The mirror takes that subspace back, and the
     # source shows its own again, with a window that was never on it: that window does not enter the source.
     ('a window that was never on right', f'reload {SPACES} workspace("other", {{"HEADLESS-2"}}); a: open a; node a -w guest; ipc subspace -f other',
@@ -123,6 +155,9 @@ class Mirror(Stage):
         (self.path/'config/shale/init.lua').write_text(STILL + ' '.join(text))
         self.signal(signal.SIGUSR1)
 
+    def dark(self, connector):
+        self.until(lambda: not next(m for m in self.state().monitors.values() if m['connector'] == connector)['awake'], f'{connector} to sleep')
+
     def gone(self):
         assert all(m['connector'] != 'HEADLESS-2' or not m['in_use'] for m in self.state().monitors.values()), self.stream.monitors
 
@@ -154,8 +189,8 @@ class Mirror(Stage):
         return text
 
 
-STILL = 'config{["animation.profile"] = "none", border_width = 0, outer_gap = 0}\n'
-with Mirror(NAMES) as stage:
+STILL = 'config{["idle.power_fade_ms"] = 0, ["animation.profile"] = "none", border_width = 0, outer_gap = 0}\n'
+with Mirror(STILL + NAMES) as stage:
     stage.named['hand'] = stage.hand
     stage.start('a')
     for what, steps, want in ROWS:
@@ -207,7 +242,7 @@ def turns(stage):
     stage.start('a')
     stage.do('a: layer back background 0; a: layer glass top 96 bar; a: open a; a: open b; a: open c; node c --place 240,100,160x120; a: blink b; rest; '
              f'ipc monitor {SOURCE} --mode 640x360; ipc monitor {WHOLE} --mode 640x640; '
-             f'ipc monitor {WHOLE} --mirror {SOURCE}; ipc monitor {SOURCE} --position 0,0; ipc monitor {PART} --position {CUT[0]},{CUT[1]}')
+             f'ipc monitor {WHOLE} --mirror {SOURCE}; ipc monitor {SOURCE} --position 0,0; ipc monitor {PART} --mode {CUT[2]}x{CUT[3]} --position {CUT[0]},{CUT[1]}')
     stage.still()
     straight = stage.upright(SOURCE, 'normal')
     assert len(set().union(*straight)) > 100, 'no blur and no round corners'

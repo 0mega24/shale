@@ -8,6 +8,10 @@
 
 #include "shale.h"
 
+/* The place of a monitor that is off: no client hears it, and one that turns the monitor on without
+ * a place gives it back. */
+static const int32_t NO_PLACE = INT32_MIN;
+
 void shale_output_management_update(struct shale_server *server) {
 	shale_capture_answer_waiting(server);
 	if (server->output_manager == NULL || wl_list_empty(&server->outputs)) {
@@ -34,9 +38,11 @@ void shale_output_management_update(struct shale_server *server) {
 			const struct wlr_box box = shale_monitor_box(server, output->monitor);
 			head->state.x = box.x;
 			head->state.y = box.y;
-		} else if (output->mirror_region) {
-			head->state.x = output->mirror_x;
-			head->state.y = output->mirror_y;
+		} else if (output->mirror_source != NULL) {
+			head->state.x = output->place_x;
+			head->state.y = output->place_y;
+		} else {
+			head->state.x = NO_PLACE;
 		}
 	}
 
@@ -54,8 +60,12 @@ static void apply_layout_head(struct shale_server *server,
 		shale_output_forget_power(output);
 	}
 	bool was_unbound = output->monitor == 0;
-	shale_output_apply_configuration(server, output, head->state.enabled, true, head->state.x,
-					 head->state.y);
+	/* A client gives every value back, also the place that a mirror had. */
+	bool has_position = head->state.enabled && head->state.x != NO_PLACE &&
+			    (output->mirror_source == NULL || head->state.x != output->place_x ||
+			     head->state.y != output->place_y);
+	shale_output_apply_configuration(server, output, head->state.enabled, has_position,
+					 head->state.x, head->state.y);
 	if (was_unbound && output->monitor != 0) {
 		shale_lua_output_bound(output);
 	}
@@ -86,7 +96,7 @@ static bool can_apply(struct shale_server *server,
 				       SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX);
 			return false;
 		}
-		if (head->state.enabled &&
+		if (head->state.enabled && head->state.x != NO_PLACE &&
 		    !shale_output_place_valid(head->state.x, head->state.y)) {
 			shale_log_warn("output-management place must be from -%d to %d",
 				       SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX);

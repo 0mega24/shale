@@ -88,17 +88,30 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	}
 	answer_maximized(top);
 }
-struct shale_toplevel *shale_toplevel_end_maximized(struct shale_toplevel *top) {
+struct shale_window shale_toplevel_end_maximized(struct shale_toplevel *top) {
 	struct shale_toplevel *other;
 	wl_list_for_each(other, &top->server->capture_toplevels, capture_link) {
 		bool hides = shale_toplevel_is_behind(top) && shale_toplevel_is_tiled(other) &&
 			     shale_toplevel_place(other) == shale_toplevel_place(top);
 		if ((other == top || hides) && shale_toplevel_is_maximized(other)) {
+			const struct shale_window before =
+			    *shale_window_find(&top->server->model, other->id);
 			shale_toplevel_set_maximized(other, false);
-			return other;
+			return before;
 		}
 	}
-	return NULL;
+	return (struct shale_window){0};
+}
+void shale_toplevel_restore_maximized(struct shale_server *server,
+				      const struct shale_window *before) {
+	struct shale_toplevel *top = shale_placement_window(server, before->id);
+	if (top == NULL) {
+		return;
+	}
+	shale_events_changed_window(top);
+	shale_window_restore_maximized(&server->model, before);
+	shale_placement_relayout(server);
+	answer_maximized(top);
 }
 /* Firefox asks for it before it opens, as it closed. A refused request is answered too. */
 void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {

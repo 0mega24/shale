@@ -41,6 +41,10 @@ COMMANDS = [
     ('one behind it closes', f'{THREE}; {MAX}; close a; keep; filled b; node b -t maximized; is_ c visible True'),
     *[(f'node {step} ends it first', f'{THREE}; {MAX}; node b {step}; is_ b maximized False; is_ a visible True; is_ c visible True')
       for step in ('-v west', '-r 0.6', '-z left -40 0', '-s a', '-D a south')],
+    ('a refused command leaves it on its monitor', 'ipc subspace -f pair; ipc config layout.span true; ipc subspace -l columns; open a; open b; open c; node c -t maximized; '
+     'box c 1290 10 1260 700; close a; fails node c -s nobody; box c 1290 10 1260 700; is_ c maximized True; ipc config layout.span false'),
+    ('and it is no newer than before', 'ipc subspace -f pair; ipc config layout.span true; ipc subspace -l columns; open a; open b; open c; open d; node b -f; node b -t maximized; open f fixed; node d -t maximized; '
+     'is_ b maximized True; is_ d maximized True; fails node b -s nobody; monitors SIGHUP 1; is_ d maximized True; is_ b maximized False; monitors SIGUSR2 2; ipc config layout.span false'),
     ('to another workspace', f'{THREE}; {MAX}; node b -w two; is_ a visible True; is_ c visible True; ipc subspace -f two; filled b; node b -t maximized; box b 10 10 1260 700; is_ b maximized False'),
     ('to another monitor, where it ends an older one', f'ipc subspace -f side; open s; open t; node t -t maximized; ipc subspace -f one; {THREE}; {MAX}; node b -m HEADLESS-2; is_ a visible True; '
      'box b 1290 10 1260 700; is_ b maximized True; is_ t maximized False; is_ t visible False; is_ s visible False; node b -t maximized; is_ t visible True; is_ s visible True'),
@@ -116,7 +120,8 @@ class Maximize(Row):
         self.is_(name, 'state', want)
 
     def fails(self, *command):
-        assert not self.command(*command)['ok'], f'{" ".join(command)} works'
+        ids = {name: window['id'] for name, window in self.windows().items()}
+        assert not self.command(*(ids.get(word, word) for word in command))['ok'], f'{" ".join(command)} works'
 
     def open(self, name, *how):
         """Also a program of its own."""

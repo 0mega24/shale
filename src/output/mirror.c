@@ -99,11 +99,25 @@ static void clear_source(struct shale_output *output) {
 	output->mirror_showing = false;
 }
 
+/* The caller looks at what overlaps. */
+static void leave_source(struct shale_server *server, struct shale_output *output) {
+	clear_source(output);
+	/* Also one that sleeps: it is a monitor when it wakes. */
+	wlr_output_create_global(output->wlr_output, server->wl_display);
+	bool was_unbound = output->monitor == 0;
+	shale_output_apply_configuration(server, output, true, false, 0, 0);
+	if (was_unbound && output->monitor != 0) {
+		shale_lua_output_bound(output);
+	}
+	wlr_output_schedule_frame(output->wlr_output);
+	shale_output_management_update(server);
+}
+
 void shale_mirror_end(struct shale_output *output) {
 	struct shale_output *other;
 	wl_list_for_each(other, &output->server->outputs, link) {
 		if (other != output && other->mirror_source == output) {
-			shale_output_unmirror(output->server, other);
+			leave_source(output->server, other);
 		}
 	}
 	clear_source(output);
@@ -168,18 +182,8 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 	if (output->mirror_source == NULL) {
 		return;
 	}
-	bool region = output->mirror_region;
-	clear_source(output);
-	/* Also one that sleeps: it is a monitor when it wakes. */
-	wlr_output_create_global(output->wlr_output, server->wl_display);
-	bool was_unbound = output->monitor == 0;
-	shale_output_apply_configuration(server, output, true, region, output->mirror_x,
-					 output->mirror_y);
-	if (was_unbound && output->monitor != 0) {
-		shale_lua_output_bound(output);
-	}
-	wlr_output_schedule_frame(output->wlr_output);
-	shale_output_management_update(server);
+	leave_source(server, output);
+	shale_mirror_update_overlap(server);
 }
 
 /* Maps the overlap of a region mirror and its source to a box in the source
@@ -189,7 +193,7 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 static bool region_boxes(struct shale_output *output, struct wlr_texture *texture,
 			 struct wlr_buffer *buffer, struct wlr_fbox *src, struct wlr_box *dst) {
 	struct shale_output *source = output->mirror_source;
-	struct wlr_box from, to = {.x = output->mirror_x, .y = output->mirror_y};
+	struct wlr_box from, to = {.x = output->place_x, .y = output->place_y};
 	struct wlr_box overlap;
 	wlr_output_layout_get_box(output->server->output_layout, source->wlr_output, &from);
 	wlr_output_effective_resolution(output->wlr_output, &to.width, &to.height);
@@ -422,8 +426,8 @@ void shale_mirror_update_all(struct shale_server *server) {
 
 static void overlap_box(struct shale_output *output, struct wlr_box *box) {
 	if (output->mirror_region) {
-		box->x = output->mirror_x;
-		box->y = output->mirror_y;
+		box->x = output->place_x;
+		box->y = output->place_y;
 		wlr_output_effective_resolution(output->wlr_output, &box->width, &box->height);
 		return;
 	}
@@ -461,6 +465,26 @@ static int sort_by_size(struct shale_server *server, struct shale_output **order
 	return count;
 }
 
+/* They are not larger, so the loop comes to them later and finds what they lie over then. */
+static void release_parts(struct shale_output *output) {
+	struct shale_output *other;
+	wl_list_for_each(other, &output->server->outputs, link) {
+		if (other->mirror_source == output && other->mirror_region) {
+			leave_source(output->server, other);
+		}
+	}
+}
+
+/* When its source wakes, this is looked at again. */
+static bool waits_for_source(struct shale_output *output, const struct wlr_box *box) {
+	struct wlr_box source, overlap;
+	if (!output->mirror_region || output->mirror_source->wlr_output->enabled) {
+		return false;
+	}
+	overlap_box(output->mirror_source, &source);
+	return wlr_box_intersection(&overlap, box, &source);
+}
+
 void shale_mirror_update_overlap(struct shale_server *server) {
 	if (server->mirror_overlap_reconciling) {
 		return;
@@ -483,14 +507,16 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 				host = hosts[j];
 			}
 		}
-		if (host != NULL && output->mirror_region && output->mirror_source == host) {
+		if (host != NULL ? output->mirror_region && output->mirror_source == host
+				 : waits_for_source(output, &box)) {
 			continue;
+		}
+		if (host != NULL) {
+			release_parts(output);
 		}
 		char err[128];
 		if (host != NULL && shale_output_mirror(server, output, host, err, sizeof(err))) {
 			output->mirror_region = true;
-			output->mirror_x = box.x;
-			output->mirror_y = box.y;
 			schedule_mirror(output);
 			shale_output_management_update(server);
 			continue;
@@ -498,6 +524,7 @@ void shale_mirror_update_overlap(struct shale_server *server) {
 		if (host != NULL) {
 			shale_log_error("%s overlaps %s: %s", output->wlr_output->name,
 					host->wlr_output->name, err);
+			wlr_output_layout_add_auto(server->output_layout, output->wlr_output);
 		}
 		if (output->mirror_region) {
 			shale_output_unmirror(server, output);
