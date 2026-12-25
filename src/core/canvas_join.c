@@ -17,7 +17,10 @@ static int home_from(const struct shale_model *model, const struct shale_span *s
 		    shale_subspace_find(model, span->members[i + 1]);
 		const struct shale_monitor *home = shale_span_home(model, &model->now, subspace);
 		if (home != shale_span_home(model, &model->now, next)) {
-			from += shale_subspace_view(subspace, home->area).width;
+			const struct shale_box area =
+			    home != NULL ? home->area
+					 : model->now.subspaces[shale_id_row(subspace->id)].area;
+			from += shale_subspace_view(subspace, area).width;
 		}
 	}
 	return from;

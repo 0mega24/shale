@@ -188,8 +188,9 @@ static void share_monitor(const struct shale_model *model, struct shale_arrangem
 	place->area = PARKED_AREA;
 	if (place->monitor == 0) {
 		/* In a row over several monitors it has the size that it comes back to. */
-		if (shale_subspace_is_joined(model, result, subspace->id)) {
-			place->area = shale_span_home(model, result, subspace)->area;
+		const struct shale_monitor *home = shale_span_home(model, result, subspace);
+		if (home != NULL && shale_subspace_is_joined(model, result, subspace->id)) {
+			place->area = home->area;
 		}
 		return;
 	}

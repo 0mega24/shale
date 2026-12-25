@@ -780,6 +780,9 @@ static void add_line(const char *key, const char *first, const char *second, boo
 /* Two of five seeds have mostly rows or canvases over all monitors of the workspace. */
 static bool is_span_seed(void) { return seed % 5 >= 3; }
 
+/* From seed 2501 on some lines name monitors that never come. */
+static bool is_absent_seed(void) { return seed > 2500; }
+
 static enum shale_subspace_layout span_layout(void) {
 	return seed % 5 == 4 ? SHALE_LAYOUT_COLUMNS : SHALE_LAYOUT_CANVAS;
 }
@@ -812,6 +815,11 @@ static void setup(struct shale_model *model, bool laptop) {
 			continue;
 		}
 		bool all = number == 4 || number == 5 || number == 0;
+		if (all && is_absent_seed()) {
+			add_line(keys[number][0], "office-1", "any", false);
+			add_line(keys[number][1], "office-2", "any", false);
+			continue;
+		}
 		if (all || number <= 3) {
 			add_line(keys[number][0], "primary", NULL, false);
 		}
