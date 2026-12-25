@@ -46,7 +46,7 @@ with Session(CONFIG, LD_PRELOAD=os.environ['HALF_POSITION_SO']) as session:
         session.ipc('config', 'underscan.bottom', odd)
         session.ipc('config', 'corner.radius', radius)
         session.ipc('config', 'border_width', border)
-        session.ipc('config', 'window_gap', 24 - border)  # the client draws a width in steps of 8, so it fills its place
+        session.ipc('config', 'outer_gap', 24 - border)  # the client draws a width in steps of 8, so it fills its place
         end, last = time.monotonic() + HANG, 'no border'
         while True:
             window, = session.state().listed()

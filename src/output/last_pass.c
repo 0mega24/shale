@@ -54,7 +54,7 @@ void shale_tilt_configure(struct shale_output *output) {
 		return;
 	}
 	if (fx_get_renderer(output->wlr_output->renderer) == NULL) {
-		shale_log_error("output %s: tilt needs the GLES2 renderer",
+		shale_log_error("monitor %s: tilt needs the GLES2 renderer",
 				output->wlr_output->name);
 		return;
 	}

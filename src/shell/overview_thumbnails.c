@@ -18,8 +18,8 @@ struct picture {
 	struct wlr_box box; /* on the monitor */
 };
 
-bool shale_overview_wants_panels(const struct shale_server *server) {
-	return strcmp(server->overview.mode, "workspaces") == 0;
+bool shale_overview_wants_thumbnails(const struct shale_server *server) {
+	return strcmp(server->overview.style, "workspaces") == 0;
 }
 
 struct fx_corner_radii shale_overview_corners(struct wlr_box box, struct wlr_box limits,
@@ -32,13 +32,13 @@ struct fx_corner_radii shale_overview_corners(struct wlr_box box, struct wlr_box
 }
 
 struct picture_ctx {
-	struct shale_overview_panel *panel;
+	struct shale_overview_thumbnail *thumbnail;
 	bool failed;
 };
 
 static void add_picture(struct wlr_scene_buffer *source, int x, int y, void *data) {
 	struct picture_ctx *ctx = data;
-	struct shale_overview_panel *panel = ctx->panel;
+	struct shale_overview_thumbnail *thumbnail = ctx->thumbnail;
 	if (source->buffer == NULL) {
 		return;
 	}
@@ -47,10 +47,10 @@ static void add_picture(struct wlr_scene_buffer *source, int x, int y, void *dat
 		box.width = source->buffer->width;
 		box.height = source->buffer->height;
 	}
-	if (!wlr_box_intersection(&part, &box, &panel->monitor)) {
+	if (!wlr_box_intersection(&part, &box, &thumbnail->monitor)) {
 		return;
 	}
-	struct wlr_scene_buffer *copy = wlr_scene_buffer_create(panel->tree, NULL);
+	struct wlr_scene_buffer *copy = wlr_scene_buffer_create(thumbnail->tree, NULL);
 	if (copy == NULL) {
 		ctx->failed = true;
 		return;
@@ -65,82 +65,85 @@ static void add_picture(struct wlr_scene_buffer *source, int x, int y, void *dat
 	struct picture *picture = shale_xcalloc(1, sizeof(*picture));
 	picture->copy = copy;
 	picture->box = box;
-	picture->box.x -= panel->monitor.x;
-	picture->box.y -= panel->monitor.y;
-	wl_list_insert(panel->pictures.prev, &picture->link);
+	picture->box.x -= thumbnail->monitor.x;
+	picture->box.y -= thumbnail->monitor.y;
+	wl_list_insert(thumbnail->pictures.prev, &picture->link);
 }
 
-static void panel_free(struct shale_server *server, struct shale_overview_panel *panel) {
+static void thumbnail_free(struct shale_server *server,
+			   struct shale_overview_thumbnail *thumbnail) {
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card->panel == panel) {
-			card->panel = NULL;
+		if (card->thumbnail == thumbnail) {
+			card->thumbnail = NULL;
 		}
 	}
 	struct picture *picture, *tmp;
-	wl_list_for_each_safe(picture, tmp, &panel->pictures, link) {
+	wl_list_for_each_safe(picture, tmp, &thumbnail->pictures, link) {
 		free(picture);
 	}
-	wlr_scene_node_destroy(&panel->tree->node);
-	wl_list_remove(&panel->link);
-	free(panel);
+	wlr_scene_node_destroy(&thumbnail->tree->node);
+	wl_list_remove(&thumbnail->link);
+	free(thumbnail);
 }
 
-void shale_overview_panels_free(struct shale_server *server) {
-	struct shale_overview_panel *panel, *tmp;
-	wl_list_for_each_safe(panel, tmp, &server->overview.panels, link) {
-		panel_free(server, panel);
+void shale_overview_thumbnails_free(struct shale_server *server) {
+	struct shale_overview_thumbnail *thumbnail, *tmp;
+	wl_list_for_each_safe(thumbnail, tmp, &server->overview.thumbnails, link) {
+		thumbnail_free(server, thumbnail);
 	}
 }
 
-/* shortcut: the wallpaper is the one of the open; an animated one stands still on the panels. */
+/* shortcut: the wallpaper is the one of the open; an animated one stands still on the thumbnails.
+ */
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
-static bool add_panel(struct shale_server *server, shale_id monitor, uint32_t subspace_id) {
+static bool add_thumbnail(struct shale_server *server, shale_id monitor, uint32_t subspace_id) {
 	struct wlr_scene_tree *parent =
-	    subspace_id == 0 ? server->overview.backdrop_tree : server->overview.panel_tree;
+	    subspace_id == 0 ? server->overview.backdrop_tree : server->overview.thumbnail_tree;
 	struct wlr_scene_tree *tree = wlr_scene_tree_create(parent);
 	if (tree == NULL) {
 		return false;
 	}
-	struct shale_overview_panel *panel = shale_xcalloc(1, sizeof(*panel));
-	wl_list_init(&panel->pictures);
-	wl_list_insert(server->overview.panels.prev, &panel->link);
-	panel->tree = tree;
-	panel->subspace_id = subspace_id;
-	panel->monitor_id = monitor;
-	panel->monitor = shale_monitor_box(server, monitor);
-	panel->target = panel->away = panel->transition_from = panel->current = panel->monitor;
-	panel->fresh = panel->seen = true;
+	struct shale_overview_thumbnail *thumbnail = shale_xcalloc(1, sizeof(*thumbnail));
+	wl_list_init(&thumbnail->pictures);
+	wl_list_insert(server->overview.thumbnails.prev, &thumbnail->link);
+	thumbnail->tree = tree;
+	thumbnail->subspace_id = subspace_id;
+	thumbnail->monitor_id = monitor;
+	thumbnail->monitor = shale_monitor_box(server, monitor);
+	thumbnail->target = thumbnail->away = thumbnail->transition_from = thumbnail->current =
+	    thumbnail->monitor;
+	thumbnail->fresh = thumbnail->seen = true;
 	const float dark[4] = {0.1f, 0.1f, 0.1f, 1.0f}, black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-	panel->ground = wlr_scene_rect_create(tree, 1, 1, subspace_id == 0 ? black : dark);
-	struct picture_ctx ctx = {.panel = panel};
+	thumbnail->ground = wlr_scene_rect_create(tree, 1, 1, subspace_id == 0 ? black : dark);
+	struct picture_ctx ctx = {.thumbnail = thumbnail};
 	wlr_scene_node_for_each_buffer(&shale_fx_layer(server, SHALE_FX_BACKGROUND)->node,
 				       add_picture, &ctx);
-	return panel->ground != NULL && !ctx.failed;
+	return thumbnail->ground != NULL && !ctx.failed;
 }
 
-static struct shale_overview_panel *find_panel(struct shale_server *server, shale_id monitor,
-					       uint32_t subspace_id) {
-	struct shale_overview_panel *panel;
+static struct shale_overview_thumbnail *find_thumbnail(struct shale_server *server,
+						       shale_id monitor, uint32_t subspace_id) {
+	struct shale_overview_thumbnail *thumbnail;
 	const struct wlr_box box = shale_monitor_box(server, monitor);
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (panel->subspace_id == subspace_id && panel->monitor_id == monitor &&
-		    wlr_box_equal(&panel->monitor, &box)) {
-			return panel;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (thumbnail->subspace_id == subspace_id && thumbnail->monitor_id == monitor &&
+		    wlr_box_equal(&thumbnail->monitor, &box)) {
+			return thumbnail;
 		}
 	}
 	return NULL;
 }
 
 /* At the end of the list, so that the list gets the order of these calls. */
-static bool keep_panel(struct shale_server *server, shale_id monitor, uint32_t subspace_id) {
-	struct shale_overview_panel *panel = find_panel(server, monitor, subspace_id);
-	if (panel == NULL) {
-		return add_panel(server, monitor, subspace_id);
+static bool keep_thumbnail(struct shale_server *server, shale_id monitor, uint32_t subspace_id) {
+	struct shale_overview_thumbnail *thumbnail = find_thumbnail(server, monitor, subspace_id);
+	if (thumbnail == NULL) {
+		return add_thumbnail(server, monitor, subspace_id);
 	}
-	panel->seen = true;
-	wl_list_remove(&panel->link);
-	wl_list_insert(server->overview.panels.prev, &panel->link);
+	thumbnail->seen = true;
+	wl_list_remove(&thumbnail->link);
+	wl_list_insert(server->overview.thumbnails.prev, &thumbnail->link);
 	return true;
 }
 
@@ -168,45 +171,45 @@ static shale_id find_free(struct shale_server *server, shale_id monitor) {
 	return found;
 }
 
-static bool sync_monitor(struct shale_server *server, shale_id monitor) {
+static bool update_monitor_thumbnails(struct shale_server *server, shale_id monitor) {
 	bool only_shown = strcmp(server->overview.filter, "current-workspace") == 0;
 	bool all = shale_config_get_bool(server, "overview.empty_workspaces", false);
 	/* While it closes, what is there flies away. */
 	bool closing = server->overview.phase == SHALE_OVERVIEW_CLOSING;
 	shale_id free_one = find_free(server, monitor);
-	if (!keep_panel(server, monitor, 0)) {
+	if (!keep_thumbnail(server, monitor, 0)) {
 		return false;
 	}
-	if (!shale_overview_wants_panels(server)) {
+	if (!shale_overview_wants_thumbnails(server)) {
 		return true; /* the cards are in rows, on the wallpaper alone */
 	}
 	shale_for_each_subspace(subspace, server, monitor) {
 		bool wanted =
 		    shale_subspace_shown(server, subspace) ||
 		    (!only_shown && (all || subspace == free_one || has_card(server, subspace))) ||
-		    (closing && find_panel(server, monitor, subspace) != NULL);
-		if (wanted && !keep_panel(server, monitor, subspace)) {
+		    (closing && find_thumbnail(server, monitor, subspace) != NULL);
+		if (wanted && !keep_thumbnail(server, monitor, subspace)) {
 			return false;
 		}
 	}
 	return true;
 }
 
-bool shale_overview_panels_sync(struct shale_server *server) {
-	struct shale_overview_panel *panel, *tmp;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		panel->seen = false;
+bool shale_overview_thumbnails_update(struct shale_server *server) {
+	struct shale_overview_thumbnail *thumbnail, *tmp;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		thumbnail->seen = false;
 	}
-	bool wanted = strcmp(server->overview.mode, "switch") != 0;
+	bool wanted = strcmp(server->overview.style, "switcher") != 0;
 	shale_for_each_monitor(monitor, server) {
 		if (wanted && shale_overview_uses_monitor(server, monitor) &&
-		    !sync_monitor(server, monitor)) {
+		    !update_monitor_thumbnails(server, monitor)) {
 			return false;
 		}
 	}
-	wl_list_for_each_safe(panel, tmp, &server->overview.panels, link) {
-		if (!panel->seen) {
-			panel_free(server, panel);
+	wl_list_for_each_safe(thumbnail, tmp, &server->overview.thumbnails, link) {
+		if (!thumbnail->seen) {
+			thumbnail_free(server, thumbnail);
 		}
 	}
 	return true;
@@ -220,18 +223,18 @@ static struct wlr_box to_box(struct shale_overview_rect rect) {
 	return (struct wlr_box){rect.x, rect.y, rect.width, rect.height};
 }
 
-/* The place on the panel of a box on its monitor. A scale for each side: the size of the panel is
- * whole pixels, and what fills the monitor fills the panel. */
-static struct wlr_box on_panel(const struct shale_overview_panel *panel, struct wlr_box panel_box,
-			       struct wlr_box box) {
-	double sx = (double)panel_box.width / panel->monitor.width;
-	double sy = (double)panel_box.height / panel->monitor.height;
-	int left = (int)lround((box.x - panel->monitor.x) * sx);
-	int top = (int)lround((box.y - panel->monitor.y) * sy);
-	int right = (int)lround((box.x + box.width - panel->monitor.x) * sx);
-	int bottom = (int)lround((box.y + box.height - panel->monitor.y) * sy);
-	return (struct wlr_box){panel_box.x + left, panel_box.y + top, max_int(right - left, 1),
-				max_int(bottom - top, 1)};
+/* The place on the thumbnail of a box on its monitor. A scale for each side: the size of the
+ * thumbnail is whole pixels, and what fills the monitor fills the thumbnail. */
+static struct wlr_box on_thumbnail(const struct shale_overview_thumbnail *thumbnail,
+				   struct wlr_box thumbnail_box, struct wlr_box box) {
+	double sx = (double)thumbnail_box.width / thumbnail->monitor.width;
+	double sy = (double)thumbnail_box.height / thumbnail->monitor.height;
+	int left = (int)lround((box.x - thumbnail->monitor.x) * sx);
+	int top = (int)lround((box.y - thumbnail->monitor.y) * sy);
+	int right = (int)lround((box.x + box.width - thumbnail->monitor.x) * sx);
+	int bottom = (int)lround((box.y + box.height - thumbnail->monitor.y) * sy);
+	return (struct wlr_box){thumbnail_box.x + left, thumbnail_box.y + top,
+				max_int(right - left, 1), max_int(bottom - top, 1)};
 }
 
 /* Where the window is. When it has another place than at its last picture, that place counts. */
@@ -261,7 +264,7 @@ static struct wlr_box rest_place(struct shale_server *server,
 	return box_center_in(small, cell);
 }
 
-/* A layout that is larger than its subspace is on the panel as a whole, so it is smaller. */
+/* A layout that is larger than its subspace is on the thumbnail as a whole, so it is smaller. */
 static struct wlr_box fit_all(struct shale_server *server, const struct shale_overview_card *card,
 			      struct wlr_box box) {
 	const struct shale_toplevel *toplevel = shale_overview_card_window(server, card);
@@ -273,7 +276,8 @@ static struct wlr_box fit_all(struct shale_server *server, const struct shale_ov
 		return box;
 	}
 	double scale = fmin((double)view.width / all.width, (double)view.height / all.height);
-	double x = view.x + (view.width - all.width * scale) / 2; /* in the middle of the panel */
+	double x =
+	    view.x + (view.width - all.width * scale) / 2; /* in the middle of the thumbnail */
 	double y = view.y + (view.height - all.height * scale) / 2;
 	if (scale >= 1) { /* where it is, but not over an edge */
 		scale = 1;
@@ -288,11 +292,12 @@ static struct wlr_box fit_all(struct shale_server *server, const struct shale_ov
 }
 
 /* The windows are where they are on the monitor. When one covers another, all are spread. */
-static void arrange_cards(struct shale_server *server, const struct shale_overview_panel *panel) {
+static void arrange_cards(struct shale_server *server,
+			  const struct shale_overview_thumbnail *thumbnail) {
 	size_t count = 0;
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		count += card->subspace_id == panel->subspace_id;
+		count += card->subspace_id == thumbnail->subspace_id;
 	}
 	if (count == 0) {
 		return;
@@ -303,12 +308,12 @@ static void arrange_cards(struct shale_server *server, const struct shale_overvi
 	size_t i = 0;
 	bool covers = false;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card->subspace_id != panel->subspace_id) {
+		if (card->subspace_id != thumbnail->subspace_id) {
 			continue;
 		}
 		const struct wlr_box now = shale_overview_window_box(server, card);
 		const struct wlr_box box = rest_place(server, card, now);
-		card->away = on_panel(panel, panel->away, now);
+		card->away = on_thumbnail(thumbnail, thumbnail->away, now);
 		card->target = fit_all(server, card, box);
 		for (size_t j = 0; j < i; j++) {
 			struct wlr_box common;
@@ -321,56 +326,57 @@ static void arrange_cards(struct shale_server *server, const struct shale_overvi
 	}
 	int gap = clamp_int(shale_config_get_int(server, "overview.inner_gap", 20), 0, 4096);
 	const struct shale_overview_layout_options options = {
-	    .bounds = to_rect(panel->target),
+	    .bounds = to_rect(thumbnail->target),
 	    .outer_gap = gap,
 	    .inner_gap = gap / 2,
-	    .max_preview_scale = (double)panel->target.width / panel->monitor.width,
+	    .max_card_scale = (double)thumbnail->target.width / thumbnail->monitor.width,
 	};
 	bool spread = covers && shale_overview_layout_spread(items, count, &options);
 	for (i = 0; i < count; i++) {
-		cards[i]->target = spread ? to_box(items[i].target)
-					  : on_panel(panel, panel->target, cards[i]->target);
-		cards[i]->panel = panel;
+		cards[i]->target =
+		    spread ? to_box(items[i].target)
+			   : on_thumbnail(thumbnail, thumbnail->target, cards[i]->target);
+		cards[i]->thumbnail = thumbnail;
 	}
 	free((void *)cards);
 	free(items);
 }
 
-static bool is_workspace_of(const struct shale_overview_panel *panel, shale_id monitor) {
-	return panel->monitor_id == monitor && panel->subspace_id != 0;
+static bool is_workspace_of(const struct shale_overview_thumbnail *thumbnail, shale_id monitor) {
+	return thumbnail->monitor_id == monitor && thumbnail->subspace_id != 0;
 }
 
 /* The one in the middle: what the user chose, until the monitor shows another workspace. */
 static void update_center(struct shale_server *server, shale_id monitor) {
 	shale_id here = shale_monitor_subspace(server, monitor);
-	struct shale_overview_panel *panel, *first = NULL, *chosen = NULL, *came = NULL;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (!is_workspace_of(panel, monitor)) {
+	struct shale_overview_thumbnail *thumbnail, *first = NULL, *chosen = NULL, *came = NULL;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (!is_workspace_of(thumbnail, monitor)) {
 			continue;
 		}
-		bool shown = here != 0 && panel->subspace_id == here;
-		first = first == NULL ? panel : first;
-		chosen = panel->centered ? panel : chosen;
-		came = shown && !panel->shown ? panel : came;
-		panel->shown = shown;
+		bool shown = here != 0 && thumbnail->subspace_id == here;
+		first = first == NULL ? thumbnail : first;
+		chosen = thumbnail->centered ? thumbnail : chosen;
+		came = shown && !thumbnail->shown ? thumbnail : came;
+		thumbnail->shown = shown;
 	}
 	chosen = chosen == NULL ? first : chosen;
-	struct shale_overview_panel *center = came != NULL ? came : chosen;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (is_workspace_of(panel, monitor)) {
-			panel->centered = panel == center;
+	struct shale_overview_thumbnail *center = came != NULL ? came : chosen;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (is_workspace_of(thumbnail, monitor)) {
+			thumbnail->centered = thumbnail == center;
 		}
 	}
 }
 
 static void arrange_monitor(struct shale_server *server, shale_id monitor) {
 	size_t count = 0, center = 0, shown = 0;
-	struct shale_overview_panel *panel;
+	struct shale_overview_thumbnail *thumbnail;
 	update_center(server, monitor);
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (is_workspace_of(panel, monitor)) {
-			center = panel->centered ? count : center;
-			shown = panel->shown ? count : shown;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (is_workspace_of(thumbnail, monitor)) {
+			center = thumbnail->centered ? count : center;
+			shown = thumbnail->shown ? count : shown;
 			count++;
 		}
 	}
@@ -388,9 +394,9 @@ static void arrange_monitor(struct shale_server *server, shale_id monitor) {
 	    .width = all.width,
 	    .height = all.height,
 	    .outer_gap = clamp_int(shale_config_get_int(server, "overview.outer_gap", 32), 0, 4096),
-	    .gap = clamp_int(shale_config_get_int(server, "overview.subspace_gap", 32), 0, 4096),
+	    .gap = clamp_int(shale_config_get_int(server, "overview.workspace_gap", 32), 0, 4096),
 	    .label_height = clamp_int(
-		shale_config_get_int(server, "overview.subspace_label_height", 40), 0, 4096),
+		shale_config_get_int(server, "overview.workspace_label_height", 40), 0, 4096),
 	    .min_scale =
 		clamp_double(shale_config_get_double(server, "overview.min_scale", 0.5), 0.05, 1.0),
 	    .vertical = strcmp(shale_config_get(server, "overview.direction"), "vertical") == 0,
@@ -398,42 +404,43 @@ static void arrange_monitor(struct shale_server *server, shale_id monitor) {
 	struct shale_overview_rect *rects = shale_xcalloc(count, sizeof(*rects));
 	double scale = shale_overview_layout_strip(rects, count, center, &strip);
 	int gap = (int)lround(strip.gap / scale), i = 0;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (!is_workspace_of(panel, monitor)) {
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (!is_workspace_of(thumbnail, monitor)) {
 			continue;
 		}
 		struct wlr_box box = to_box(rects[i]);
-		panel->target = box;
+		thumbnail->target = box;
 		int left = area.x + strip.outer_gap;
-		panel->label =
+		thumbnail->label =
 		    strip.vertical
 			? (struct wlr_box){left, box.y, max_int(box.x - strip.gap / 2 - left, 0),
 					   box.height}
 			: (struct wlr_box){box.x, box.y - strip.label_height, box.width,
 					   strip.label_height};
 		/* The same line at full size, with the shown workspace on the monitor. */
-		panel->away = panel->monitor;
+		thumbnail->away = thumbnail->monitor;
 		int steps = i - (int)shown;
 		if (strip.vertical) {
-			panel->away.y += steps * (panel->monitor.height + gap);
+			thumbnail->away.y += steps * (thumbnail->monitor.height + gap);
 		} else {
-			panel->away.x += steps * (panel->monitor.width + gap);
+			thumbnail->away.x += steps * (thumbnail->monitor.width + gap);
 		}
-		if (panel->fresh) {
-			panel->current = server->overview.active ? panel->target : panel->away;
-			panel->fresh = false;
+		if (thumbnail->fresh) {
+			thumbnail->current =
+			    server->overview.active ? thumbnail->target : thumbnail->away;
+			thumbnail->fresh = false;
 		}
-		panel->transition_from = panel->current;
-		arrange_cards(server, panel);
+		thumbnail->transition_from = thumbnail->current;
+		arrange_cards(server, thumbnail);
 		i++;
 	}
 	free(rects);
 }
 
-void shale_overview_panels_arrange(struct shale_server *server) {
+void shale_overview_thumbnails_arrange(struct shale_server *server) {
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		card->panel = NULL;
+		card->thumbnail = NULL;
 	}
 	shale_for_each_monitor(monitor, server) {
 		if (shale_overview_uses_monitor(server, monitor)) {
@@ -443,15 +450,15 @@ void shale_overview_panels_arrange(struct shale_server *server) {
 }
 
 /* Where another monitor touches this one, a gap is between what is cut off on both sides. */
-static void update_limits(struct shale_server *server, struct shale_overview_panel *panel) {
-	const struct wlr_box *box = &panel->monitor;
+static void update_limits(struct shale_server *server, struct shale_overview_thumbnail *thumbnail) {
+	const struct wlr_box *box = &thumbnail->monitor;
 	int gap = clamp_int(shale_config_get_int(server, "overview.outer_gap", 32), 0, 4096) / 2;
-	gap = panel->subspace_id == 0 ? 0 : (int)lround(gap * server->overview.shown);
+	gap = thumbnail->subspace_id == 0 ? 0 : (int)lround(gap * server->overview.shown);
 	int left = 0, top = 0, right = 0, bottom = 0;
-	panel->touches = false;
+	thumbnail->touches = false;
 	shale_for_each_monitor(other, server) {
 		const struct wlr_box all = shale_monitor_box(server, other), *next = &all;
-		if (other == panel->monitor_id || !shale_overview_uses_monitor(server, other)) {
+		if (other == thumbnail->monitor_id || !shale_overview_uses_monitor(server, other)) {
 			continue;
 		}
 		bool beside = next->y < box->y + box->height && box->y < next->y + next->height;
@@ -460,39 +467,39 @@ static void update_limits(struct shale_server *server, struct shale_overview_pan
 		right = beside && box->x + box->width == next->x ? gap : right;
 		top = stacked && next->y + next->height == box->y ? gap : top;
 		bottom = stacked && box->y + box->height == next->y ? gap : bottom;
-		panel->touches = panel->touches || beside || stacked;
+		thumbnail->touches = thumbnail->touches || beside || stacked;
 	}
-	panel->limits = (struct wlr_box){box->x + left, box->y + top, box->width - left - right,
-					 box->height - top - bottom};
+	thumbnail->limits = (struct wlr_box){box->x + left, box->y + top, box->width - left - right,
+					     box->height - top - bottom};
 }
 
-static void place(struct shale_overview_panel *panel) {
-	if (wlr_box_equal(&panel->placed, &panel->current) &&
-	    wlr_box_equal(&panel->placed_limits, &panel->limits)) {
+static void place(struct shale_overview_thumbnail *thumbnail) {
+	if (wlr_box_equal(&thumbnail->placed, &thumbnail->current) &&
+	    wlr_box_equal(&thumbnail->placed_limits, &thumbnail->limits)) {
 		return; /* no damage at rest */
 	}
-	panel->placed = panel->current;
-	panel->placed_limits = panel->limits;
+	thumbnail->placed = thumbnail->current;
+	thumbnail->placed_limits = thumbnail->limits;
 	struct wlr_box visible;
-	bool shown = wlr_box_intersection(&visible, &panel->current, &panel->limits);
-	wlr_scene_node_set_enabled(&panel->tree->node, shown);
+	bool shown = wlr_box_intersection(&visible, &thumbnail->current, &thumbnail->limits);
+	wlr_scene_node_set_enabled(&thumbnail->tree->node, shown);
 	if (!shown) {
 		return;
 	}
-	wlr_scene_node_set_position(&panel->tree->node, visible.x, visible.y);
-	double scale = (double)panel->current.width / panel->monitor.width;
-	/* A panel at full size is the monitor itself, which has no round corners. */
+	wlr_scene_node_set_position(&thumbnail->tree->node, visible.x, visible.y);
+	double scale = (double)thumbnail->current.width / thumbnail->monitor.width;
+	/* A thumbnail at full size is the monitor itself, which has no round corners. */
 	int radius = (int)lround(PANEL_RADIUS * clamp_double((1.0 - scale) * 4.0, 0.0, 1.0));
 	struct fx_corner_radii corners =
-	    shale_overview_corners(panel->current, panel->limits, radius);
-	wlr_scene_rect_set_size(panel->ground, visible.width, visible.height);
-	wlr_scene_rect_set_corner_radii(panel->ground, corners);
+	    shale_overview_corners(thumbnail->current, thumbnail->limits, radius);
+	wlr_scene_rect_set_size(thumbnail->ground, visible.width, visible.height);
+	fx_rect_set_corner_radii(thumbnail->ground, corners);
 	struct picture *picture;
-	wl_list_for_each(picture, &panel->pictures, link) {
+	wl_list_for_each(picture, &thumbnail->pictures, link) {
 		struct wlr_box box = picture->box;
-		box.x += panel->monitor.x;
-		box.y += panel->monitor.y;
-		box = on_panel(panel, panel->current, box);
+		box.x += thumbnail->monitor.x;
+		box.y += thumbnail->monitor.y;
+		box = on_thumbnail(thumbnail, thumbnail->current, box);
 		int x = box.x - visible.x, y = box.y - visible.y;
 		shale_scene_buffer_restore_clip(picture->copy);
 		wlr_scene_node_set_position(&picture->copy->node, x, y);
@@ -503,47 +510,49 @@ static void place(struct shale_overview_panel *panel) {
 	}
 }
 
-void shale_overview_panels_place(struct shale_server *server, double progress) {
-	struct shale_overview_panel *panel;
+void shale_overview_thumbnails_place(struct shale_server *server, double progress) {
+	struct shale_overview_thumbnail *thumbnail;
 	bool closing = server->overview.phase == SHALE_OVERVIEW_CLOSING;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		panel->current = lerp_box(panel->transition_from,
-					  closing ? panel->away : panel->target, progress);
-		update_limits(server, panel);
-		place(panel);
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		thumbnail->current =
+		    lerp_box(thumbnail->transition_from,
+			     closing ? thumbnail->away : thumbnail->target, progress);
+		update_limits(server, thumbnail);
+		place(thumbnail);
 	}
 }
 
-struct shale_overview_panel *shale_overview_panel_at(struct shale_server *server, double x,
-						     double y) {
-	struct shale_overview_panel *panel;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (panel->subspace_id != 0 && wlr_box_contains_point(&panel->current, x, y) &&
-		    wlr_box_contains_point(&panel->limits, x, y)) {
-			return panel;
+struct shale_overview_thumbnail *shale_overview_thumbnail_at(struct shale_server *server, double x,
+							     double y) {
+	struct shale_overview_thumbnail *thumbnail;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (thumbnail->subspace_id != 0 &&
+		    wlr_box_contains_point(&thumbnail->current, x, y) &&
+		    wlr_box_contains_point(&thumbnail->limits, x, y)) {
+			return thumbnail;
 		}
 	}
 	return NULL;
 }
 
-static bool center_on(struct shale_server *server, struct shale_overview_panel *chosen) {
+static bool center_on(struct shale_server *server, struct shale_overview_thumbnail *chosen) {
 	if (chosen->centered) {
 		return false;
 	}
-	struct shale_overview_panel *panel;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (panel->monitor_id == chosen->monitor_id) {
-			panel->centered = panel == chosen;
+	struct shale_overview_thumbnail *thumbnail;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (thumbnail->monitor_id == chosen->monitor_id) {
+			thumbnail->centered = thumbnail == chosen;
 		}
 	}
 	return shale_overview_arrange(server, true);
 }
 
 bool shale_overview_center(struct shale_server *server, uint32_t subspace_id) {
-	struct shale_overview_panel *panel;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (panel->subspace_id == subspace_id && subspace_id != 0) {
-			return center_on(server, panel);
+	struct shale_overview_thumbnail *thumbnail;
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (thumbnail->subspace_id == subspace_id && subspace_id != 0) {
+			return center_on(server, thumbnail);
 		}
 	}
 	return false;
@@ -551,20 +560,20 @@ bool shale_overview_center(struct shale_server *server, uint32_t subspace_id) {
 
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 bool shale_overview_step(struct shale_server *server, shale_id monitor, int direction) {
-	struct shale_overview_panel *panel, *before = NULL;
+	struct shale_overview_thumbnail *thumbnail, *before = NULL;
 	bool passed = false;
-	wl_list_for_each(panel, &server->overview.panels, link) {
-		if (!is_workspace_of(panel, monitor)) {
+	wl_list_for_each(thumbnail, &server->overview.thumbnails, link) {
+		if (!is_workspace_of(thumbnail, monitor)) {
 			continue;
 		}
 		if (passed) {
-			return center_on(server, panel);
+			return center_on(server, thumbnail);
 		}
-		if (panel->centered && direction < 0) {
+		if (thumbnail->centered && direction < 0) {
 			return before != NULL && center_on(server, before);
 		}
-		passed = panel->centered;
-		before = panel;
+		passed = thumbnail->centered;
+		before = thumbnail;
 	}
 	return false;
 }

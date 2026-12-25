@@ -1,17 +1,17 @@
 -- Written by Nix (programs.shale).
 rule("firefox:*:*", {
-  ["follow"] = false,
+  ["go_to_window"] = false,
   ["workspace"] = "2"
 })
 rule("mpv", {
   ["blur_xray"] = "auto",
-  ["capture"] = "block",
   ["position"] = "-20,100%",
+  ["private"] = "black",
   ["size"] = "640x50%",
   ["state"] = "floating"
 })
-plugin("focus", {})
 plugin("overruled", {})
+plugin("quiet", {})
 plugin("restore", {
   ["programs"] = {
     ["Code"] = "code --new-window"
@@ -28,21 +28,21 @@ config({
   ["blur.enabled"] = true,
   ["focused_border_color"] = "#112233,#445566cc,45deg",
   ["keyboard.layout"] = "us",
-  ["layout.mode"] = "first",
+  ["layout.default"] = "first",
   ["mirror.HDMI-A-1"] = "primary",
   ["monitor.primary"] = {
     "desk",
     "laptop"
   },
-  ["scratchpad.profile_notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
-  ["sticky_border_color"] = "",
-  ["window_gap"] = 8
+  ["outer_gap"] = 8,
+  ["scratchpad.command.notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
+  ["sticky_border_color"] = ""
 })
 input("type:touchpad", {
   ["scroll_method"] = "edge",
   ["tap_to_click"] = false
 })
-profile("fast", {
+animation("fast", {
   ["open"] = {
     ["curve"] = "ease-out",
     ["duration_ms"] = 140,
@@ -53,7 +53,7 @@ profile("fast", {
 })
 monitor("DEL:U2720Q:ABC123", {
   ["name"] = "desk",
-  ["pos"] = {
+  ["position"] = {
     0,
     -1440
   },
@@ -67,7 +67,7 @@ workspace("2", {
   "desk"
 })
 workspace("1", (each("external", "desk")))
-config_for("desk", "window_gap", 12)
+config_for("desk", "outer_gap", 12)
 bind("super+Return", "ghostty")
 bind("super+l", "latticectl lock", {
   ["repeats"] = false
@@ -84,7 +84,7 @@ on("window", (function(new, old)
 if not old then shale.spawn('true') end
 end))
 command("gap", (function(args)
-shale.run('config', 'window_gap', args[1])
+shale.run('config', 'outer_gap', args[1])
 end))
 layout("first", (function(area, windows)
 return #windows == 1 and { area } or nil

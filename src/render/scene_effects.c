@@ -283,7 +283,7 @@ void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer) {
 				       effects->original_box.height);
 	wlr_scene_buffer_set_source_box(buffer, &effects->source);
 	fx_buffer_set_opaque(buffer, &effects->opaque);
-	wlr_scene_buffer_set_corner_radii(buffer, effects->corners);
+	fx_buffer_set_corner_radii(buffer, effects->corners);
 	effects->cropped = false;
 }
 
@@ -384,7 +384,7 @@ static void cut_buffer(struct buffer_effects *effects, const struct shale_whole_
 	crop_region(&opaque, &crop);
 	fx_buffer_set_opaque(buffer, &opaque);
 	pixman_region32_fini(&opaque);
-	wlr_scene_buffer_set_corner_radii(buffer, corners);
+	fx_buffer_set_corner_radii(buffer, corners);
 	fx_buffer_set_outside(buffer, (struct fx_sides){crop.x - all.x, crop.y - all.y,
 							all.x + all.width - crop.x - crop.width,
 							all.y + all.height - crop.y - crop.height});
@@ -400,7 +400,7 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 	shale_scene_buffer_restore_clip(buffer);
 	effects->clip = clip ? *clip : (struct wlr_box){0};
 	if (wlr_box_empty(&effects->clip) || buffer->buffer == NULL) {
-		wlr_scene_buffer_set_corner_radii(buffer, corners);
+		fx_buffer_set_corner_radii(buffer, corners);
 		return;
 	}
 	int width = buffer->dst_width, height = buffer->dst_height;

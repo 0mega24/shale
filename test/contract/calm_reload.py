@@ -14,10 +14,10 @@ from stream import Stream  # noqa: E402
 
 MONITOR = 'unknown:unknown:HEADLESS-1'
 LINES = {
-    'other': 'config("scratchpad.profile_x", "one")',
+    'other': 'config("scratchpad.command.x", "one")',
     'timeout': 'config("bindings.chain_timeout_ms", 600000)',
     'border': 'config("border_width", 3)',
-    'scoped': f'config_for("{MONITOR}", "window_gap", 4)',
+    'scoped': f'config_for("{MONITOR}", "outer_gap", 4)',
     'monitor': f'monitor("{MONITOR}", {{scale = 1.5, name = "desk"}})',
     'workspaces': 'workspace("main", {"any"}) workspace("side", {"any"})',
     'chain': 'bind("super+w;h", "true")',
@@ -71,7 +71,7 @@ def main():
             return next(iter(stream.monitors.values()))
 
         def keys():
-            return stream.session['chord'] and stream.session['chord']['keys']
+            return stream.session['chain'] and stream.session['chain']['keys']
 
         def fires():
             session.poll()
@@ -93,8 +93,8 @@ def main():
             'a dimmed monitor': (lambda: session.wait(lambda: stream.session['idle'], 'the dim'),
                                 lambda: stream.session['idle'] == 'dim'),
             'a config value': (ipc('config', 'border_width', '9'), lambda: session.ipc('config', 'border_width') == '9'),
-            'a scoped value': (ipc('config', '-m', MONITOR, 'window_gap', '8'),
-                               lambda: session.ipc('config', '-m', MONITOR, 'window_gap') == '8'),
+            'a scoped value': (ipc('config', '-m', MONITOR, 'outer_gap', '8'),
+                               lambda: session.ipc('config', '-m', MONITOR, 'outer_gap') == '8'),
             'a scale': (ipc('monitor', '--scale', '2'), lambda: monitor()['scale'] == 2),
             'a name': (ipc('monitor', '-n', 'mine'), lambda: monitor()['name'] == 'mine'),
             'a workspace': (ipc('subspace', '-f', 'side'), lambda: session.state().focused('subspace') == 'side'),
@@ -104,7 +104,7 @@ def main():
         }
         lost = []
         for name, (enter, holds) in rows.items():
-            for changed in ({}, {'other': f'config("scratchpad.profile_x", "{name}")'}):
+            for changed in ({}, {'other': f'config("scratchpad.command.x", "{name}")'}):
                 # Each row starts from the file, with no key down and no chain.
                 send(f'key {KEYS["r"]} 0', 'modifiers 0')
                 tap('escape')
@@ -129,10 +129,10 @@ def main():
         assert not lost, '\n' + '\n'.join(lost)
 
         # A line that changed wins over the value of a command.
-        save(border='config("border_width", 5)', scoped=f'config_for("{MONITOR}", "window_gap", 6)',
+        save(border='config("border_width", 5)', scoped=f'config_for("{MONITOR}", "outer_gap", 6)',
              monitor=f'monitor("{MONITOR}", {{scale = 1.25, name = "new"}})', taken='bind("super+t", "file")',
              rule='rule("calm-rule", {state = "tiled"})', workspaces='workspace("side", {"any"}) workspace("other", {"any"})')
-        values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
+        values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'outer_gap')]
         assert values == ['5', '6'], values
         assert (monitor()['scale'], monitor()['name']) == (1.25, 'new'), monitor()
         assert session.state().names() == ['side', 'other']
@@ -141,7 +141,7 @@ def main():
         # A dropped line goes to the default, but not over the value of a command.
         session.ipc('config', 'border_width', '9')
         save(border=None, scoped=None, taken=None, rule=None, workspaces=None)
-        values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'window_gap')]
+        values = [session.ipc('config', 'border_width'), session.ipc('config', '-m', 'new', 'outer_gap')]
         assert values == ['9', '0'], values
         assert session.state().names() == list('1234567890')
         assert 'super+t' not in binds() and 'calm-rule' not in session.ipc('rule', '-l')
@@ -163,10 +163,10 @@ def dropped_monitor_fields():
 
         start = save()
         lost = []
-        every = 'name = "side", scale = 2, transform = "90", pos = {0, 900}'
+        every = 'name = "side", scale = 2, transform = "90", position = {0, 900}'
         # The last two are a mirror of the first monitor and a monitor that is off.
-        for fields in ('name = "side"', 'scale = 2', 'transform = "90"', 'pos = {0, 900}', every,
-                       'name = "side", pos = {9, 9}, scale = 2', every + ', enabled = false'):
+        for fields in ('name = "side"', 'scale = 2', 'transform = "90"', 'position = {0, 900}', every,
+                       'name = "side", position = {9, 9}, scale = 2', every + ', enabled = false'):
             assert save(fields) != start, fields
             back = save()
             if back != start:
@@ -181,7 +181,7 @@ def dropped_monitor_fields():
         # The value of a command stays.
         save(every)
         session.ipc('monitor', 'side', '-n', 'mine')
-        session.ipc('monitor', 'mine', '--scale', '1.5', '--pos', '0,800')
+        session.ipc('monitor', 'mine', '--scale', '1.5', '--position', '0,800')
         got = save()
         assert (got['name'], got['scale'], got['box']['y']) == ('mine', 1.5, 800), got
         assert got['transform'] == 'normal', got

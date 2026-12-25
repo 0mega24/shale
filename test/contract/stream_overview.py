@@ -13,8 +13,8 @@ from stream import Stream  # noqa: E402
 WIDTH, HEIGHT, EDGE = 2 * 1280, 720, 4
 # On black no shadow is seen, and each window of the test client is grey.
 CARD, SELECTED = b'\x80\x80\x80', b'\x5c\xc4\xc4'
-CONFIG = r'''config{border_width = 0, ["overview.arrangement"] = "rows", ["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
-profile("slow", {open = {tracks = {"opacity"}, duration_ms = 90, curve = "ease-out"}, close = {tracks = {"opacity"}, duration_ms = 10, curve = "ease-out"}, geometry = {tracks = {"scale"}, duration_ms = 70}})
+CONFIG = r'''config{border_width = 0, ["overview.style"] = "windows", ["overview.animation"] = "none", ["overview.dim_color"] = "#000000FF", ["overview.selection_color"] = "#5CC4C4FF"}
+animation("slow", {open = {tracks = {"opacity"}, duration_ms = 90, curve = "ease-out"}, close = {tracks = {"opacity"}, duration_ms = 10, curve = "ease-out"}, geometry = {tracks = {"scale"}, duration_ms = 70}})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("three", {"HEADLESS-2"})
 rule("hidden", {workspace = "two"})
 bind("super+e", "\"$SHALEC_BIN\" overview toggle")
@@ -33,71 +33,71 @@ ALL = 'apple pear hidden Pineapple'
 # A step for shale or for the client, then the mode, the filter, the search, the cards and the selected window.
 STEPS = [
     # Also without a window, and it stays when the last one closes.
-    ('overview open', 'rows', 'all-workspaces', '', '', None),
-    ('keys enter tab', 'rows', 'all-workspaces', '', '', None),
-    ('client open early', 'rows', 'all-workspaces', '', 'early', 'early'),
-    ('client close early', 'rows', 'all-workspaces', '', '', None),
-    ('client open apple', 'rows', 'all-workspaces', '', 'apple', 'apple'),
-    ('client open hidden', 'rows', 'all-workspaces', '', 'apple hidden', 'apple'),
-    ('client open Pineapple', 'rows', 'all-workspaces', '', 'apple hidden Pineapple', 'apple'),
-    ('client open pear', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('overview open', 'windows', 'all-workspaces', '', '', None),
+    ('keys enter tab', 'windows', 'all-workspaces', '', '', None),
+    ('client open early', 'windows', 'all-workspaces', '', 'early', 'early'),
+    ('client close early', 'windows', 'all-workspaces', '', '', None),
+    ('client open apple', 'windows', 'all-workspaces', '', 'apple', 'apple'),
+    ('client open hidden', 'windows', 'all-workspaces', '', 'apple hidden', 'apple'),
+    ('client open Pineapple', 'windows', 'all-workspaces', '', 'apple hidden Pineapple', 'apple'),
+    ('client open pear', 'windows', 'all-workspaces', '', ALL, 'apple'),
     ('overview close', None, None, None, '', None),
-    ('overview open', 'rows', 'all-workspaces', '', ALL, 'pear'),
-    ('overview select {hidden}', 'rows', 'all-workspaces', '', ALL, 'hidden'),
-    ('overview select {pear}', 'rows', 'all-workspaces', '', ALL, 'pear'),
-    ('overview search APPLE', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'apple'),
-    ('overview select {Pineapple}', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('client title pear an_apple_too', 'rows', 'all-workspaces', 'APPLE', 'apple pear Pineapple', 'Pineapple'),
-    ('client title pear -', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('client title pear Straße_ΌΣΟΣ_Ёж_İ', 'rows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
-    ('overview search STRAẞE_όσος_ёЖ_i', 'rows', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', 'pear', 'pear'),
-    ('client title pear -', 'rows', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', '', None),
-    ('overview search nothing', 'rows', 'all-workspaces', 'nothing', '', None),
-    ('overview search ', 'rows', 'all-workspaces', '', ALL, 'apple'),
-    ('client open late', 'rows', 'all-workspaces', '', f'{ALL} late', 'apple'),
-    ('client close late', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('overview open', 'windows', 'all-workspaces', '', ALL, 'pear'),
+    ('overview select {hidden}', 'windows', 'all-workspaces', '', ALL, 'hidden'),
+    ('overview select {pear}', 'windows', 'all-workspaces', '', ALL, 'pear'),
+    ('overview search APPLE', 'windows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'apple'),
+    ('overview select {Pineapple}', 'windows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('client title pear an_apple_too', 'windows', 'all-workspaces', 'APPLE', 'apple pear Pineapple', 'Pineapple'),
+    ('client title pear -', 'windows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('client title pear Straße_ΌΣΟΣ_Ёж_İ', 'windows', 'all-workspaces', 'APPLE', 'apple Pineapple', 'Pineapple'),
+    ('overview search STRAẞE_όσος_ёЖ_i', 'windows', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', 'pear', 'pear'),
+    ('client title pear -', 'windows', 'all-workspaces', 'STRAẞE_όσος_ёЖ_i', '', None),
+    ('overview search nothing', 'windows', 'all-workspaces', 'nothing', '', None),
+    ('overview search ', 'windows', 'all-workspaces', '', ALL, 'apple'),
+    ('client open late', 'windows', 'all-workspaces', '', f'{ALL} late', 'apple'),
+    ('client close late', 'windows', 'all-workspaces', '', ALL, 'apple'),
     ('overview close', None, None, None, '', None),
-    ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
-    ('overview search ear', 'switch', 'current-workspace', 'ear', 'pear', 'pear'),
-    ('overview search ', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
+    ('overview open --style switcher --filter current-workspace', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search ear', 'switcher', 'current-workspace', 'ear', 'pear', 'pear'),
+    ('overview search ', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
     ('overview close', None, None, None, '', None),
-    ('overview open', 'rows', 'all-workspaces', '', ALL, 'pear'),
+    ('overview open', 'windows', 'all-workspaces', '', ALL, 'pear'),
     ('overview close', None, None, None, '', None),
     # The keys. A character goes to the search, and one with ctrl, alt or super does not.
-    ('overview open', 'rows', 'all-workspaces', '', ALL, 'pear'),
-    ('keys shift+a p', 'rows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys super+p ctrl+p alt+p super+h', 'rows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys p back', 'rows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
-    ('keys back back back', 'rows', 'all-workspaces', '', ALL, 'apple'),
-    ('keys ö altgr+e', 'rows', 'all-workspaces', 'ö€', '', None),
-    ('keys enter tab ctrl+l', 'rows', 'all-workspaces', 'ö€', '', None),  # nothing to take
-    ('keys back', 'rows', 'all-workspaces', 'ö', '', None),
-    ('keys ctrl+back', 'rows', 'all-workspaces', '', ALL, 'apple'),
-    ('keys p space', 'rows', 'all-workspaces', 'p ', '', None),
-    ('keys esc', 'rows', 'all-workspaces', '', ALL, 'apple'),  # first the text
-    ('keys tab', 'rows', 'all-workspaces', '', ALL, 'pear'),
-    ('keys shift+tab', 'rows', 'all-workspaces', '', ALL, 'apple'),
-    ('keys ctrl+l', 'rows', 'all-workspaces', '', ALL, 'pear'),
-    ('keys ctrl+h', 'rows', 'all-workspaces', '', ALL, 'apple'),
-    ('keys right', 'rows', 'all-workspaces', '', ALL, 'pear'),
-    ('keys h', 'rows', 'all-workspaces', 'h', 'hidden', 'hidden'),
-    (f'overview search {"x" * 254}', 'rows', 'all-workspaces', 'x' * 254, '', None),
-    ('keys ö', 'rows', 'all-workspaces', 'x' * 254, '', None),  # no room for the whole character
+    ('overview open', 'windows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys shift+a p', 'windows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys super+p ctrl+p alt+p super+h', 'windows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys p back', 'windows', 'all-workspaces', 'Ap', 'apple Pineapple', 'apple'),
+    ('keys back back back', 'windows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys ö altgr+e', 'windows', 'all-workspaces', 'ö€', '', None),
+    ('keys enter tab ctrl+l', 'windows', 'all-workspaces', 'ö€', '', None),  # nothing to take
+    ('keys back', 'windows', 'all-workspaces', 'ö', '', None),
+    ('keys ctrl+back', 'windows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys p space', 'windows', 'all-workspaces', 'p ', '', None),
+    ('keys esc', 'windows', 'all-workspaces', '', ALL, 'apple'),  # first the text
+    ('keys tab', 'windows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys shift+tab', 'windows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys ctrl+l', 'windows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys ctrl+h', 'windows', 'all-workspaces', '', ALL, 'apple'),
+    ('keys right', 'windows', 'all-workspaces', '', ALL, 'pear'),
+    ('keys h', 'windows', 'all-workspaces', 'h', 'hidden', 'hidden'),
+    (f'overview search {"x" * 254}', 'windows', 'all-workspaces', 'x' * 254, '', None),
+    ('keys ö', 'windows', 'all-workspaces', 'x' * 254, '', None),  # no room for the whole character
     ('keys esc esc', None, None, None, '', None),
     # In the switch mode nothing types, and the letters move.
-    ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
-    ('overview search e', 'switch', 'current-workspace', 'e', 'apple pear Pineapple', 'Pineapple'),
-    ('keys p back ctrl+back', 'switch', 'current-workspace', 'e', 'apple pear Pineapple', 'Pineapple'),
-    ('overview search ', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
-    ('keys shift+tab', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
-    ('keys l', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
-    ('keys h h', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'apple'),
+    ('overview open --style switcher --filter current-workspace', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search e', 'switcher', 'current-workspace', 'e', 'apple pear Pineapple', 'Pineapple'),
+    ('keys p back ctrl+back', 'switcher', 'current-workspace', 'e', 'apple pear Pineapple', 'Pineapple'),
+    ('overview search ', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('keys shift+tab', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
+    ('keys l', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'Pineapple'),
+    ('keys h h', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'apple'),
     ('keys space', None, None, None, '', None),
-    ('overview open --mode switch --filter current-workspace', 'switch', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
-    ('overview search nothing', 'switch', 'current-workspace', 'nothing', '', None),
+    ('overview open --style switcher --filter current-workspace', 'switcher', 'current-workspace', '', 'apple pear Pineapple', 'pear'),
+    ('overview search nothing', 'switcher', 'current-workspace', 'nothing', '', None),
     ('keys super_l', None, None, None, '', None),  # its release ends the mode, also with nothing to take
-    ('node {hidden} -g hidden=on', None, None, None, '', None),
-    ('overview open', 'rows', 'all-workspaces', '', ALL, 'apple'),
+    ('node {hidden} -g minimized=on', None, None, None, '', None),
+    ('overview open', 'windows', 'all-workspaces', '', ALL, 'apple'),
     ('keys h i d enter', None, None, None, '', None),
 ]
 CODES = {'a': 30, 'd': 32, 'e': 18, 'h': 35, 'i': 23, 'l': 38, 'p': 25, 'ö': 39, 'space': 57, 'back': 14, 'tab': 15,
@@ -152,8 +152,8 @@ def check_picture(session, stream, step):
 
 def says(stream):
     names = {window['id']: window['app_id'] for window in stream.windows.values()}
-    overview = stream.overview or dict.fromkeys(('mode', 'filter', 'search', 'selected'))
-    return (overview['mode'], overview['filter'], overview['search'],
+    overview = stream.overview or dict.fromkeys(('style', 'filter', 'search', 'selected'))
+    return (overview['style'], overview['filter'], overview['search'],
             sorted(names[card['id']] for card in stream.cards.values()), names.get(overview['selected']))
 
 
@@ -255,9 +255,9 @@ def main():
         session.ipc('config', 'overview.animation', 'slow')
         for step, want in (('open', 90), ('search apple', 70), ('close', None), ('open', 90)):
             assert stream.do('overview', *step.split())['ok']
-            assert (stream.overview or {'move': None})['move'] == want, (step, want, stream.overview)
+            assert (stream.overview or {'card_move_ms': None})['card_move_ms'] == want, (step, want, stream.overview)
         session.ipc('config', 'overview.animation', 'none')
-        assert stream.do('overview', 'search', 'pear')['ok'] and stream.overview['move'] == 0, stream.overview
+        assert stream.do('overview', 'search', 'pear')['ok'] and stream.overview['card_move_ms'] == 0, stream.overview
         stream.do('overview', 'close')
         check_picture(session, stream, 'the close after the moves')
 

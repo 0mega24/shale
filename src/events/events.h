@@ -11,9 +11,10 @@ struct yyjson_val;
 struct yyjson_mut_doc;
 
 /* These have records only while a client of the stream or a hook follows them. */
-#define SHALE_EVENTS_ON_DEMAND (SHALE_EVENTS_CARDS | SHALE_EVENTS_PANELS | SHALE_EVENTS_OVERVIEW)
+#define SHALE_EVENTS_ON_DEMAND                                                                     \
+	(SHALE_EVENTS_CARDS | SHALE_EVENTS_THUMBNAILS | SHALE_EVENTS_OVERVIEW)
 
-struct marked_window {
+struct changed_window {
 	uint32_t id;
 	struct shale_toplevel *toplevel; /* NULL = destroyed since */
 };
@@ -25,7 +26,7 @@ struct shale_events {
 	struct shale_records records[SHALE_RECORD_KINDS]; /* of the last compare step */
 	struct shale_records spare[SHALE_RECORD_KINDS];	  /* keeps its memory for the next one */
 	unsigned int marked;				  /* bits of enum shale_record_kind */
-	struct marked_window *windows;			  /* each marked window once */
+	struct changed_window *windows;			  /* each marked window once */
 	size_t window_count, window_capacity;
 	char *stacks;  /* what the records of the kind that is compared borrow */
 	int watchers;  /* clients of the stream that get the state */
@@ -63,7 +64,7 @@ struct yyjson_mut_val *shale_record_value(struct yyjson_mut_doc *doc,
 /* Any bytes as valid UTF-8, cut at SHALE_PROTOCOL_STRING_MAX. */
 struct yyjson_mut_val *shale_text_value(struct yyjson_mut_doc *doc, const char *text);
 struct yyjson_mut_val *shale_idle_value(struct yyjson_mut_doc *doc, struct shale_server *server);
-struct yyjson_mut_val *shale_chord_value(struct yyjson_mut_doc *doc, struct shale_server *server);
+struct yyjson_mut_val *shale_chain_value(struct yyjson_mut_doc *doc, struct shale_server *server);
 struct yyjson_mut_val *shale_config_value(struct yyjson_mut_doc *doc, struct shale_server *server);
 
 void shale_stream_finish(struct shale_server *server);

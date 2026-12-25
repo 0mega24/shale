@@ -8,20 +8,20 @@
 #include "render/fx/scene.h"
 #include "shale.h"
 
-struct sync_surface {
+struct syncobj_surface {
 	struct shale_syncobj *owner;
 	struct wlr_surface *surface;
 	struct wl_listener commit, destroy;
 	struct wl_list link;
 };
-struct sync_buffer {
+struct syncobj_buffer {
 	struct shale_syncobj *owner;
 	struct wlr_scene_buffer *buffer;
 	struct wl_listener sample;
 	struct wlr_addon addon;
 	struct wl_list link;
 };
-struct sync_wait {
+struct syncobj_wait {
 	struct wlr_buffer *buffer;
 	struct wlr_drm_syncobj_timeline *timeline;
 	struct wlr_drm_syncobj_timeline_waiter waiter;
@@ -45,7 +45,7 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy, struct wlr_sc
 	wlr_scene_buffer_set_buffer_with_options(copy, source->buffer, &options);
 	fx_buffer_set_opaque(copy, fx_buffer_opaque(copy));
 }
-static void wait_destroy(struct sync_wait *wait) {
+static void wait_destroy(struct syncobj_wait *wait) {
 	if (wait->initialized) {
 		wlr_drm_syncobj_timeline_waiter_finish(&wait->waiter);
 	}
@@ -55,11 +55,11 @@ static void wait_destroy(struct sync_wait *wait) {
 	free(wait);
 }
 static void ready(struct wlr_drm_syncobj_timeline_waiter *waiter) {
-	struct sync_wait *wait = wl_container_of(waiter, wait, waiter);
+	struct syncobj_wait *wait = wl_container_of(waiter, wait, waiter);
 	wait_destroy(wait);
 }
 static void sampled(struct wl_listener *listener, void *data) {
-	struct sync_buffer *entry = wl_container_of(listener, entry, sample);
+	struct syncobj_buffer *entry = wl_container_of(listener, entry, sample);
 	struct wlr_scene_output_sample_event *event = data;
 	if (!event->release_timeline || !entry->buffer->buffer) {
 		return;
@@ -67,7 +67,7 @@ static void sampled(struct wl_listener *listener, void *data) {
 	/* Keep the producer buffer locked until this consumer's GPU read has
 	 * completed. This also covers copied snapshots and secondary outputs,
 	 * whose samples aren't covered by wlroots' primary-surface pacing. */
-	struct sync_wait *wait = shale_xcalloc(1, sizeof(*wait));
+	struct syncobj_wait *wait = shale_xcalloc(1, sizeof(*wait));
 	wait->buffer = wlr_buffer_lock(entry->buffer->buffer);
 	wait->timeline = wlr_drm_syncobj_timeline_ref(event->release_timeline);
 	wl_list_insert(&entry->owner->waits, &wait->link);
@@ -81,14 +81,14 @@ static void sampled(struct wl_listener *listener, void *data) {
 		shale_log_error("cannot watch explicit GPU release; retaining buffer");
 	}
 }
-static void buffer_destroy(struct sync_buffer *entry) {
+static void buffer_destroy(struct syncobj_buffer *entry) {
 	wl_list_remove(&entry->sample.link);
 	wlr_addon_finish(&entry->addon);
 	wl_list_remove(&entry->link);
 	free(entry);
 }
 static void buffer_destroyed(struct wlr_addon *addon) {
-	struct sync_buffer *entry = wl_container_of(addon, entry, addon);
+	struct syncobj_buffer *entry = wl_container_of(addon, entry, addon);
 	buffer_destroy(entry);
 }
 static const struct wlr_addon_interface sync_buffer_impl = {.name = "shale-sync-buffer",
@@ -102,7 +102,7 @@ static void track_buffer(struct wlr_scene_buffer *buffer, int x, int y, void *da
 	if (wlr_addon_find(&buffer->node.addons, owner, &sync_buffer_impl)) {
 		return;
 	}
-	struct sync_buffer *entry = shale_xcalloc(1, sizeof(*entry));
+	struct syncobj_buffer *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = owner;
 	entry->buffer = buffer;
 	entry->sample.notify = sampled;
@@ -117,7 +117,7 @@ void shale_syncobj_track_scene(struct shale_server *s) {
 }
 static void surface_committed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct sync_surface *entry = wl_container_of(listener, entry, commit);
+	struct syncobj_surface *entry = wl_container_of(listener, entry, commit);
 	struct wlr_surface *surface = entry->surface;
 	struct wlr_linux_drm_syncobj_surface_v1_state *state =
 	    wlr_linux_drm_syncobj_v1_get_surface_state(surface);
@@ -128,7 +128,7 @@ static void surface_committed(struct wl_listener *listener, void *data) {
 		abort();
 	}
 }
-static void surface_destroy(struct sync_surface *entry) {
+static void surface_destroy(struct syncobj_surface *entry) {
 	wl_list_remove(&entry->commit.link);
 	wl_list_remove(&entry->destroy.link);
 	wl_list_remove(&entry->link);
@@ -136,12 +136,12 @@ static void surface_destroy(struct sync_surface *entry) {
 }
 static void surface_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct sync_surface *entry = wl_container_of(listener, entry, destroy);
+	struct syncobj_surface *entry = wl_container_of(listener, entry, destroy);
 	surface_destroy(entry);
 }
 static void new_surface(struct wl_listener *listener, void *data) {
 	struct shale_syncobj *owner = wl_container_of(listener, owner, new_surface);
-	struct sync_surface *entry = shale_xcalloc(1, sizeof(*entry));
+	struct syncobj_surface *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = owner;
 	entry->surface = data;
 	entry->commit.notify = surface_committed;
@@ -186,15 +186,15 @@ void shale_syncobj_finish(struct shale_server *s) {
 	if (!owner) {
 		return;
 	}
-	struct sync_surface *surface, *stmp;
+	struct syncobj_surface *surface, *stmp;
 	wl_list_for_each_safe(surface, stmp, &owner->surfaces, link) {
 		surface_destroy(surface);
 	}
-	struct sync_buffer *buffer, *btmp;
+	struct syncobj_buffer *buffer, *btmp;
 	wl_list_for_each_safe(buffer, btmp, &owner->buffers, link) {
 		buffer_destroy(buffer);
 	}
-	struct sync_wait *wait, *wtmp;
+	struct syncobj_wait *wait, *wtmp;
 	wl_list_for_each_safe(wait, wtmp, &owner->waits, link) {
 		wait_destroy(wait);
 	}

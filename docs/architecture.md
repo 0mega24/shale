@@ -59,11 +59,11 @@ function that takes the model only changes the model, and one that takes the ser
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each monitor, workspace,
-subspace, window, card and panel of the Overview, and one for the focus, the stack, the session, the open Overview
+subspace, window, card and thumbnail of the Overview, and one for the focus, the stack, the session, the open Overview
 and a move with the keys (`records.h`), in the words of the [roadmap](roadmap.md#words). A window has the id of core, from its map to its unmap.
 
-- Code that changes something in a record calls `shale_events_mark()` for a monitor, a workspace, a subspace,
-  a card, a panel, the Overview, a move, the focus or the session, or `shale_events_mark_window()`. When a subspace goes
+- Code that changes something in a record calls `shale_events_changed()` for a monitor, a workspace, a subspace,
+  a card, a thumbnail, the Overview, a move, the focus or the session, or `shale_events_changed_window()`. When a subspace goes
   to another monitor, the compare step gives its windows the new monitor. A mark costs nothing more until the turn of the event loop
   ends.
 - The Overview and its cards have records only while a client of the stream or a hook follows them. A new client
@@ -95,7 +95,7 @@ the lock. While the Overview is open, layer-shell top and overlay are above it (
 windows of a layer in order after each change of focus, state or layout.
 
 The Overview is pictures alone: copies of the buffers of each window, and of the wallpaper for each small workspace. The
-windows stay in their places behind them, and none of them animates. A choice runs its command first, and then the
+windows stay in their places behind them, and none of them animates. The window that you take is shown first, and then the
 pictures fly to where the windows are after it, so the last picture is the desktop.
 
 A change is a write to the scene, not a repaint: the scene of wlroots finds the damage, and our renderer draws. A scene in which nothing
@@ -123,7 +123,7 @@ it, and Firefox draws the window in subsurfaces. `scene_effects.c` crops each co
 multiplies the opacity of the client with that of shale. Shale can round a buffer, but not a window: a
 subsurface that covers part of a corner can stay square there.
 
-**Limits of a window.** A window can hang over the edge of its subspace: a column of the row, or a workspace that a swipe pulls.
+**Limits of a window.** A window can hang over the edge of its subspace: a column that is partly in view, or a workspace that a swipe pulls.
 `shale_toplevel_find_limits` alone says where its picture ends. Each buffer, border, shadow and blur of it is then cropped as a
 node of the scene, when the window gets its place and not in a frame. So input, damage, frame callbacks, private windows
 and recordings of a monitor need no rule for it. The renderer still knows the whole form (`struct fx_sides`), or a cut window would
@@ -166,8 +166,8 @@ window and what blocks the cache.
 ### Animations
 
 Shale computes opacity, scale and position for each frame; the renderer only draws them. A kind is `open`, `show`,
-`hide`, `close` or `geometry`. A layout change is real at once, and only the box on screen moves. The
-profile of a window comes from its rule, else from `animation.profile`; a layer surface has
+`hide`, `close` or `geometry`. A layout change is real at once, and only the picture moves. The
+animation of a window comes from its rule, else from `animation.profile`; a layer surface has
 `animation.layer.<namespace>`. A fullscreen window has no scale track.
 
 **A change of size** (`src/window/resize.c`). All clients of one layout change get their new size at once, and the picture stands
@@ -186,16 +186,16 @@ of its own, in at most 30 steps in a second, which ends when no pixel of the bor
 again. A border that only gets other colors damages its own pixels, not the window inside (`fx_rect_repaint`). With one
 color, or a gradient that stands still, nothing of this runs.
 
-**Swipes that follow the fingers** (`src/render/swipe.c`, `src/render/workspace_swipe.c`). The fingers give a progress in place
+**Swipes that follow the fingers** (`src/render/swipe.c`, `src/render/workspace_change.c`). The fingers give a progress in place
 of the clock, and the release goes on with their speed. The windows of both workspaces get a distance to the side (`slide`)
 on top of their place, in the scene alone: a window that comes in is not visible for the stream, the focus or the input. The
-end is the same call as `subspace -f`. In a row of columns only its tiles get the distance. At the release that becomes the
-place where the usual animation of the row begins, so there the fingers need no clock of their own. On a canvas the distance has
+end is the same call as `subspace -f`. In the layout `columns` only the tiles get the distance. At the release that becomes the
+place where the usual animation of the columns begins, so there the fingers need no clock of their own. On a canvas the distance has
 two axes, and at the release core moves the view by it, so nothing is left to animate.
 
-**A workspace that slides after a command** (`animation.workspace`) is the same code from the other end. The workspace changes first,
-so the windows that leave are the hidden ones, drawn until the clock ends. `shale_workspace_change_begin()` keeps where each window
-is in the picture, and `shale_workspace_change_end()` gives each one a way from there. So a second change in the middle has no
+**A workspace that slides after a command** (`animation.workspace_change`) is the same code from the other end. The workspace changes first,
+so the windows that leave are the hidden ones, drawn until the clock ends. `shale_workspace_change_before()` keeps where each window
+is in the picture, and `shale_workspace_change_after()` gives each one a way from there. So a second change in the middle has no
 jump, and takes the speed along.
 
 ### X11 windows
@@ -227,7 +227,7 @@ A client that asks for no border gets none. Its corners and its shadow stay.
 ## Windows
 
 **The tree.** Core has the only tree of a subspace and makes each decision about it: where a window opens, what a close,
-a swap, a drop, a move by keyboard, a resize, a rotation or a preselection does, and each box. `src/window/tree.c` calls
+a swap, a drop, a move by keyboard, a resize, a rotation or a preselection does, and each box. `src/window/tree_commands.c` calls
 core, and then `shale_tree_relayout_monitor` (`tree_layout.c`) applies the answer: it gives core the free area and the
 minimum sizes, and gives each window its box, with gaps. It does that for hidden subspaces too, so
 their windows have the right box before they show.
@@ -238,11 +238,11 @@ proportion, and an edge that moves changes only the two sizes beside it. A split
 after a new window or when a split between them ends: the two are not joined, so when one of a pair closes, the other gets
 its space back.
 
-**The row.** The layout `scroll` reads the same tree: the children of the top split are the columns, and inside a column the tiles
-are as ever. A subspace keeps one column and the place of its left side, and core moves the row from there as far as the
+**The columns.** The layout `columns` reads the same tree: the children of the top split are the columns, and inside a column the tiles
+are as ever. A subspace keeps one column and the place of its left side, and core moves the columns from there as far as the
 window with the newest focus needs. So a change of the layout, an unplug or a move loses nothing.
 
-**One row over several monitors.** With `layout.span` the subspaces of a workspace are members of one row (`core/span.c`), and each keeps
+**Columns over several monitors.** With `layout.span` the subspaces of a workspace are members of one span (`core/span.c`), and each keeps
 its own tree. What the user sees is a list of parts, one for each monitor that shows the workspace, and `along` is the way over them as if
 they touched. Core places the columns along it and gives each the monitor with most of it. So a window has a monitor of its own, and
 `shale_toplevel_place` names the subspace there: take the area, the gaps and the limits from that one, and from the subspace of the window
@@ -253,38 +253,38 @@ shares of the view. The subspace keeps where the plane begins, and core moves it
 until the user moves the view. No two spots overlap. The tree stays beside it and nothing on the canvas reads its order, so each
 layout finds its own places again.
 
-**One canvas over several monitors.** The parts and `along` are those of the row. The spots of all members are on one plane, which has an
+**One canvas over several monitors.** The parts and `along` are those of the columns. The spots of all members are on one plane, which has an
 id: two subspaces with the same id can compare their spots. Each member keeps where the plane begins on its own monitor. An unplug only
 calculates and stores nothing, so the plane is whole again when the monitor is back. `shale_canvas_join` runs with the commands: it gives
 canvases that come together one id and moves the spots of the ones that come, and canvases that parted get an id each.
 
-**A layout of the config.** For a `layout()` the tree has the order of the windows, and `core/function.c` asks a function pointer
+**A layout of the config.** For a `layout()` the tree has the order of the windows, and `core/custom_layout.c` asks a function pointer
 for their boxes, in the middle of the calculation. Core knows no Lua: `config/lua_layout.c` runs the function, checks the answer and
 keeps the last two of each subspace, so that the same question costs no call. Core keeps the shares that a resize made, by place.
 Without a good answer, or with a box below the minimum size, the boxes of the tree stay.
 
-**Parts.** What the user sees of a tree is a `shale_part`: a tiled window, an empty cell, a preselected space or a split.
+**Parts.** What the user sees of a tree is a `shale_node_ref`: a tiled window, an empty cell, a preselected space or a split.
 Queries, selectors and commands name one by its id. A window has the id of the window, not that of its cell, so it keeps
 it on each move. The others have the id of their node. A preselected space is no cell in core: the space and the split
 that it makes have ids of their own, made from the cell that keeps the space. The top two bits of an id tell its kind, so
 two parts never have the same one. The id of a split stays inside shale: a client names one from a window, with `.parent`.
 
-**State of a window.** Only core has its mode, and whether it is fullscreen, maximized, hidden or sticky. Fullscreen lies over the
-mode, so when it ends, the window is tiled, pseudo-tiled or floating as before. Shale reads all of them with
+**State of a window.** Only core has its state, and whether it is fullscreen, maximized, minimized or sticky. Fullscreen lies over the
+state, so when it ends, the window is tiled, pseudo-tiled or floating as before. Shale reads all of them with
 `shale_toplevel_window`.
 
 **Place of a window out of the tree.** A window that floats or goes fullscreen keeps its cell in core and returns into it.
 It is no part there, so no query, selector, focus or rotation finds one. The cell of a fullscreen window has its
 space: the others do not redraw twice for each video. The cell of a floating window has none.
 
-**Maximize.** It lies beside the mode, as fullscreen, but a maximized tile stays a part of the tree, so the focus goes
+**Maximize.** It lies beside the state, as fullscreen, but a maximized tile stays a part of the tree, so the focus goes
 on from its place. Core says which tiles are behind it (`behind`): they are off, as on a hidden workspace, and get no
 frames. While it grows they stand at their places below it, without input, and their held commits go on; when it fills the monitor
 they are off. On the way back they are there from the first frame. A newer focus on one of them wins, and then the mark goes. Firefox asks for maximize before it maps, and a tile
 that got it covered the others. So a tile gets it only after a press or key in it; each request gets its answer.
 
 **Scratchpad.** Its windows are in a list of their own and never in a tree, so a toggle moves no tile. A window
-that shale starts for a profile takes a moment to map. Until then the spawn is pending, or each press of the key
+that shale starts by a command takes a moment to map. Until then the spawn is pending, or each press of the key
 would start one more. The oldest pending one gets the next window: `sh -c` and `setsid` hide the pid.
 
 **Touch.** A client that bound `wl_touch` gets every contact as touch. Any other client gets the first contact as
@@ -297,10 +297,10 @@ a drag, and then no window gets the keyboard or a touch.
 
 ## Unplug and replug
 
-A connector names a port; make, model and serial name the monitor. Shale remembers a monitor by that identity
-(`unknown:unknown:<connector>` when it has none), because the port can be another one.
-`monitor()` and `config_for()` of the config are stored by identity and apply when the monitor connects, on any
-port.
+A connector is where the cable is; make, model and serial name the monitor. Shale remembers a monitor by that identity
+(`unknown:unknown:<connector>` when it has none), because the connector can be another one.
+`monitor()` and `config_for()` of the config are stored by identity and apply when the monitor is plugged in, on any
+connector.
 
 **VT switch.** wlroots destroys the outputs when the session goes to the background and makes new ones when it
 returns. That is no unplug: the monitors keep their subspaces and get their new outputs by identity, after
@@ -367,19 +367,19 @@ floating, else none. A fullscreen window in front of that window gets the focus 
 | --- | --- | --- |
 | A window closes | Its parent, when that is on screen. Else the window of its subspace. Else, when a sibling shows beside it on the monitor, the window of that one. Else none | Unchanged |
 | A window goes fullscreen in front of the focused one | The fullscreen window | Unchanged |
-| A window hides | As for one that closes | Unchanged |
-| A hidden window shows again (`hidden=off`) | Unchanged, but when no window has the focus: that window | Unchanged |
+| A window is minimized | As for one that closes | Unchanged |
+| A minimized window shows again (`minimized=off`) | Unchanged, but when no window has the focus: that window | Unchanged |
 | A scratchpad window shows | That window. When it hides: the window that had the focus before. It hides when the focus goes to a window outside its family | Unchanged: it shows on the focused one |
 | Switch to a subspace (IPC, protocol, Overview) | The window of the subspace | The one that has the subspace |
 | Switch to a monitor (`monitor -f`, a click on its empty area) | The window of its subspace. An empty monitor clears the focus, also while the Overview is open or a window is dragged or resized | That one |
-| `workspace -a` | The window of the subspace on the focused monitor | Unchanged |
+| `workspace --show` | The window of the subspace on the focused monitor | Unchanged |
 | A shown subspace moves or is swapped (`subspace -s`, a reload) | Unchanged while the focused window is on screen, else the window of the subspace on the focused monitor | The one that now shows the focused window |
 | A window moves (`node -w`, `-m`, `-n`, `-v`) | Unchanged while the focused window is on the focused monitor, else the window of the subspace there | Unchanged. It goes along with the focused window when that floats and `-v` moves it |
 | A bar asks for the focused window in fullscreen on another monitor. The window itself stays on its monitor, whatever output it names | Unchanged | That one |
 | A monitor is unplugged | The same rule. A fullscreen window that now covers it gets the focus. A scratchpad window that shows goes along to the next monitor. With no output left: none | The one that shows the focused window, else the destination when the focused monitor left |
 | A monitor returns | The same rule | The returning one, when the focused window moved to it or no other has an output |
 | A new window without a rule | The new window, when the focused subspace is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
-| A new window with a rule for another subspace | Unchanged. With `follow`: that subspace, then the window | Unchanged. With `follow`: that of the subspace |
+| A new window with a rule for another subspace | Unchanged. With `go_to_window`: that subspace, then the window | Unchanged. With `go_to_window`: that of the subspace |
 | A layer surface asks for the keyboard | The layer surface. The window gets it back when no layer surface holds it any more, or, after a switch in that time, the window of the subspace | Unchanged. A surface without an output goes to the focused monitor |
 | A window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, and its subspace shows. While an exclusive layer surface has the keyboard, or without a recent input, it is only marked urgent | That of the window |
 | Unlock | The window that had it at the lock. What happens behind the lock moves the focus by the rules above, but no window can ask for it, and `node -f` does nothing | Unchanged |
@@ -387,11 +387,11 @@ floating, else none. A fullscreen window in front of that window gets the focus 
 | A click on a window | That window, and its subspace shows | That of the window |
 | A window is dragged to another monitor or subspace | The dragged window | The one that now holds it |
 
-- **Hidden windows.** An explicit request (`node -f`, a click in a taskbar, an accepted activation) shows a hidden
-  window first, unless the session is locked or the window has no monitor. A choice of shale never takes one.
+- **Minimized windows.** An explicit request (`node -f`, a click in a taskbar, an accepted activation) shows a minimized
+  window first, unless the session is locked or the window has no monitor. Shale itself never picks one.
 - **Exclusive layer surfaces.** While one holds the keyboard, the last request waits until no layer holds it. A
   scratchpad toggle and a new window that would get the focus count as requests too. A window picker can so choose a
-  window before its panel is gone.
+  window before its own surface is gone.
 - **Menus.** A popup with a grab gets all keys from wlroots. It closes when the focus goes to another surface or to
   none, and stays open when its own window gets the focus.
 - **A held button.** The surface that got the press keeps the pointer until the release, except in a drag and drop
@@ -404,7 +404,7 @@ in it, both looked up in the current scene. So a window that a layout change or 
 does not take the focus at the next small motion, and the three pointer keys together make no loop.
 
 A window that moves or changes its size under a still pointer gets the pointer in one step too,
-`shale_pointer_rebase`, however many windows moved. An unlock does the same, so the window under a resting pointer
+`shale_pointer_schedule_lookup`, however many windows moved. An unlock does the same, so the window under a resting pointer
 has it back at once. It moves no focus. The lookup waits, and the last window keeps
 the pointer, while a button is held, and while the window that will be under the pointer still moves or has not
 drawn its new size: a pointer that stays inside a window gets no leave, which would also end a pointer lock. A

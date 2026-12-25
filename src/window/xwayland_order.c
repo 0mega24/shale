@@ -97,7 +97,8 @@ void shale_xwayland_restack_now(void *data) {
 	}
 	wl_array_release(&order);
 	if (!shale_xwayland_behind(server)) {
-		shale_pointer_rebase_if_due(server); /* nothing sent, so no wake event comes */
+		shale_pointer_schedule_lookup_if_due(
+		    server); /* nothing sent, so no wake event comes */
 	}
 }
 

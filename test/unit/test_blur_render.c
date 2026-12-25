@@ -210,23 +210,21 @@ int main(int argc, char **argv) {
 		    wlr_scene_rect_create(wallpaper, 16, height, (float[4]){.8f, .3f, .1f, 1});
 		wlr_scene_node_set_position(&stripe->node, i * 32, 0);
 	}
-	struct wlr_scene_optimized_blur *cache =
-	    wlr_scene_optimized_blur_create(&scene->tree, width, height);
+	struct fx_optimized_blur *cache = fx_optimized_blur_create(&scene->tree, width, height);
 	assert(cache);
 	wlr_scene_node_set_enabled(&cache->node, false);
 	struct {
 		struct wlr_scene_tree *tree;
-		struct wlr_scene_blur *blur;
+		struct fx_blur *blur;
 		struct wlr_scene_rect *tint, *cursor;
 	} windows[3];
 	struct wlr_box boxes[] = {{20, 20, 600, 200}, {20, 240, 290, 220}, {330, 240, 290, 220}};
 	for (int i = 0; i < 3; i++) {
 		windows[i].tree = wlr_scene_tree_create(&scene->tree);
 		wlr_scene_node_set_position(&windows[i].tree->node, boxes[i].x, boxes[i].y);
-		windows[i].blur =
-		    wlr_scene_blur_create(windows[i].tree, boxes[i].width, boxes[i].height);
-		wlr_scene_blur_set_corner_radius(windows[i].blur, 12);
-		wlr_scene_blur_set_should_only_blur_bottom_layer(windows[i].blur, false);
+		windows[i].blur = fx_blur_create(windows[i].tree, boxes[i].width, boxes[i].height);
+		fx_blur_set_corner_radius(windows[i].blur, 12);
+		fx_blur_set_should_only_blur_bottom_layer(windows[i].blur, false);
 		windows[i].tint =
 		    wlr_scene_rect_create(windows[i].tree, boxes[i].width, boxes[i].height,
 					  (float[4]){.04f, .04f, .08f, .4f});
@@ -349,7 +347,7 @@ int main(int argc, char **argv) {
 		wlr_scene_node_set_position(&windows[i % 3].cursor->node, 80 + (i + 1) * 3,
 					    60 + (i + 1) * 2);
 		if (i == 4) {
-			wlr_scene_blur_set_size(windows[0].blur, 500, 180);
+			fx_blur_set_size(windows[0].blur, 500, 180);
 			wlr_scene_rect_set_size(windows[0].tint, 500, 180);
 		}
 		if (i == 6) {
@@ -362,7 +360,7 @@ int main(int argc, char **argv) {
 			wlr_scene_node_set_enabled(&windows[2].tree->node, true);
 		}
 		if (i == 16) {
-			wlr_scene_blur_set_strength(windows[1].blur, .6f);
+			fx_blur_set_strength(windows[1].blur, .6f);
 		}
 		if (i == 20) {
 			wlr_scene_node_set_enabled(&wallpaper->node, false);
@@ -384,13 +382,13 @@ int main(int argc, char **argv) {
 			wlr_scene_node_raise_to_top(&windows[0].tree->node);
 		}
 		if (i == 34) {
-			wlr_scene_blur_set_strength(windows[0].blur, 0);
+			fx_blur_set_strength(windows[0].blur, 0);
 		}
 		if (i == 36) {
-			wlr_scene_blur_set_strength(windows[0].blur, .4f);
+			fx_blur_set_strength(windows[0].blur, .4f);
 		}
 		if (i == 38) {
-			wlr_scene_blur_set_strength(windows[0].blur, 1);
+			fx_blur_set_strength(windows[0].blur, 1);
 		}
 		if (i == 40) {
 			wlr_scene_node_set_position(&windows[2].tree->node, 400, 300);
@@ -409,21 +407,21 @@ int main(int argc, char **argv) {
 		}
 		if (i == 60) {
 			wlr_scene_node_set_enabled(&cache->node, true);
-			wlr_scene_optimized_blur_mark_dirty(cache);
-			wlr_scene_blur_set_should_only_blur_bottom_layer(windows[2].blur, true);
+			fx_optimized_blur_mark_dirty(cache);
+			fx_blur_set_should_only_blur_bottom_layer(windows[2].blur, true);
 		}
 		if (i == 62 || i == 68) {
-			wlr_scene_blur_set_strength(windows[2].blur, .6f);
+			fx_blur_set_strength(windows[2].blur, .6f);
 		}
 		if (i == 64) {
-			wlr_scene_blur_set_strength(windows[2].blur, 1);
+			fx_blur_set_strength(windows[2].blur, 1);
 		}
 		if (i == 66) {
-			wlr_scene_blur_set_should_only_blur_bottom_layer(windows[2].blur, false);
+			fx_blur_set_should_only_blur_bottom_layer(windows[2].blur, false);
 		}
 		if (i == 68) {
-			wlr_scene_blur_set_should_only_blur_bottom_layer(windows[2].blur, true);
-			wlr_scene_optimized_blur_mark_dirty(cache);
+			fx_blur_set_should_only_blur_bottom_layer(windows[2].blur, true);
+			fx_optimized_blur_mark_dirty(cache);
 		}
 		render(scene_output, incremental);
 		if (i >= 26 && i < 30) {
@@ -434,7 +432,7 @@ int main(int argc, char **argv) {
 		/* The cache textures belong to each output, while dirty is
 		 * shared. */
 		if (i == 60 || i == 68) {
-			wlr_scene_optimized_blur_mark_dirty(cache);
+			fx_optimized_blur_mark_dirty(cache);
 		}
 		fx_blur_forget(reference_scene_output);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
@@ -472,12 +470,12 @@ int main(int argc, char **argv) {
 	}
 	wlr_scene_node_destroy(&marker->node);
 	struct wlr_scene_tree *terminal_tree = wlr_scene_tree_create(&scene->tree);
-	wlr_scene_blur_create(terminal_tree, width, height);
+	fx_blur_create(terminal_tree, width, height);
 	wlr_scene_rect_create(terminal_tree, width, height, (float[4]){.04f, .04f, .08f, .4f});
 	struct wlr_scene_tree *shell = wlr_scene_tree_create(&scene->tree);
-	struct wlr_scene_blur *shell_blur = wlr_scene_blur_create(shell, width, height);
-	wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, false);
-	wlr_scene_blur_set_strength(shell_blur, .7f);
+	struct fx_blur *shell_blur = fx_blur_create(shell, width, height);
+	fx_blur_set_should_only_blur_bottom_layer(shell_blur, false);
+	fx_blur_set_strength(shell_blur, .7f);
 	struct terminal_buffer *shell_pixels = calloc(1, sizeof(*shell_pixels) + pixels_size);
 	assert(shell_pixels);
 	wlr_buffer_init(&shell_pixels->base, &terminal_impl, width, height);
@@ -497,7 +495,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	struct wlr_scene_buffer *shell_buffer = wlr_scene_buffer_create(shell, &shell_pixels->base);
-	wlr_scene_blur_set_transparency_mask_source(shell_blur, shell_buffer);
+	fx_blur_set_transparency_mask_source(shell_blur, shell_buffer);
 	render(scene_output, incremental);
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
@@ -533,9 +531,9 @@ int main(int argc, char **argv) {
 		for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
 			wlr_scene_node_set_enabled(&shell_blur->node, cases[c].enabled);
 			wlr_scene_node_set_enabled(&cache->node, cases[c].xray);
-			wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, cases[c].xray);
-			wlr_scene_blur_set_strength(shell_blur, cases[c].strength);
-			wlr_scene_optimized_blur_mark_dirty(cache);
+			fx_blur_set_should_only_blur_bottom_layer(shell_blur, cases[c].xray);
+			fx_blur_set_strength(shell_blur, cases[c].strength);
+			fx_optimized_blur_mark_dirty(cache);
 			/* Prime shaders, cache and swapchain history outside
 			 * measurement. */
 			for (int i = 0; i < 8; i++) {
@@ -596,8 +594,8 @@ int main(int argc, char **argv) {
 		wlr_scene_node_set_enabled(terminal_blur_node, true);
 		wlr_scene_node_set_enabled(&shell_blur->node, true);
 		wlr_scene_node_set_enabled(&cache->node, false);
-		wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, false);
-		wlr_scene_blur_set_strength(shell_blur, .7f);
+		fx_blur_set_should_only_blur_bottom_layer(shell_blur, false);
+		fx_blur_set_strength(shell_blur, .7f);
 	}
 
 	/* Backdrop commits, moving the blur and changing its parameters must
@@ -612,7 +610,7 @@ int main(int argc, char **argv) {
 			wlr_scene_node_set_position(&shell->node, 4, 6);
 		}
 		if (i == 2) {
-			wlr_scene_blur_set_strength(shell_blur, .5f);
+			fx_blur_set_strength(shell_blur, .5f);
 		}
 		if (i == 3) {
 			wlr_scene_node_set_enabled(&wallpaper->node, false);

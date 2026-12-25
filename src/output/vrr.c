@@ -61,7 +61,7 @@ bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *stat
 	wlr_output_state_set_adaptive_sync_enabled(state, output->vrr_wanted);
 	if (wlr_output_test_state(wlr_output, state) &&
 	    wlr_output_commit_state(wlr_output, state)) {
-		shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
+		shale_events_changed(output->server, SHALE_EVENTS_MONITORS);
 		shale_output_management_update(output->server);
 		return true;
 	}
@@ -70,18 +70,18 @@ bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *stat
 		return false; /* so it was not the refresh rate */
 	}
 	output->vrr_refused = true;
-	shale_log_warn("output %s refuses a %s refresh rate, and keeps the other one",
+	shale_log_warn("monitor %s refuses a %s refresh rate, and keeps the other one",
 		       wlr_output->name, output->vrr_wanted ? "variable" : "fixed");
 	return true;
 }
 
 void shale_vrr_set(struct shale_output *output, enum shale_vrr setting) {
 	if (setting != SHALE_VRR_OFF && !output->wlr_output->adaptive_sync_supported) {
-		shale_log_warn("output %s has no variable refresh rate", output->wlr_output->name);
+		shale_log_warn("monitor %s has no variable refresh rate", output->wlr_output->name);
 	}
 	output->vrr = setting;
 	output->vrr_refused = false;
 	output->mirror_stale = true; /* else a mirror draws no frame */
-	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
+	shale_events_changed(output->server, SHALE_EVENTS_MONITORS);
 	wlr_output_schedule_frame(output->wlr_output);
 }

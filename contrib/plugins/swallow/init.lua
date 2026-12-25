@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- A program that is started from a terminal takes the place of the terminal, which hides and comes back when the program
+-- A program that is started from a terminal takes the place of the terminal, which is minimized and comes back when the program
 -- closes. Only one that the terminal waits for: with `&` the terminal stays.
 local TERMINALS = {
     "foot", "footclient", "kitty", "Alacritty", "com.mitchellh.ghostty", "org.wezfurlong.wezterm", "org.gnome.Ptyxis",
@@ -27,8 +27,8 @@ end
 
 return function(options)
     local terminals, skip = set_of(options.terminals or TERMINALS), set_of(options.skip or {})
-    local hosts = {} -- the hidden terminal of each window that took a place
-    local hidden = {} -- by terminal: what it was then
+    local hosts = {} -- the minimized terminal of each window that took a place
+    local minimized = {} -- by terminal: what it was then
     local maximized = {} -- by window, also in the turn in which a new tile ends it
     local focused -- before the change that a hook tells of
 
@@ -61,7 +61,7 @@ return function(options)
     -- As it is now: shale.get does not have what this function did so far.
     local function read_box(id)
         local box = {}
-        local text = shale.run("query", "-T", "-n", id):match('"rectangle":%s*(%b{})')
+        local text = shale.run("query", "-T", "-n", id):match('"box":%s*(%b{})')
         for key, value in text:gmatch('"(%a+)":%s*(-?%d+)') do
             box[key] = tonumber(value)
         end
@@ -89,46 +89,46 @@ return function(options)
 
     local function shares_column(terminal, box)
         for id, window in pairs(shale.get("window")) do
-            if id ~= terminal.id and window.mode ~= "floating" and window.subspace == terminal.subspace and read_box(id).x == box.x then
+            if id ~= terminal.id and window.state ~= "floating" and window.subspace == terminal.subspace and read_box(id).x == box.x then
                 return true
             end
         end
     end
 
-    -- Both lie over the mode, and can be there at once.
+    -- Both lie over the state, and can be there at once.
     local function is_filled(window)
         return window.fullscreen or window.maximized
     end
     local function fill(id, was)
-        for _, state in ipairs({ "maximized", "fullscreen" }) do
-            if was[state] then
-                node(id, "-t", state)
+        for _, over in ipairs({ "maximized", "fullscreen" }) do
+            if was[over] then
+                node(id, "-t", over)
             end
         end
     end
 
     local function take_cell(program, terminal, from, to) -- the last two are their boxes
         local layout = shale.get("subspace")[terminal.subspace].layout
-        local in_column = layout == "scroll" and shares_column(terminal, to)
+        local in_column = layout == "columns" and shares_column(terminal, to)
         if not (in_column and try(program.id, "-D", terminal.id, "south") or try(program.id, "-n", terminal.id)) then
             return false
         end
         node(terminal.id, "-t", "floating") -- it keeps its cell, without the space
         if layout == "canvas" then
             fill_spot(program.id, from, to)
-        elseif layout == "scroll" and not in_column then
+        elseif layout == "columns" and not in_column then
             try(program.id, "-z", "right", to.width - from.width, 0)
         end
         return true
     end
 
-    local function hide(terminal, program)
+    local function minimize(terminal, program)
         local focus = shale.get("focus").window
         if is_filled(terminal) then
-            node(terminal.id, "-t", terminal.mode) -- ends both
+            node(terminal.id, "-t", terminal.state) -- ends both
         end
         local from, to = read_box(program.id), read_box(terminal.id)
-        if terminal.mode == "floating" then
+        if terminal.state == "floating" then
             node(program.id, "-t", "floating")
             set_box(program.id, to)
         elseif not take_cell(program, terminal, from, to) then
@@ -136,11 +136,11 @@ return function(options)
             return
         end
         hosts[program.id] = terminal.id
-        local was = { mode = terminal.mode, fullscreen = terminal.fullscreen, maximized = maximized[terminal.id] }
-        hidden[terminal.id] = was
-        node(terminal.id, "-g", "hidden=on")
+        local was = { state = terminal.state, fullscreen = terminal.fullscreen, maximized = maximized[terminal.id] }
+        minimized[terminal.id] = was
+        node(terminal.id, "-g", "minimized=on")
         fill(program.id, was)
-        if terminal.mode ~= "floating" then
+        if terminal.state ~= "floating" then
             set_box(terminal.id, read_box(program.id)) -- its text does not wrap anew, and it does not fly in when it comes back
         end
         focused = (not focus or focus == terminal.id) and program.id or focus
@@ -148,7 +148,7 @@ return function(options)
     end
 
     local function show(id, was, program)
-        hidden[id] = nil
+        minimized[id] = nil
         local terminal = shale.get("window")[id]
         if not terminal then
             return
@@ -156,12 +156,12 @@ return function(options)
         if program and program.subspace and program.subspace ~= terminal.subspace then
             node(id, "-w", ("0x%x"):format(program.subspace))
         end
-        if program and terminal.mode == "floating" and not is_filled(program) then
+        if program and terminal.state == "floating" and not is_filled(program) then
             set_box(id, program.box)
         end
-        node(id, "-g", "hidden=off")
-        if was.mode ~= "floating" then
-            node(id, "-t", was.mode)
+        node(id, "-g", "minimized=off")
+        if was.state ~= "floating" then
+            node(id, "-t", was.state)
         end
         fill(id, was)
         if program and focused == program.id then
@@ -170,16 +170,16 @@ return function(options)
         end
     end
 
-    local function is_hidden(window)
-        return table.concat(window.flags, " "):find("hidden", 1, true) ~= nil
+    local function is_minimized(window)
+        return table.concat(window.flags, " "):find("minimized", 1, true) ~= nil
     end
 
-    -- It hid for a program when shale crashed, and the plugin `restore` has brought it back like that.
+    -- It was minimized for a program when shale crashed, and the plugin `restore` has brought it back like that.
     local function show_restored(id)
         shale.after(10, function()
             local window = shale.get("window")[id]
-            if window and window.mode == "floating" and is_hidden(window) and not hidden[id] then
-                show(id, { mode = "tiled" })
+            if window and window.state == "floating" and is_minimized(window) and not minimized[id] then
+                show(id, { state = "tiled" })
             end
         end)
     end
@@ -195,18 +195,18 @@ return function(options)
         if new and not old and terminals[new.app_id] then
             show_restored(new.id)
         end
-        if new and not old and new.mode == "tiled" and not new.parent and not skip[new.app_id] then
+        if new and not old and new.state == "tiled" and not new.parent and not skip[new.app_id] then
             local subspaces = shale.get("subspace")
             local function workspace_of(window)
                 return window.subspace and subspaces[window.subspace].workspace
             end
             local terminal = find_terminal(new, function(window)
-                return hidden[window.id] or workspace_of(window) == workspace_of(new) and not is_hidden(window)
+                return minimized[window.id] or workspace_of(window) == workspace_of(new) and not is_minimized(window)
             end)
-            if terminal and hidden[terminal.id] then
+            if terminal and minimized[terminal.id] then
                 hosts[new.id] = terminal.id -- it comes back after the last one
             elseif terminal then
-                hide(terminal, new)
+                minimize(terminal, new)
             end
         elseif not new then
             local id = hosts[old.id]
@@ -217,12 +217,12 @@ return function(options)
                 end
                 id = host ~= id and id or nil -- another program of it is still there
             end
-            if id and hidden[id] then
-                show(id, hidden[id], old)
+            if id and minimized[id] then
+                show(id, minimized[id], old)
             end
-            hidden[old.id] = nil
-        elseif hidden[new.id] and not is_hidden(new) then -- the user has shown it
-            show(new.id, hidden[new.id])
+            minimized[old.id] = nil
+        elseif minimized[new.id] and not is_minimized(new) then -- the user has shown it
+            show(new.id, minimized[new.id])
         end
     end)
     on("focus", function(new)
@@ -235,11 +235,11 @@ return function(options)
         for id, window in pairs(shale.get("window")) do
             maximized[id] = window.maximized or nil
             local terminal = find_terminal(window, function(other)
-                return other.mode == "floating" and is_hidden(other)
+                return other.state == "floating" and is_minimized(other)
             end)
             if terminal then
                 hosts[id] = terminal.id
-                hidden[terminal.id] = { mode = window.mode == "floating" and "floating" or "tiled" }
+                minimized[terminal.id] = { state = window.state == "floating" and "floating" or "tiled" }
                 if not is_filled(window) then
                     set_box(terminal.id, window.box)
                 end

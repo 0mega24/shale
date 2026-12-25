@@ -7,6 +7,7 @@ config: all that is not as in an empty session. `shale --check-config` gives the
 import json
 import os
 import random
+import re
 import signal
 import subprocess
 import sys
@@ -31,10 +32,10 @@ bind("super+NotAKey", "true") --> bind('super+NotAKey'): unknown keysym 'NotAKey
 bind("super+c") --> bad argument #2 to 'bind' (command or function expected)
 bind("super+c", "true", {no_such=1}) --> bind() has no option 'no_such' ==> c
 bind("super+c", "true", {repeat_delay_ms=-1}) --> bind() option 'repeat_delay_ms' must be an integer of 0 or more ==> c
-pcall(os.exit) config("window_gap_inner", 4) --> os.exit would end the session ==> window_gap_inner=4
+pcall(os.exit) config("inner_gap", 4) --> os.exit would end the session ==> inner_gap=4
 config("no_such.key", 5) --> config: unknown config key 'no_such.key'
-config{["no_such.key"]=1, ["window_gap_inner"]=4} --> config: unknown config key 'no_such.key' ==> window_gap_inner=4
-config("window_gap", {}) --> config: window_gap has an unsupported value type
+config{["no_such.key"]=1, ["inner_gap"]=4} --> config: unknown config key 'no_such.key' ==> inner_gap=4
+config("outer_gap", {}) --> config: outer_gap has an unsupported value type
 config("monitor.primary", {"a", 1}) --> config: monitor.primary must be a list of names, without a ';'
 config("monitor.primary", {"a;b"}) --> config: monitor.primary must be a list of names, without a ';'
 config("monitor.primary", {x="a"}) --> config: monitor.primary must be a list of names
@@ -56,12 +57,12 @@ config("input.accel_speed", 1.5) --> config: 1.5 for input.accel_speed is not fr
 config("input.accel_profile", "fast") --> config: invalid value 'fast' for input.accel_profile, not one of: adaptive flat
 config("blur.tiled_backdrop", "wallpaper exact") --> config: invalid value 'wallpaper exact' for blur.tiled_backdrop, not one of: wallpaper exact
 config("blur.enabled", "maybe") --> config: invalid value 'maybe' for blur.enabled
-config("overview.arrangement", "") --> config: invalid value '' for overview.arrangement, not one of: workspaces rows switch
+config("overview.style", "") --> config: invalid value '' for overview.style, not one of: workspaces windows switcher
 config("overview.filter", "current") --> config: invalid value 'current' for overview.filter, not one of: all-workspaces current-workspace current-app
-config("pointer_modifier", "mod2") --> config: invalid value 'mod2' for pointer_modifier, not one of: super hyper mod4 alt mod1 ctrl control shift mod3 mod5
-config("pointer_action1", "resize") --> config: invalid value 'resize' for pointer_action1, not one of: move resize_side resize_corner focus none
-config("pointer_action2", "moves") --> config: invalid value 'moves' for pointer_action2, not one of: move resize_side resize_corner focus none
-config("pointer_action3", "close") --> config: invalid value 'close' for pointer_action3, not one of: move resize_side resize_corner focus none
+config("pointer.modifier", "mod2") --> config: invalid value 'mod2' for pointer.modifier, not one of: super hyper mod4 alt mod1 ctrl control shift mod3 mod5
+config("pointer.left_drag", "resize") --> config: invalid value 'resize' for pointer.left_drag, not one of: move resize_side resize_corner focus none
+config("pointer.middle_drag", "moves") --> config: invalid value 'moves' for pointer.middle_drag, not one of: move resize_side resize_corner focus none
+config("pointer.right_drag", "close") --> config: invalid value 'close' for pointer.right_drag, not one of: move resize_side resize_corner focus none
 config("split_ratio", 0/0) --> config: invalid value 'nan' for split_ratio
 config("split_ratio", 1/0) --> config: invalid value 'inf' for split_ratio
 config("split_ratio", "0.5x") --> config: invalid value '0.5x' for split_ratio
@@ -75,7 +76,7 @@ config("focused_border_color", "#112233,#12345") --> config: invalid value '#112
 config("focused_border_color", "#112233,45deg,#445566") --> config: invalid value '#112233,45deg,#445566' for focused_border_color
 config("focused_border_color", "#112233,#445566,361deg") --> config: invalid value '#112233,#445566,361deg' for focused_border_color
 config("focused_border_color", "#112233,#445566,45") --> config: invalid value '#112233,#445566,45' for focused_border_color
-config("normal_border_color", ("#112233,"):rep(8) .. "#112233") --> config: invalid value '#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233' for normal_border_color
+config("unfocused_border_color", ("#112233,"):rep(8) .. "#112233") --> config: invalid value '#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233' for unfocused_border_color
 config("sticky_border_color", "#112233,#445566") --> config: invalid value '#112233,#445566' for sticky_border_color
 config("border.fade_ms", 10001) --> config: 10001 for border.fade_ms is not from 0 to 10000
 config("border.turn_ms", 600001) --> config: 600001 for border.turn_ms is not from 0 to 600000
@@ -86,21 +87,21 @@ idle({5}) --> idle(): stages must be tables
 idle({{timeout_ms=5}}) --> idle(): stage without an action
 monitor("G:H:I", {mode="wide"}) --> monitor('G:H:I', ...): invalid mode 'wide'
 rule("x", {[1]=true}) --> rule('x', ...): option keys must be strings ==> x{}
-config_for("", "window_gap", 1) --> config_for scope is empty
+config_for("", "outer_gap", 1) --> config_for scope is empty
 config_for("DEL:U2720Q:ABC123", "no_such.key", 5) --> config: unknown config key 'no_such.key'
 config_for("DEL:U2720Q:ABC123", "border_width", "wide") --> config: invalid value 'wide' for border_width
 input("type:mouse", {natural_scroll = true}) --> input('type:mouse', ...): invalid value 'mouse' for type, not one of: keyboard pointer touchpad touch tablet tablet_pad switch
-input("A: B Touchpad", {tablet_output = "DP-1"}) --> input('A: B Touchpad', ...): 'input.tablet_output' is not a setting of one device
+input("A: B Touchpad", {tablet_monitor = "DP-1"}) --> input('A: B Touchpad', ...): 'input.tablet_monitor' is not a setting of one device
 input("A: B Touchpad", {scroll_speed = 101}) --> input('A: B Touchpad', ...): 101 for input.scroll_speed is not from 0 to 100
 input("", {natural_scroll = true}) --> input(): the device name is empty
 rule("x") --> bad argument #2 to 'rule' (table expected, got no value)
 rule("x", {title={}}) --> rule('x', ...): option 'title' has an unsupported value type ==> x{}
 rule("x", {desktop="2", sticky=true}) --> rule('x', ...): no option 'desktop' ==> x{sticky=true}
-rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state, not one of: tiled floating fullscreen maximized scratch ==> x{}
-rule("x", {layer="top"}) --> rule('x', ...): invalid value 'top' for layer, not one of: below normal above ==> x{}
+rule("x", {state="floaty"}) --> rule('x', ...): invalid value 'floaty' for state, not one of: tiled floating fullscreen maximized scratchpad ==> x{}
+rule("x", {level="top"}) --> rule('x', ...): invalid value 'top' for level, not one of: below normal above ==> x{}
 rule("x", {sticky="maybe"}) --> rule('x', ...): invalid value 'maybe' for sticky ==> x{}
-rule("x", {capture="blocked"}) --> rule('x', ...): invalid value 'blocked' for capture ==> x{}
-rule("x", {capture="block"}) --> ==> x{capture=block}
+rule("x", {private=true}) --> rule('x', ...): invalid value 'true' for private, not one of: false hide black ==> x{}
+rule("x", {private="black"}) --> ==> x{private=black}
 rule("x", {opacity="half"}) --> rule('x', ...): invalid value 'half' for opacity ==> x{}
 rule("x", {focused_border_color="#112233, #445566"}) --> rule('x', ...): option 'focused_border_color' has a space in its value ==> x{}
 rule("x", {focused_border_color="#112233,#445566,45deg"}) --> ==> x{focused_border_color=#112233,#445566,45deg}
@@ -123,7 +124,7 @@ monitor("G:H:I", {hdr=true, scale=1}) --> monitor('G:H:I', ...): no field 'hdr'
 monitor("G:H:I", {vrr="fullscreen"}) -->
 monitor("G:H:I", {vrr="yes"}) --> monitor('G:H:I', ...): vrr must be off, on or fullscreen, not 'yes'
 monitor("G:H:I", {mode=1920}) --> monitor('G:H:I', ...): mode must be a string
-monitor("G:H:I", {pos={1}}) --> monitor('G:H:I', ...): pos y must be a number from -1000000 to 1000000
+monitor("G:H:I", {position={1}}) --> monitor('G:H:I', ...): position y must be a number from -1000000 to 1000000
 monitor("G:H:I", {scale=9}) --> monitor('G:H:I', ...): scale must be from 0.5 to 8
 monitor("G:H:I", {scale=0.25}) --> monitor('G:H:I', ...): scale must be from 0.5 to 8
 monitor("G:H:I", {transform="45"}) --> monitor('G:H:I', ...): invalid transform '45'
@@ -153,13 +154,13 @@ workspace("x", each("external", {"a"})) --> workspace('x', ...): a monitor must 
 workspace(5, {"G:H:I", "b", "c", "any"}) --> ==> 5[+]
 workspace("two", {"G:H:I"}, {"DP-1", "@"}) --> ==> two[+-]
 workspace("x", {"@"}, each("external", "@")) --> ==> x[+]
-monitor("@", {pos={0, 1000001}}) --> monitor('@', ...): pos y must be a number from -1000000 to 1000000
-profile("x", {no_kind={}}) --> profile('x', ...): no kind 'no_kind'
-profile("x", {open={duration=5}}) --> profile('x', ...) open: no field 'duration'
-profile("x", {open={duration_ms="long"}}) --> profile('x', ...) open: duration_ms must be a number from 0 to 2147483647
-profile("x", {open={offset_dx=10001}}) --> profile('x', ...) open: offset_dx must be a number from -10000 to 10000
-profile("x", {open={curve="cubic-bezier(9,0,1,1)"}}) --> profile('x', ...) open: invalid curve 'cubic-bezier(9,0,1,1)'
-profile("x", {open={tracks={"no_track"}}}) --> profile('x', ...) open: no track 'no_track'
+monitor("@", {position={0, 1000001}}) --> monitor('@', ...): position y must be a number from -1000000 to 1000000
+animation("x", {no_kind={}}) --> animation('x', ...): no kind 'no_kind'
+animation("x", {open={duration=5}}) --> animation('x', ...) open: no field 'duration'
+animation("x", {open={duration_ms="long"}}) --> animation('x', ...) open: duration_ms must be a number from 0 to 2147483647
+animation("x", {open={offset_dx=10001}}) --> animation('x', ...) open: offset_dx must be a number from -10000 to 10000
+animation("x", {open={curve="cubic-bezier(9,0,1,1)"}}) --> animation('x', ...) open: invalid curve 'cubic-bezier(9,0,1,1)'
+animation("x", {open={tracks={"no_track"}}}) --> animation('x', ...) open: no track 'no_track'
 autostart({{}, "true"}) --> autostart(): commands must be strings
 autostart({cmd="foo"}) --> autostart(): commands must be a list
 idle({timeout_ms=5, action="dim"}) --> idle(): stages must be a list of tables
@@ -182,7 +183,7 @@ MODULES = {'raises': 'local ok = 1\nerror("broken module")', 'no_lua': '\nthis i
 
 # The same with a module that is gone: what shale gets of it is an empty value. The items on line 2 were good before.
 STAND_IN_LIVE = ('config("border_width", 5) rule("foot", {corner=5}) monitor("@", {scale=2}) workspace("g", {"A:B:C"}) '
-                 'profile("p", {open={duration_ms=5}}) input("Pad", {scroll_speed=5})')
+                 'animation("p", {open={duration_ms=5}}) input("Pad", {scroll_speed=5})')
 STAND_IN = r"""
 for _ in pairs(s.list) do error("x") end s.a.b(1).c = 2 assert(#s == 0) -->
 for _ in s.each() do error("x") end -->
@@ -199,9 +200,9 @@ rule("foot", s) --> rule(): uses a module that did not load ==> foot{corner=5}
 rule("foot", {corner=s.corner}) --> rule('foot', ...): option 'corner' has an unsupported value type ==> foot{corner=5}
 monitor("@", s) --> monitor(): uses a module that did not load ==> HEADLESS-1*2
 monitor("@", {scale=s.scale}) --> monitor('@', ...): scale must be a number ==> HEADLESS-1*2
-profile("p", s) --> profile(): uses a module that did not load
-profile("p", {open=s.open}) --> profile('p', ...): open must be a table
-profile("p", {open={tracks=s.tracks}}) --> profile('p', ...) open: tracks come from a module that did not load
+animation("p", s) --> animation(): uses a module that did not load
+animation("p", {open=s.open}) --> animation('p', ...): open must be a table
+animation("p", {open={tracks=s.tracks}}) --> animation('p', ...) open: tracks come from a module that did not load
 workspace("g", s) --> workspace(): uses a module that did not load ==> g[+]
 workspace("g", {s.desk}) --> workspace('g', ...): a monitor must be a name ==> g[+]
 autostart(s) --> autostart(): uses a module that did not load
@@ -244,7 +245,7 @@ LIMITS = [
     ('rule("x", {workspace=s})', 'a', 501), ('config("scratchpad.default", s)', 'a', 255),
     ('config{["scratchpad.default"] = s}', 'a', 255), ('config("animation.layer." .. s, "x")', 'a', 111),
     ('config_for("A:B:" .. s, "border_width", 1)', 'a', 251), ('config_for("A:B:C", "animation.layer." .. s, "x")', 'a', 39),
-    ('profile(s, {})', 'a', 63), ('profile("p", {open={curve=s .. "linear"}})', ' ', 121),
+    ('animation(s, {})', 'a', 63), ('animation("p", {open={curve=s .. "linear"}})', ' ', 121),
     ('monitor("A:B:" .. s, {scale=1})', 'a', 251), ('monitor("A:B:C", {mode="1920x1080@60." .. s})', '0', 50),
     ('monitor("A:B:C", {name=s})', 'a', 63), ('workspace(s, {"any"})', 'a', 63), ('workspace("w", {"A:B:" .. s})', 'a', 251),
     ('autostart(s)', 'a', 511), ('idle({{timeout_ms=100000, action=s}})', 'a', 255),
@@ -265,22 +266,22 @@ NO_DESK = "init.lua:2: config_for('desk', ...): no such monitor or workspace"
 FILES = [
     ('what a file sets', [
         ({'init': A + '''rule("Alacritty", {state="floating", opacity="0.9"}) config("border_width", "9")
-          config{window_gap = 12, split_ratio = 0.4, ["overview.arrangement"] = "switch", pointer_action3 = "none"}
-          config("focused_border_color", "#11223344") config("normal_border_color", "#aabbcc") config("keyboard.layout", "")
+          config{outer_gap = 12, split_ratio = 0.4, ["overview.style"] = "switcher", ["pointer.right_drag"] = "none"}
+          config("focused_border_color", "#11223344") config("unfocused_border_color", "#aabbcc") config("keyboard.layout", "")
           config("animation.layer.dunst", "slide-right") config("mirror.DEL:U2720Q:ABC123", "primary")
-          config("input.accel_speed", -0) config("shadow.offset_x", -4) config_for("@", "window_gap", 6)
-          monitor("@", {scale=2, transform="flipped-90", name="desk", pos={10, 20}}) 
+          config("input.accel_speed", -0) config("shadow.offset_x", -4) config_for("@", "outer_gap", 6)
+          monitor("@", {scale=2, transform="flipped-90", name="desk", position={10, 20}}) 
           monitor("G:H:I", {enabled=false, mode="1920x1080@59.94"})
           workspace("mail", {"desk"}, {"AUO:B140HAN:0", "desk"}) workspace("web", {"AUO:B140HAN:0"})'''}, '',
-         'border_width=9 input.accel_speed=-0 window_gap=12 split_ratio=0.4 focused_border_color=#11223344 '
-         'normal_border_color=#aabbcc shadow.offset_x=-4 overview.arrangement=switch pointer_action3=none '
-         'animation.layer.dunst=slide-right mirror.DEL:U2720Q:ABC123=primary desk:window_gap=6 a '
+         'border_width=9 input.accel_speed=-0 outer_gap=12 split_ratio=0.4 focused_border_color=#11223344 '
+         'unfocused_border_color=#aabbcc shadow.offset_x=-4 overview.style=switcher pointer.right_drag=none '
+         'animation.layer.dunst=slide-right mirror.DEL:U2720Q:ABC123=primary desk:outer_gap=6 a '
          'Alacritty{opacity=0.9 state=floating} mail[++] web[-] desk*2~flipped-90@10,20')]),
     ('what the file no longer has goes, what a command set stays', [
         (A + 'bind("super+b", "true") config("border_width", 7) workspace("w", {"A:B:C"})', '', 'border_width=7 a b w[+]'),
-        '$ wm --bind super+z -- live', '$ config window_gap 5', '$ rule -a mine state=floating',
-        (A, '', 'window_gap=5 z=live a mine{state=floating}'),
-        ('', '', 'window_gap=5 builtin z=live mine{state=floating}')]),
+        '$ wm --bind super+z -- live', '$ config outer_gap 5', '$ rule -a mine state=floating',
+        (A, '', 'outer_gap=5 z=live a mine{state=floating}'),
+        ('', '', 'outer_gap=5 builtin z=live mine{state=floating}')]),
     ('workspaces are in the order of their lines', [
         ('workspace("a", {"@"}) workspace("b", {"@"})', '', 'builtin a[+] b[+]'),
         # d has no monitor here and is there; each() has no other monitor yet, so e is not
@@ -310,7 +311,7 @@ bind("super+b", "new", {repeat_delay_ms="x"})
 rule("foot", {state="tiled", opacity="half"})
 rule("mpv", {workspace=long})
 rule("vlc", {workspace=long}) rule("*", {opacity=0.2})
-config{border_width="x", window_gap=3, ["keyboard.layout"]="nosuchlayout"}
+config{border_width="x", outer_gap=3, ["keyboard.layout"]="nosuchlayout"}
 config_for("@", "border_width", "x")
 monitor("@", {scale=99, transform="180"})
 workspace("w", {5})
@@ -326,7 +327,7 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
             "init.lua:10: workspace('w', ...): a monitor must be a name",
             "init.lua:11: input('Pad: B', ...): invalid value 'x' for input.scroll_speed",
             "init.lua:7: keyboard settings are invalid (layout 'nosuchlayout')"]),
-         'border_width=7 keyboard.layout=ru keyboard.variant=phonetic window_gap=3 device:Pad: B:input.scroll_speed=3 HEADLESS-1:border_width=8 b=new/80 a=live/70 '
+         'border_width=7 keyboard.layout=ru keyboard.variant=phonetic outer_gap=3 device:Pad: B:input.scroll_speed=3 HEADLESS-1:border_width=8 b=new/80 a=live/70 '
          'foot{opacity=0.5 state=tiled} mpv{opacity=0.4} vlc{opacity=0.6} *{opacity=0.2} w[+] HEADLESS-1*2~180')]),
     ('a whole keyboard, in any order', [
         '$ config keyboard.layout ru', '$ config keyboard.variant phonetic',
@@ -340,27 +341,27 @@ input("Pad: B", {scroll_speed="x"})''', ' && '.join([
             ('workspace("b", {5}) workspace("b", {"D:E:F"})', 'b[+]'), ('workspace("new", {5}) workspace("b", {"D:E:F"})', 'b[+]'),
             ('', 'a[+] b[+-] c[+]'))] + [
     ('a name that comes later in the file', [
-        (A + 'config_for("later", "window_gap", 5) workspace("later", {"@"})', '', 'later:window_gap=5 a later[+]'),
-        (A + 'config_for("later", "window_gap", 5) monitor("@", {name="later"})', '', 'later:window_gap=5 a later')]),
+        (A + 'config_for("later", "outer_gap", 5) workspace("later", {"@"})', '', 'later:outer_gap=5 a later[+]'),
+        (A + 'config_for("later", "outer_gap", 5) monitor("@", {name="later"})', '', 'later:outer_gap=5 a later')]),
     ('config_for and the name of a monitor', [
-        (A + 'monitor("@", {name="desk"}) config_for("desk", "window_gap", 5)', '', 'desk:window_gap=5 a desk'),
-        (A + 'monitor("@", {name=("m"):rep(63)}) config_for(("m"):rep(63), "border_width", 6)\nconfig_for("desk", "window_gap", 5)',
+        (A + 'monitor("@", {name="desk"}) config_for("desk", "outer_gap", 5)', '', 'desk:outer_gap=5 a desk'),
+        (A + 'monitor("@", {name=("m"):rep(63)}) config_for(("m"):rep(63), "border_width", 6)\nconfig_for("desk", "outer_gap", 5)',
          NO_DESK, f'{"m" * 63}:border_width=6 a {"m" * 63}'),
         (A + 'monitor("@", {name="desk"})', '', 'a desk'),
-        (A + 'monitor("@", {name="new"})\nconfig_for("desk", "window_gap", "bad")',
-         "init.lua:2: config: invalid value 'bad' for window_gap", 'a new'),
+        (A + 'monitor("@", {name="new"})\nconfig_for("desk", "outer_gap", "bad")',
+         "init.lua:2: config: invalid value 'bad' for outer_gap", 'a new'),
         (A + 'monitor("@", {name="desk"})', '', 'a desk'), '!HUP',
-        (A + 'monitor("@", {name="new"})\nconfig_for("desk", "window_gap", 5)', NO_DESK),
+        (A + 'monitor("@", {name="new"})\nconfig_for("desk", "outer_gap", 5)', NO_DESK),
         '!USR2', '= a new',
-        (A + 'monitor("@", {name="desk"}) monitor("@", {name="new"})\nconfig_for("desk", "window_gap", 5)', NO_DESK, 'a new'),
-        (A + 'workspace("b", {"@"})\nconfig_for("1", "window_gap", 5)',
+        (A + 'monitor("@", {name="desk"}) monitor("@", {name="new"})\nconfig_for("desk", "outer_gap", 5)', NO_DESK, 'a new'),
+        (A + 'workspace("b", {"@"})\nconfig_for("1", "outer_gap", 5)',
          "init.lua:2: config_for('1', ...): no such monitor or workspace", 'a b[+]'),
-        ({'init': A + 'monitor("@", {name="new"}) require("stale")\nconfig_for("new", "window_gap", 5)',
-          'stale': 'monitor("@", {name="a"})\nerror("boom")'}, 'init.lua:1: stale.lua:2: boom', 'new:window_gap=5 a new')]),
+        ({'init': A + 'monitor("@", {name="new"}) require("stale")\nconfig_for("new", "outer_gap", 5)',
+          'stale': 'monitor("@", {name="a"})\nerror("boom")'}, 'init.lua:1: stale.lua:2: boom', 'new:outer_gap=5 a new')]),
     ('the last monitor stays on', [
         (A + 'monitor("@", {scale=2}) config("border_width", 4)', '', 'border_width=4 a HEADLESS-1*2'),
         ('monitor("@", {enabled=false, scale=3, name="new"}) config("border_width", 6)\nbind("super+b", "true") monitor("A:B:C", {scale=1})',
-         'monitor(): cannot disable the last enabled output', 'border_width=6 b new*2'), '!HUP', '!USR2', '= border_width=6 b new*2']),
+         'monitor(): the last monitor that is on cannot be turned off', 'border_width=6 b new*2'), '!HUP', '!USR2', '= border_width=6 b new*2']),
     ('no good bind: the built-in ones', [
         (A, '', 'a'), ('bind("super+NotAKey", "true")', "init.lua:1: bind('super+NotAKey'): unknown keysym 'NotAKey'", 'builtin'),
         ('bind("super+h", ("x"):rep(600))', 'init.lua:1: bind command is longer than 255 bytes', 'builtin'),
@@ -403,15 +404,15 @@ if not pcall(require, "optional") then bind("super+3", "true") end''',
         ({'init': 'require("a")', 'a': 'pcall(require, "opt")', 'opt': 'error(require("a"))'},
          "a.lua:1: loop or previous error loading module 'a'", '1')]),
     ('a start with errors keeps what loaded', [
-        ('start', 'config("border_width", 7) bind("super+x", "true")\nconfig_for("gone", "window_gap", 1)',
+        ('start', 'config("border_width", 7) bind("super+x", "true")\nconfig_for("gone", "outer_gap", 1)',
          "init.lua:2: config_for('gone', ...): no such monitor or workspace", 'border_width=7 x'),
         ('start', 'config("border_width", 7) bind("super+x", "true")\nerror("boom")', 'init.lua:2: boom', 'border_width=7 x'),
         ('start', 'config("border_width", 7)\nbind("super+NotAKey", "true")',
          "init.lua:2: bind('super+NotAKey'): unknown keysym 'NotAKey'", 'border_width=7 builtin'),
         ('start', 'config("border_width", 7)\nthis is not lua', "init.lua:2: '=' expected near 'is'", 'builtin'),
         ('start', 'config("border_width", 7) bind("super+x", "true")\nwhile true do end',
-         'init.lua:2: config evaluation exceeded 2 s', 'window_gap=8 window_gap_inner=8 builtin'),
-        ('start', {}, '', 'window_gap=8 window_gap_inner=8 builtin'), (A, '', 'a')]),
+         'init.lua:2: config evaluation exceeded 2 s', 'outer_gap=8 inner_gap=8 builtin'),
+        ('start', {}, '', 'outer_gap=8 inner_gap=8 builtin'), (A, '', 'a')]),
     ('a start with modules that fail', [
         ('start', {'init': '''if not pcall(require("inner").setup) then bind("super+2", "true") end
 require("outer").setup().next()
@@ -437,10 +438,10 @@ CHECKS = [
     ('a loop', '\nwhile true do end', 'init.lua:2: config evaluation exceeded 2 s'),
     ('more errors than the stream keeps', 'for i = 1, 40 do config("no_such." .. i, 1) end',
      ' && '.join(f"init.lua:1: config: unknown config key 'no_such.{i}'" for i in range(1, 41))),
-    ('a monitor that nobody knows can be a port', 'workspace("1", {"desk", "any"}) workspace("2", {"dekc"}, {"desk"})\n'
+    ('a monitor that nobody knows can be a connector', 'workspace("1", {"desk", "any"}) workspace("2", {"dekc"}, {"desk"})\n'
      'workspace("3", {"dekc"}) monitor("D:E:F", {name="desk"})',
      "init.lua:1: warning: workspace('2', ...): no monitor() has the name 'dekc', and no monitor had it so far"),
-    ('a monitor that is not here', 'config_for("DP-1", "window_gap", 4) assert(#shale.monitors() == 0)', ''),
+    ('a monitor that is not here', 'config_for("DP-1", "outer_gap", 4) assert(#shale.monitors() == 0)', ''),
     ('nothing runs', '''autostart("touch ran") idle({{timeout_ms = 0, action = "touch ran"}}) os.execute("touch ran")
 local p = io.popen("touch ran; echo host") assert(p:read("*l") == nil) p:close()''', ''),
 ]
@@ -449,7 +450,7 @@ PATHS = [('init.lua', 0, ''), ('./init.lua', 0, ''), ('.', 0, ''), ('{}', 0, '')
          ('{}/none/init.lua', 1, '{}/none/init.lua'), ('{}/pkg/none', 1, '{}/pkg/none'), ('{} stray', 2, "unexpected argument 'stray'"), (str(HOME/'contrib/reference-config.lua'), 0, '')]
 
 # A module for each topic, as in the config of the owner: its setup() writes V. The last one is V of the picture.
-TOPICS = [('config', 'config("border_width", V)', 'border_width={}'), ('monitors', 'monitor("@", {pos={V, 0}})', 'HEADLESS-1@{},0'),
+TOPICS = [('config', 'config("border_width", V)', 'border_width={}'), ('monitors', 'monitor("@", {position={V, 0}})', 'HEADLESS-1@{},0'),
           ('rules', 'rule("foot", {corner=V})', 'foot{{corner={}}}'), ('workspaces', 'workspace("w" .. V, {"A:B:C"})', 'w{}[+]'),
           ('keybinds', 'bind("super+F" .. V, "true") for _, w in ipairs(require("monitors").WORKSPACES) do bind("super+" .. w, "true") end',
            'F{}')]
@@ -463,15 +464,15 @@ bind("super+{n}", "true", {{repeat_delay_ms="x"}})
 rule("r{n}", {{corner={m}}})
 rule("r{n}", {{workspace=("x"):rep(600)}})
 rule("r{n}", {{opacity={{}}}})
-config("window_gap", {n} + {m})
+config("outer_gap", {n} + {m})
 config("border_width", {n} + {m})
 config("border_width", "x{n}")
 config_for("@", "border_width", {m})
 config_for("@", "border_width", "x")
-monitor("@", {{pos={{{m}, 0}}}})
-monitor("@", {{pos={{"x"}}, scale=99}})
-profile("p{n}", {{open={{duration_ms={m}}}}})
-profile("p{n}", {{open={{duration_ms="x"}}, close=5}})
+monitor("@", {{position={{{m}, 0}}}})
+monitor("@", {{position={{"x"}}, scale=99}})
+animation("p{n}", {{open={{duration_ms={m}}}}})
+animation("p{n}", {{open={{duration_ms="x"}}, close=5}})
 workspace("o{n}", {{"A:B:{m}"}})
 workspace("o{n}", {{"@", "A:B:{m}"}}, each("external"))
 workspace("o{n}", {{5}})
@@ -486,10 +487,10 @@ pcall(require, "m{n}")""".splitlines()
 
 
 # The settings of the pictures, in their order. The last ones have no default. SCOPED can be of one monitor or workspace.
-SETTINGS = ['border_width', 'input.accel_speed', 'keyboard.layout', 'keyboard.variant', 'window_gap', 'window_gap_inner', 'split_ratio',
-            'focused_border_color', 'normal_border_color', 'shadow.offset_x', 'overview.arrangement', 'pointer_action3', 'scratchpad.default',
+SETTINGS = ['border_width', 'input.accel_speed', 'keyboard.layout', 'keyboard.variant', 'outer_gap', 'inner_gap', 'split_ratio',
+            'focused_border_color', 'unfocused_border_color', 'shadow.offset_x', 'overview.style', 'pointer.right_drag', 'scratchpad.default',
             'animation.layer.dunst', 'mirror.DEL:U2720Q:ABC123']
-DEVICES, SCOPED = ('Pad', 'Pad: B'), ('border_width', 'window_gap')
+DEVICES, SCOPED = ('Pad', 'Pad: B'), ('border_width', 'outer_gap')
 
 
 class Config(Session):
@@ -751,6 +752,35 @@ class Table:
             if run.returncode != status or (says not in got if says else got):
                 self.red.append(f'RED --check-config {args}: {run.returncode}, {got}')
 
+    def old_names(self):
+        """Each old name in the table of docs/removed.md is refused, and the error has the new one."""
+        table = (HOME/'docs/removed.md').read_text().split('The old names\n')[1].split('These change without an error')[0]
+        code = {'setting': 'config("{}", 1)', 'rule option': 'rule("x", {{{}=1}})', '`state` of a rule': 'rule("x", {{state="{}"}})',
+                '`overview.style`': 'config("overview.style", "{}")',
+                '`monitor()`': 'monitor("A:B:C", {{{}={{1, 1}}}})', '`on()`, `shale.get()`': 'on("{}", print)', 'function': '{}'}
+        lines, want = [], []
+        for what, old, new in re.findall(r'^\| ([^|]+) \| `([^`]+)` \| `([^` ]+(?: --[a-z-]+)?)', table, re.M):
+            if what in code:
+                lines.append(code[what].format(old))
+                want.append(new)
+            words = {'flag': old.split(), 'filter': ['node', f'focused.{old}', '-f'], 'flag of `node -g`': ['node', '-g', old],
+                     'layout': ['subspace', '-l', old], 'rule option': ['rule', '-a', 'x', f'{old}=on'],
+                     '`state` of a rule': ['rule', '-a', 'x', f'state={old}']}.get(what)
+            if words is None:
+                assert what in code, what
+                continue
+            answer = self.stage.refused(*words)
+            if f"': it is {new.split()[-1]}" not in answer:
+                self.red.append(f'RED {" ".join(words)}: {answer}')
+        self.stage.write({'init': '\n'.join(lines)})
+        run = subprocess.run([os.environ['SHALE_BIN'], '--check-config'], cwd=self.stage.path, env=self.stage.env, capture_output=True,
+                             text=True, timeout=HANG)
+        said = dict(re.findall(r'init\.lua:(\d+): (.*)', run.stdout + run.stderr))
+        for number, (line, new) in enumerate(zip(lines, want), 1):
+            if f': it is {new}' not in said.get(str(number), ''):
+                self.red.append(f'RED {line}: {said.get(str(number))}, not {new}')
+        assert len(lines) > 50, lines
+
     def docs(self):
         """The example of the docs loads. The file with every setting loads too, and changes nothing."""
         text = (HOME/'docs/configuration.md').read_text().split('\n## Example\n')[1]
@@ -782,14 +812,14 @@ def long_names(monitors):
             for length in (1, 63, 64, 118, 119, 246) if monitors else ():
                 name = f'{"x" * length}:E:F'
                 stage.load(f'bind("super+a", "true") monitor("{name}", {{scale=1.5, name="desk"}}) workspace("home", {{"@"}}) workspace("w", {{"{name}"}}) '
-                           f'config_for("{name}", "window_gap", 12)', '', 'a home[+] w[-]')
+                           f'config_for("{name}", "outer_gap", 12)', '', 'a home[+] w[-]')
                 edid.write_text(f'DP-1 {"x" * length} E F')
                 stage.signal(signal.SIGUSR2)
-                want = {'desk:window_gap=12', 'a', 'home[+]', 'w[+]', 'desk*1.5@1280,0'}
+                want = {'desk:outer_gap=12', 'a', 'home[+]', 'w[+]', 'desk*1.5@1280,0'}
                 got = stage.picture()
-                assert {*got.split(' ')} == want and stage.ipc('config', '-m', name, 'window_gap') == '12', f'{length}: {got}'
-                stage.load(f'config("window_gap", #shale.monitors()[2])')
-                assert stage.ipc('config', 'window_gap') == str(len(name)), stage.picture()
+                assert {*got.split(' ')} == want and stage.ipc('config', '-m', name, 'outer_gap') == '12', f'{length}: {got}'
+                stage.load(f'config("outer_gap", #shale.monitors()[2])')
+                assert stage.ipc('config', 'outer_gap') == str(len(name)), stage.picture()
                 stage.signal(signal.SIGHUP)
 
 
@@ -841,7 +871,7 @@ def main():
     part, words = sys.argv[1], sys.argv[2:]
     with Config(WLR_HEADLESS_OUTPUTS='1') as stage:
         table = Table(stage, words)
-        for run in {'lines': (table.items, table.limits), 'files': (table.files, table.modules, table.docs),
+        for run in {'lines': (table.items, table.limits), 'files': (table.files, table.modules, table.docs, table.old_names),
                     'random': (table.random, table.command_line)}[part]:
             run()
     assert not table.red, '\n'.join([*table.red, f'{len(table.red)} rows are red'])

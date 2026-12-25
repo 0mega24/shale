@@ -11,7 +11,7 @@ shale_id shale_subspace_next(const struct shale_server *server, shale_id m, shal
 
 shale_id shale_focused_subspace(struct shale_server *server) {
 	const struct shale_arrangement *now = &server->model.now;
-	return now->focus_monitor != 0 ? shale_monitor_subspace(server, server->mon)
+	return now->focus_monitor != 0 ? shale_monitor_subspace(server, server->focused_monitor)
 				       : now->focus_subspace;
 }
 
@@ -91,8 +91,8 @@ bool shale_subspace_show(struct shale_server *server, shale_id d) {
 	if (d == 0) {
 		return false;
 	}
-	bool can_open =
-	    shale_monitor_live(server, server->mon) && shale_placement_is_unopened(server, d);
+	bool can_open = shale_monitor_live(server, server->focused_monitor) &&
+			shale_placement_is_unopened(server, d);
 	/* With no monitor nobody sees the subspace: the focus stays where it is. */
 	if (!shale_monitor_live(server, shale_subspace_monitor(server, d)) && !can_open) {
 		return false;
@@ -106,9 +106,9 @@ bool shale_subspace_show(struct shale_server *server, shale_id d) {
 }
 
 bool shale_focus_subspace(struct shale_server *server, shale_id d) {
-	shale_workspace_swipe_finish(server); /* its end would undo this */
+	shale_workspace_change_finish(server); /* its end would undo this */
 	bool focused = shale_subspace_shown(server, d) &&
-		       server->mon == shale_subspace_monitor(server, d) &&
+		       server->focused_monitor == shale_subspace_monitor(server, d) &&
 		       shale_focused_subspace(server) == d;
 	if (!shale_subspace_show(server, d)) {
 		return false;
@@ -147,13 +147,13 @@ bool shale_swap_subspaces(struct shale_server *server, shale_id a, shale_id b, c
 	shale_placement_open(server, a);
 	shale_placement_open(server, b);
 	if (!shale_subspace_swap(&server->model, a, b)) {
-		snprintf(err, errlen, "both show one %s, and this would move no window in it",
-			 shale_subspace_is_canvas(server, a) ? "canvas" : "row");
+		snprintf(err, errlen, "both show the same %s, and this would move no window in it",
+			 shale_subspace_is_canvas(server, a) ? "canvas" : "columns");
 		return false;
 	}
-	shale_workspace_swipe_stop(server);
+	shale_workspace_change_stop(server);
 	shale_feedback_update(server);
-	shale_events_mark_windows(server);
+	shale_events_changed_windows(server);
 	shale_placement_relayout(server);
 	shale_refocus(server);
 	return true;

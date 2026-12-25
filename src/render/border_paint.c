@@ -15,10 +15,10 @@
 
 static const char *const color_keys[SHALE_BORDER_COLORS] = {
     [SHALE_BORDER_FOCUSED] = "focused_border_color",
-    [SHALE_BORDER_NORMAL] = "normal_border_color",
+    [SHALE_BORDER_NORMAL] = "unfocused_border_color",
     [SHALE_BORDER_URGENT] = "urgent_border_color",
     [SHALE_BORDER_MARKED] = "marked_border_color",
-    [SHALE_BORDER_LOCKED] = "locked_border_color",
+    [SHALE_BORDER_PROTECTED] = "protected_border_color",
     [SHALE_BORDER_STICKY] = "sticky_border_color",
     [SHALE_BORDER_FLOATING] = "floating_border_color",
 };
@@ -57,9 +57,9 @@ static void add_states(struct shale_toplevel *toplevel, struct fx_paint *paint) 
 		enum shale_border_color color;
 		bool on;
 	} states[] = {
-	    {SHALE_BORDER_MARKED, (flags & NODE_FLAG_MARKED) != 0},
-	    {SHALE_BORDER_LOCKED, (flags & NODE_FLAG_LOCKED) != 0},
-	    {SHALE_BORDER_STICKY, (flags & NODE_FLAG_STICKY) != 0},
+	    {SHALE_BORDER_MARKED, (flags & SHALE_WINDOW_FLAG_MARKED) != 0},
+	    {SHALE_BORDER_PROTECTED, (flags & SHALE_WINDOW_FLAG_PROTECTED) != 0},
+	    {SHALE_BORDER_STICKY, (flags & SHALE_WINDOW_FLAG_STICKY) != 0},
 	    {SHALE_BORDER_FLOATING, shale_toplevel_is_floating(toplevel)},
 	};
 	struct fx_paint shown = {0};
@@ -160,7 +160,7 @@ static struct fx_paint fade_to(struct shale_server *server, struct shale_border_
 		state->start_ms = now;
 		state->duration_ms = (uint32_t)duration;
 		if (state->fades) {
-			shale_animation_kick(server);
+			shale_animation_schedule(server);
 		}
 	}
 	return paint_at(state, now);
@@ -180,7 +180,7 @@ void shale_dim_fade_to(struct shale_toplevel *toplevel, float color[static 4]) {
 	struct shale_border_paint *state = &toplevel->dim_paint;
 	int x, y;
 	bool is_shown = wlr_scene_node_coords(&toplevel->scene_tree->node, &x, &y);
-	int duration = is_shown ? fade_ms(toplevel, state, "dim_inactive.fade_ms") : 0;
+	int duration = is_shown ? fade_ms(toplevel, state, "dim_unfocused.fade_ms") : 0;
 	struct fx_paint paint = {.count = 1};
 	memcpy(paint.colors[0], color, sizeof(paint.colors[0]));
 	paint = fade_to(toplevel->server, state, &paint, duration);

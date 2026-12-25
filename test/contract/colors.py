@@ -13,18 +13,18 @@ from stage import Stage  # noqa: E402
 
 GREY, HALF = '808080', '404040'  # a window; the same color, half-transparent, over black
 FADE = 500  # ms
-CONFIG = f'''config{{["idle.fade_duration_ms"] = 0, ["overview.animation"] = "slow"}}
-profile("slow", {{close = {{tracks = {{"opacity"}}, duration_ms = {FADE}}}}})
+CONFIG = f'''config{{["idle.fade_ms"] = 0, ["overview.animation"] = "slow"}}
+animation("slow", {{close = {{tracks = {{"opacity"}}, duration_ms = {FADE}}}}})
 '''
 RIGHT, WINDOW, SHADOW = (900, 300), (100, 300), (676, 300)
 # What is set, a place on the monitor, and its color there. There is one window, a, on black.
 ROWS = [
     ('a border', 'ipc config border_width 40; ipc config focused_border_color #80808080', (10, 300), HALF),
     ('no border', 'ipc config border_width 0', WINDOW, GREY),
-    ('a preselection', 'ipc config presel_feedback_fill_alpha 1; ipc config presel_feedback_color #80808080; node a -p east', RIGHT, HALF),
-    ('one that is fainter', 'ipc config presel_feedback_fill_alpha 0.5', RIGHT, '202020'),
-    ('a window without the focus', 'node a -p ~east; ipc config dim_inactive.unfocused_color #80808080; '
-     'ipc config dim_inactive.default 1; ipc monitor -f HEADLESS-2', WINDOW, GREY),
+    ('a preselection', 'ipc config preselect.fill_alpha 1; ipc config preselect.color #80808080; node a -p east', RIGHT, HALF),
+    ('one that is fainter', 'ipc config preselect.fill_alpha 0.5', RIGHT, '202020'),
+    ('a window without the focus', 'node a -p ~east; ipc config dim_unfocused.color #80808080; '
+     'ipc config dim_unfocused.strength 1; ipc monitor -f HEADLESS-2', WINDOW, GREY),
     ('a sharp shadow beside a window', 'ipc monitor -f HEADLESS-1; node a -t floating; '
      'node a -v -300 0; '
      'ipc config shadow.enabled true; ipc config shadow.color #80808080; ipc config shadow.offset_x 40; '
@@ -57,11 +57,11 @@ STILL = [
     ('', 'shadow.enabled false', BELOW, '000000'),
     ('', 'opacity.default 0.5', MIDDLE, HALF),
     ('', 'opacity.default 1', MIDDLE, GREY),
-    ('ipc config border_width 20; ipc monitor -f HEADLESS-2', 'normal_border_color #202020', EDGE, '202020'),
-    ('', 'dim_inactive.default 1', MIDDLE, '000000'),
-    ('', 'dim_inactive.unfocused_color #606060', MIDDLE, '606060'),
-    ('node a -g urgent=on', 'dim_inactive.urgent_color #202020', MIDDLE, '202020'),
-    ('ipc config dim_inactive.default 0', 'urgent_border_color #606060', EDGE, '606060'),
+    ('ipc config border_width 20; ipc monitor -f HEADLESS-2', 'unfocused_border_color #202020', EDGE, '202020'),
+    ('', 'dim_unfocused.strength 1', MIDDLE, '000000'),
+    ('', 'dim_unfocused.color #606060', MIDDLE, '606060'),
+    ('node a -g urgent=on', 'dim_unfocused.urgent_color #202020', MIDDLE, '202020'),
+    ('ipc config dim_unfocused.strength 0', 'urgent_border_color #606060', EDGE, '606060'),
     ('ipc monitor -f HEADLESS-1; node a -f; node a -t tiled; ipc subspace -l monocle', 'borderless_monocle false', (4, 300), HALF),
     ('', 'borderless_monocle true', (4, 300), GREY),
 ]
@@ -107,7 +107,7 @@ def main():
         # Window, mark and wallpaper have one color here, so no moment of the fade is lighter.
         stage.start('wall')('layer', 'wall', 'background', '0')
         stage.do('ipc config shadow.enabled false; ipc config opacity.default 1; node a -t tiled; '
-                 'ipc config overview.selection_color #808080FF; ipc config overview.dim_color #80808080; ipc overview open --mode rows')
+                 'ipc config overview.selection_color #808080FF; ipc config overview.dim_color #80808080; ipc overview open --style windows')
         see('the backdrop', (4, 4), GREY)
         stage.ipc('overview', 'close')
         end, lightest = time.monotonic() + FADE / 1000, []

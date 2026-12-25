@@ -192,10 +192,10 @@ ROWS = [
      't.set_timestamp 1000 0 0; b.frame far; b.commit; soon $high $low $nano; u.set_timestamp $high $low $nano; a.frame near; a.commit; '
      'expect near.done *; passed; none far.done'),
     ('xdg_toplevel_drag: a window that opens in the drag goes along, and one that is hidden stays behind', f'{TAKES}; {NEW}; y.attach b.top 20 10; '
-     'd.start_drag x a null $press; show b; is b state floating; box b 620 350 640 432; pointer_by 50 20; box b 670 370 640 432; '
-     'b.attach null 0 0; b.commit; b.top.set_app_id b; show b; is b state tiled; pointer_by 50 20; is b state tiled; release; expect x.cancelled; y.destroy; is b state tiled'),
-    ('xdg_toplevel_drag: a fullscreen window goes back when the drag is cancelled', f'{TAKES}; window b; b.top.set_fullscreen null; is b state fullscreen; '
-     'y.attach b.top 20 10; d.start_drag x a null $press; is b state floating; x.destroy; is b state fullscreen; release; g.destroy; is b state fullscreen'),
+     'd.start_drag x a null $press; show b; is b kind floating; box b 620 350 640 432; pointer_by 50 20; box b 670 370 640 432; '
+     'b.attach null 0 0; b.commit; b.top.set_app_id b; show b; is b kind tiled; pointer_by 50 20; is b kind tiled; release; expect x.cancelled; y.destroy; is b kind tiled'),
+    ('xdg_toplevel_drag: a fullscreen window goes back when the drag is cancelled', f'{TAKES}; window b; b.top.set_fullscreen null; is b kind fullscreen; '
+     'y.attach b.top 20 10; d.start_drag x a null $press; is b kind floating; x.destroy; is b kind fullscreen; release; g.destroy; is b kind fullscreen'),
     ('zwlr_output_management: a test changes nothing', f'{HEADS}; configure c 1.5; c.test; expect c.succeeded; '
      'configure d 0.25; d.test; expect d.failed; none $h.*; configure e 1.5; e.apply; expect $h.scale 1.5; '
      'expect m.done $new; expect e.succeeded; configure f 1 $new; f.apply; expect $h.scale 1.0'),
@@ -215,7 +215,7 @@ ROWS = [
      'a.commit; buffer shade 340 220 ff00ff00; a.xdg.set_window_geometry 20 20 300 180; a.attach shade 0 0; a.commit; '
      'size a 300 180; surface b; v.get_input_popup_surface p b; buffer red 40 40 ffff0000; b.attach red 0 0; b.commit; '
      't.set_cursor_rectangle 10 20 1 20; t.commit; color a -10 20 40 40 ff0000; '
-     'ipc rule -a a capture=off; color a -10 20 40 40 000000; unrule; color a -10 20 40 40 ff0000'),
+     'ipc rule -a a private=hide; color a -10 20 40 40 000000; unrule; color a -10 20 40 40 ff0000'),
     ('zwp_input_method: its popup stays on the monitor, and a lock hides it', f'{TYPING}; surface b; v.get_input_popup_surface p b; buffer red 40 40 ffff0000; '
      'b.attach red 0 0; b.commit; to a 5 5; t.set_cursor_rectangle 790 430 1 20; t.commit; color a 1240 650 40 40 ff0000; buffer all 1400 800 ffff0000; b.attach all 0 0; '
      'b.damage 0 0 1400 800; b.commit; color a 0 40 1280 680 ff0000; bind n ext_session_lock_manager_v1; n.lock l; expect v.deactivate; expect l.locked; '
@@ -297,17 +297,17 @@ DRAW = 'b.attach {0} 0 0; b.damage 0 0 9999 9999; b.commit'
 CHILD = 'b.top.set_parent a.top'
 SHOWN = 'buffer n 640 720; ' + DRAW.format('n')
 # The child chooses its size again, and floats in the middle at that size
-FLOATS = 'expect b.top.configure 0 0 *; buffer n 80 60; ' + DRAW.format('n') + '; box b 600 330 80 60; is b state floating; is b focused True'
+FLOATS = 'expect b.top.configure 0 0 *; buffer n 80 60; ' + DRAW.format('n') + '; box b 600 330 80 60; is b kind floating; is b focused True'
 
 WINDOWS = [
     # fullscreen
-    ('fullscreen, asked twice', 'a.top.set_fullscreen null; a.top.set_fullscreen null; is a state fullscreen; '
-     'expect a.top.configure 1280 720 *2*; a.top.unset_fullscreen; a.top.unset_fullscreen; is a state tiled'),
+    ('fullscreen, asked twice', 'a.top.set_fullscreen null; a.top.set_fullscreen null; is a kind fullscreen; '
+     'expect a.top.configure 1280 720 *2*; a.top.unset_fullscreen; a.top.unset_fullscreen; is a kind tiled'),
     ('fullscreen on another monitor: a taskbar moves the window, its client does not', f'{TOPLEVEL}; bind o wl_output; '
      'bind q wl_output 1; a.top.set_fullscreen q; on a o; $t.set_fullscreen q; on a q; a.top.set_fullscreen o; on a q; '
-     '$t.set_fullscreen o; on a o; a.top.unset_fullscreen; is a state tiled'),
-    ('fullscreen before it opens', f'{NEW}; b.top.set_fullscreen null; show b; is b state fullscreen; '
-     'b.top.unset_fullscreen; is b state tiled'),
+     '$t.set_fullscreen o; on a o; a.top.unset_fullscreen; is a kind tiled'),
+    ('fullscreen before it opens', f'{NEW}; b.top.set_fullscreen null; show b; is b kind fullscreen; '
+     'b.top.unset_fullscreen; is b kind tiled'),
     # maximize: a tile keeps its place, and a state that the user sets ends it
     ('maximize of a tile', 'keep a; drop; a.top.set_maximized; expect a.top.configure * * 4,5,6,7,8; back a; '
      'a.top.set_fullscreen null; a.top.set_maximized; a.top.unset_fullscreen; back a'),
@@ -315,43 +315,43 @@ WINDOWS = [
      'a.top.set_maximized; moved a; a.top.set_fullscreen null; a.top.unset_fullscreen; expect a.top.configure * * 1,4; '
      'a.top.unset_maximized; expect a.top.configure * * 4; back a'),
     *[(f'maximized, then {state} by the user', f'node a -t {state}; keep a; node a -t floating; a.top.set_maximized; '
-       f'node a -t {state}; a.commit; drop; ipc config border_width 1; ipc config border_width 0; is a state {state}; {back}')
+       f'node a -t {state}; a.commit; drop; ipc config border_width 1; ipc config border_width 0; is a kind {state}; {back}')
       for state, back in (('floating', 'back a'), ('tiled', 'back a'), ('pseudo_tiled', 'sync'), ('fullscreen', 'sync'))],
-    ('maximized before it opens', f'{NEW}; b.top.set_maximized; show b; is b state tiled; none b.top.*1,*'),
+    ('maximized before it opens', f'{NEW}; b.top.set_maximized; show b; is b kind tiled; none b.top.*1,*'),
     ('maximized before it opens, and floating by a rule', NEW.replace('b', 'float') + '; '
-     'float.top.set_maximized; show float; is float state floating; expect float.top.configure * * 4'),
+     'float.top.set_maximized; show float; is float kind floating; expect float.top.configure * * 4'),
     ('minimize', 'a.top.set_minimized; is a visible False; ipc subspace -f other; ipc subspace -f home; '
      'is a visible False; node a -f; is a visible True'),
     ('a minimized window that comes again, and does not get the focus', 'a.top.set_minimized; expect a.top.configure * * *9; '
      f'ipc rule -a b workspace=side; {GONE.format("a", "b")}; drop; show a; settle; none a.top.configure * * *9; is b visible True; a.top.set_minimized; '
      'is b visible False; unrule'),
-    ('a minimized window that a command shows, without the focus', 'window b; a.top.set_minimized; expect a.top.configure * * *9; node a -g hidden=off; '
+    ('a minimized window that a command shows, without the focus', 'window b; a.top.set_minimized; expect a.top.configure * * *9; node a -g minimized=off; '
      'expect a.top.configure * * *8; is b focused True; a.top.set_minimized; is a visible False'),
     ('a window that comes again has no effect of its old rule', f'ipc rule -a b opacity=0.5; {GONE.format("a", "b")}; show a; '
      f'color b 500 280 40 40 404040; {GONE.format("a", "a")}; show a; color a 500 280 40 40 808080; unrule'),
     ('a taskbar maximizes a tile, which keeps its place, also under fullscreen', f'{TOPLEVEL}; window b; '
-     'node a -f; keep b; $t.set_maximized; is a maximized True; is b visible False; is a state tiled; a.top.set_fullscreen null; '
+     'node a -f; keep b; $t.set_maximized; is a maximized True; is b visible False; is a kind tiled; a.top.set_fullscreen null; '
      '$t.unset_maximized; is a maximized False; back b; a.top.unset_fullscreen; back b'),
-    ('a taskbar shows a window that the hidden flag hides', f'{TOPLEVEL}; node a -g hidden=on; '
+    ('a taskbar shows a window that the hidden flag hides', f'{TOPLEVEL}; node a -g minimized=on; '
      'is a visible False; $t.activate s; is a visible True; is a focused True; flags a'),
-    ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g locked=on; $t.close; none a.top.close; '
-     'node a -g locked=off; $t.close; expect a.top.close'),
+    ('a taskbar does not close a locked window', f'{TOPLEVEL}; node a -g protected=on; $t.close; none a.top.close; '
+     'node a -g protected=off; $t.close; expect a.top.close'),
     ('a kill of a window whose process is gone', 'orphan b; node b -k; box a 0 0 1280 720; is a focused True'),
     # a child floats. GTK gives a parent of another process just after the first frame, or later
-    ('a child', f'{NEW}; {CHILD}; show b 80 60; box b 600 330 80 60; is b state floating; is b focused True'),
+    ('a child', f'{NEW}; {CHILD}; show b 80 60; box b 600 330 80 60; is b kind floating; is b focused True'),
     ('a parent just after the first frame', f'{NEW}; show b 80 60; {CHILD}; {FLOATS}'),
     ('a parent after the child has the size of its tile', f'{NEW}; show b 80 60; expect b.top.configure 640 720 *; '
      f'buffer t 200 100; {DRAW.format("t")}; {CHILD}; {FLOATS}'),
     ('a parent after the child filled its tile', f'{NEW}; show b 640 720; {CHILD}; {FLOATS}'),
     ('a parent after a key: the child stays in its tile', f'{NEW}; show b; b.frame f; b.commit; expect f.done *; key 30; {CHILD}; sync; '
-     'is b state tiled; box b 640 0 640 720'),
-    ('a parent after a command: the child stays in its tile', f'{NEW}; show b; node b -r 0.7; {CHILD}; sync; is b state tiled; '
+     'is b kind tiled; box b 640 0 640 720'),
+    ('a parent after a command: the child stays in its tile', f'{NEW}; show b; node b -r 0.7; {CHILD}; sync; is b kind tiled; '
      'box b 384 0 896 720'),
     ('a child that grows over the monitor', f'{NEW}; {CHILD}; show b 80 60; buffer n 1500 900; {DRAW.format("n")}; box b 0 0 1280 720; '
-     'is b state floating'),
+     'is b kind floating'),
     # dialogs
-    ('a dialog floats once it is modal', f'{DIALOG}; is a state tiled; d.unset_modal; is a state tiled; d.set_modal; '
-     'is a state floating; d.unset_modal; d.destroy'),
+    ('a dialog floats once it is modal', f'{DIALOG}; is a kind tiled; d.unset_modal; is a kind tiled; d.set_modal; '
+     'is a kind floating; d.unset_modal; d.destroy'),
     ('a modal dialog takes the keyboard from its own window only, and no workspace comes for it', f'window b; node a -w other; {DIALOG}; d.set_modal; '
      'is b focused True; is a visible False; flags a urgent; d.unset_modal; a.top.set_parent b.top; node a -w home; node b -f; d.set_modal; '
      'is a focused True; flags a'),
@@ -404,9 +404,9 @@ WINDOWS = [
     *[(f'a window moves with a popup of version {version}: {what}', f'node a -t floating; {EDGE}; surface c; bind old xdg_wm_base 0 {version}; '
        f'old.get_xdg_surface c.xdg c; c.xdg.get_popup c.pop a.xdg q; show c 240 160; drop; node a -v 100 0; settle; {see}')
       for version, what, see in ((2, 'it gets one size only', 'none c.pop.configure'), (3, 'it gets its place again', 'expect c.pop.configure * * 240 160'))],
-    ('a column that was out of view is a dialog now, and has a menu', f'ipc subspace -l scroll; window b; window c; is a visible False; {GONE.format("a", "a")}; '
+    ('a column that was out of view is a dialog now, and has a menu', f'ipc subspace -l columns; window b; window c; is a visible False; {GONE.format("a", "a")}; '
      f'a.top.set_parent c.top; show a 80 60; {CORNER}; popup n a k 40 40; buffer red 40 40 ffff0000; n.attach red 0 0; n.damage 0 0 40 40; n.commit; '
-     'color a 4 4 30 30 ff0000; ipc subspace -l tiled'),
+     'color a 4 4 30 30 ff0000; ipc subspace -l tree'),
     # the content in its box
     *[(f'{state}: the content keeps its size, and a float takes it', f'node a -t {state}; a.commit; '
        'buffer shade 340 220 ff00ff00; a.xdg.set_window_geometry 20 20 300 180; bind c wl_subcompositor; surface b; '
@@ -459,12 +459,12 @@ WINDOWS = [
      'refused config -m HEADLESS-1 underscan.left junk; box a 0 0 1280 720'),
     ('a pseudo-tiled window keeps its floating size in its tile', 'node a -t pseudo_tiled; box a 320 144 640 432; '
      'node a -t tiled; box a 0 0 1280 720; node a -t floating; node a -z right -240 0; box a 320 144 400 432; '
-     'node a -t pseudo_tiled; box a 440 144 400 432; ipc subspace -l monocle; box a 440 144 400 432; ipc subspace -l tiled; '
+     'node a -t pseudo_tiled; box a 440 144 400 432; ipc subspace -l monocle; box a 440 144 400 432; ipc subspace -l tree; '
      'window b; box a 120 144 400 432; box b 640 0 640 720'),
     ('underscan moves a floating window only for as long as it lasts', 'node a -t floating; box a 320 144 640 432; '
      'underscan 400 0 0 0; box a 400 144 640 432; underscan 0 0 0 0; box a 320 144 640 432'),
     # who has the keyboard
-    ('an empty cell beside the window', 'ipc subspace --add-void focused; ipc node -f biggest.~window; '
+    ('an empty cell beside the window', 'ipc subspace --add-spacer focused; ipc node -f biggest.~window; '
      'ipc subspace -f spare; is a focused False; ipc subspace -f home; is a focused True; ipc monitor -f next; '
      'ipc subspace -f home; is a focused True'),
     # The other window floats, so the pointer is on the empty monitor when the game is gone
@@ -682,10 +682,10 @@ class Table(Stage):
 def main():
     with Table('for _, name in ipairs{"home", "other", "spare"} do workspace(name, {"HEADLESS-1"}) end\n'
                'workspace("side", {"HEADLESS-2"}) workspace("new", {"any"})\n'
-               'rule("float", {state = "floating"})\nrule("full", {state = "fullscreen"})\nrule("hidden", {hidden = true})\nprofile("slow", {open = {duration_ms = 600000, '
+               'rule("float", {state = "floating"})\nrule("full", {state = "fullscreen"})\nrule("hidden", {minimized = true})\nanimation("slow", {open = {duration_ms = 600000, '
                'tracks = {"scale"}, scale_from = 0.5, curve = "linear"}, geometry = {duration_ms = 600000, tracks = {"scale"}}})\n'
                'local function fade(from) return {duration_ms = 6000000, tracks = {"opacity"}, opacity_from = from, curve = "linear"} end\n'
-               'profile("fades", {open = fade(0.3), show = fade(0.3), hide = fade(1), close = fade(1)})\n') as stage:
+               'animation("fades", {open = fade(0.3), show = fade(0.3), hide = fade(1), close = fade(1)})\n') as stage:
         write_cursor_theme(stage.path/'data/icons/squares/cursors', (24, 48))
         stage.named['hand'] = stage.hand
         failed = []

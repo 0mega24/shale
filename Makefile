@@ -282,7 +282,7 @@ coverage: $(B)-cov/build.ninja ## Line coverage of the unit and contract suites 
 	  --html-details $(B)-cov/coverage/index.html --txt $(B)-cov/coverage.txt --print-summary
 
 FILES ?=
-iwyu: build ## include-what-you-use suggestions (FILES="src/window/tree.c ..."; default: every C file)
+iwyu: build ## include-what-you-use suggestions (FILES="src/window/tree_commands.c ..."; default: every C file)
 	$(DEV) bash -c 'iwyu_tool.py -p $(B) -j "$$(nproc)" $(or $(FILES),$$(git ls-files "src/*.c" "shalec/*.c")) \
 	  -- -Xiwyu --no_fwd_decls $${NIX_CFLAGS_COMPILE:-}'
 

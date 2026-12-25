@@ -140,7 +140,7 @@ static void test_single_chord_fires(void) {
 	CHECK(handled);
 	CHECK(!replay);
 	CHECK(wait_for_marker("single", 1000));
-	CHECK(server.hkd.depth == 0);
+	CHECK(server.binds.depth == 0);
 
 	teardown_server(&server);
 }
@@ -160,7 +160,7 @@ static void test_lock_modifiers_ignored(void) {
 	CHECK(handled);
 	CHECK(!replay);
 	CHECK(wait_for_marker("locked_mods", 1000));
-	CHECK(server.hkd.depth == 0);
+	CHECK(server.binds.depth == 0);
 
 	teardown_server(&server);
 }
@@ -234,7 +234,7 @@ static void test_one_shot_chain(void) {
 	xkb_keysym_t h = xkb_keysym_from_name("h", XKB_KEYSYM_CASE_INSENSITIVE);
 
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, false, &replay));
-	CHECK(server.hkd.depth == 1);
+	CHECK(server.binds.depth == 1);
 	CHECK(!wait_for_marker("chain", 100));
 
 	/* Physical input releases the prefix key and modifier before the plain
@@ -249,12 +249,12 @@ static void test_one_shot_chain(void) {
 	for (size_t i = 0; i < sizeof(modifiers) / sizeof(modifiers[0]); i++) {
 		CHECK(!shale_bindings_handle_key(&server, 0, modifiers[i], false, &replay));
 	}
-	CHECK(server.hkd.depth == 1);
+	CHECK(server.binds.depth == 1);
 
 	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));
 	CHECK(wait_for_marker("chain", 1000));
-	CHECK(server.hkd.depth == 0);
-	CHECK(server.hkd.lock_depth == -1);
+	CHECK(server.binds.depth == 0);
+	CHECK(server.binds.table_depth == -1);
 
 	/* 'h' alone (no prior super+w) must not match now that the chain reset
 	 */
@@ -279,14 +279,14 @@ static void test_one_shot_chain_abort_and_retry(void) {
 	xkb_keysym_t z = xkb_keysym_from_name("z", XKB_KEYSYM_CASE_INSENSITIVE);
 
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, false, &replay));
-	CHECK(server.hkd.depth == 1);
+	CHECK(server.binds.depth == 1);
 
 	/* stray key that doesn't continue the chain: abort, then retry as a
 	 * fresh match (fires the unrelated "z" binding). */
 	CHECK(shale_bindings_handle_key(&server, 0, z, false, &replay));
 	CHECK(wait_for_marker("solo", 1000));
 	CHECK(!wait_for_marker("chain2", 100));
-	CHECK(server.hkd.depth == 0);
+	CHECK(server.binds.depth == 0);
 
 	teardown_server(&server);
 }
@@ -312,26 +312,26 @@ static void test_locked_chain(void) {
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, r, false, &replay));
 	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));
 	CHECK(wait_for_marker("locked_h", 1000));
-	CHECK(server.hkd.lock_depth >= 0);
+	CHECK(server.binds.table_depth >= 0);
 
 	CHECK(shale_bindings_handle_key(&server, 0, j, false, &replay));
 	CHECK(wait_for_marker("locked_j", 1000));
-	CHECK(server.hkd.lock_depth >= 0);
+	CHECK(server.binds.table_depth >= 0);
 
 	/* a key of none of them is for no window, and a longer one goes on and ends it */
 	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_x, false, &replay));
-	CHECK(server.hkd.lock_depth == 1);
+	CHECK(server.binds.table_depth == 1);
 	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_k, false, &replay));
-	CHECK(server.hkd.lock_depth == 2);
+	CHECK(server.binds.table_depth == 2);
 	CHECK(shale_bindings_handle_key(&server, 0, j, false, &replay));
 	CHECK(wait_for_marker("locked_deep", 1000));
-	CHECK(server.hkd.lock_depth == -1 && server.hkd.lock_candidates == NULL);
+	CHECK(server.binds.table_depth == -1 && server.binds.table_candidates == NULL);
 
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, r, false, &replay));
 	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));
 	CHECK(shale_bindings_handle_key(&server, 0, escape, false, &replay));
-	CHECK(server.hkd.lock_depth == -1);
-	CHECK(server.hkd.depth == 0);
+	CHECK(server.binds.table_depth == -1);
+	CHECK(server.binds.depth == 0);
 
 	bool handled = shale_bindings_handle_key(&server, 0, j, false, &replay);
 	CHECK(!handled);
@@ -375,11 +375,11 @@ static void test_release_chord_in_chain(void) {
 	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_w, true, &replay));
 	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_e, false, &replay));
 	CHECK(replay);
-	CHECK(server.hkd.depth == 1);
+	CHECK(server.binds.depth == 1);
 	CHECK(!wait_for_marker("chain_release", 100));
 	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_e, true, &replay));
 	CHECK(wait_for_marker("chain_release", 1000));
-	CHECK(server.hkd.depth == 0);
+	CHECK(server.binds.depth == 0);
 
 	teardown_server(&server);
 }
@@ -433,9 +433,9 @@ static void test_binding_repeat_until_release(void) {
 	 * binding matcher sees it. The input layer uses this explicit cleanup
 	 * hook. */
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false, &replay));
-	CHECK(server.hkd.repeat_binding != NULL);
+	CHECK(server.binds.repeat_binding != NULL);
 	shale_bindings_stop_repeat(&server);
-	CHECK(server.hkd.repeat_binding == NULL);
+	CHECK(server.binds.repeat_binding == NULL);
 
 	teardown_server(&server);
 }
@@ -458,7 +458,7 @@ static void test_binding_does_not_repeat_by_default(void) {
 		wl_event_loop_dispatch(loop, 30);
 	}
 	CHECK(server.children != NULL && server.children->next == NULL);
-	CHECK(server.hkd.repeat_binding == NULL);
+	CHECK(server.binds.repeat_binding == NULL);
 
 	teardown_server(&server);
 }
@@ -474,7 +474,7 @@ static void test_session_lock_cancels_bindings(void) {
 	shale_config_set(&server, "bindings.repeat_delay_ms", "20");
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false, &replay));
 	CHECK(wait_for_marker("locked-repeat", 1000));
-	CHECK(server.hkd.repeat_binding != NULL);
+	CHECK(server.binds.repeat_binding != NULL);
 	/* Simulate the independent lock state after a client has disappeared.
 	 * The timer must not run another command even without explicit cancel.
 	 */
@@ -485,7 +485,7 @@ static void test_session_lock_cancels_bindings(void) {
 		wl_event_loop_dispatch(loop, 30);
 	}
 	CHECK(server.children != NULL && server.children->next == NULL);
-	CHECK(server.hkd.repeat_binding == NULL);
+	CHECK(server.binds.repeat_binding == NULL);
 	CHECK(!shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false, &replay));
 	CHECK(!replay);
 	/* A prefix must not survive locking and execute its suffix on unlock.
@@ -494,10 +494,10 @@ static void test_session_lock_cancels_bindings(void) {
 	touch_argv(argv, "locked-chain");
 	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err, sizeof(err)));
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_w, false, &replay));
-	CHECK(server.hkd.depth != 0);
+	CHECK(server.binds.depth != 0);
 	shale_bindings_cancel(&server);
-	CHECK(server.hkd.depth == 0);
-	CHECK(server.hkd.lock_depth == -1);
+	CHECK(server.binds.depth == 0);
+	CHECK(server.binds.table_depth == -1);
 	CHECK(!shale_bindings_handle_key(&server, 0, XKB_KEY_h, false, &replay));
 	CHECK(!wait_for_marker("locked-chain", 100));
 	teardown_server(&server);
@@ -518,7 +518,7 @@ static void test_freed_binding_stops_repeat(void) {
 		CHECK(shale_bindings_add_lua(&server, "super+Left", argv, 3, err, sizeof(err)));
 		CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false,
 						&replay));
-		CHECK(server.hkd.repeat_binding != NULL);
+		CHECK(server.binds.repeat_binding != NULL);
 		switch (cases[i]) {
 		case REMOVE:
 			CHECK(shale_bindings_remove(&server, "super+Left"));
@@ -527,7 +527,7 @@ static void test_freed_binding_stops_repeat(void) {
 			CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
 			break;
 		}
-		CHECK(server.hkd.repeat_binding == NULL);
+		CHECK(server.binds.repeat_binding == NULL);
 		/* The timer must not read the freed binding (ASan catches it). */
 		struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
 		for (int j = 0; j < 3; j++) {

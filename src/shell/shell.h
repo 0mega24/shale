@@ -8,7 +8,7 @@
 #include "render/fx/scene.h"
 
 struct shale_overview_options {
-	const char *mode;
+	const char *style;
 	const char *filter;
 	bool reverse;
 };
@@ -30,17 +30,16 @@ enum shale_overview_phase {
 struct shale_overview {
 	bool active;
 	enum shale_overview_phase phase;
-	char mode[16];	 /* workspaces, rows or switch */
-	bool mode_given; /* by the command, and not by the setting */
+	char style[16];	  /* workspaces, windows or switcher */
+	bool style_given; /* by the command, and not by the setting */
 	char filter[32];
 	char app_id[256];
 	char search[256]; /* a part of the title or app_id of each card; empty: no search */
 	struct wlr_scene_tree *scene_tree;
-	struct wlr_scene_blur *blur;
+	struct fx_blur *blur;
 	struct wlr_scene_rect *dim;
-	struct wl_list cards; /* shale_overview_card.link */
-	struct wl_list
-	    panels;   /* shale_overview_panel.link; rows: the backdrops alone, switch: none */
+	struct wl_list cards;	   /* shale_overview_card.link */
+	struct wl_list thumbnails; /* shale_overview_thumbnail.link; switcher: none */
 	double shown; /* 0: the desktop, 1: the Overview; between them while it moves */
 	struct shale_overview_card *pressed; /* the button is down on it */
 	bool dragging;			     /* and it is on the pointer */
@@ -48,7 +47,7 @@ struct shale_overview {
 	struct wlr_box press_box;
 	double scroll;	    /* since the last step */
 	shale_id chosen_id; /* flies to its place, and the others fade */
-	struct wlr_scene_tree *backdrop_tree, *panel_tree;
+	struct wlr_scene_tree *backdrop_tree, *thumbnail_tree;
 	struct shale_overview_card *selected;
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
@@ -90,7 +89,7 @@ struct shale_layer_surface {
 	struct shale_server *server;
 	struct wlr_layer_surface_v1 *layer_surface;
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
-	struct wlr_scene_blur *blur;
+	struct fx_blur *blur;
 	struct shale_blur_stats blur_stats;
 
 	/* blur_xray = "auto": xray while only the background lies under the
@@ -136,7 +135,7 @@ void shale_layer_shell_finish(struct shale_server *server);
 void shale_layer_configure_all(struct shale_server *server);
 bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value);
 void shale_layer_forget_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
-void shale_layer_effects_reapply_all(struct shale_server *server);
+void shale_layer_effects_apply_all(struct shale_server *server);
 /* Sends `closed` to every layer surface on `output`. */
 void shale_layer_close_output(struct shale_server *server, struct wlr_output *output);
 bool shale_layer_focus_exclusive(struct shale_server *server);
@@ -167,17 +166,17 @@ void shale_overview_mark_drawn(struct shale_server *server, shale_id window_id,
 void shale_overview_request_rebuild(struct shale_server *server);
 void shale_overview_handle_title(struct shale_server *server); /* or an app_id: of any window */
 /* What the state records have of it. It is open until it starts to close. A card has the id of its
- * window and the place where it rests, a panel that of its workspace on this monitor. */
+ * window and the place where it rests, a thumbnail that of its workspace on this monitor. */
 bool shale_overview_is_open(const struct shale_server *server);
 uint32_t shale_overview_get_selected(struct shale_server *server); /* 0 = none */
 void shale_overview_for_each_card(struct shale_server *server,
 				  void (*call)(uint32_t window, const struct wlr_box *box,
 					       bool found, void *data),
 				  void *data);
-void shale_overview_for_each_panel(struct shale_server *server,
-				   void (*call)(uint32_t subspace, const struct wlr_box *box,
-						const struct wlr_box *label, void *data),
-				   void *data);
+void shale_overview_for_each_thumbnail(struct shale_server *server,
+				       void (*call)(uint32_t subspace, const struct wlr_box *box,
+						    const struct wlr_box *label, void *data),
+				       void *data);
 
 /* overview_cards.c */
 void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel);

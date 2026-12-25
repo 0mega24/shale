@@ -26,18 +26,18 @@ word or a list that is too long is an error: no value is cut.
 
 | Value | Limit in bytes |
 |---|---|
-| workspace, monitor and scratchpad profile name; `monitor --mode`; `subspace -l` | 63 |
+| name of a workspace, a monitor or a scratchpad; `monitor --mode`; `subspace -l` | 63 |
 | selector | 255, 127 for each name in it, 11 parts between dots |
 | `config` key | 127 |
 | `config` value; `overview search`; `rule -a` pattern; `--bind` and `--unbind` combo; each argument of `--bind` | 255 |
 | `rule -a` options, joined with spaces | 511 |
-| `overview --filter`; `overview --mode`; `rule -r` | 31; 15; 15 |
+| `overview --filter`; `overview --style`; `rule -r` | 31; 15; 15 |
 
 At most 16 arguments for `--bind`.
 
 ## 3. Version
 
-Each JSON answer has `version`, now **5**. It goes up when a field or a flag leaves or changes its meaning. A
+Each JSON answer has `version`, now **6**. It goes up when a field or a flag leaves or changes its meaning. A
 new field does not raise it, so ignore fields that you do not know.
 
 ## 4. Selectors
@@ -47,23 +47,23 @@ For `node`, `subspace` and `monitor`, as in bspwm.
 | Form | Meaning |
 |---|---|
 | `focused` | the focused node/subspace/monitor (default if omitted) |
-| `last` | the previously focused one. A subspace that waits and a monitor without an output do not count, and the subspaces of one workspace count as one. Without an earlier one the command fails, as for a name that does not exist |
+| `last` | the previously focused one. A subspace that waits and a monitor that is not in use do not count, and the subspaces of one workspace count as one. Without an earlier one the command fails, as for a name that does not exist |
 | `newest` | most recently created (node selectors only). A preselected space is as old as its cell |
 | `biggest` | largest by area (node selectors only) |
 | `next` / `prev` | adjacent in the natural ring order |
 | `west` / `east` / `north` / `south` | directional, node selectors only |
 | `<NAME>` | an explicit subspace or monitor name |
 | `<NAME>.local` | scoped to the current monitor/subspace |
-| `0x<ID>` | a subspace by its id (the `subspace` of a window in the event stream, in hex) on any monitor; reaches a guest subspace that shares its name after an unplug |
+| `0x<ID>` | a subspace by its id (the `subspace` of a window in the event stream, in hex) on any monitor; finds also the one of two subspaces with one name after an unplug |
 | `<MONITOR>/<NAME>` | a subspace name scoped to an explicit monitor; the monitor part may also be `focused`, `next`, `prev`, or an ordinal such as `^2` |
-| `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
-| `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden` or `focused.~tiled` |
+| `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.minimized`, `.urgent`, `.cell`, `.window` |
+| `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.cell.!minimized` or `focused.~tiled` |
 | `.parent` | node selectors only: one step up, to the split that the node is in. It comes last, and each more goes one split higher: `focused.parent.parent` |
 
-Each part after a dot is one more filter: `next.local.leaf.!hidden` is the next leaf on this subspace that is not hidden.
+Each part after a dot is one more filter: `next.local.cell.!minimized` is the next cell on this subspace that is not minimized.
 Without a word before it, a filter is for the focused one: `~floating` is the focused node, if it does not float.
 
-The filters are `floating`, `tiled`, `hidden`, `urgent`, `leaf`, `window`, `sticky`, `locked` and `marked`. A window of the
+The filters are `floating`, `tiled`, `minimized`, `urgent`, `cell`, `window`, `sticky`, `protected` and `marked`. A window of the
 scratchpad is in no tree, so no node selector finds it.
 
 A split has no id: a window of it names it, as in `node 12.parent -F horizontal`. Only `-r`, `-F`, `-E`, `-B` and `query -T -n`
@@ -71,8 +71,8 @@ take one. On a window or an empty cell `-F`, `-E` and `-B` mean the split that i
 the split above it. A node in no split gives `node is in no split`.
 
 A monitor also has its connector (`HDMI-A-1`) and its identity, `<MAKE>:<MODEL>:<SERIAL>`, as selectors. The identity stays
-the same on another port. A monitor without a usable EDID is `unknown:unknown:<connector>`, and one without a serial
-`<MAKE>:<MODEL>:<connector>`: on another port these are new monitors.
+the same on another connector. A monitor without a usable EDID is `unknown:unknown:<connector>`, and one without a serial
+`<MAKE>:<MODEL>:<connector>`: on another connector these are new monitors.
 
 ## 5. Commands
 
@@ -80,29 +80,29 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window, as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when no layer holds it any more, the subspace of the window is shown and the window gets the focus. A new window that would get the focus counts as a request too. A later `subspace -f` or `monitor -f` takes its place |
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a minimized window, as a click in a taskbar does; while the session is locked it stays minimized. While a bar or a menu takes all keys the answer is `ok` and the last request waits: when none takes them any more, shale shows the subspace of the window and gives the window the focus. A new window that would get the focus counts as a request too. A later `subspace -f` or `monitor -f` takes its place |
 | `-w`, `--to-workspace` | `SEL` | move the node to a workspace: `3`, or `desk/3` for its subspace on that monitor. The focused monitor stays with `-w`, `-m` and `-n`: when the focused window leaves it, the keyboard goes to the next window there, or to none. With `-f` after it the window keeps the keyboard, and its monitor is the focused one |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
-| `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's subspace; refused when the target has no room for two windows of the minimum size (`layout.min_window_*`) |
-| `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, layer and flags |
-| `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `locked`, `marked`, `urgent` |
-| `-l`, `--layer` | `below\|normal\|above` | stacking layer |
-| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen\|maximized` | window state. A tiled window returns to its place after `fullscreen` or `floating`, and one that floated before floats there again. The other windows keep their size under a fullscreen window and fill the space of a floating one. `maximized` fills the monitor without the bars, with the border and `window_gap`, and again goes back; see below. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
-| `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
-| `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
-| `-r`, `--ratio` | `RATIO\|next\|prev` | set the share of the node in its split (0.0-1.0). In the layout `scroll` the share of a column is its width, and no other column changes. On a `canvas` it is the width of the window; `next` and `prev` take the next larger or smaller one of `scroll.widths`, and are refused in the other layouts. A layout of the config shows no split and refuses both. The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
-| `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole). In the layout `scroll`, `west` and `east` move it along the row: alone in its column it passes the next column, else it gets a column of its own. On a `canvas` the node goes to the next free place on that side, and to another monitor only on [one canvas over both](windows.md#one-canvas-over-several-monitors); a floating node moves `move_step` pixels |
-| `-D`, `--drop` | `SEL north\|south\|east\|west` | drop a tiled node on that edge of a tiled target exactly as a drag does, and it goes beside the target. Rejected when the order already holds, no split fits, or a layout of the config has the target. For a drop on the middle use `-s` |
-| `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `scroll` only the left one does, on a `canvas` only this window does and it pushes what is in its way, and in a [layout of the config](lua.md#layouts) all windows at that edge do. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
+| `-n`, `--to-node` | `SEL` | move a tiled node beside a tiled target, on the subspace of the target; refused when the target has no room for two windows of the minimum size (`layout.min_window_*`) |
+| `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees; each window keeps its effects, level and flags |
+| `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `minimized`, `sticky`, `protected`, `marked`, `urgent` |
+| `-l`, `--level` | `below\|normal\|above` | put the window below the others, between them or above them |
+| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen\|maximized` | window state. A tiled window returns to its place after `fullscreen` or `floating`, and one that floated before floats there again. The other windows keep their size under a fullscreen window and fill the space of a floating one. `maximized` fills the monitor without the bars, with the border and `outer_gap`, and again goes back; see below. A `pseudo_tiled` window has a tile, and in the middle of it the size that it floats with, cut to the tile. |
+| `-p`, `--preselect` | `[~]DIR` | keep a space for the next window on that side of a tiled window or a slot; `~` takes it back. The preselection ends when its window leaves the tree, when a window, a slot or a spacer takes the space (`-n`, `-s` or `-i` at the space, or a new window) or comes beside its window, and with `-C`. A window that takes the space leaves no empty cell behind. The preselected space itself takes no `-p` or `-o`; a slot from `-i` does |
+| `-o`, `--preselect-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
+| `-r`, `--ratio` | `RATIO\|next\|prev` | set the share of the node in its split (0.0-1.0). In the layout `columns` the share of a column is its width, and no other column changes. On a `canvas` it is the width of the window; `next` and `prev` take the next larger or smaller one of `columns.widths`, and are refused in the other layouts. A layout of the config shows no split and refuses both. The others share the rest, in the proportion that they have. `12.parent` is the split that window 12 is in, beside its own neighbors |
+| `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves the node as a drag with the mouse does: a tiled node goes to the near edge of its neighbor, changes places with it when it is there already, and at the monitor edge crosses to the adjacent monitor (an empty subspace takes it whole). In the layout `columns`, `west` and `east` move it from column to column: alone in its column it passes the next one, else it gets a column of its own. On a `canvas` the node goes to the next free place on that side, and to another monitor only on [one canvas over both](windows.md#one-canvas-over-several-monitors); a floating node moves `move_step` pixels |
+| `-D`, `--drop` | `SEL north\|south\|east\|west` | drop a tiled node on that edge of a tiled target exactly as a drag does, and it goes beside the target. Refused when it is there already, no split fits, or a layout of the config has the target. For a drop on the middle use `-s` |
+| `-z`, `--resize` | `SIDE DX DY` | resize a floating side, or move the edge of a tile on that side: only the two beside it change their size (`DX`, `DY`: pixels, -1000000 to 1000000). Between two columns of the layout `columns` only the left one does, on a `canvas` only this window does and it pushes what is in its way, and in a [layout of the config](lua.md#layouts) all windows at that edge do. A boundary stops at the minimum size of the windows. Refused for a tile in `monocle`, which shows no boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | turn around the order of the children of a split, and of all splits below it. Each keeps its share |
 | `-E`, `--equalize` | | give all children of a split the same share, and so in all splits below it. `.parent` up to the top split takes the whole subspace |
-| `-B`, `--balance` | | give each leaf below a split the same room. With `layout.span` on each monitor of the workspace, for all its leaves |
+| `-B`, `--balance` | | give each cell below a split the same room. With `layout.span` this goes over all monitors of the workspace |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
-| `-c`, `--close` | | send a close request to the client. A `locked` window refuses it with an error; `-k` still works |
+| `-c`, `--close` | | ask the program to close the window. A `protected` window refuses it with an error; `-k` still works |
 | `-k`, `--kill` | | end the client of the window with `SIGKILL`. A Wayland client also loses its connection, so the window goes in any case. An error for an X11 window whose process cannot be reached |
-| `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position; refused without room for two |
-| `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview shows its middle; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits. The letters of the keys come from a shell, by [`move`](stream.md#objects) of the event stream |
-| `--split` | `DIR COUNT` | make `COUNT` equal cells of the selected leaf along `DIR`. It stays, and the others are empty and wait for the next windows. In a split of that direction they are more children of it and share the space of the leaf. Otherwise they get a split of their own |
+| `-i`, `--insert-slot` | | put a slot at the selected place; refused without room for two |
+| `--pick-place` | `[DIR]` | move a tiled node to another place with two keys. The first (`h/j/k/l` or an arrow) takes the target: the nearest tiled window on that side, else the next monitor. The preview of a drag shows its middle. The second takes the place there: a direction for that edge, `Space` or `Enter` to change places with it. `BackSpace` goes back to the first key, `Escape` ends it. With `DIR` the target is taken and one key is left. The letters of the keys come from a shell, by [`pick_place`](stream.md#objects) of the event stream |
+| `--split` | `DIR COUNT` | divide the selected cell into `COUNT` equal ones along `DIR`. The window stays in one, and the others are slots. In a split of that direction they are more children of it. Otherwise they get a split of their own |
 
 A window has one id from the moment that it opens until it closes: `query` and the [event stream](stream.md) give the same,
 one in hex and one in decimal, and `node` takes both. An empty cell and a preselected space have an id too, in
@@ -112,12 +112,12 @@ A direction starts at the focused window and uses what is on the monitor. A wind
 other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set, or `layout.span` for
 the monitors of the workspace. `.local` keeps it on the subspace, and `.tiled` leaves floating windows out.
 
-A floating window can lie across outputs or partly outside of them. It belongs to the output of its centre, or while
-that is on none, to one that shows a part of it. No command takes it off all outputs. When its
-output goes and it comes to one of another size, its box is scaled and pulled into view. It gets its old box back at home,
+A floating window can lie across monitors or partly outside of them. It belongs to the monitor of its center, or while
+that is on none, to one that shows a part of it. No command takes it off all monitors. When its
+monitor goes and it comes to one of another size, its box is scaled and pulled into view. It gets its old box back at home,
 unless it was moved.
 
-A `sticky` window floats, and is on each subspace that its output shows. On another subspace it has the focus when the
+A `sticky` window floats, and is on each subspace that its monitor shows. On another subspace it has the focus when the
 user gives it, or when no other window is there: then `node -c` closes it, as any window with the focus. While it is
 fullscreen it stays on its subspace. `sticky=off` leaves it on the subspace where it is, and a state with a tile ends
 sticky.
@@ -127,13 +127,13 @@ canvas, and no other window moves. The other tiles on that monitor do not show m
 
 - `-t maximized` again, `-t tiled`, `pseudo_tiled` or `floating`, or the focus on another tile on that monitor ends it. The focus on
   a floating window, another workspace or another monitor does not. What moves or resizes the window (`-v`, `-r`, `-z`, `-s`, `-D`,
-  `--chord`, or a drag) ends it first.
+  `--pick-place`, or a drag) ends it first.
 - With `-w` and `-m` it goes along maximized. Under `fullscreen` it stays maximized, and shows so again after it.
 - A floating window hides nothing, and keeps the box that it goes back to.
 - A program can maximize its floating window at any time. For a tile shale does it only after a press or key in the window since it
   opened, so no program covers the others by itself. It can always end it.
 
-A receptacle (`-i`, `--split`) is an empty cell for the next window. A void (`subspace --add-void`) stays empty until it is
+A slot (`-i`, `--split`) is an empty cell that the next window takes. A spacer (`subspace --add-spacer`) stays empty until it is
 focused or removed.
 
 ### `subspace` — the subspaces of a monitor
@@ -144,50 +144,51 @@ A command is for the subspace named before the flags, or for the focused one; af
 | Flag | Args | Description |
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a subspace. The other monitors show the rest of its workspace. One that nobody opened so far opens on the focused monitor |
-| `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layout modes stay. Refused for two that show one row or one canvas, when no window would move |
-| `-l`, `--layout` | `tiled\|monocle\|scroll\|canvas\|NAME\|next\|prev` | set the subspace's layout mode. `NAME` is that of a [`layout()`](lua.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.mode`. With `layout.span` for all subspaces of the workspace |
-| `-v`, `--view` | `DX DY` | show another part of a [`canvas`](windows.md#the-canvas): so many widths of the view to the right and heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen or a maximized window, and when the view is at its end |
-| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the subspace, splitting the selected node or the focused leaf of the subspace; refused without room for two |
+| `-s`, `--swap` | `SEL` | swap the windows of two subspaces. The names, the order and the layouts stay. Refused for two that share their columns or one canvas, when no window would move |
+| `-l`, `--layout` | `tree\|monocle\|columns\|canvas\|NAME\|next\|prev` | set the layout of the subspace. `NAME` is that of a [`layout()`](lua.md#layouts) in the config. `next` and `prev` turn between `monocle` and the one of `layout.default`. With `layout.span` for all subspaces of the workspace |
+| `-v`, `--pan` | `DX DY` | show another part of a [`canvas`](windows.md#the-canvas): so many widths of the view to the right and heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen or a maximized window, and when the view is at its end |
+| `--add-spacer` | `[NODE_SEL]` | put a spacer beside the selected node, or beside the focused one of the subspace; refused without room for two |
 
-### `monitor` — outputs
+### `monitor` — the monitors
 
 | Flag | Args | Description |
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a monitor |
 | `-n`, `--rename` | `NAME` | rename the monitor |
-| `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
-| `--scale` | `FACTOR` | set output scale |
-| `--pos` | `X,Y` | set output position in the layout, each number from -1000000 to 1000000; its floating windows keep their place on it |
+| `--mode` | `WxH[@RATE[Hz]]` | set the mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
+| `--scale` | `FACTOR` | set the scale |
+| `--position` | `X,Y` | set the place in the layout, each number from -1000000 to 1000000; its floating windows keep their place on it |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--vrr` | `off\|on\|fullscreen` | variable refresh rate: never (default), always, or only while a fullscreen window is on this monitor. See the notes below |
-| `--enabled` | `true\|false` | enable or disable the physical output |
-| `--primary` | | make this monitor primary: its EDID identity comes first in the list `monitor.primary`, and the rest stays, for when it is gone. The primary hosts the lock prompt and is what shells should treat as the main monitor |
-| `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its subspaces migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one monitor) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
+| `--enabled` | `true\|false` | turn the monitor on or off |
+| `--primary` | | make this monitor primary: its EDID identity comes first in the list `monitor.primary`, and the rest stays, for when it is gone. The primary has the prompt of the lock, and a shell should take it as the main one |
+| `--mirror` | `SRC_SEL\|off` | show the picture of `SRC_SEL` on this monitor. The mirror leaves the layout: its subspaces go to other monitors as after an unplug, its bars close, and programs see one monitor. It shows the picture whole, with black at the sides when its shape differs. `off` makes it a normal monitor again. While locked a mirror stays black until the source shows the lock |
 | `--zoom` | `+\|-\|N\|off` | show a part of the monitor `N` times larger, up to [`zoom.max`](monitors.md#zoom), or half a level more or less |
 
-- The settings of an output in one command are checked and applied together. The last enabled output cannot be disabled, and
+- The settings of a monitor in one command are checked and applied together. The last monitor that is on cannot be turned off, and
   `--enabled false` goes with no other flag.
-- A monitor that idle or an output-power client switched off is dark, not disabled: it keeps its subspaces, takes each
-  change and stays dark, also with `--enabled true`. A new mode shows when it wakes, the rest at once. The
-  [event stream](stream.md#objects) has `on` for it.
+- A monitor that `idle()` or a program such as wlopm sent to sleep is asleep, not disabled: it keeps its subspaces, takes each
+  change and stays asleep, also with `--enabled true`. A new mode shows when it wakes, the rest at once. The
+  [event stream](stream.md#objects) has `awake` for it.
 - With `--vrr fullscreen` the rate is fixed while the monitor is locked, has the Overview open or is a mirror, and for a
   window that only hangs over from another monitor. Without support, `on` and `fullscreen` fail with `<CONNECTOR> has no
   variable refresh rate`. When the monitor refuses the change, it keeps the rate that it has. The log says so once, and the
   next try comes with another setting or mode, or when a fullscreen window comes or goes.
 - A tool of wlr-output-management that turns adaptive sync on or off sets `on` or `off`. One that only changes something
   else leaves `fullscreen` as it is.
-- A disabled output and a mirror keep their name, subspaces and windows, and are found by name, connector or identity. When
+- A disabled monitor and a mirror keep their name, subspaces and windows, and are found by name, connector or identity. When
   another monitor takes the name in the meantime, the name is of that one.
-- A focus on a monitor without an output (a subspace that waits for its monitor) fails with `monitor has no output`, and so does one on its
+- A focus on a monitor that is not in use (a subspace waits for it) fails with `the monitor is not in use`, and so does one on its
   subspaces and windows.
-- An output that lies over a larger one becomes a mirror of that region. `--pos` moves it away again.
+- A monitor that lies over a larger one becomes a mirror of that region. `--position` moves it away again.
 - A mirror takes a new mode or scale and stays a mirror. When its source is disabled or unplugged, it is a monitor again.
 
 ### `workspace` — a workspace on all its monitors
 
 | Flag | Args | Description |
 |---|---|---|
-| `-a`, `--activate` | `NAME` | show the workspace on each monitor that has a subspace of it. The focus stays on its monitor, also when that has none |
+| `-a`, `--show` | `NAME` | show the workspace on each monitor that has a subspace of it. The focus stays on its monitor, also when that has none |
+| `-f`, `--focus` | `NAME` | go to the workspace: show it and give it the focus. The same as `subspace -f NAME` |
 
 `workspace()` in the [configuration](monitors.md#workspaces-and-monitors) says which workspaces there are
 and on which monitors. No command changes that.
@@ -199,21 +200,21 @@ uses `shalec watch --once`.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-T`, `--tree` | | dump the selected subtree as JSON |
-| `--devices` | | dump the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
+| `-T`, `--tree` | | the selected part of the tree as JSON |
+| `--devices` | | the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
-| `--effects` | | dump the effect settings as JSON |
-| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each output by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that output changes, how many frames were refused (`commits_refused`, see [known issues](known-issues.md)) and how often the next one came a refresh late (`refreshes_missed`). A mirror has there the connector of its source (`mirror_of`), whether it shows the picture (`mirror_showing`), its own frames (`mirror_frames`) and the part of the source that it shows (`mirror_region`, `null` for all). `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
-| `--blur` | | dump blur render state as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
+| `--effects` | | the settings of the effects as JSON |
+| `--perf` | | the times of the frames as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each monitor by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that monitor changes, how many frames were refused (`commits_refused`, see [known issues](known-issues.md)) and how often the next one came a refresh late (`refreshes_missed`). A mirror has there the connector of its source (`mirror_of`), whether it shows the picture (`mirror_showing`), its own frames (`mirror_frames`) and the part of the source that it shows (`mirror_region`, `null` for all). `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
+| `--blur` | | the state of the blur as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), background cache state of each monitor (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
 
 `-T` without `-n` has only the tiles. A floating or fullscreen window is not in it, and the place that it keeps in the tree
-does not show in any query. `query -T -n <id>` has it.
+does not show in any query. `query -T -n <ID>` has it.
 
 ### `rule` — window rules
 
 | Flag | Args | Description |
 |---|---|---|
-| `-a`, `--add` | `PATTERN OPT...` | add a rule; pattern is `class`, `class:instance`, or `class:instance:title` |
+| `-a`, `--add` | `PATTERN OPT...` | add a rule; the pattern is `class`, `class:instance`, or `class:instance:title` |
 | `-r`, `--remove` | `INDEX\|all` | remove one rule by index, or all rules |
 | `-l`, `--list` | | list active rules |
 
@@ -237,12 +238,12 @@ one for its type, then the global one; the device does not have to be connected.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-q`, `--quit` | | terminate the session |
-| `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | register a hotkey binding, matched and run by shale itself |
-| `--repeat-delay` | `MS` | with `--bind`: the binding's repeat delay; `0` disables its repeat |
-| `--repeat-interval` | `MS` | with `--bind`: the binding's repeat interval |
-| `--unbind` | `COMBO` | remove a binding |
-| `--binds` | | all active bindings as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a repeat of its own has `repeat_delay_ms` and `repeat_interval_ms` too |
+| `-q`, `--quit` | | end the session |
+| `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | add a bind, which shale runs itself |
+| `--repeat-delay` | `MS` | with `--bind`: the time before its first repeat; `0` turns the repeat off |
+| `--repeat-interval` | `MS` | with `--bind`: the time between two repeats |
+| `--unbind` | `COMBO` | remove a bind |
+| `--binds` | | all active binds as JSON: `[{"keys":"super+q","command":"node -c"}, ...]`. `keys` is the `COMBO`, `command` has the arguments with a space between them. A bind with a repeat of its own has `repeat_delay_ms` and `repeat_interval_ms` too |
 
 **A plain `shalec` command.** Shale runs `shalec node -f west` itself, with no shell, no process and no `shalec` on the `PATH`:
 the key has done its work before the next one. The output is dropped and an error is in the log. With anything in it for a
@@ -288,7 +289,7 @@ binds. It runs once, when the fingers went 80 units or the pinch changed by a fi
 in a direction that is not bound goes to the window from its start, with all of its movement, and so does a hold. Gestures
 also run in the overview, so the one that opens it can close it.
 
-**Swipes that follow the fingers.** With `gestures.follow` (off by default) three fingers to the side pull the next or the
+**Swipes that follow the fingers.** With `gestures.follow_fingers` (off by default) three fingers to the side pull the next or the
 previous workspace of the monitor in, one to one:
 
 - It goes on when the fingers let go after the half, or fast; else it comes back. One finger more or less is a release too.
@@ -296,12 +297,12 @@ previous workspace of the monitor in, one to one:
 - The parts of the workspace on other monitors come in at the same time. Sticky windows and scratchpads stay.
 - The focus, the bars and the event stream change once, at the end. A lock, the overview, an unplug or a command that
   changes the workspace ends the swipe where it began. A key or a click after the release finds the new workspace.
-- `animation.workspace = "slide"` gives a key or a command [the same picture](monitors.md#a-change-of-the-workspace).
-- In the layout `scroll` the fingers move the row of columns, when a column at that side is not whole in view. At the release the
-  column that is nearest to where the row would come to rest gets the focus, so a fast or a long swipe passes several. When all
+- `animation.workspace_change = "slide"` gives a key or a command [the same picture](monitors.md#a-change-of-the-workspace).
+- In the layout `columns` the fingers move the columns, when a column at that side is not whole in view. At the release the
+  column that is nearest to where they would come to rest gets the focus, so a fast or a long swipe passes several. When all
   columns at that side are in view, or a fullscreen or maximized window is in front, the swipe pulls the workspace.
 - On a `canvas` with a window the fingers move the view, also up and down and at an angle. It stays where they let go.
-- With the animation profile `none`, or one that gives `show` no time, the windows still follow the fingers, and are at their
+- With the animation `none`, or one that gives `show` no time, the windows still follow the fingers, and are at their
   place at once at the release.
 - A direction with a `gesture()` of its own runs that, and up and down go to the window, but on a canvas.
 
@@ -314,23 +315,23 @@ repeat of one bind, and `--repeat-delay 0` turns it off. Any key release, Escape
 ### `scratchpad` — windows on call
 
 ```
-shalec scratchpad toggle [PROFILE|last]
-shalec scratchpad hide [PROFILE]
+shalec scratchpad toggle [NAME|last]
+shalec scratchpad hide [NAME]
 shalec scratchpad cycle
-shalec scratchpad move [PROFILE]
+shalec scratchpad move [NAME]
 ```
 
-- A scratchpad window is in no tree. A rule with `state=scratch` puts a window there, and so does `move`.
+- A scratchpad window is in no tree. A rule with `state=scratchpad` puts a window there, and so does `move`.
 - One shows at a time, above all other windows. It hides when another window gets the focus.
 - Its dialogs hide with it and come back with it, on the monitor where it shows. The one that had the focus gets it again.
   One that opens while they are hidden waits with them and is urgent. `node -f` on a hidden dialog shows them all.
-- `toggle` starts the command of the profile (`scratchpad.profile_<NAME>`, up to 16) when it has no window yet. Names match
-  in any case.
-- Each program gets its own profile, also when two start at once and the last one opens first. shale knows a window by its
+- `toggle` starts the command of that name (`scratchpad.command.NAME`, up to 16) when it has no window yet. Large and small
+  letters are the same in a name.
+- Each window gets the name of its own command, also when two start at once and the last one opens first. shale knows a window by its
   process, or by the `XDG_ACTIVATION_TOKEN` that the command has in its environment, as with `footclient`. A window that
   shows neither gets the oldest launch of the last 10 seconds.
 - `move` makes the one in front a normal window of this subspace, and `toggle` then focuses it. With another window in
-  front, `move` puts that one in, under the profile that it had, else its app id.
+  front, `move` puts that one in, under the name that it had, else its app id.
 - `node -c` and `node -k` without a selector close and kill the one in front, as any focused window. They do so only as the
   first action: after another one they act on the tile behind it, as all other actions do.
 
@@ -338,56 +339,56 @@ shalec scratchpad move [PROFILE]
 
 ```
 shalec overview [toggle|open|close]
-    [--mode workspaces|rows|switch]
+    [--style workspaces|windows|switcher]
     [--filter all-workspaces|current-workspace|current-app]
     [--reverse]
 shalec overview select NODE
 shalec overview search TEXT
 ```
 
-| Mode | What it shows |
+| Style | What it shows |
 |---|---|
 | `workspaces` | On each monitor its workspaces, each as a small copy of the monitor. The current one is in the middle |
-| `rows` | On each monitor the windows of all its workspaces, in rows |
-| `switch` | One row of windows in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
+| `windows` | On each monitor the windows of all its workspaces, in lines |
+| `switcher` | One line of windows in the middle. Each call goes on by one, and the release of `overview.switcher_release_key` takes the selected one |
 
-A window that is hidden or minimized has a card too, and to take it shows it again. The windows of the scratchpad have
+A minimized window has a card too, and to take it shows it again. The windows of the scratchpad have
 none. The Overview also opens without a window, and stays when the last one closes.
 
-Without `--mode` it is [`overview.arrangement`](settings.md#scratchpad-bindings-session-and-idle).
+Without `--style` it is [`overview.style`](settings.md#scratchpad-bindings-session-and-idle).
 
 A click takes a window, a middle click closes it, and a click beside all leaves the Overview. With small workspaces also:
 
 - A click on a workspace beside its windows goes there.
 - A window can be dragged to another workspace, on any monitor.
 - The wheel and two fingers bring the next workspace to the middle when not all of them fit, and so does each key that
-  moves the choice.
+  moves the selection.
 - Windows that cover each other, such as in `monocle` or a floating one, lie side by side.
-- A row of columns in the layout `scroll` is there as a whole, scaled to fit.
+- The columns of the layout `columns` are all there, scaled to fit.
 
-The bar and all other layer surfaces in the layers `top` and `overlay` are above the Overview, and the pointer works on
-them. A launcher that takes all keys gets them. The keys of the Overview:
+The bar and all else in the layers `top` and `overlay` is above the Overview, and the pointer works on
+it. A launcher that takes all keys gets them. The keys of the Overview:
 
 | Key | What it does |
 |---|---|
-| Arrows, Ctrl+H/J/K/L, Tab, Shift+Tab | Move the choice |
-| Enter | Takes the choice |
+| Arrows, Ctrl+H/J/K/L, Tab, Shift+Tab | Move the selection |
+| Enter | Takes the selected window |
 | Escape | Empties the search, or leaves when it is empty |
 | A character | Goes to the end of the search, as `overview search` with the longer text |
 | Backspace, Ctrl+Backspace | Takes the last character of the search away, or all of it |
 | Another key with Super, Ctrl or Alt | Runs its bind, so the one that opened the Overview closes it with `toggle` |
 
-In the mode `switch` nothing types: H/J/K/L move the choice without Ctrl too, and Space takes it. No window gets a key
+In the style `switcher` nothing types: H/J/K/L move the selection without Ctrl too, and Space takes it. No window gets a key
 while the Overview is open. From the moment that it closes keys and binds work as without it, while the pictures still
 fade out: `toggle` opens it again. The pointer works when they are gone.
 
 The settings are the
 [`overview.*` keys](settings.md#scratchpad-bindings-session-and-idle).
 
-`select` and `search` work while it is open. `select` moves the choice to the card of a window. `search` leaves only the
+`select` and `search` work while it is open. `select` moves the selection to the card of a window. `search` leaves only the
 windows with this text in their title or app id, on top of `--filter`; with small workspaces the others stay in their
-places, dark, and no key chooses them. The case of letters does not matter, in any
-script: `ΌΣΟΣ` finds `όσος`. Accents do, and `ss` does not find `ß`. The choice stays when its window is found, or else goes
+places, dimmed, and no key selects them. The case of letters does not matter, in any
+script: `ΌΣΟΣ` finds `όσος`. Accents do, and `ss` does not find `ß`. The selection stays when its window is found, or else goes
 to the first card. An empty text ends the search, and so does the end of the Overview: the next one opens without it. A shell draws labels and a search
 field from the [cards of the event stream](stream.md#objects).
 
@@ -409,17 +410,19 @@ Each answer has `version` and `type` at its root.
 
 ```json
 {
-  "version": 5,
+  "version": 6,
   "type": "tree",
   "root": {
     "id": "0x1c",
-    "type": "leaf",
-    "client": {"app_id": "foot", "title": "foot"},
+    "type": "cell",
+    "window": {"app_id": "foot", "title": "foot"},
     "content_size": {"width": 956, "height": 1076},
     "state": "tiled",
+    "fullscreen": false,
+    "maximized": false,
     "flags": ["urgent"],
-    "layer": "normal",
-    "rectangle": {"x": 0, "y": 0, "width": 960, "height": 1080},
+    "level": "normal",
+    "box": {"x": 0, "y": 0, "width": 960, "height": 1080},
     "effects": {
       "opacity": 1.0,
       "corner": 8,
@@ -430,17 +433,17 @@ Each answer has `version` and `type` at its root.
 }
 ```
 
-Without a window, `root` is `null`. A split has `"type": "container"` with `split_type` and `children` in place of `client`,
-and no `id`. `children` has two or more, from left to right or from top to bottom, and each has its `share` of the split,
+Without a window, `root` is `null`. A split has `"type": "split"` with `split` and `children` in place of `window`,
+and no `id`. `split` is the direction of the cut, as in bspwm: with `horizontal` the children are one above the other, with `vertical` side by side. `children` has two or more, from left to right or from top to bottom, and each has its `share` of the split,
 for example `0.3333`. The shares of all are 1 together, unless a fullscreen window keeps its place there.
 `content_size` is what the client drew last. At rest shale shows it in its own size inside the box less the borders: in the
-centre when it is smaller, cut at the right and the bottom when it is larger.
+middle when it is smaller, cut at the right and the bottom when it is larger.
 
 ### `query --effects`
 
 ```json
 {
-  "version": 5,
+  "version": 6,
   "type": "effects",
   "renderer": "gles2",
   "opacity": {"enabled": true, "default": 0.82},

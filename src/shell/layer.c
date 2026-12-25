@@ -91,7 +91,7 @@ static void layer_surface_start_open_animation(struct shale_layer_surface *surfa
 		surface->anim.box_to = target;
 	}
 	shale_layer_animation_apply(surface);
-	shale_animation_kick(surface->server);
+	shale_animation_schedule(surface->server);
 }
 
 static bool layer_matches(struct shale_layer_surface *surface,
@@ -183,7 +183,7 @@ static void layer_surface_start_close_snapshot(struct shale_layer_surface *surfa
 }
 
 /* Reapply rules to mapped layer surfaces after a rule or a setting changed. */
-void shale_layer_effects_reapply_all(struct shale_server *server) {
+void shale_layer_effects_apply_all(struct shale_server *server) {
 	if (!layer_shell_ready(server)) {
 		return;
 	}
@@ -409,7 +409,7 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 		struct wlr_box after = layer_current_box(surface);
 		bool moves = !wlr_box_equal(&before, &after);
 		if (moves) {
-			shale_pointer_rebase(server);
+			shale_pointer_schedule_lookup(server);
 		}
 		if (layer_under_blur_cache(layer) && moves) {
 			shale_fx_blur_output_dirty(output);
@@ -464,7 +464,7 @@ void shale_layer_configure_all(struct shale_server *server) {
 		shale_tree_relayout_monitor(server, output->monitor);
 	}
 	shale_scene_restack(server);
-	shale_events_mark(server, SHALE_EVENTS_MONITORS);
+	shale_events_changed(server, SHALE_EVENTS_MONITORS);
 }
 
 static bool layer_arrangement_changed(struct shale_layer_surface *surface) {
@@ -570,7 +570,7 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 	surface->unmapping = true;
 	shale_layer_configure_all(surface->server);
 	surface->unmapping = false;
-	shale_pointer_rebase(surface->server);
+	shale_pointer_schedule_lookup(surface->server);
 }
 
 static void layer_surface_destroy(struct wl_listener *listener, void *data) {

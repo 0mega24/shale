@@ -29,7 +29,7 @@ end)
 on("window", function(new, old) -- as the plugin restore after a crash
     if new and not old and new.app_id == "restored" then
         shale.run("node", new.id, "-t", "floating")
-        shale.run("node", new.id, "-g", "hidden=on")
+        shale.run("node", new.id, "-g", "minimized=on")
     end
 end)
 '''
@@ -43,20 +43,20 @@ ROWS = [
     ('monocle', f'{BESIDE}; ipc subspace -l monocle; {FULL}'),
     ('pseudo-tiled', f'{BESIDE}; node t -t pseudo_tiled; mark; run t p; stays a b p; end p; back t'),
     ('a layout of the config', f'{BESIDE}; ipc subspace -l rows; {FULL}'),
-    *((f'a row: {what}', f'ipc subspace -l scroll; {BESIDE}; {steps}{FULL}') for what, steps in (
+    *((f'columns: {what}', f'ipc subspace -l columns; {BESIDE}; {steps}{FULL}') for what, steps in (
         ('a column', ''), ('narrow', 'node t -r 0.3; '), ('wide', 'node t -r 0.8; '), ('in a column', 'node t -D a south; node a -r 0.3; '))),
     *((f'a canvas: {what}', f'ipc subspace -l canvas; {BESIDE}; {steps}{FULL}') for what, steps in (
         ('a window', ''), ('narrow', 'node t -r 0.3; '), ('wide', 'node t -r 0.8; '), ('low', 'node t -z bottom 0 -200; '), ('high', 'node a -c; node b -c; gone a; gone b; node t -r 1; node t -z bottom 0 200; '))),
     ('floating', f'{BESIDE}; node t -t floating; node t -v 33 -21; node t -z right -80 0; {FULL}'),
     ('floating, and the program moves', f'{BESIDE}; node t -t floating; mark; run t p; took p t; node p -v 50 60; mark; end p; took t p'),
     ('fullscreen', f'{BESIDE}; node t -t fullscreen; {FULL}'),
-    ('maximized', f'{BESIDE}; node t -t maximized; {FULL}; node t -t maximized; is_ t mode tiled'),
+    ('maximized', f'{BESIDE}; node t -t maximized; {FULL}; node t -t maximized; is_ t state tiled'),
     ('maximized and fullscreen', f'{BESIDE}; node t -t maximized; node t -t fullscreen; {FULL}'),
     ('floating and maximized', f'{BESIDE}; node t -t floating; node t -v 33 -21; mark; node t -t maximized; run t p; node p -t maximized; took p t; end p; node t -t maximized; back t'),
     *((f'maximized in a {layout}', f'ipc subspace -l {layout}; {BESIDE}; node t -r 0.3; mark; node t -t maximized; run t p; node p -t maximized; took p t; end p; node t -t maximized; back t')
-      for layout in ('scroll', 'canvas')),
+      for layout in ('columns', 'canvas')),
     *((f'fullscreen in a {layout}', f'ipc subspace -l {layout}; {BESIDE}; node t -r 0.3; mark; node t -t fullscreen; run t p; node p -t fullscreen; took p t; end p; node t -t fullscreen; back t')
-      for layout in ('scroll', 'canvas')),
+      for layout in ('columns', 'canvas')),
     ('the program ends in fullscreen', f'{BESIDE}; mark; run t p; node p -t fullscreen; end p; back t'),
     ('with &', f'{BESIDE}; run t p &; stays a b t p'),
     ('in a session of its own', f'{BESIDE}; run t p setsid; stays a b t p'),
@@ -66,10 +66,10 @@ ROWS = [
     ('the terminal closes first', f'{BESIDE}; mark; run t p; node t -k; gone t; took p t; end p; stays a b'),
     ('a terminal in a terminal', f'{BESIDE}; mark; run t u terminal; took u t; mark; run u p; took p u; end p; back u; end u; stays a b t'),
     ('two terminals of one process', f'{BESIDE}; t: open u; node t -f; {FULL}; node u -f; mark; run t p; took p u; end p; back u'),
-    ('no room beside it', f'{BESIDE}; ipc config layout.min_window_width 400; ipc config layout.min_window_height 400; run t p; stays a b t p; is_ p mode floating'),
-    ('one row over two monitors', f'ipc config layout.span true; ipc config layout.mode scroll; {BESIDE}; open c; node t -f; {FULL}; node a -f; mark; run t p; took p t; end p; back t'),
+    ('no room beside it', f'{BESIDE}; ipc config layout.min_window_width 400; ipc config layout.min_window_height 400; run t p; stays a b t p; is_ p state floating'),
+    ('columns over two monitors', f'ipc config layout.span true; ipc config layout.default columns; {BESIDE}; open c; node t -f; {FULL}; node a -f; mark; run t p; took p t; end p; back t'),
     ('two monitors', f'{BESIDE}; ipc monitor -f HEADLESS-2; open c; mark; run t p; took p t; end p; back t'),
-    ('the user shows the terminal', f'{BESIDE}; run t p; node t -f; stays a b p t; is_ t mode tiled; end p; stays a b t'),
+    ('the user shows the terminal', f'{BESIDE}; run t p; node t -f; stays a b p t; is_ t state tiled; end p; stays a b t'),
     ('the program goes to another workspace', f'{BESIDE}; run t p; node p -w two; ipc subspace -f two; mark; end p; took t p'),
     ('a dialog', f'{BESIDE}; run t p dialog; stays a b t p'),
     ('a program in the list skip', f'{BESIDE}; run t tool; stays a b t tool'),
@@ -77,10 +77,10 @@ ROWS = [
     ('no terminal', f'{BESIDE}; term x; run x p; stays a b t x p'),
     ('X11', f'{BESIDE}; mark; run t p x11; took p t; end p; back t'),
     ('a reload', f'{BESIDE}; mark; run t p; reload; took p t; end p; back t'),
-    ('a restart of shale', 'open restored; is_ restored visible True; is_ restored mode tiled'),
+    ('a restart of shale', 'open restored; is_ restored visible True; is_ restored state tiled'),
     ('a reload while it floats', f'{BESIDE}; node t -t floating; mark; run t p; reload; took p t; end p; back t'),
-    # The first reload: for 10 ms after it opens, a hidden terminal is one that the plugin restore has brought back.
-    ('a reload while the user has hidden the terminal', f'{BESIDE}; reload; node t -t floating; run t p &; node t -g hidden=on; reload; end p; reload; stays a b'),
+    # The first reload: for 10 ms after it opens, a minimized terminal is one that the plugin restore has brought back.
+    ('a reload while the user has minimized the terminal', f'{BESIDE}; reload; node t -t floating; run t p &; node t -g minimized=on; reload; end p; reload; stays a b'),
 ]
 
 
@@ -138,14 +138,14 @@ class Desk(Stage):
         self.before = self.look()
 
     def look(self):
-        """Each window that is not hidden, with its state and box."""
+        """Each window that is not minimized, with its state and box."""
         windows = self.windows()
         self.focus = next((name for name, w in windows.items() if w['id'] == self.stream.focus['window']), None)
-        return {name: [w['mode'], w['fullscreen'], w['maximized'], w['subspace']['name'], *w['box'].values()] for name, w in windows.items()
-                if 'hidden' not in w['flags']}
+        return {name: [w['state'], w['fullscreen'], w['maximized'], w['subspace']['name'], *w['box'].values()] for name, w in windows.items()
+                if 'minimized' not in w['flags']}
 
     def same(self, want, focus):
-        """A row and a canvas can show another part than before: then all windows moved alike."""
+        """The columns and a canvas can show another part than before: then all windows moved alike."""
         def flat(look):
             x, y = look[focus][4:6]
             return {name: [*w[:4], w[4] - x, w[5] - y, *w[6:]] for name, w in look.items()}
@@ -159,7 +159,7 @@ class Desk(Stage):
         self.same(want, name)
 
     def keeps(self, name):
-        """A hidden terminal keeps its size, so its text does not wrap anew."""
+        """A minimized terminal keeps its size, so its text does not wrap anew."""
         self.until(lambda: [*self.windows()[name]['box'].values()][2:] == self.before[name][6:], lambda: f'{name}: {self.windows()[name]["box"]}')
 
     def back(self, focus):

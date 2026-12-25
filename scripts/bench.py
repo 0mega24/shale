@@ -35,11 +35,11 @@ EFFECTS = {
     'border': {'border_width': 2},
     'corners': {**PLAIN, 'corner.radius': 12},
     'shadow': {**PLAIN, 'shadow.enabled': True},
-    'dim': {**PLAIN, 'dim_inactive.default': .3},
+    'dim': {**PLAIN, 'dim_unfocused.strength': .3},
     'opacity': OPACITY,
     'opacity, cached blur': {**OPACITY, 'blur.enabled': True, 'blur.xray': True},
     'opacity, live blur': {**OPACITY, 'blur.enabled': True},
-    'all': {**OWNER, 'shadow.enabled': True, 'dim_inactive.default': .3},
+    'all': {**OWNER, 'shadow.enabled': True, 'dim_unfocused.strength': .3},
     'usual profile': OWNER,
 }
 FRAMES = {'draw': 'all of ', 'blink': '8x16 pixels of ', 'move': 'the place of the pointer'}
@@ -49,7 +49,7 @@ EFFECT_DRAWS = 20  # in a turn
 
 
 class Scene(Session):
-    """Windows on all outputs in turn, five to a subspace; the first subspace of each output is shown."""
+    """Windows on all monitors in turn, five to a subspace; the first subspace of each monitor is shown."""
 
     def __init__(self, outputs, windows, config=CONFIG, **env):
         places = [(i % outputs + 1, i // outputs // WINDOWS_PER_SUBSPACE + 1) for i in range(windows)]
@@ -95,7 +95,7 @@ class EffectScene(Scene):
     def __init__(self, effects, mode, shim, recorded=False, private=False, zoom=1):
         config = ''.join(f'config("{key}", {json.dumps(value)})\n' for key, value in effects.items())
         config += 'config("xwayland.enabled", false)\nrule("top", {state = "floating", blur = true})\n'
-        config += 'rule("w1", {capture = false})\n' if private else ''
+        config += 'rule("w1", {private = "hide"})\n' if private else ''
         super().__init__(1, WINDOWS_PER_SUBSPACE, config, LD_PRELOAD=str(shim))
         self.passes = self.path/'gpu_time'
         self.passes.touch()
@@ -191,7 +191,7 @@ def frames(builds):
             after = scene.cost()
             drawn = scene.query('--perf')['frames_rendered'] - drawn
             turns[scene].append([(after[i] - before[i]) / drawn for i in (0, 1)])
-    print('| Build | Outputs | Windows | Main thread, ms per frame | All threads, ms per frame |\n|---|---|---|---|---|')
+    print('| Build | Monitors | Windows | Main thread, ms per frame | All threads, ms per frame |\n|---|---|---|---|---|')
     for (scene, turn), build in zip(turns.items(), itertools.cycle(builds)):
         main_ms, all_ms = (min(column) for column in zip(*turn))
         print(f'| {build.name} | {scene.outputs} | {scene.windows} | {main_ms:.3f} | {all_ms:.2f} |')
@@ -221,7 +221,7 @@ def effects(build):
     scenes = {(name, big): EffectScene(config, big, shim) for name, config in EFFECTS.items()}
     scenes['usual profile', small] = EffectScene(OWNER, small, shim)
     scenes['nothing, recorded', huge] = EffectScene(PLAIN, huge, shim, recorded=True)
-    scenes['nothing, recorded, a window has capture=false', huge] = EffectScene(PLAIN, huge, shim, recorded=True, private=True)
+    scenes['nothing, recorded, a window has private=hide', huge] = EffectScene(PLAIN, huge, shim, recorded=True, private=True)
     cells = {((*scene, 'top'), verb): [] for scene in scenes for verb in ('draw', 'blink')}
     cells |= {(('usual profile', big, 'w0'), verb): [] for verb in ('draw', 'blink')}
     scenes |= {(f'nothing, zoom {level}', big): EffectScene(PLAIN, big, shim, zoom=level) for level in ZOOMS}
@@ -271,7 +271,7 @@ def main():
         out, _ = rest.communicate()
         assert rest.returncode == 0, 'the scene at rest failed'
         result = json.loads(out)
-        print(f'{IDLE_SECONDS} s at rest, 3 outputs, 30 windows: {result["wakeups"]} wakeups, {result["cpu_ms"]} ms of CPU, '
+        print(f'{IDLE_SECONDS} s at rest, 3 monitors, 30 windows: {result["wakeups"]} wakeups, {result["cpu_ms"]} ms of CPU, '
               f'{result["starts"]} process starts, {result["frames"]} frames')
 
 

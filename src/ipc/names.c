@@ -9,16 +9,26 @@ const struct ipc_name ipc_node_states[] = {
     {IPC_MAXIMIZED, "maximized"},	 {0, NULL},
 };
 
-const struct ipc_name ipc_layers[] = {
-    {LAYER_BELOW, "below"}, {LAYER_NORMAL, "normal"}, {LAYER_ABOVE, "above"}, {0, NULL}};
+const struct ipc_name ipc_window_states[] = {
+    {SHALE_WINDOW_TILED, "tiled"},
+    {SHALE_WINDOW_PSEUDO_TILED, "pseudo_tiled"},
+    {SHALE_WINDOW_FLOATING, "floating"},
+    {SHALE_WINDOW_SCRATCHPAD, "scratchpad"},
+    {0, NULL},
+};
+
+const struct ipc_name ipc_levels[] = {{SHALE_LEVEL_BELOW, "below"},
+				      {SHALE_LEVEL_NORMAL, "normal"},
+				      {SHALE_LEVEL_ABOVE, "above"},
+				      {0, NULL}};
 
 const struct ipc_name ipc_node_flags[] = {
-    {NODE_FLAG_HIDDEN, "hidden"},
-    {NODE_FLAG_STICKY, "sticky"},
-    {NODE_FLAG_LOCKED, "locked"},
-    {NODE_FLAG_MARKED, "marked"},
-    {NODE_FLAG_URGENT, "urgent"},
-    {NODE_FLAG_BORDERLESS, "borderless"},
+    {SHALE_WINDOW_FLAG_MINIMIZED, "minimized"},
+    {SHALE_WINDOW_FLAG_STICKY, "sticky"},
+    {SHALE_WINDOW_FLAG_PROTECTED, "protected"},
+    {SHALE_WINDOW_FLAG_MARKED, "marked"},
+    {SHALE_WINDOW_FLAG_URGENT, "urgent"},
+    {SHALE_WINDOW_FLAG_BORDERLESS, "borderless"},
     {0, NULL},
 };
 
@@ -28,9 +38,9 @@ const struct ipc_name ipc_dirs[] = {{SHALE_WEST, "west"},
 				    {SHALE_SOUTH, "south"},
 				    {0, NULL}};
 
-const struct ipc_name ipc_layouts[] = {{SHALE_LAYOUT_TREE, "tiled"},
+const struct ipc_name ipc_layouts[] = {{SHALE_LAYOUT_TREE, "tree"},
 				       {SHALE_LAYOUT_MONOCLE, "monocle"},
-				       {SHALE_LAYOUT_SCROLL, "scroll"},
+				       {SHALE_LAYOUT_COLUMNS, "columns"},
 				       {SHALE_LAYOUT_CANVAS, "canvas"},
 				       {0, NULL}};
 
@@ -38,11 +48,11 @@ const struct ipc_name ipc_vrr_settings[] = {
     {SHALE_VRR_OFF, "off"}, {SHALE_VRR_ON, "on"}, {SHALE_VRR_FULLSCREEN, "fullscreen"}, {0, NULL}};
 
 const struct ipc_name ipc_filters[] = {
-    {FILT_FLOATING, "floating"}, {FILT_TILED, "tiled"},
-    {FILT_HIDDEN, "hidden"},	 {FILT_URGENT, "urgent"},
-    {FILT_LEAF, "leaf"},	 {FILT_WINDOW, "window"},
-    {FILT_STICKY, "sticky"},	 {FILT_LOCKED, "locked"},
-    {FILT_MARKED, "marked"},	 {0, NULL},
+    {FILT_FLOATING, "floating"},   {FILT_TILED, "tiled"},
+    {FILT_MINIMIZED, "minimized"}, {FILT_URGENT, "urgent"},
+    {FILT_CELL, "cell"},	   {FILT_WINDOW, "window"},
+    {FILT_STICKY, "sticky"},	   {FILT_PROTECTED, "protected"},
+    {FILT_MARKED, "marked"},	   {0, NULL},
 };
 
 const char *ipc_name_of(const struct ipc_name *table, int value, const char *fallback) {

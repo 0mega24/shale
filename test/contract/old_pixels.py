@@ -16,9 +16,9 @@ LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 SCALES = '0.75', '1', '1.1', '1.25', '1.333', '1.5', '1.75', '2'
 WIDTH, HEIGHT = 1280, 720
 ROUNDS = 3  # a monitor has more than one buffer
-CONFIG = f'''config{{["animation.profile"] = "none", normal_border_color = "#a0a0a0", focused_border_color = "#a0a0a0"}}
+CONFIG = f'''config{{["animation.profile"] = "none", unfocused_border_color = "#a0a0a0", focused_border_color = "#a0a0a0"}}
 workspace("new", {{"{LEFT}"}}) workspace("old", {{"{LEFT}"}}) workspace("small", {{"{LEFT}"}}) workspace("beside", {{"{RIGHT}"}})
-workspace("row", {{"{LEFT}"}}, {{"{RIGHT}", "{LEFT}"}}) config_for("row", "layout.mode", "scroll")
+workspace("row", {{"{LEFT}"}}, {{"{RIGHT}", "{LEFT}"}}) config_for("row", "layout.default", "columns")
 rule("p", {{state = "fullscreen"}}) rule("s", {{state = "fullscreen"}})
 '''
 
@@ -108,7 +108,7 @@ def main(scales):
             wrong += compare(stage, 'small', 's', f'scale {scale}, {turn}, black around a small window')
             for corner, (border, gap) in itertools.product((0, 5, 13), ((0, 1), (1, 1), (2, 0))):
                 stage.border = border
-                for key, value in ('corner.radius', corner), ('border_width', border), ('window_gap', gap):
+                for key, value in ('corner.radius', corner), ('border_width', border), ('outer_gap', gap):
                     stage.ipc('config', key, str(value))
                 what = f'scale {scale}, {turn}, corner {corner}, border {border}, gap {gap}'
                 wrong += compare(stage, 'new', 'a', what)

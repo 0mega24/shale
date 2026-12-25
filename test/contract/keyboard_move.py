@@ -4,7 +4,7 @@
 
 `node -v DIR` drops a tiled window on the near edge of its neighbour, swaps the two when they are in that
 order already, crosses to the next monitor at the edge, and moves a floating window by `move_step`.
-`node -D WINDOW ZONE` is the drop of a drag. `node --chord` takes the target and the zone from the keyboard. The
+`node -D WINDOW ZONE` is the drop of a drag. `node --pick-place` takes the target and the zone from the keyboard. The
 stream says which keys work, for the letters of a shell. shale draws only the place where the window goes."""
 import sys
 from pathlib import Path
@@ -33,32 +33,32 @@ ROWS = [
     ('a drop on an edge', 'node B -D A north', 'A bottom, *B top'),
     ('the two change places', 'node B -s A', 'A top, *B bottom'),
     ('no such edge', 'refused B -D A diagonal', 'A top, *B bottom'),
-    ('escape ends the chord, and h is a key again', f'node B --chord; {K}; {ESCAPE}; {H}', 'A top, *B bottom'),
-    ('A, then its west edge', f'node A -D B west; chord -; plain; node B --chord; {TARGETS}; seen; {H}; {EDGES}; '
+    ('escape ends the chord, and h is a key again', f'node B --pick-place; {K}; {ESCAPE}; {H}', 'A top, *B bottom'),
+    ('A, then its west edge', f'node A -D B west; chord -; plain; node B --pick-place; {TARGETS}; seen; {H}; {EDGES}; '
      f'{MIDDLE}; {BACK}; {TARGETS}; seen; {H}; {EDGES}; {MIDDLE}; {H}; chord -', 'A right, *B left'),
-    ('the boxes follow the windows', f'node B -v east; ipc config window_gap 40; plain; ipc config window_gap 0; '
-     f'node B --chord west; {EDGES}; ipc config window_gap 40; '
+    ('the boxes follow the windows', f'node B -v east; ipc config outer_gap 40; plain; ipc config outer_gap 0; '
+     f'node B --pick-place west; {EDGES}; ipc config outer_gap 40; '
      'chord edge h=40,40,180,640 j=40,500,600,180 k=40,40,600,180 space=220,220,240,280; seen 220 220 240 280; '
-     f'{ESCAPE}; chord -; seen; ipc config window_gap 0; node B -v west', 'A right, *B left'),
-    ('the target closes', f'node B -v east; plain; hand: open D; node B --chord south; chord edge h=640,360,108,360 j=640,612,640,108 '
+     f'{ESCAPE}; chord -; seen; ipc config outer_gap 0; node B -v west', 'A right, *B left'),
+    ('the target closes', f'node B -v east; plain; hand: open D; node B --pick-place south; chord edge h=640,360,108,360 j=640,612,640,108 '
      f'l=1172,360,108,360 space=748,468,424,144; hand: close D; {TARGETS}; seen; {ESCAPE}; chord -', 'A left, *B right'),
-    ('the window that moves closes', 'hand: open D; node D --chord north; hand: close D; chord -; seen; node B -v west',
+    ('the window that moves closes', 'hand: open D; node D --pick-place north; hand: close D; chord -; seen; node B -v west',
      'A right, *B left'),
-    ('A, then its south edge', f'node B --chord; {L}; {J}', 'A top, *B bottom'),
-    ('a chord with its target', f'node B --chord north; {SPACE}', 'A bottom, *B top'),
-    ('no target there', 'refused B --chord west', 'A bottom, *B top'),
+    ('A, then its south edge', f'node B --pick-place; {L}; {J}', 'A top, *B bottom'),
+    ('a chord with its target', f'node B --pick-place north; {SPACE}', 'A bottom, *B top'),
+    ('no target there', 'refused B --pick-place west', 'A bottom, *B top'),
     # A window that leaves the tree during its move is not dropped.
-    *((f'{state} in a {way}', f'{start}; node B -t {state}; chord -; {drop}; is_ B state {state}; node B -t tiled', 'A bottom, *B top')
-      for way, start, drop in (('chord', 'node B --chord south', SPACE), ('drag', DRAG, DROP))
+    *((f'{state} in a {way}', f'{start}; node B -t {state}; chord -; {drop}; is_ B kind {state}; node B -t tiled', 'A bottom, *B top')
+      for way, start, drop in (('pick-place', 'node B --pick-place south', SPACE), ('drag', DRAG, DROP))
       for state in ('fullscreen', 'floating')),
     # A monitor without a tiled window is an empty target.
-    *((f'{way} to a monitor with a {state} window', f'{first}node B -f; node B {way} east; {key}; is_ C state {state}; '
+    *((f'{way} to a monitor with a {state} window', f'{first}node B -f; node B {way} east; {key}; is_ C kind {state}; '
        'monitor_of B HEADLESS-2; node B -w home', 'A left, B right')
       for state in ('fullscreen', 'floating')
-      for first, way, key in ((f'node C -t {state}; ', '-v', 'rest'), ('', '--chord', f'chord edge space=1459,101,921,518; {SPACE}'))),
-    ('the monitor with the target goes', f'node B --chord east; chord edge space=1459,101,921,518; monitors SIGHUP 1; '
+      for first, way, key in ((f'node C -t {state}; ', '-v', 'rest'), ('', '--pick-place', f'chord edge space=1459,101,921,518; {SPACE}'))),
+    ('the monitor with the target goes', f'node B --pick-place east; chord edge space=1459,101,921,518; monitors SIGHUP 1; '
      f'chord target h=0,0,640,720; {ESCAPE}; monitors SIGUSR2 2', 'A left, *B right'),
-    ('the monitor with the window goes', 'node B -v east; node B --chord; chord target h=0,0,1280,720; monitors SIGHUP 1; chord -; '
+    ('the monitor with the window goes', 'node B -v east; node B --pick-place; chord target h=0,0,1280,720; monitors SIGHUP 1; chord -; '
      'monitors SIGUSR2 2', '*A west, B east'),
 ]
 
@@ -74,11 +74,11 @@ class Moves(Stage):
     def chord(self, step, *keys):
         """What the stream says about the mode: its window B or D, the step, and the box of each key that works."""
         def now():
-            move = self.state().move
+            move = self.state().pick_place
             return (move and [move['step'], *(f"{k['key']}={','.join(map(str, k['box'].values()))}" for k in move['next'])]) or ['-']
         self.until(lambda: now() == [step, *keys], lambda: f'{step} {keys}, not {now()}')
         names = {window['id']: name for name, window in self.by_name().items()}
-        assert step == '-' or names[self.stream.move['window']] in 'BD', self.stream.move
+        assert step == '-' or names[self.stream.pick_place['window']] in 'BD', self.stream.pick_place
 
     def plain(self):
         self.rest()  # the picture stands until the windows of a change have drawn

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* A private window has the rule option capture: it is on the monitor, and in no picture of it. With
- * capture=off the picture shows what is behind it, with capture=block it is black. Each client that
- * takes a picture (wlr-screencopy, ext-image-copy-capture) reads the buffer of the commit event of
- * the output. The listener here comes before theirs and gives them a copy of that buffer with other
- * private pixels: from a second drawing of the scene without these windows, or black. Only what
- * changed is drawn and copied. If the second drawing fails they are all black, and if the copy
- * fails the clients get no buffer. A capture of the window alone has no source: see
+/* A private window has the rule option private: it is on the monitor, and in no picture of it. With
+ * private=hide the picture shows what is behind it, with private=black it is black. Each client
+ * that takes a picture (wlr-screencopy, ext-image-copy-capture) reads the buffer of the commit
+ * event of the output. The listener here comes before theirs and gives them a copy of that buffer
+ * with other private pixels: from a second drawing of the scene without these windows, or black.
+ * Only what changed is drawn and copied. If the second drawing fails they are all black, and if the
+ * copy fails the clients get no buffer. A capture of the window alone has no source: see
  * shale_toplevel_capture_create. */
 #include <math.h>
 #include <wlr/render/pass.h>
@@ -20,17 +20,16 @@
 #include "render/fx/scene.h"
 
 /* --- which windows */
-/* A value that is no boolean is "block", or a mistake, which must not show the window. */
+/* Any other value is "black": a mistake must not show the window. */
 static enum shale_privacy rule_privacy(struct shale_toplevel *toplevel) {
 	char value[32];
-	bool visible = false;
-	if (!shale_rule_match_option(toplevel->server, toplevel, "capture", value, sizeof(value))) {
-		return SHALE_PUBLIC;
+	if (!shale_rule_match_option(toplevel->server, toplevel, "private", value, sizeof(value))) {
+		return SHALE_PRIVATE_NO;
 	}
-	if (!shale_config_parse_bool(value, &visible)) {
-		return SHALE_BLOCKED;
+	if (strcmp(value, "false") == 0) {
+		return SHALE_PRIVATE_NO;
 	}
-	return visible ? SHALE_PUBLIC : SHALE_LEFT_OUT;
+	return strcmp(value, "hide") == 0 ? SHALE_PRIVATE_HIDE : SHALE_PRIVATE_BLACK;
 }
 
 /* A menu of X11 is a window of its own. It names its window, or only its process. */
@@ -65,7 +64,7 @@ static void redraw_all(struct shale_server *server) {
 
 void shale_private_update(struct shale_server *server) {
 	bool had_rule = server->private_rules;
-	server->private_rules = shale_rule_has_option(server, "capture");
+	server->private_rules = shale_rule_has_option(server, "private");
 	if (!server->private_rules && !had_rule) {
 		return;
 	}
@@ -79,10 +78,10 @@ void shale_private_update(struct shale_server *server) {
 		changed = true;
 		toplevel->privacy = privacy;
 		shale_overview_mark_private(server, toplevel);
-		if (privacy != SHALE_PUBLIC) {
+		if (privacy != SHALE_PRIVATE_NO) {
 			shale_toplevel_capture_destroy(toplevel);
 		} else if (!shale_toplevel_capture_create(toplevel)) {
-			shale_log_error("failed to restore window capture scene");
+			shale_log_error("the picture of a window: its scene is not back in place");
 		}
 	}
 	if (changed) {
@@ -99,7 +98,7 @@ enum shale_privacy shale_private_surface(struct shale_server *server, struct wlr
 			return toplevel->privacy;
 		}
 	}
-	return SHALE_PUBLIC;
+	return SHALE_PRIVATE_NO;
 }
 
 /* --- which pixels */
@@ -117,9 +116,9 @@ static struct shale_private_mark *mark_of(struct wlr_scene_node *node) {
 void shale_private_mark(struct shale_private_mark *mark, struct wlr_scene_node *node,
 			enum shale_privacy privacy) {
 	struct shale_private_mark *set = mark_of(node);
-	if (set == NULL && privacy != SHALE_PUBLIC) {
+	if (set == NULL && privacy != SHALE_PRIVATE_NO) {
 		wlr_addon_init(&mark->addon, &node->addons, &mark_impl, &mark_impl);
-	} else if (set != NULL && privacy == SHALE_PUBLIC) {
+	} else if (set != NULL && privacy == SHALE_PRIVATE_NO) {
 		wlr_addon_finish(&set->addon);
 	}
 	mark->privacy = privacy;
@@ -149,7 +148,7 @@ static enum shale_privacy tree_privacy(struct wlr_scene_node *node, enum shale_p
 	const struct shale_private_mark *mark = mark_of(node);
 	enum shale_privacy own = mark != NULL	    ? mark->privacy
 				 : toplevel != NULL ? toplevel->privacy
-						    : SHALE_PUBLIC;
+						    : SHALE_PRIVATE_NO;
 	return own > around ? own : around;
 }
 
@@ -173,8 +172,8 @@ static void collect_pixels(struct wlr_scene_node *node, int x, int y, enum shale
 	int width, height;
 	fx_node_size(node, &width, &height);
 	/* A black window keeps its border and shadow, and one that is left out has none. */
-	if (privacy == SHALE_LEFT_OUT ||
-	    (privacy == SHALE_BLOCKED && node->type == WLR_SCENE_NODE_BUFFER)) {
+	if (privacy == SHALE_PRIVATE_HIDE ||
+	    (privacy == SHALE_PRIVATE_BLACK && node->type == WLR_SCENE_NODE_BUFFER)) {
 		pixman_region32_union(&pixels->region, &pixels->region, visible);
 		pixman_region32_union_rect(&pixels->below, &pixels->below, x, y, (unsigned)width,
 					   (unsigned)height);
@@ -207,9 +206,9 @@ static void take_out(struct wlr_scene_node *node, enum shale_privacy privacy) {
 		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
 			take_out(child, privacy);
 		}
-	} else if (privacy == SHALE_LEFT_OUT) {
+	} else if (privacy == SHALE_PRIVATE_HIDE) {
 		fx_leave_out(node);
-	} else if (privacy == SHALE_BLOCKED && node->type == WLR_SCENE_NODE_BUFFER) {
+	} else if (privacy == SHALE_PRIVATE_BLACK && node->type == WLR_SCENE_NODE_BUFFER) {
 		fx_block_out(wlr_scene_buffer_from_node(node));
 	}
 }
@@ -282,7 +281,7 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 	pixman_region32_init(&region);
 	pixman_region32_init(&changed);
 	expand_behind(output, pixels, &region);
-	take_out(&output->server->scene->tree.node, SHALE_PUBLIC);
+	take_out(&output->server->scene->tree.node, SHALE_PRIVATE_NO);
 	bool ok =
 	    shale_output_match_swapchain(wo, &output->behind_swapchain, wo->width, wo->height,
 					 NULL) &&
@@ -301,7 +300,7 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 	pixman_region32_fini(&region);
 	pixman_region32_fini(&changed);
 	if (!ok && !output->private_black) {
-		shale_log_error("output %s: private windows are black in the pictures", wo->name);
+		shale_log_error("monitor %s: private windows are black in the pictures", wo->name);
 	}
 	return ok;
 }
@@ -406,7 +405,7 @@ static void give_picture(struct shale_output *output, struct wlr_output_event_co
 	if (paint_picture(output, frame, behind ? state.buffer : NULL, region)) {
 		output->private_state.buffer = output->private_picture;
 	} else {
-		shale_log_error("output %s: no picture without its private windows",
+		shale_log_error("monitor %s: no picture without its private windows",
 				output->wlr_output->name);
 		output->private_state.committed &= ~(uint32_t)WLR_OUTPUT_STATE_BUFFER;
 		output->private_state.buffer = NULL;
@@ -437,7 +436,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 						   (unsigned)frame->height);
 		}
 	} else if (output->scene_output != NULL) {
-		collect_pixels(&output->server->scene->tree.node, 0, 0, SHALE_PUBLIC, &pixels);
+		collect_pixels(&output->server->scene->tree.node, 0, 0, SHALE_PRIVATE_NO, &pixels);
 		pixman_region32_copy(&region, &pixels.region);
 		to_buffer(output, frame, &region);
 	}
@@ -462,7 +461,7 @@ void shale_private_surface_committed(struct shale_server *server) {
 	const struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (is_recorded(output)) {
-			shale_events_mark(server, 0);
+			shale_events_changed(server, 0);
 			return;
 		}
 	}
@@ -478,9 +477,9 @@ void shale_private_end_turn(struct shale_server *server) {
 		struct private_pixels pixels = {.blur = blur_reach(output)};
 		pixman_region32_init(&pixels.region);
 		pixman_region32_init(&pixels.below);
-		collect_pixels(&server->scene->tree.node, 0, 0, SHALE_PUBLIC, &pixels);
+		collect_pixels(&server->scene->tree.node, 0, 0, SHALE_PRIVATE_NO, &pixels);
 		expand_behind(output, &pixels, &pixels.region);
-		take_out(&server->scene->tree.node, SHALE_PUBLIC);
+		take_out(&server->scene->tree.node, SHALE_PRIVATE_NO);
 		/* The clients learn from this damage what is new, and the monitor draws nothing. */
 		pixman_region32_t *damage =
 		    &output->scene_output->WLR_PRIVATE.pending_commit_damage;

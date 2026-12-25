@@ -8,7 +8,7 @@
 #include "ipc/ipc.h"
 #include "shale.h"
 
-/* profile() of init.lua: no client can see what a profile holds. The rest of the config is in
+/* animation() of init.lua: no client can see what a profile holds. The rest of the config is in
  * test/contract/config_file.py. */
 static int failures = 0;
 
@@ -80,19 +80,19 @@ static struct shale_anim_profile_def profile_def(struct shale_server *server, co
 	return def;
 }
 
-/* profile(name, definition) extends each built-in profile kind by kind; a new name starts
+/* animation(name, definition) extends each built-in profile kind by kind; a new name starts
  * from "default". A reload without the call restores the built-in. */
 static void test_profile_extends_each_builtin(void) {
 	static const char *const names[] = {"default",	"appear", "slide-right",
-					    "slide-up", "skippy", "none"};
+					    "slide-up", "quick",  "none"};
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 		struct shale_server server;
 		setup_server(&server);
 		struct shale_anim_profile_def builtin = profile_def(&server, names[i]);
 		char lua[128];
 		snprintf(lua, sizeof(lua),
-			 "profile(\"%s\", {close={duration_ms=77}})\n"
-			 "profile(\"custom\", {close={duration_ms=78}})\n",
+			 "animation(\"%s\", {close={duration_ms=77}})\n"
+			 "animation(\"custom\", {close={duration_ms=78}})\n",
 			 names[i]);
 		write_init_lua(lua);
 		CHECK(shale_lua_reload(&server));
@@ -120,29 +120,29 @@ static void test_profile_startup_reload_lifecycle(void) {
 	struct shale_server server;
 	setup_server(&server);
 	struct shale_anim_profile_def builtin = profile_def(&server, "default");
-	write_init_lua("profile(\"default\", {open={duration_ms=500}})\n"
-		       "profile(\"p\", {open={duration_ms=501}})\n");
+	write_init_lua("animation(\"default\", {open={duration_ms=500}})\n"
+		       "animation(\"p\", {open={duration_ms=501}})\n");
 	shale_lua_init(&server);
 	CHECK(server.config_errors.count == 0);
 	CHECK(profile_def(&server, "default").open.duration_ms == 500);
 	CHECK(profile_def(&server, "p").open.duration_ms == 501);
 
-	write_init_lua("profile(\"default\", {close={duration_ms=50}})\n"
-		       "profile(\"p\", {close={duration_ms=51}})\n");
+	write_init_lua("animation(\"default\", {close={duration_ms=50}})\n"
+		       "animation(\"p\", {close={duration_ms=51}})\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(profile_def(&server, "default").open.duration_ms == builtin.open.duration_ms);
 	CHECK(profile_def(&server, "default").close.duration_ms == 50);
 	CHECK(profile_def(&server, "p").open.duration_ms == builtin.open.duration_ms);
 	CHECK(profile_def(&server, "p").close.duration_ms == 51);
 
-	write_init_lua("profile(\"default\", {close={duration_ms=9}})\nerror(\"boom\")\n");
+	write_init_lua("animation(\"default\", {close={duration_ms=9}})\nerror(\"boom\")\n");
 	CHECK(!shale_lua_reload(&server));
 	CHECK(profile_def(&server, "default").close.duration_ms == 50);
 	CHECK(profile_def(&server, "p").close.duration_ms == 51);
 
 	/* A bad field and a refused call keep what they had. */
-	write_init_lua("profile(\"default\", {close={duration_ms=\"x\"}, open={duration_ms=9}})\n"
-		       "profile(\"p\", 5)\n");
+	write_init_lua("animation(\"default\", {close={duration_ms=\"x\"}, open={duration_ms=9}})\n"
+		       "animation(\"p\", 5)\n");
 	CHECK(!shale_lua_reload(&server));
 	CHECK(profile_def(&server, "default").open.duration_ms == 9);
 	CHECK(profile_def(&server, "default").close.duration_ms == 50);

@@ -16,39 +16,39 @@ monitor("unknown:unknown:HEADLESS-2", {scale = 1.25})
 '''
 # A step is a command for shale or for the client, or a signal. {a} is the id of window a. In a change, the
 # monitors are left and right, and a window and a subspace go by their name. The workspaces do not change here.
-OPENS = {'title': '', 'mode': 'tiled', 'fullscreen': False, 'maximized': False, 'layer': 'normal', 'flags': [],
+OPENS = {'title': '', 'state': 'tiled', 'fullscreen': False, 'maximized': False, 'level': 'normal', 'flags': [],
          'private': False, 'parent': None, 'visible': True, 'monitor': 'left', 'subspace': 'one'}
-SCRATCH = {'mode': 'scratch', 'subspace': None, 'monitor': None, 'visible': False}
+SCRATCH = {'state': 'scratchpad', 'subspace': None, 'monitor': None, 'visible': False}
 ROWS = [
     ('client open a', {'a': {'app_id': 'a', **OPENS}, 'focus': {'window': 'a'}}),
     # A rule makes a window private at once, and a title in the same patch. Here no other window can
     # change on its own between the two.
-    ('rule -a a capture=off', {'a': {'private': True}}),
+    ('rule -a a private=hide', {'a': {'private': True}}),
     ('rule -r all', {'a': {'private': False}}),
-    ('rule -a *:*:secret* capture=off', {}),
+    ('rule -a *:*:secret* private=hide', {}),
     ('client title a secret', {'a': {'title': 'secret', 'private': True}}),
     ('client title a plain', {'a': {'title': 'plain', 'private': False}}),
     ('client open b', {'b': {'app_id': 'b', **OPENS}, 'focus': {'window': 'b'}}),
     # A subspace remembers its focused window, also when that starts or stops floating.
-    ('node {b} -t floating', {'b': {'mode': 'floating'}}),
+    ('node {b} -t floating', {'b': {'state': 'floating'}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': False},
                         'focus': {'window': None, 'subspace': 'two'}}),
     ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': True},
                         'focus': {'window': 'b', 'subspace': 'one'}}),
-    ('node {b} -t tiled', {'b': {'mode': 'tiled'}}),
-    ('node {a} -t floating', {'a': {'mode': 'floating'}}),
+    ('node {b} -t tiled', {'b': {'state': 'tiled'}}),
+    ('node {a} -t floating', {'a': {'state': 'floating'}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': False},
                         'focus': {'window': None, 'subspace': 'two'}}),
     ('subspace one -f', {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': True},
                         'focus': {'window': 'b', 'subspace': 'one'}}),
-    ('node {a} -t tiled', {'a': {'mode': 'tiled'}}),
+    ('node {a} -t tiled', {'a': {'state': 'tiled'}}),
     ('node {b} -t fullscreen', {'b': {'fullscreen': True}}),
-    ('node {b} -t pseudo_tiled', {'b': {'mode': 'pseudo_tiled', 'fullscreen': False}}),
-    ('node {b} -l above', {'b': {'layer': 'above'}}),
+    ('node {b} -t pseudo_tiled', {'b': {'state': 'pseudo_tiled', 'fullscreen': False}}),
+    ('node {b} -l above', {'b': {'level': 'above'}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     # A sticky window floats, and comes along to each subspace of its monitor. It has the focus there
     # while no other window can.
-    ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
+    ('node {b} -g sticky=on', {'b': {'state': 'floating', 'flags': ['sticky', 'marked']}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'subspace': 'two'},
                         'focus': {'subspace': 'two'}}),
     # It stays, belongs to this subspace, and is in front of all the others.
@@ -64,18 +64,18 @@ ROWS = [
     ('node {b} -g sticky=on', {'b': {'flags': ['sticky', 'marked'], 'visible': True, 'subspace': 'one'}}),
     ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),  # not on another monitor
     ('subspace one -f', {'focus': {'window': 'a', 'monitor': 'left', 'subspace': 'one'}}),
-    ('node {b} -t tiled', {'b': {'mode': 'tiled', 'flags': ['marked']}}),
+    ('node {b} -t tiled', {'b': {'state': 'tiled', 'flags': ['marked']}}),
     ('node {b} -t fullscreen', {'b': {'fullscreen': True}, 'focus': {'window': 'b'}}),
-    ('node {b} -g sticky=on', {'b': {'mode': 'floating', 'flags': ['sticky', 'marked']}}),
-    ('node {b} -t tiled', {'b': {'mode': 'tiled', 'fullscreen': False, 'flags': ['marked']}}),
+    ('node {b} -g sticky=on', {'b': {'state': 'floating', 'flags': ['sticky', 'marked']}}),
+    ('node {b} -t tiled', {'b': {'state': 'tiled', 'fullscreen': False, 'flags': ['marked']}}),
     ('node {a} -f', {'focus': {'window': 'a'}}),
     ('node {b} -f', {'focus': {'window': 'b'}}),
-    ('node {b} -g hidden=on', {'b': {'flags': ['hidden', 'marked'], 'visible': False}, 'focus': {'window': 'a'}}),
-    ('node {b} -g hidden=off', {'b': {'flags': ['marked'], 'visible': True}}),
+    ('node {b} -g minimized=on', {'b': {'flags': ['minimized', 'marked'], 'visible': False}, 'focus': {'window': 'a'}}),
+    ('node {b} -g minimized=off', {'b': {'flags': ['marked'], 'visible': True}}),
     ('node {b} -f', {'focus': {'window': 'b'}}),
     ('scratchpad move', {'b': SCRATCH, 'focus': {'window': 'a'}}),
     ('subspace one -l monocle', {'one': {'layout': 'monocle'}}),
-    ('subspace one -l next', {'one': {'layout': 'tiled'}}),
+    ('subspace one -l next', {'one': {'layout': 'tree'}}),
     ('subspace one -l prev', {'one': {'layout': 'monocle'}}),
     ('monitor HEADLESS-2 -n far', {'right': {'name': 'far'}}),
     ('config zoom.max 4', {}),
@@ -85,35 +85,35 @@ ROWS = [
     ('monitor far --zoom 4', {'right': {'zoom': 4.0}}),
     ('config zoom.max 1', {'right': {'zoom': 1.0}}),
     # The left one is the primary when the config names none.
-    ('monitor HEADLESS-1 --pos 0,0', {}),
-    ('monitor far --pos -1280,0', {'left': {'primary': False}, 'right': {'primary': True}}),
-    ('monitor far --pos 1280,0', {'left': {'primary': True}, 'right': {'primary': False}}),
+    ('monitor HEADLESS-1 --position 0,0', {}),
+    ('monitor far --position -1280,0', {'left': {'primary': False}, 'right': {'primary': True}}),
+    ('monitor far --position 1280,0', {'left': {'primary': True}, 'right': {'primary': False}}),
     ('monitor far --primary', {'left': {'primary': False}, 'right': {'primary': True}}),
     ('subspace three -f', {'focus': {'window': None, 'monitor': 'right', 'subspace': 'three'}}),
     ('subspace two -f', {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False},
                         'focus': {'monitor': 'left', 'subspace': 'two'}}),
-    ('signal SIGHUP', {'left': {'primary': True}, 'right': {'connected': False, 'on': False, 'primary': False},
+    ('signal SIGHUP', {'left': {'primary': True}, 'right': {'in_use': False, 'awake': False, 'primary': False},
                        'three': {'monitor': None, 'shown': False}}),
     # No monitor shows a window that goes to a parked one.
     ('client open c', {'c': {'app_id': 'c', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'c'}}),
     ('node {c} -m far', {'c': {'subspace': 'three', 'monitor': None, 'visible': False}, 'focus': {'window': None}}),
     ('client open d', {'d': {'app_id': 'd', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'd'}}),
-    ('node {d} -t floating', {'d': {'mode': 'floating'}}),
+    ('node {d} -t floating', {'d': {'state': 'floating'}}),
     ('node {d} -m far', {'d': {'subspace': 'three', 'monitor': None, 'visible': False}, 'focus': {'window': None}}),
-    ('rule -a e capture=off', {}),
+    ('rule -a e private=hide', {}),
     ('client open e', {'e': {'app_id': 'e', **OPENS, 'subspace': 'two', 'private': True}, 'focus': {'window': 'e'}}),
     ('client close a', {'a': None}),
     ('scratchpad toggle', {'b': {'visible': True}, 'focus': {'window': 'b'}}),
     # No monitor is there, so no window is visible.
-    ('signal SIGHUP', {'left': {'connected': False, 'on': False, 'primary': False}, 'one': {'monitor': None},
+    ('signal SIGHUP', {'left': {'in_use': False, 'awake': False, 'primary': False}, 'one': {'monitor': None},
                        'two': {'monitor': None, 'shown': False}, 'b': {'visible': False},
                        'e': {'monitor': None, 'visible': False}, 'focus': {'window': None, 'monitor': None, 'subspace': None}}),
-    ('signal SIGUSR2', {'left': {'connected': True, 'on': True, 'primary': True}, 'one': {'monitor': 'left'},
+    ('signal SIGUSR2', {'left': {'in_use': True, 'awake': True, 'primary': True}, 'one': {'monitor': 'left'},
                         'two': {'monitor': 'left', 'shown': True}, 'b': {'visible': True},
                         'e': {'monitor': 'left', 'visible': True}, 'focus': {'window': 'b', 'monitor': 'left', 'subspace': 'two'}}),
     ('client open f', {'f': {'app_id': 'f', **OPENS, 'subspace': 'two'}, 'b': {'visible': False}, 'focus': {'window': 'f'}}),
-    ('client open g dialog f', {'g': {'app_id': 'g', **OPENS, 'mode': 'floating', 'subspace': 'two', 'parent': 'f'}, 'focus': {'window': 'g'}}),
-    ('client open h dialog g', {'h': {'app_id': 'h', **OPENS, 'mode': 'floating', 'subspace': 'two', 'parent': 'g'}, 'focus': {'window': 'h'}}),
+    ('client open g dialog f', {'g': {'app_id': 'g', **OPENS, 'state': 'floating', 'subspace': 'two', 'parent': 'f'}, 'focus': {'window': 'g'}}),
+    ('client open h dialog g', {'h': {'app_id': 'h', **OPENS, 'state': 'floating', 'subspace': 'two', 'parent': 'g'}, 'focus': {'window': 'h'}}),
     ('client close g', {'g': None, 'h': {'parent': 'f'}}),
     ('client close f', {'f': None, 'h': {'parent': None}}),
     ('client open i', {'i': {'app_id': 'i', **OPENS, 'subspace': 'two'}, 'focus': {'window': 'i'}}),
@@ -124,8 +124,8 @@ STACKS = [
     ('client open a', 'a'), ('client open b', 'b a'), ('client open c', 'c b a'),
     ('node {a} -t floating', 'a c b'), ('node {b} -t floating', 'b a c'), ('node {c} -f', 'b a c'),
     ('node {a} -f', 'a b c'), ('node {b} -l above', 'b a c'), ('node {b} -l normal', 'a b c'),
-    ('node {c} -t fullscreen', 'c a b'), ('node {c} -t tiled', 'a b c'), ('node {b} -g hidden=on', 'a c'),
-    ('node {b} -g hidden=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad move', 'a b'),
+    ('node {c} -t fullscreen', 'c a b'), ('node {c} -t tiled', 'a b c'), ('node {b} -g minimized=on', 'a c'),
+    ('node {b} -g minimized=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad move', 'a b'),
     ('scratchpad toggle', 'c a b'), ('scratchpad toggle', 'a b'), ('subspace two -f', ''), ('subspace one -f', 'a b'),
 ]
 # The windows of both monitors after a step: a is of the left one and hangs over b on the right one. The stack of each
@@ -152,11 +152,11 @@ def loads(count):
 
 
 # The next two tables have the boxes too, and each step with a change is one patch, any other one none.
-FILES = {'scaled': '''monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}, scale = 2})
+FILES = {'scaled': '''monitor("unknown:unknown:HEADLESS-1", {position = {0, 0}, scale = 2})
 config_for("unknown:unknown:HEADLESS-1", "underscan.left", 20)''',
          'more': f'{CONFIG}config("border_width", 0) workspace("four", {{"HEADLESS-1"}})'}
 SECOND = {'identity': 'unknown:unknown:HEADLESS-2', 'connector': 'HEADLESS-2', 'name': 'HEADLESS-2',
-          'connected': True, 'mirror_of': None, 'on': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
+          'in_use': True, 'mirror_of': None, 'awake': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
           'vrr': {'supported': False, 'setting': 'off', 'active': False}}
 MONITORS = [  # one monitor, no window
     ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480)}),
@@ -175,7 +175,7 @@ MONITORS = [  # one monitor, no window
     ('reload scaled', {'left': place(0, 0, 320, 240, area=(20, 0, 300, 240), scale=2.0), 'right': place(320, 0, 1280, 720),
                        **loads(2)}),
     ('reload scaled', loads(3)),
-    ('monitor HEADLESS-2 --pos 320,100', {'right': place(320, 100, 1280, 720)}),
+    ('monitor HEADLESS-2 --position 320,100', {'right': place(320, 100, 1280, 720)}),
     # No workspace waits for it, so it leaves.
     ('signal SIGHUP', {'right': None}),
     ('signal SIGUSR2', {'right': place(320, 0, 1280, 720, **SECOND)}),
@@ -189,27 +189,27 @@ AWAY = [  # no border: the client draws its width in steps of 8, and a floating 
     ('client open a', {'a': {'app_id': 'a', **OPENS, 'box': box(0, 0, 1280, 720)}, 'focus': {'window': 'a'}}),
     ('client open b', {'b': {'app_id': 'b', **OPENS, 'box': box(640, 0, 640, 720)}, 'a': {'box': box(0, 0, 640, 720)},
                        'focus': {'window': 'b'}}),
-    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(320, 144, 640, 432)}, 'a': {'box': box(0, 0, 1280, 720)}}),
+    ('node {b} -t floating', {'b': {'state': 'floating', 'box': box(320, 144, 640, 432)}, 'a': {'box': box(0, 0, 1280, 720)}}),
     ('node {b} -w two', {'b': {'subspace': 'two', 'visible': False}, 'focus': {'window': 'a'}}),
     ('node {b} -f', SHOW_TWO),
-    ('node {b} -t tiled', {'b': {'mode': 'tiled', 'box': box(0, 0, 1280, 720)}}),
+    ('node {b} -t tiled', {'b': {'state': 'tiled', 'box': box(0, 0, 1280, 720)}}),
     ('subspace one -f', SHOW_ONE),
     ('node {b} -f', SHOW_TWO),
     ('subspace one -f', SHOW_ONE),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     ('node {b} -g marked=off', {'b': {'flags': []}}),
-    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(320, 144, 640, 432)}}),
+    ('node {b} -t floating', {'b': {'state': 'floating', 'box': box(320, 144, 640, 432)}}),
     ('node {b} -v 5 5', {'b': {'box': box(325, 149, 640, 432)}}),
     ('node {b} -z right 16 0', {'b': {'box': box(325, 149, 656, 432)}}),
-    ('node {b} -t tiled', {'b': {'mode': 'tiled', 'box': box(0, 0, 1280, 720)}}),  # no monitor shows it
+    ('node {b} -t tiled', {'b': {'state': 'tiled', 'box': box(0, 0, 1280, 720)}}),  # no monitor shows it
     ('node {b} -w three', {'b': {'subspace': 'three', 'monitor': 'right', 'visible': True, 'box': box(1280, 0, 1024, 576)}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     ('node {b} -g marked=off', {'b': {'flags': []}}),
-    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(1474, 76, 656, 432)}}),  # as on the other monitor
+    ('node {b} -t floating', {'b': {'state': 'floating', 'box': box(1474, 76, 656, 432)}}),  # as on the other monitor
     ('node {b} -v 5 5', {'b': {'box': box(1479, 81, 656, 432)}}),
     ('node {b} -z right 16 0', {'b': {'box': box(1479, 81, 672, 432)}}),
     ('client close b', {'b': None}),
-    ('reload more', {'four': {'name': 'four', 'workspace': 'four', 'monitor': 'left', 'order': 2, 'layout': 'tiled',
+    ('reload more', {'four': {'name': 'four', 'workspace': 'four', 'monitor': 'left', 'order': 2, 'layout': 'tree',
                               'shown': False}, 'workspace four': {'name': 'four', 'order': 3}, **loads(2)}),
     ('reload more', loads(3)),
 ]

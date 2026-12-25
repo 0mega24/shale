@@ -249,10 +249,13 @@ static void keep_profile(struct shale_lua_pending *pending, const struct lua_pen
 	}
 }
 
-static int l_profile(lua_State *L) {
+/* The word before animation(). */
+static int l_profile(lua_State *L) { return luaL_error(L, "profile(): it is animation() now"); }
+
+static int l_animation(lua_State *L) {
 	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
 	struct lua_pending_profile staged = {0};
-	STAGE_STR(L, staged.name, luaL_checkstring(L, 1), "profile name");
+	STAGE_STR(L, staged.name, luaL_checkstring(L, 1), "animation name");
 	luaL_checktype(L, 2, LUA_TTABLE);
 
 	const struct lua_pending_profile *p = find_profile(pending, staged.name);
@@ -278,15 +281,15 @@ static int l_profile(lua_State *L) {
 		int i = shale_lua_name_index(names, sizeof(names) / sizeof(names[0]),
 					     shale_lua_key_name(L, -2));
 		if (i < 0) {
-			shale_lua_item_error(L, "profile('%s', ...): no kind '%s'", staged.name,
+			shale_lua_item_error(L, "animation('%s', ...): no kind '%s'", staged.name,
 					     shale_lua_key_name(L, -2));
 		} else if (lua_type(L, -1) != LUA_TTABLE || shale_lua_is_stand_in(L, -1)) {
-			shale_lua_item_error(L, "profile('%s', ...): %s must be a table",
+			shale_lua_item_error(L, "animation('%s', ...): %s must be a table",
 					     staged.name, names[i]);
 			*specs[i] = *lives[i];
 		} else {
 			const char *what =
-			    lua_pushfstring(L, "profile('%s', ...) %s: ", staged.name, names[i]);
+			    lua_pushfstring(L, "animation('%s', ...) %s: ", staged.name, names[i]);
 			lua_insert(L, -2);
 			parse_kind_spec(L, what, specs[i], lives[i]);
 			lua_remove(L, -2);
@@ -395,7 +398,8 @@ static const struct lua_api {
     {"config", l_config, NULL},
     {"config_for", l_config_for, NULL},
     {"input", l_input, shale_lua_keep_input},
-    {"profile", l_profile, keep_profile},
+    {"animation", l_animation, keep_profile},
+    {"profile", l_profile, NULL},
     {"monitor", shale_lua_call_monitor, shale_lua_keep_monitor},
     {"workspace", shale_lua_call_workspace, shale_lua_keep_workspace},
     {"autostart", l_autostart, NULL},

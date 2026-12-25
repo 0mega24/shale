@@ -131,13 +131,13 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 			shale_toplevel_app_id(top) ? shale_toplevel_app_id(top) : "", reason,
 			acknowledged ? "false" : "true");
 	if (!acknowledged) {
-		shale_tree_set_flag(top, NODE_FLAG_URGENT, true);
+		shale_tree_set_flag(top, SHALE_WINDOW_FLAG_URGENT, true);
 	}
 }
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct shale_server *s = top->server;
-	bool shown_scratch = shale_placement_is_scratch(top) && top->scene_tree->node.enabled &&
+	bool shown_scratch = shale_placement_is_scratchpad(top) && top->scene_tree->node.enabled &&
 			     !shale_toplevel_hiding(top);
 	if (s->session_locked || (shale_toplevel_subspace(top) == 0 && !shown_scratch) ||
 	    !shale_toplevel_surface(top)->mapped || !shale_toplevel_has_monitor(top)) {
@@ -163,7 +163,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	if (top->scene_tree) {
 		shale_toplevel_set_enabled(top, true);
 	}
-	shale_tree_set_flag(top, NODE_FLAG_URGENT, false);
+	shale_tree_set_flag(top, SHALE_WINDOW_FLAG_URGENT, false);
 	return true;
 }
 
@@ -198,20 +198,20 @@ void shale_toplevel_apply_activation(struct shale_toplevel *toplevel,
 
 static void apply_rule_layer_and_flags(struct shale_toplevel *toplevel) {
 	char layer[32];
-	if (shale_rule_match_option(toplevel->server, toplevel, "layer", layer, sizeof(layer))) {
+	if (shale_rule_match_option(toplevel->server, toplevel, "level", layer, sizeof(layer))) {
 		if (strcmp(layer, "below") == 0) {
-			shale_tree_set_layer(toplevel, LAYER_BELOW);
+			shale_tree_set_level(toplevel, SHALE_LEVEL_BELOW);
 		} else if (strcmp(layer, "above") == 0) {
-			shale_tree_set_layer(toplevel, LAYER_ABOVE);
+			shale_tree_set_level(toplevel, SHALE_LEVEL_ABOVE);
 		} else if (strcmp(layer, "normal") == 0) {
-			shale_tree_set_layer(toplevel, LAYER_NORMAL);
+			shale_tree_set_level(toplevel, SHALE_LEVEL_NORMAL);
 		}
 	}
-	apply_rule_flag(toplevel, "sticky", NODE_FLAG_STICKY);
-	apply_rule_flag(toplevel, "locked", NODE_FLAG_LOCKED);
-	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
-	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
-	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
+	apply_rule_flag(toplevel, "sticky", SHALE_WINDOW_FLAG_STICKY);
+	apply_rule_flag(toplevel, "protected", SHALE_WINDOW_FLAG_PROTECTED);
+	apply_rule_flag(toplevel, "marked", SHALE_WINDOW_FLAG_MARKED);
+	apply_rule_flag(toplevel, "urgent", SHALE_WINDOW_FLAG_URGENT);
+	apply_rule_flag(toplevel, "minimized", SHALE_WINDOW_FLAG_MINIMIZED);
 }
 
 static shale_id map_monitor(struct shale_toplevel *toplevel, bool *by_rule) {
@@ -228,7 +228,7 @@ static shale_id map_monitor(struct shale_toplevel *toplevel, bool *by_rule) {
 	return shale_focused_monitor(toplevel->server);
 }
 
-/* Not while the session is locked, and not on a monitor that is dark or goes dark. */
+/* Not while the session is locked, and not on a monitor that sleeps or falls asleep. */
 static bool shows_windows(const void *data, shale_id m) {
 	const struct shale_server *server = data;
 	const struct shale_output *output = shale_monitor_output(server, m);
@@ -270,7 +270,7 @@ void shale_toplevel_ask_dialog_size(struct shale_toplevel *toplevel) {
 
 /* A window that maps again starts from nothing. */
 static void toplevel_reset_state(struct shale_toplevel *toplevel) {
-	toplevel->layer = LAYER_NORMAL;
+	toplevel->level = SHALE_LEVEL_NORMAL;
 	toplevel->flags = 0;
 	toplevel->hidden_with = 0;
 	if (toplevel->minimized && toplevel->xwayland_surface != NULL) {
@@ -295,7 +295,7 @@ static bool will_get_focus(struct shale_toplevel *toplevel, shale_id d, bool by_
 	return d != 0 && shale_subspace_shown(server, d) &&
 	       (!by_rule || d == shale_focused_subspace(server)) && !server->session_locked &&
 	       !shale_layer_focus_exclusive(server) &&
-	       (parent == NULL || !shale_placement_is_scratch(parent) ||
+	       (parent == NULL || !shale_placement_is_scratchpad(parent) ||
 		shale_placement_is_visible(parent)) &&
 	       shale_toplevel_covered_by(toplevel, d) == NULL;
 }
@@ -313,7 +313,7 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 	shale_toplevel_rule_bool(server, toplevel, "border", &border);
 	toplevel_reset_state(toplevel);
 	toplevel->told_maximized = false;
-	bool scratch = shale_rule_match_state(server, toplevel, "scratch");
+	bool scratch = shale_rule_match_state(server, toplevel, "scratchpad");
 	shale_toplevel_set_activated(toplevel, !scratch && will_get_focus(toplevel, d, by_rule));
 	if (d != 0) {
 		shale_toplevel_update_bounds(toplevel, d);
@@ -330,7 +330,7 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel) {
 		wlr_xdg_toplevel_set_fullscreen(xdg, true);
 	} else if (!shale_rule_match_state(server, toplevel, "floating")) {
 		if (!border) {
-			toplevel->flags = NODE_FLAG_BORDERLESS;
+			toplevel->flags = SHALE_WINDOW_FLAG_BORDERLESS;
 		}
 		toplevel->told_maximized = shale_rule_match_state(server, toplevel, "maximized");
 		box = toplevel->told_maximized
@@ -354,7 +354,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	toplevel_reset_state(toplevel);
 	shale_toplevel_raise(toplevel);
 	shale_private_update(toplevel->server);
-	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
+	if (shale_rule_match_state(toplevel->server, toplevel, "scratchpad")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
 		apply_rule_layer_and_flags(toplevel);
 		return;
@@ -375,7 +375,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	bool allow_focus = true;
 	bool follow = false;
 	bool animate = true;
-	shale_toplevel_rule_bool(toplevel->server, toplevel, "follow", &follow);
+	shale_toplevel_rule_bool(toplevel->server, toplevel, "go_to_window", &follow);
 	if (by_rule && dest != mapped_from) {
 		allow_focus = false;
 	}
@@ -438,7 +438,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	/* Under a fullscreen window, or hidden, nobody sees it: it waits there, also
 	 * when a launcher gave it an activation token. */
 	bool unseen = shale_toplevel_subspace(toplevel) != 0 &&
-		      (shale_toplevel_is_hidden(toplevel) ||
+		      (shale_toplevel_is_minimized(toplevel) ||
 		       shale_toplevel_covered_by(toplevel, owner) != NULL);
 	if (allow_focus && !unseen && (owner == 0 || shale_toplevel_workspace_shown(toplevel)) &&
 	    !shale_layer_defer_activation(toplevel)) {
@@ -484,7 +484,7 @@ void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
 		toplevel->server->focused_toplevel = NULL;
 	}
 
-	if (shale_placement_is_scratch(toplevel)) {
+	if (shale_placement_is_scratchpad(toplevel)) {
 		shale_scratchpad_remove(toplevel);
 		shale_placement_close_window(toplevel);
 	} else {
@@ -492,7 +492,7 @@ void shale_toplevel_unmanage(struct shale_toplevel *toplevel) {
 	}
 	shale_refocus(toplevel->server);
 	shale_overview_request_rebuild(toplevel->server);
-	shale_pointer_rebase(toplevel->server);
+	shale_pointer_schedule_lookup(toplevel->server);
 }
 
 void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel) {

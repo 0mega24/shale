@@ -75,7 +75,7 @@ const char *shale_blur_path_name(enum shale_blur_path path) {
 	case SHALE_BLUR_PATH_LIVE_NO_CACHE:
 		return "live:no-background-cache";
 	case SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT:
-		return "live:cross-output";
+		return "live:cross-monitor";
 	case SHALE_BLUR_PATH_LIVE_BACKDROP:
 		return "live:backdrop-in-reach";
 	case SHALE_BLUR_PATH_LIVE_STRENGTH:
@@ -170,7 +170,7 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 	 * real backdrop and the exact check below decides. */
 	const char *mode = shale_config_get(output->server, "blur.tiled_backdrop");
 	bool tiled =
-	    shale_toplevel_is_tiled(top) && shale_toplevel_window(top)->mode == SHALE_WINDOW_TILED;
+	    shale_toplevel_is_tiled(top) && shale_toplevel_window(top)->state == SHALE_WINDOW_TILED;
 	shale_id subspace = tiled ? shale_toplevel_subspace(top) : 0;
 	bool stacked = subspace != 0 && shale_subspace_is_monocle(output->server, subspace);
 	if (tiled && !stacked && (mode == NULL || strcmp(mode, "exact") != 0)) {
@@ -307,8 +307,8 @@ static bool frame_damage_reaches(struct shale_output *output, struct wlr_box box
 	       PIXMAN_REGION_OUT;
 }
 
-static void account_blur_frame(struct shale_output *output, struct wlr_scene_blur *blur, int x,
-			       int y, struct shale_blur_stats *stats) {
+static void account_blur_frame(struct shale_output *output, struct fx_blur *blur, int x, int y,
+			       struct shale_blur_stats *stats) {
 	struct wlr_box box = {x, y, blur->width, blur->height};
 	if (shale_blur_path_is_live(stats->path)) {
 		/* Live blur re-renders when damage lands anywhere its kernel
@@ -356,9 +356,9 @@ void shale_fx_blur_describe_blocker(struct shale_server *server,
 	snprintf(out, len, "%s node", shale_fx_layer_name(stats->blocker_layer));
 }
 
-static void note_blur_path(struct shale_server *server, const char *kind, const char *name,
-			   uint32_t id, struct shale_blur_stats *stats, enum shale_blur_path path,
-			   bool blocker_changed) {
+static void log_blur_path(struct shale_server *server, const char *kind, const char *name,
+			  uint32_t id, struct shale_blur_stats *stats, enum shale_blur_path path,
+			  bool blocker_changed) {
 	if (stats->path == path && !blocker_changed) {
 		return;
 	}
@@ -372,13 +372,13 @@ static void note_blur_path(struct shale_server *server, const char *kind, const 
 
 /* The cache takes memory and time, so it is on only while a blur node reads it. */
 static void enable_cache(struct shale_output *output, bool used) {
-	struct wlr_scene_optimized_blur *cache = output->optimized_blur;
+	struct fx_optimized_blur *cache = output->optimized_blur;
 	if (cache == NULL) {
 		return;
 	}
 	if (used != cache->node.enabled) {
 		wlr_scene_node_set_enabled(&cache->node, used);
-		wlr_scene_optimized_blur_mark_dirty(cache);
+		fx_optimized_blur_mark_dirty(cache);
 	}
 	if (used && fx_rect_get(cache)->dirty) {
 		output->blur_cache_rebuilds++;
@@ -415,15 +415,15 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			top->blur_stats.blocker = NULL;
 		}
 		top->blur_automatic_cache = !xray && !shale_blur_path_is_live(path);
-		wlr_scene_blur_set_should_only_blur_bottom_layer(top->blur,
-								 xray || top->blur_automatic_cache);
+		fx_blur_set_should_only_blur_bottom_layer(top->blur,
+							  xray || top->blur_automatic_cache);
 		cache_used |= fx_rect_get(top->blur)->background_only;
 		if (!shale_blur_path_is_live(path) && fx_rect_get(top->blur)->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
-		note_blur_path(output->server, "window", shale_toplevel_app_id(top),
-			       shale_toplevel_subspace(top) ? top->id : 0, &top->blur_stats, path,
-			       old_blocker != top->blur_stats.blocker);
+		log_blur_path(output->server, "window", shale_toplevel_app_id(top),
+			      shale_toplevel_subspace(top) ? top->id : 0, &top->blur_stats, path,
+			      old_blocker != top->blur_stats.blocker);
 		account_blur_frame(output, top->blur, x, y, &top->blur_stats);
 	}
 	struct shale_layer_surface *layer;
@@ -449,14 +449,14 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			layer->blur_stats.blocker = NULL;
 			path = layer->blur_xray ? SHALE_BLUR_PATH_XRAY : SHALE_BLUR_PATH_LIVE_LAYER;
 		}
-		wlr_scene_blur_set_should_only_blur_bottom_layer(layer->blur,
-								 path == SHALE_BLUR_PATH_XRAY);
+		fx_blur_set_should_only_blur_bottom_layer(layer->blur,
+							  path == SHALE_BLUR_PATH_XRAY);
 		cache_used |= fx_rect_get(layer->blur)->background_only;
 		if (path == SHALE_BLUR_PATH_XRAY && fx_rect_get(layer->blur)->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
-		note_blur_path(output->server, "layer", layer->layer_surface->namespace, 0,
-			       &layer->blur_stats, path, old_blocker != layer->blur_stats.blocker);
+		log_blur_path(output->server, "layer", layer->layer_surface->namespace, 0,
+			      &layer->blur_stats, path, old_blocker != layer->blur_stats.blocker);
 		account_blur_frame(output, layer->blur, x, y, &layer->blur_stats);
 	}
 	enable_cache(output, cache_used);

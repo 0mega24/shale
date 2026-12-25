@@ -45,7 +45,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 		return;
 	}
 	entry->moving = false;
-	shale_events_mark_window(top);
+	shale_events_changed_window(top);
 	if (cancelled) {
 		shale_id subspace = entry->original.subspace;
 		if (!shale_subspace_find(&s->model, subspace)) {
@@ -55,8 +55,8 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 			shale_window_move_to_subspace(&s->model, top->id, subspace);
 		}
 		shale_window_restore_box(&s->model, &entry->original);
-		if (entry->original.mode != SHALE_WINDOW_FLOATING && subspace) {
-			shale_tree_tile_toplevel(s, top, entry->original.mode);
+		if (entry->original.state != SHALE_WINDOW_FLOATING && subspace) {
+			shale_tree_tile_toplevel(s, top, entry->original.state);
 		} else {
 			shale_toplevel_set_visible(top, shale_toplevel_drawn(top));
 			shale_placement_place(top);

@@ -23,11 +23,12 @@ static void commit_selected(struct shale_server *server, bool by_pointer) {
 }
 
 /* The order in which an arrow looks: its own workspace, then along the line of the workspaces, then
- * what the next monitor shows. The panels past the edge of a monitor lie where the next one is, so
- * the places alone do not tell. Negative: never. */
+ * what the next monitor shows. The thumbnails past the edge of a monitor lie where the next one is,
+ * so the places alone do not tell. Negative: never. */
 static int arrow_rank(struct shale_server *server, const struct shale_overview_card *from,
 		      const struct shale_overview_card *card, bool down) {
-	if (from->panel == NULL || card->panel == NULL || card->panel == from->panel) {
+	if (from->thumbnail == NULL || card->thumbnail == NULL ||
+	    card->thumbnail == from->thumbnail) {
 		return 0;
 	}
 	if (card->monitor_id == from->monitor_id) {
@@ -35,7 +36,7 @@ static int arrow_rank(struct shale_server *server, const struct shale_overview_c
 		    strcmp(shale_config_get(server, "overview.direction"), "vertical") == 0;
 		return down == vertical ? 1 : -1;
 	}
-	return wlr_box_contains_point(&card->panel->limits,
+	return wlr_box_contains_point(&card->thumbnail->limits,
 				      card->target.x + card->target.width / 2.0,
 				      card->target.y + card->target.height / 2.0)
 		   ? 2
@@ -80,7 +81,7 @@ static void change_search(struct shale_server *server, const char *search) {
 		return;
 	}
 	snprintf(server->overview.search, sizeof(server->overview.search), "%s", search);
-	if (!shale_overview_reconcile_cards(server)) {
+	if (!shale_overview_update_cards(server)) {
 		shale_overview_destroy(server);
 		return;
 	}
@@ -88,10 +89,10 @@ static void change_search(struct shale_server *server, const char *search) {
 }
 
 static bool is_switching(const struct shale_server *server) {
-	return strcmp(server->overview.mode, "switch") == 0;
+	return strcmp(server->overview.style, "switcher") == 0;
 }
 
-/* The arrow that a letter stands for: with ctrl, or in the switch mode, where nothing types. */
+/* The arrow that a letter stands for: with ctrl, or in the switcher, where nothing types. */
 static xkb_keysym_t find_arrow(xkb_keysym_t letter) {
 	switch (letter) {
 	case XKB_KEY_h:
@@ -222,7 +223,8 @@ static struct shale_overview_card *card_at(struct shale_server *server, bool at_
 	double x = server->cursor->x, y = server->cursor->y;
 	struct shale_overview_card *card, *found = NULL;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card->panel != NULL && !wlr_box_contains_point(&card->panel->limits, x, y)) {
+		if (card->thumbnail != NULL &&
+		    !wlr_box_contains_point(&card->thumbnail->limits, x, y)) {
 			continue;
 		}
 		if (wlr_box_contains_point(at_rest ? &card->target : &card->current, x, y)) {
@@ -250,24 +252,24 @@ static void drag(struct shale_server *server) {
 	double dx = server->cursor->x - overview->press_point.x;
 	double dy = server->cursor->y - overview->press_point.y;
 	if (!overview->dragging && hypot(dx, dy) >= DRAG_DISTANCE &&
-	    shale_overview_wants_panels(server)) {
+	    shale_overview_wants_thumbnails(server)) {
 		overview->dragging = true;
 	}
 	if (overview->dragging) {
 		shale_cursor_set_xcursor(server, "grabbing");
-		shale_animation_kick(server);
+		shale_animation_schedule(server);
 	}
 }
 
 /* On another workspace the window moves there, else its card goes back, as without a card here. */
 static void drop(struct shale_server *server, struct shale_overview_card *card) {
-	struct shale_overview_panel *panel =
-	    card != NULL ? shale_overview_panel_at(server, server->cursor->x, server->cursor->y)
+	struct shale_overview_thumbnail *thumbnail =
+	    card != NULL ? shale_overview_thumbnail_at(server, server->cursor->x, server->cursor->y)
 			 : NULL;
 	server->overview.dragging = false;
 	shale_cursor_set_xcursor(server, "default");
-	if (panel != NULL && panel->subspace_id != card->subspace_id) {
-		shale_overview_run(server, "node", card->window_id, "-w", panel->subspace_id);
+	if (thumbnail != NULL && thumbnail->subspace_id != card->subspace_id) {
+		shale_overview_run(server, "node", card->window_id, "-w", thumbnail->subspace_id);
 		shale_overview_request_rebuild(server);
 	} else if (!shale_overview_arrange(server, true)) {
 		shale_overview_destroy(server);
@@ -293,7 +295,7 @@ bool shale_overview_handle_motion(struct shale_server *server) {
 		return false;
 	}
 	if (server->overview.phase != SHALE_OVERVIEW_CLOSING &&
-	    shale_config_get_bool(server, "overview.focus_follows_mouse", true)) {
+	    shale_config_get_bool(server, "overview.select_on_hover", true)) {
 		shale_overview_select_card(server, card_at(server, false));
 	}
 	shale_pointer_enter(server, NULL, 0, 0);
@@ -319,10 +321,10 @@ static void press(struct shale_server *server, uint32_t button) {
 	if (button != BTN_LEFT) {
 		return;
 	}
-	struct shale_overview_panel *panel =
-	    shale_overview_panel_at(server, server->cursor->x, server->cursor->y);
-	if (panel != NULL) {
-		shale_overview_leave(server, "subspace", panel->subspace_id, true);
+	struct shale_overview_thumbnail *thumbnail =
+	    shale_overview_thumbnail_at(server, server->cursor->x, server->cursor->y);
+	if (thumbnail != NULL) {
+		shale_overview_leave(server, "subspace", thumbnail->subspace_id, true);
 	} else {
 		shale_overview_close(server);
 	}

@@ -34,7 +34,7 @@ def config(modes=HERE, places=True):
     for name, mode in modes.items():
         size, scale, pos = mode.split()
         text += f'monitor("{":".join(MONITORS[name].split()[1:])}", {{name = "{name}", mode = "{size}@60", scale = {scale}'
-        text += f', pos = {{{pos}}}}})\n' if places else '})\n'
+        text += f', position = {{{pos}}}}})\n' if places else '})\n'
     return text + WORKSPACES
 
 
@@ -252,7 +252,7 @@ class Desk(Session):
         self.settle()
         state = self.state()
         names = {w['id']: w['app_id'] for w in state.windows.values()}
-        tiled = {w['id'] for w in state.windows.values() if w['mode'] == 'tiled' and not w['fullscreen']}  # none covers another one
+        tiled = {w['id'] for w in state.windows.values() if w['state'] == 'tiled' and not w['fullscreen']}  # none covers another one
 
         def flat(prefix, value):
             if isinstance(value, dict):
@@ -338,7 +338,7 @@ ALONE = [
      'focus laptop c2; node s-tv -f; focus laptop s-tv; with s-tv c1; node c2 -f; focus laptop c2; node s-tv -g sticky=off; '
      'with s-tv c1; focus laptop c2; node s-tv -f; focus laptop s-tv; show laptop/mail; at s-tv laptop/code hidden; come desk side tv; '
      'at s-tv laptop/code hidden; at c2 desk/code'),
-    ('a monitor without a name in the config is called as its port',
+    ('a monitor without a name in the config is called as its connector',
      'go 1; come beam; monitor DP-9; focus DP-9; go 1; come beam@DP-8; monitor DP-8; focus DP-8; go 1; come tv'),
     ('the client takes another size on the other monitor: it keeps that at home, around the same centre',
      'open n2 web; node n2 -t floating; size n2 952 644; box n2 1762 216 956 648; go 3; size n2 800 600; box n2 238 58 804 604; come desk side tv; '
@@ -424,13 +424,13 @@ class Walk:
     def user(self, away):
         """Away: only what does not depend on the size of the monitor, or on where a window is for now."""
         chance, choice = self.random.random, self.random.choice
-        windows = {w['app_id']: w for w in self.sessions[1].state().windows.values() if w['mode'] != 'scratch'}
+        windows = {w['app_id']: w for w in self.sessions[1].state().windows.values() if w['state'] != 'scratchpad'}
         calm = sorted(name for name, w in windows.items() if 'sticky' not in w['flags'] and name != 'a-laptop')
         there = [name for name, monitor in self.HOMES.items() if monitor in self.plugged or name == 'chat']  # it waits
         a = choice(calm)
-        tiled = [name for name in calm if windows[name]['mode'] == 'tiled' and not windows[name]['fullscreen']]
+        tiled = [name for name in calm if windows[name]['state'] == 'tiled' and not windows[name]['fullscreen']]
         steps = [f'node {a} -w {choice(there)}', f'node {a} -l {choice(("above", "normal", "below"))}', f'node {a} -t fullscreen',
-                 f'node {a} -g {choice(("marked", "locked", "hidden"))}={choice(("on", "off"))}',
+                 f'node {a} -g {choice(("marked", "protected", "minimized"))}={choice(("on", "off"))}',
                  'show ' + choice([place for place in self.SHOWN if place.split('/')[0] in self.plugged])]
         if len(calm) > 10:
             steps += [f'close {a}'] * 2

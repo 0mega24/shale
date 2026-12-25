@@ -28,10 +28,10 @@ def config(count, mark, dock):
              ('{"laptop", "any"}', '{"primary", "any"}', '{"secondary", "any"}'))
     return f'''
 config("scratchpad.default", "{mark}")
-config("window_gap", 0)
-profile("default", {{show = {{duration_ms = 0}}, hide = {{duration_ms = 0}}, geometry = {{duration_ms = 0}}}})
+config("outer_gap", 0)
+animation("default", {{show = {{duration_ms = 0}}, hide = {{duration_ms = 0}}, geometry = {{duration_ms = 0}}}})
 for i, name in ipairs({{"laptop", "primary", "secondary"}}) do
-    monitor("unknown:unknown:HEADLESS-" .. i, {{name = name, pos = {{({{1280, 3200, 7040}})[i], 0}}}})
+    monitor("unknown:unknown:HEADLESS-" .. i, {{name = name, position = {{({{1280, 3200, 7040}})[i], 0}}}})
 end
 for i = 1, {count} do workspace(tostring(i), {', '.join(lists)}) end
 '''
@@ -53,7 +53,7 @@ class Walk:
         return self.session.state()
 
     def live(self):
-        return {int(m['connector'][-1]): m for m in self.state().monitors.values() if m['on']}
+        return {int(m['connector'][-1]): m for m in self.state().monitors.values() if m['awake']}
 
     def outputs(self, now):
         self.session.wait(lambda: set(self.live()) == now, f'outputs {now}')
@@ -86,7 +86,7 @@ class Walk:
 
     def shared(self, state='tiled'):
         """Windows in this state on the focused subspace, when it is on a monitor."""
-        windows = [w for w in self.state().listed() if w['visible'] and w['state'] == state]
+        windows = [w for w in self.state().listed() if w['visible'] and w['kind'] == state]
         return [w for w in windows if self.on and w['monitor']['name'] == self.focused()]
 
     def focused(self):
@@ -122,7 +122,7 @@ class Walk:
     def send(self):
         """The subspace it goes to is its home from now on."""
         there = [w for w in self.state().listed() if self.on and w['monitor']['name'] == self.focused() and
-                 not w['visible'] and w['state'] == 'tiled']
+                 not w['visible'] and w['kind'] == 'tiled']
         if there and (here := self.shared()):
             w, to = self.random.choice(here), self.random.choice(there)
             self.steps[-1] += f' {w["app_id"]} {to["app_id"]}'
@@ -194,7 +194,7 @@ class Walk:
             where = f'{app} is on {w["monitor"]["name"]}/{w["subspace"]["name"]}, visible {w["visible"]}'
             if n in live:
                 assert (w['monitor']['name'], w['subspace']['name']) == (live[n]['name'], subspace), where
-            if (w['visible'] or w['state'] == 'tiled') and w['monitor']['name'] in names:
+            if (w['visible'] or w['kind'] == 'tiled') and w['monitor']['name'] in names:
                 x, y, width, height = (w['box'][k] for k in ('x', 'y', 'width', 'height'))
                 monitor = next(m['box'] for m in live.values() if m['name'] == w['monitor']['name'])
                 assert monitor['x'] <= x + width / 2 < monitor['x'] + monitor['width'] and \
@@ -217,9 +217,9 @@ class Walk:
         if len(self.on) == 3 or not self.on:
             (self.unplug if self.on else self.plug)()
         for w in self.state().listed():
-            if w['state'] == 'fullscreen':
+            if w['kind'] == 'fullscreen':
                 self.ipc('node', w['id'], '-t', 'tiled')
-            if w['state'] == 'tiled':
+            if w['kind'] == 'tiled':
                 self.ipc('node', w['id'], '-p', '~west')
         self.reload()
         self.check_windows(None)
@@ -235,7 +235,7 @@ class Walk:
     def check_full(self):
         """The tiled windows of each monitor fill it."""
         for m in self.live().values():
-            tiled = [w['box'] for w in self.state().listed() if w['visible'] and w['state'] == 'tiled' and
+            tiled = [w['box'] for w in self.state().listed() if w['visible'] and w['kind'] == 'tiled' and
                      w['monitor']['name'] == m['name']]
             area = sum(r['width'] * r['height'] for r in tiled)
             assert not tiled or area == m['box']['width'] * m['box']['height'], \
@@ -251,7 +251,7 @@ class Walk:
                 self.ipc('node', '-t', 'floating')
         for x in (7100, 7040):  # a floating window keeps its place on an output that moves, a hidden tile too
             before = self.offset('F2', 3)
-            self.ipc('monitor', 'HEADLESS-3', '--pos', f'{x},0')
+            self.ipc('monitor', 'HEADLESS-3', '--position', f'{x},0')
             assert self.live()[3]['box']['x'] == x and self.offset('F2', 3) == before, \
                 f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
             assert self.offset('S4', 3) == 0, f'S4, on a hidden workspace, is at {self.offset("S4", 3)} of its output'

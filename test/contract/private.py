@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""A window with the rule capture is on the monitor and in no picture of it: capture=off shows what is behind it, and
-capture=block is black.
+"""A window with the rule private is on the monitor and in no picture of it: private=hide shows what is behind it, and
+private=black is black.
 
-private.py PART [off|block], or private.py matrix THIRD"""
+private.py PART [hide|black], or private.py matrix THIRD"""
 import itertools
 import os
 import signal
@@ -18,12 +18,12 @@ from stage import FAKES, Stage  # noqa: E402
 
 BLACK, GREY, WHITE = '000000', '808080', 'ffffff'  # nothing, a Wayland client, an X11 client
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
-PART, KIND = (*sys.argv[1:], 'off')[:2]
-RULE, HIDDEN = ('capture=block', BLACK) if KIND == 'block' else ('capture=off', GREY)  # in a picture, over the grey background
-CONFIG = '''profile("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000}})
-profile("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
-profile("change", {show = {duration_ms = 300, curve = "linear"}})
-profile("long", {show = {duration_ms = 100000000, curve = "linear"}})
+PART, KIND = (*sys.argv[1:], 'hide')[:2]
+RULE, HIDDEN = ('private=black', BLACK) if KIND == 'black' else ('private=hide', GREY)  # in a picture, over the grey background
+CONFIG = '''animation("stands", {geometry = {tracks = {"scale"}, duration_ms = 600000}})
+animation("slow", {close = {duration_ms = 600000, opacity_from = 1, opacity_to = 0.99}})
+animation("change", {show = {duration_ms = 300, curve = "linear"}})
+animation("long", {show = {duration_ms = 100000000, curve = "linear"}})
 config{["animation.profile"] = "none", ["blur.enabled"] = true, ["blur.passes"] = 2,
        ["blur.radius"] = 4, ["blur.noise"] = 0, ["zoom.max"] = 8}
 workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("right", {"HEADLESS-2"})
@@ -111,7 +111,7 @@ def rules(stage, x):
     recorder.kill()
 
     # A value that is no boolean is a mistake, and hides. The first rule with the option counts
-    for rules, picture in (((('x', 'capture=maybe'),), BLACK), ((('x', 'capture=on'), ('*', RULE)), WHITE)):
+    for rules, picture in (((('x', 'private=maybe'),), BLACK), ((('x', 'private=false'), ('*', RULE)), WHITE)):
         for rule in rules:
             stage.ipc('rule', '-a', *rule)
         stage.check(rules, stage.box('x'), picture, WHITE)
@@ -149,7 +149,7 @@ def copies(stage, x):
     a = stage.open('a')
     stage.do('node a -t floating; node a -z right -900 0; node a -z bottom 0 -400; node a -v -20 0; rest')
     a('popup', 'p', 'a', str(stage.windows()['a']['box']['width'] - 40), '40', '140', '60')
-    blocks = KIND == 'block'
+    blocks = KIND == 'black'
     outside = stage.box('a', stage.windows()['a']['box']['width'] + 20, 50)
     stage.ipc('rule', '-r', 'all')
     stage.check('without a rule', outside, GREY)
@@ -235,7 +235,7 @@ def matrix(stage, x):
     """Whole pictures, with a second private window of the other kind. What is in x and k changes nothing in them, without x they
     are the same, and k is as a black window. A recording runs all the time, so each picture has only what changed. A run takes
     one THIRD of the looks, 0 to 2."""
-    for key, value in ('border_width', '3'), ('focused_border_color', '#4080c0'), ('normal_border_color', '#4080c0'):
+    for key, value in ('border_width', '3'), ('focused_border_color', '#4080c0'), ('unfocused_border_color', '#4080c0'):
         stage.ipc('config', key, value)
     k, n = (stage.start(name, program='X11_TEST_CLIENT_BIN') for name in 'kn')
     for client, name, color in (k, 'k', 'ff00ff'), (n, 'n', '0040ff'), (x, 'x', 'ffffff'):
@@ -251,8 +251,8 @@ def matrix(stage, x):
         stage.ipc('rule', '-r', 'all')
         stage.ipc('rule', '-a', '[cb]*', 'opacity=0.5', 'blur=on', *blur)
         if private:
-            stage.ipc('rule', '-a', 'x', 'capture=off')
-            stage.ipc('rule', '-a', 'k', 'capture=block')
+            stage.ipc('rule', '-a', 'x', 'private=hide')
+            stage.ipc('rule', '-a', 'k', 'private=black')
 
     def picture():
         stage.settle()
@@ -359,7 +359,7 @@ def matrix(stage, x):
                 same(f'{what}: without x', first, picture())
                 stage.node('x', '-w', 'home')
             rules(blur, private=False)
-            stage.ipc('rule', '-a', 'x', 'capture=off')
+            stage.ipc('rule', '-a', 'x', 'private=hide')
             recolor(k, 'k', '000000')
             same(f'{what}: a black window', first, picture())
             recolor(x, 'x', 'ffffff')
@@ -401,7 +401,7 @@ def appears(stage, x):
             stage.until(lambda: stage.shown(LEFT, *map(int, place)) == WHITE, 'the window on the monitor')
         a('draw', 'a')
         stage.wait(lambda: a.take('frame a'), 'a frame')
-        if KIND == 'block':
+        if KIND == 'black':
             stage.wait(lambda: recorder.take(f'watch {LEFT} {BLACK}'), lambda: f'{what}: black, not {recorder.events}')
             assert next(color for color in colors if color != GREY) == BLACK, f'{what}: in wlr-screencopy'
         else:
@@ -476,7 +476,7 @@ def border(stage, x):
     stage.open('a')
     w, h = (stage.windows()['x']['box'][side] - 120 for side in ('width', 'height'))
     stage.node('a', '-t', 'floating')
-    for command in ('corner.radius', '7'), ('focused_border_color', '#0000ff80'), ('normal_border_color', '#0000ff80'):
+    for command in ('corner.radius', '7'), ('focused_border_color', '#0000ff80'), ('unfocused_border_color', '#0000ff80'):
         stage.ipc('config', *command)
     wrong = []
     for scale, width in ('1.25', 2), ('1.5', 1), ('1.75', 2):
@@ -521,7 +521,7 @@ def ends(stage, x):
     recorder = stage.client()
     recorder('capture', 'x')
     stage.wait(lambda: recorder.take('capture-stopped x'), 'no capture of the window')
-    stage.ipc('rule', '-a', 'pad', 'state=scratch', RULE)
+    stage.ipc('rule', '-a', 'pad', 'state=scratchpad', RULE)
     stage.start('pad')('open', 'pad')
     stage.ipc('scratchpad', 'toggle', 'pad')
     stage.check('a scratchpad', (630, 350, 20, 20), HIDDEN, GREY)
@@ -542,7 +542,7 @@ def changes(stage, x):
     stage.wait(lambda: recorder.take(f'watch {LEFT} {HIDDEN}'), 'the recording')
     got = set()
     for effect in ('slide', 'fade'):
-        stage.ipc('config', 'animation.workspace', effect)
+        stage.ipc('config', 'animation.workspace_change', effect)
         stage.ipc('config', 'animation.profile', 'change')
         for names in (('away',), ('home',), ('away', 'home'), ('away', 'home', 'away'), ('home',)):
             for name in names:
@@ -579,7 +579,7 @@ def covered(stage, x):
     """A window changes or goes away below a private one that covers it, so the monitor shows no change. The next picture does."""
     red, green, wrong = 'ff0000', '00ff00', []
     for state in 'floating', 'fullscreen':
-        for what, step, color in (('hides', 'node k -g hidden=on', GREY), ('goes to another workspace', 'node k -w away', GREY),
+        for what, step, color in (('hides', 'node k -g minimized=on', GREY), ('goes to another workspace', 'node k -w away', GREY),
                                   ('closes', 'k: close k', GREY), ('moves', 'node k -v 0 300; node x -f', GREY), ('draws', f'k: color k {green}', green)):
             stage.node('x', '-t', 'floating')
             stage.open('k', program='X11_TEST_CLIENT_BIN', fixed=True)  # as large as x, and in the same place
@@ -587,11 +587,11 @@ def covered(stage, x):
             stage.do(f'k: color k {red}')
             stage.check('a window over x', place, red)
             stage.do(f'node x -f; node x -t {state}; rest')
-            stage.check(f'{state}: before it {what}', place, HIDDEN if KIND == 'block' else red, WHITE)
+            stage.check(f'{state}: before it {what}', place, HIDDEN if KIND == 'black' else red, WHITE)
             stage.still()
             stage.do(step)
             stage.still()
-            got, want = stage.pictures(LEFT, *place), HIDDEN if KIND == 'block' else color
+            got, want = stage.pictures(LEFT, *place), HIDDEN if KIND == 'black' else color
             if set(got.values()) != {want}:
                 wrong.append(f'{state}: a window below {what}: {got}, not {want}')
             if what != 'closes':
@@ -601,7 +601,7 @@ def covered(stage, x):
 
 
 def recorded(stage, x):
-    """A client draws below a private window that covers it: with capture=off a recording shows that, and else nothing draws."""
+    """A client draws below a private window that covers it: with private=hide a recording shows that, and else nothing draws."""
     a = stage.open('a', fixed=True)
     stage.do('node x -f; rest')
     place = stage.box('a', 40, 40, 8, 16)
@@ -630,10 +630,10 @@ def recorded(stage, x):
         """The last picture of the recording."""
         stage.wait(lambda: [e for e in recorder.events if e.startswith('watch')][-1:] == [f'watch {LEFT} {color}'],
                    lambda: f'the recording to be {color}, after {recorder.events[-3:]}')
-    shows(HIDDEN if KIND == 'block' else WHITE)  # after five blinks
+    shows(HIDDEN if KIND == 'black' else WHITE)  # after five blinks
     nothing('the client rests')
     nothing('a commit with nothing new', 'commit')
-    if KIND == 'block':
+    if KIND == 'black':
         nothing('below a black window', 'blink')
     else:
         a.events.clear()
@@ -661,9 +661,9 @@ def recorded(stage, x):
         a('draw', 'a')
         stage.do('k: color k ff0000')
         shows('ff0000')
-        stage.do('node k -g hidden=on')
+        stage.do('node k -g minimized=on')
         shows(GREY)
-        stage.do('node k -g hidden=off; node x -f')
+        stage.do('node k -g minimized=off; node x -f')
         shows('ff0000')
         stage.do('k: close k')
         shows(GREY)
@@ -686,9 +686,9 @@ def recorded(stage, x):
         a.events.clear()
         nothing('after the recording', 'draw')
         assert 'frame a' not in a.events, 'a frame callback, and nobody sees the window'
-        stage.do('node x -g hidden=on')
+        stage.do('node x -g minimized=on')
         stage.wait(lambda: a.take('frame a'), 'the answer on the monitor')
-        stage.do('node x -g hidden=off; node x -f; rest')
+        stage.do('node x -g minimized=off; node x -f; rest')
 
         # A client that ends
         recorder = stage.client()

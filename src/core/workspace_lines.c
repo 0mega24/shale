@@ -13,7 +13,7 @@ struct shale_rule {
 	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE];
 };
 
-static bool copy_rule(struct shale_rule *rule, const struct shale_subspace_rule *line) {
+static bool copy_rule(struct shale_rule *rule, const struct shale_workspace_line *line) {
 	*rule = (struct shale_rule){.each_external = line->each_external};
 	while (rule->preference_count < SHALE_PREFERENCES_MAX &&
 	       line->preferences[rule->preference_count] != NULL) {
@@ -27,7 +27,7 @@ static bool copy_rule(struct shale_rule *rule, const struct shale_subspace_rule 
 	       (rule->preference_count > 0 || rule->each_external);
 }
 
-static bool copy_rules(struct shale_rule *rules, const struct shale_subspace_rule *lines,
+static bool copy_rules(struct shale_rule *rules, const struct shale_workspace_line *lines,
 		       uint32_t count) {
 	for (uint32_t i = 0; i < count; i++) {
 		if (!copy_rule(&rules[i], &lines[i])) {
@@ -94,12 +94,13 @@ static void copy_views(struct shale_model *model, const struct shale_subspace *s
 	shale_id from = subspace->workspace;
 	shale_id home = model->now.subspaces[shale_id_row(subspace->id)].monitor;
 	for (uint32_t row = 0; row < model->views.count; row++) {
-		struct shale_view *view = (struct shale_view *)model->views.rows + row;
+		struct shale_shown_workspace *view =
+		    (struct shale_shown_workspace *)model->views.rows + row;
 		if (view->id != 0 && view->workspace == from && view->shown > 0) {
 			shale_id monitor = view->monitor;
 			uint64_t shown = view->shown;
 			view->shown -= monitor == home;
-			shale_view_touch(model, monitor, to, shown);
+			shale_shown_workspace_touch(model, monitor, to, shown);
 		}
 	}
 }
@@ -183,12 +184,12 @@ static struct shale_subspace *find_heir(const struct shale_model *model,
 
 /* A monitor that showed the old workspace shows the one that got its windows. */
 static void move_views(struct shale_model *model, shale_id from, shale_id to) {
-	shale_for_each(struct shale_view, view, &model->views) {
+	shale_for_each(struct shale_shown_workspace, view, &model->views) {
 		if (view->workspace != from) {
 			continue;
 		}
-		struct shale_view *known = NULL;
-		shale_for_each(struct shale_view, other, &model->views) {
+		struct shale_shown_workspace *known = NULL;
+		shale_for_each(struct shale_shown_workspace, other, &model->views) {
 			if (other->monitor == view->monitor && other->workspace == to) {
 				known = other;
 			}
@@ -240,7 +241,7 @@ static void remove_unused_workspaces(struct shale_model *model) {
 		if (used) {
 			continue;
 		}
-		shale_for_each(struct shale_view, view, &model->views) {
+		shale_for_each(struct shale_shown_workspace, view, &model->views) {
 			if (view->workspace == workspace->id) {
 				shale_table_remove(&model->views, view->id);
 			}
@@ -249,7 +250,7 @@ static void remove_unused_workspaces(struct shale_model *model) {
 	}
 }
 
-void shale_rules_apply(struct shale_model *model) {
+void shale_workspace_lines_apply(struct shale_model *model) {
 	shale_for_each(struct shale_subspace, subspace, &model->subspaces) {
 		subspace->dropped = true;
 	}
@@ -278,7 +279,7 @@ void shale_rules_apply(struct shale_model *model) {
 	shale_model_resolve(model);
 }
 
-bool shale_model_configure(struct shale_model *model, const struct shale_subspace_rule *rules,
+bool shale_model_configure(struct shale_model *model, const struct shale_workspace_line *rules,
 			   uint32_t count) {
 	if (count == 0 || !shale_table_has_room(&model->workspaces, count) ||
 	    !shale_table_has_room(&model->subspaces, count)) {
@@ -292,6 +293,6 @@ bool shale_model_configure(struct shale_model *model, const struct shale_subspac
 	free(model->rules);
 	model->rules = copies;
 	model->rule_count = count;
-	shale_rules_apply(model);
+	shale_workspace_lines_apply(model);
 	return true;
 }

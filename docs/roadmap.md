@@ -23,10 +23,10 @@ Workspace, subspace, monitor and node: the [style guide](STYLE_GUIDE.md#words) s
 | 5 Live Lua | Hooks, plugins, calm reloads | Done |
 | 6 Workspace model | Workspaces and subspaces replace desktops, groups and roles | Done. Left: a real dock |
 | 7 Expose | All windows at a glance, live, drawn only on demand | Done. Left: the owner's look at OBS |
-| 8 Old code leaves | Old socket, verbs and words are gone | Done. Left: hints of the move mode in the shell |
+| 8 Old code leaves | Old socket, verbs and words are gone | Done. Left: hints of `node --pick-place` in the shell |
 | 9 Features | Each has an option that is off by default | See [the wishes](#what-the-owner-asked-for) |
 | 9a Effects | An effects renderer built for shale, in place of SceneFX | Done, checked on an RTX 5060. Left: Intel and AMD |
-| 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit done. Now: measurements, docs and the names in the code |
+| 10 Release | An audit of all code, new measurements, then the hardware checks, once, on the final code | Audit done. Now: measurements and docs |
 
 Bugs do not interrupt a stage, except a crash, an open lock, lost data, a lost window or a click in the wrong window.
 
@@ -37,7 +37,7 @@ Each wish has a line here, so that none is lost between plans.
 | Wish | State | bd |
 |---|---|---|
 | Splits with more than two children | Done | shale-lj1r |
-| Live Overview, three arrangements | Done | shale-40mn |
+| Live Overview, three styles | Done | shale-40mn |
 | Hidden windows go on for OBS, and only then | Done, look at OBS left | shale-2cc.13 |
 | Private windows: show what is behind, or black | Done | |
 | Primary monitor for shells | Done | shale-jb9l |
@@ -47,14 +47,14 @@ Each wish has a line here, so that none is lost between plans.
 | Gradient and moving borders, marks for a state | Done | shale-t26a.13, .18 |
 | Apps come back after a login | Done as a plugin | shale-t26a.12 |
 | Swipes that follow the finger, VRR, settings per device | Done. Left: a real touchpad | shale-t26a.3, shale-m0e, shale-484 |
-| Labels and hints in the shell, keys in shale | Labels done, hints of the move mode left | shale-p690.3 |
+| Labels and hints in the shell, keys in shale | Labels done, hints of `node --pick-place` left | shale-p690.3 |
 | All of it in Nix | Done, each new option too | |
 | Desktop VMs with real monitors | Done, a nightly run waits for the owner | shale-d8ho |
-| A row of columns that scrolls | Done | shale-t26a.17 |
+| Columns that are wider than the monitor | Done | shale-t26a.17 |
 | Layouts in Lua | Done | shale-t26a.8 |
 | One workspace over all monitors | Done | shale-t26a.15 |
 | An endless canvas, sideways and up and down | Done. Left: a real touchpad | shale-t26a.19 |
-| A row of columns over the monitors of a workspace | Done | shale-t26a.20 |
+| The same over the monitors of a workspace | Done | shale-t26a.20 |
 | A canvas over the monitors of a workspace | Done. Left: real monitors | shale-t26a.21 |
 | HDR | Done, checked on an RTX 5060. Left: a look at a real HDR monitor | shale-t26a.14 |
 | Benchmarks against other compositors | Done for sway and swayfx, on an RTX 5060 | shale-y41.9.2 |
@@ -99,7 +99,7 @@ wlroots moves into shale.
 One line has a workspace and, for each of its subspaces, the monitors in order of preference. It says all that three
 calls and their policies said, and core works with nothing else. Commands no longer make, name, move or remove
 workspaces: the config is the one place, and a reload keeps the windows. There is no bridge from the old calls
-([what to write instead](removed.md)). A monitor name that nothing knows is a warning, because it can be a port. A monitor that
+([what to write instead](removed.md)). A monitor name that nothing knows is a warning, because it can be a connector. A monitor that
 no line names is blank until somebody opens a workspace there.
 
 The subspaces of a monitor that is away are guests beside those of the other one, each with its own tree, so nothing has to be
@@ -107,9 +107,9 @@ taken apart when it returns. Before, they merged into the other one.
 
 ### 2026-12-23: The Overview is the workspaces (owner, shale-40mn)
 
-Each workspace is a small copy of its monitor, as in niri, and the open and the choice are one zoom. The rows of all
-windows stay as a second arrangement. One setting has the three forms, `overview.arrangement`: `workspaces`, `rows` and
-`switch`. The bar is above the Overview and works, without a rule.
+Each workspace is a small copy of its monitor, as in niri, and the open and the choice are one zoom. The lines of all
+windows stay as a second style. One setting has the three forms, `overview.style`: `workspaces`, `windows` and
+`switcher`. The bar is above the Overview and works, without a rule.
 
 ### 2026-12-22: an X11 click waits for X (owner, shale-89ym, shale-8l6a)
 

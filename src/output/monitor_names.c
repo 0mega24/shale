@@ -30,7 +30,7 @@ shale_id shale_monitor_attach_output(struct shale_server *server, struct shale_o
 	    server, output->wlr_output != NULL ? output->wlr_output : &named, rect);
 	output->monitor = m;
 	shale_placement_set_area(server, m, shale_monitor_content_rect(server, m));
-	shale_events_mark(server, SHALE_EVENTS_MONITORS);
+	shale_events_changed(server, SHALE_EVENTS_MONITORS);
 	return m;
 }
 
@@ -47,7 +47,7 @@ struct shale_output *shale_monitor_output(const struct shale_server *server, sha
 	return NULL;
 }
 
-shale_id shale_focused_monitor(struct shale_server *server) { return server->mon; }
+shale_id shale_focused_monitor(struct shale_server *server) { return server->focused_monitor; }
 
 shale_id shale_monitor_subspace(const struct shale_server *server, shale_id m) {
 	return shale_monitor_find(&server->model, m) != NULL
@@ -70,7 +70,7 @@ shale_id shale_monitor_at(struct shale_server *server, double lx, double ly) {
  * changes and the window that waits for the keyboard goes on waiting. */
 void shale_monitor_press(struct shale_server *server, double lx, double ly) {
 	shale_id m = shale_monitor_at(server, lx, ly);
-	if (m != 0 && (m != server->mon || !shale_layer_focus_exclusive(server))) {
+	if (m != 0 && (m != server->focused_monitor || !shale_layer_focus_exclusive(server))) {
 		shale_focus_monitor(server, m);
 	}
 }
@@ -147,7 +147,7 @@ bool shale_focus_monitor(struct shale_server *server, shale_id m) {
 		return false;
 	}
 	shale_monitor_focus(&server->model, m);
-	shale_focus_sync(server);
+	shale_focus_update_monitor(server);
 	shale_layer_forget_focus(server);
 	shale_pointer_follow(server, false);
 	shale_focus_give(server);
@@ -209,11 +209,11 @@ shale_id shale_monitor_showing(struct shale_server *server, struct shale_topleve
 		return 0;
 	}
 	shale_id m = 0;
-	if (shale_placement_is_scratch(t)) {
+	if (shale_placement_is_scratchpad(t)) {
 		struct wlr_box box = t->box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (shale_toplevel_workspace_shown(t) && !shale_toplevel_is_hidden(t) &&
-		   !shale_toplevel_is_scrolled_out(t)) {
+	} else if (shale_toplevel_workspace_shown(t) && !shale_toplevel_is_minimized(t) &&
+		   !shale_toplevel_out_of_view(t)) {
 		m = shale_toplevel_monitor(server, t);
 	}
 	return shale_monitor_live(server, m) ? m : 0;
@@ -236,13 +236,13 @@ const char *shale_monitor_label(const struct shale_server *server, shale_id m) {
 	return shale_monitor_name(shale_monitor_find(&server->model, m));
 }
 
-/* One with the name of its port gets the name of its new port when a dock moves it. */
+/* One with the name of its connector gets the name of its new connector when a dock moves it. */
 void shale_monitor_rename(struct shale_server *server, shale_id m, const char *name) {
-	bool by_port = strcmp(name, shale_monitor_connector(server, m)) == 0;
-	bool set = shale_monitor_set_name(&server->model, m, by_port ? "" : name);
+	bool by_connector = strcmp(name, shale_monitor_connector(server, m)) == 0;
+	bool set = shale_monitor_set_name(&server->model, m, by_connector ? "" : name);
 	assert(set); /* the config and the commands refuse one that is too long */
 	(void)set;
-	shale_events_mark(server, SHALE_EVENTS_MONITORS);
+	shale_events_changed(server, SHALE_EVENTS_MONITORS);
 }
 
 bool shale_monitor_matches_name(const struct shale_server *server, shale_id m, const char *name) {
@@ -323,7 +323,7 @@ void shale_monitor_make_primary(struct shale_server *server, shale_id m) {
 
 /* While it is away, the one that it had. */
 const char *shale_monitor_connector(const struct shale_server *server, shale_id m) {
-	return shale_monitor_find(&server->model, m)->port;
+	return shale_monitor_find(&server->model, m)->connector;
 }
 
 const char *shale_monitor_identity(const struct shale_server *server, shale_id m) {

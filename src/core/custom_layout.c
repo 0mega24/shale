@@ -13,8 +13,8 @@ struct tiles {
 	int count;
 };
 
-static double share_at(const struct shale_subspace *subspace, int place, bool stacked) {
-	double share = place < SHALE_SHARES_MAX ? subspace->shares[stacked][place] : 0;
+static double share_at(const struct shale_subspace *subspace, int place, bool top_bottom) {
+	double share = place < SHALE_SHARES_MAX ? subspace->shares[top_bottom][place] : 0;
 	return share != 0 ? share : 1;
 }
 
@@ -60,7 +60,7 @@ static enum shale_room ask_function(const struct shale_model *model,
 				    const struct shale_subspace_place *place, struct tiles *tiles) {
 	struct shale_box area = place->area;
 	const struct shale_layout_question question = {.subspace = subspace->id,
-						       .function = subspace->function,
+						       .custom_layout = subspace->custom_layout,
 						       .width = area.width,
 						       .height = area.height,
 						       .count = tiles->count,
@@ -82,8 +82,9 @@ static enum shale_room ask_function(const struct shale_model *model,
 	return SHALE_ROOM_YES;
 }
 
-bool shale_function_place(const struct shale_model *model, const struct shale_subspace *subspace,
-			  struct shale_arrangement *result) {
+bool shale_custom_layout_place(const struct shale_model *model,
+			       const struct shale_subspace *subspace,
+			       struct shale_arrangement *result) {
 	struct tiles tiles = find_tiles(model, subspace, 0, 0);
 	bool good = ask_function(model, subspace, &result->subspaces[shale_id_row(subspace->id)],
 				 &tiles) == SHALE_ROOM_YES;
@@ -97,9 +98,9 @@ bool shale_function_place(const struct shale_model *model, const struct shale_su
 	return good;
 }
 
-enum shale_room shale_function_find_room(const struct shale_model *model,
-					 const struct shale_subspace *subspace, shale_id window,
-					 shale_id beside) {
+enum shale_room shale_custom_layout_find_room(const struct shale_model *model,
+					      const struct shale_subspace *subspace,
+					      shale_id window, shale_id beside) {
 	struct tiles tiles = find_tiles(model, subspace, beside, window);
 	enum shale_room room = ask_function(
 	    model, subspace, &model->now.subspaces[shale_id_row(subspace->id)], &tiles);
@@ -111,21 +112,22 @@ static struct shale_box cell_box(const struct shale_model *model, shale_id cell)
 	return model->now.nodes[shale_id_row(cell)].content;
 }
 
-static int box_start(struct shale_box box, bool stacked) { return stacked ? box.y : box.x; }
+static int box_start(struct shale_box box, bool top_bottom) { return top_bottom ? box.y : box.x; }
 
-static int box_end(struct shale_box box, bool stacked) {
-	return box_start(box, stacked) + shale_box_extent(box, stacked);
+static int box_end(struct shale_box box, bool top_bottom) {
+	return box_start(box, top_bottom) + shale_box_extent(box, top_bottom);
 }
 
 /* A line across both boxes meets them. */
-static bool are_level(struct shale_box a, struct shale_box b, bool stacked) {
-	return box_start(a, !stacked) < box_end(b, !stacked) &&
-	       box_start(b, !stacked) < box_end(a, !stacked);
+static bool are_level(struct shale_box a, struct shale_box b, bool top_bottom) {
+	return box_start(a, !top_bottom) < box_end(b, !top_bottom) &&
+	       box_start(b, !top_bottom) < box_end(a, !top_bottom);
 }
 
-shale_id shale_function_find_edge(const struct shale_model *model, shale_id cell,
-				  enum shale_direction side) {
-	bool stacked = shale_direction_is_stacked(side), first = shale_direction_is_first(side);
+shale_id shale_custom_layout_find_edge(const struct shale_model *model, shale_id cell,
+				       enum shale_direction side) {
+	bool top_bottom = shale_direction_is_top_bottom(side),
+	     first = shale_direction_is_first(side);
 	struct shale_box box = cell_box(model, cell);
 	shale_id subspace = shale_node_find_subspace(model, cell)->id;
 	shale_for_each(struct shale_window, window, &model->windows) {
@@ -133,9 +135,9 @@ shale_id shale_function_find_edge(const struct shale_model *model, shale_id cell
 			continue;
 		}
 		struct shale_box other = cell_box(model, window->node);
-		if (are_level(box, other, stacked) &&
-		    (first ? box_end(other, stacked) == box_start(box, stacked)
-			   : box_start(other, stacked) == box_end(box, stacked))) {
+		if (are_level(box, other, top_bottom) &&
+		    (first ? box_end(other, top_bottom) == box_start(box, top_bottom)
+			   : box_start(other, top_bottom) == box_end(box, top_bottom))) {
 			return first ? window->node : cell;
 		}
 	}
@@ -144,16 +146,16 @@ shale_id shale_function_find_edge(const struct shale_model *model, shale_id cell
 
 /* Which windows the edge moves: from those at the edge, all that face one that it moves. -1: it is
  * their end, 1: it is their start. The boxes are those of now. */
-static void find_sides(const struct tiles *tiles, int edge, bool stacked, int *sides) {
+static void find_sides(const struct tiles *tiles, int edge, bool top_bottom, int *sides) {
 	for (bool more = true; more;) {
 		more = false;
 		for (int i = 0; i < tiles->count; i++) {
-			int side = box_end(tiles->boxes[i], stacked) == edge	 ? -1
-				   : box_start(tiles->boxes[i], stacked) == edge ? 1
-										 : 0;
+			int side = box_end(tiles->boxes[i], top_bottom) == edge	    ? -1
+				   : box_start(tiles->boxes[i], top_bottom) == edge ? 1
+										    : 0;
 			for (int j = 0; j < tiles->count && side != 0 && sides[i] == 0; j++) {
 				if (sides[j] == -side &&
-				    are_level(tiles->boxes[i], tiles->boxes[j], stacked)) {
+				    are_level(tiles->boxes[i], tiles->boxes[j], top_bottom)) {
 					sides[i] = side;
 					more = true;
 				}
@@ -163,10 +165,10 @@ static void find_sides(const struct tiles *tiles, int edge, bool stacked, int *s
 }
 
 /* As far as the smallest window on each side can go. */
-static int limit_move(const struct tiles *tiles, const int *sides, bool stacked, int least,
+static int limit_move(const struct tiles *tiles, const int *sides, bool top_bottom, int least,
 		      int delta) {
 	for (int i = 0; i < tiles->count; i++) {
-		int spare = shale_box_extent(tiles->boxes[i], stacked) - least;
+		int spare = shale_box_extent(tiles->boxes[i], top_bottom) - least;
 		if (sides[i] < 0 && delta < -spare) {
 			delta = -spare;
 		} else if (sides[i] > 0 && delta > spare) {
@@ -178,12 +180,12 @@ static int limit_move(const struct tiles *tiles, const int *sides, bool stacked,
 
 /* Each window gets the share that its new size is of the old one. The function is asked first, so
  * that a resize which it does not make leaves no trace. */
-bool shale_function_move_edge(struct shale_model *model, struct shale_subspace *subspace,
-			      shale_id cell, bool stacked, int delta) {
+bool shale_custom_layout_move_edge(struct shale_model *model, struct shale_subspace *subspace,
+				   shale_id cell, bool top_bottom, int delta) {
 	const struct shale_subspace_place *place =
 	    &model->now.subspaces[shale_id_row(subspace->id)];
-	int edge = box_end(cell_box(model, cell), stacked), moved = 0;
-	int minimum = shale_subspace_min_size(subspace, place->area, stacked);
+	int edge = box_end(cell_box(model, cell), top_bottom), moved = 0;
+	int minimum = shale_subspace_min_size(subspace, place->area, top_bottom);
 	struct tiles tiles = find_tiles(model, subspace, 0, 0);
 	int *sides = shale_xcalloc((size_t)tiles.count, sizeof(*sides));
 	int held = 0;
@@ -195,17 +197,17 @@ bool shale_function_move_edge(struct shale_model *model, struct shale_subspace *
 			held = i;
 		}
 	}
-	find_sides(&tiles, edge, stacked, sides);
-	delta = limit_move(&tiles, sides, stacked, minimum > 1 ? minimum : 1, delta);
+	find_sides(&tiles, edge, top_bottom, sides);
+	delta = limit_move(&tiles, sides, top_bottom, minimum > 1 ? minimum : 1, delta);
 	for (int i = 0; i < tiles.count && i < SHALE_SHARES_MAX; i++) {
-		double size = shale_box_extent(tiles.boxes[i], stacked);
-		tiles.rows[i].shares[stacked] *= (size - sides[i] * delta) / size;
+		double size = shale_box_extent(tiles.boxes[i], top_bottom);
+		tiles.rows[i].shares[top_bottom] *= (size - sides[i] * delta) / size;
 	}
 	if (delta != 0 && ask_function(model, subspace, place, &tiles) == SHALE_ROOM_YES) {
-		moved = box_end(tiles.boxes[held], stacked) - edge;
+		moved = box_end(tiles.boxes[held], top_bottom) - edge;
 	}
 	for (int i = 0; moved != 0 && i < tiles.count && i < SHALE_SHARES_MAX; i++) {
-		subspace->shares[stacked][i] = tiles.rows[i].shares[stacked];
+		subspace->shares[top_bottom][i] = tiles.rows[i].shares[top_bottom];
 	}
 	free(sides);
 	free_tiles(&tiles);

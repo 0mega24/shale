@@ -42,8 +42,8 @@ def area(rects):
 def leaves(tree):
     if tree is None:
         return []
-    if tree['type'] == 'leaf':
-        return [tree['client'] and tree['client']['app_id']]
+    if tree['type'] == 'cell':
+        return [tree['window'] and tree['window']['app_id']]
     return sum(map(leaves, tree['children']), [])
 
 
@@ -103,7 +103,7 @@ BETWEEN = [
     ('B', 'the sibling closes', lambda: close('C'),
      lambda rects: {'A': rects['A'], 'B': (*rects['B'][:3], 720)}),
     ('A', 'another subspace', lambda: (ipc('subspace', '-f', 'two'), ipc('subspace', '-f', 'one')), lambda rects: rects),
-    ('A', 'monocle', lambda: (ipc('subspace', '-l', 'monocle'), ipc('subspace', '-l', 'tiled')), lambda rects: rects),
+    ('A', 'monocle', lambda: (ipc('subspace', '-l', 'monocle'), ipc('subspace', '-l', 'tree')), lambda rects: rects),
 ]
 
 CONFIG = '''config("border_width", 0)
@@ -189,17 +189,17 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3') as session:
         node('C', '-t', 'tiled')
         check(f'{args} beside a place, C is back', layout()['C'][1], before['C'][1])
     fresh()
-    ipc('config', 'window_gap', '10')
+    ipc('config', 'outer_gap', '10')
     node('C', '-t', 'floating')
     try:
         node('B', '-z', 'bottom', '0', '-40')
         failures.append('a boundary with a place moves')
     except Failed:
         pass
-    ipc('config', 'window_gap', '0')
+    ipc('config', 'outer_gap', '0')
 
     # A pointer resize ends when its window leaves: it does not change the ratio of the place.
-    ipc('config', 'pointer_action1', 'resize_side')
+    ipc('config', 'pointer.left_drag', 'resize_side')
     for state in ('fullscreen', 'floating', None):  # None: it closes
         for app, gone in (('A', None), ('B', 'C')) if state else (('B', 'C'),):  # the split of B is A | B
             before = fresh()
@@ -246,13 +246,13 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3') as session:
     node('A', '-t', 'tiled')
     check('only a place, both', area(layout().values()), MONITOR)
     close('B')
-    ipc('subspace', '--add-void')
+    ipc('subspace', '--add-spacer')
     node('A', '-t', 'floating')
     spawn('B')
     check('a void and a place, a new window', layout()['B'], (0, 0, 1280, 720))
     close('B')
     node('A', '-t', 'tiled')
-    ipc('subspace', '--add-void')
+    ipc('subspace', '--add-spacer')
     node('A', '-t', 'fullscreen')
     spawn('B')
     node('A', '-t', 'tiled')

@@ -14,7 +14,7 @@
 
 #include "shale.h"
 
-void shale_output_reconcile_session_resume(struct shale_server *server) {
+void shale_output_handle_session_resume(struct shale_server *server) {
 	server->session_resume_idle = NULL;
 
 	/* A connected monitor without an output now left while another console was active. */
@@ -23,7 +23,8 @@ void shale_output_reconcile_session_resume(struct shale_server *server) {
 		shale_id next = shale_monitor_next_placed(server, monitor, true);
 		if (shale_monitor_output(server, monitor) == NULL &&
 		    shale_monitor_live(server, monitor)) {
-			shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
+			shale_events_changed(server,
+					     SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
 			shale_log_info("session resume: monitor %s did not "
 				       "return; applying "
 				       "disconnect policy",
@@ -35,7 +36,7 @@ void shale_output_reconcile_session_resume(struct shale_server *server) {
 	shale_output_management_update(server);
 }
 
-static void session_resume_reconcile(void *data) { shale_output_reconcile_session_resume(data); }
+static void handle_session_resume(void *data) { shale_output_handle_session_resume(data); }
 
 static void handle_session_active(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -51,11 +52,10 @@ static void handle_session_active(struct wl_listener *listener, void *data) {
 		return;
 	}
 
-	shale_log_info("session active: reconciling recreated DRM outputs");
+	shale_log_info("the session is active again, and the kernel has new monitors");
 	if (server->session_resume_idle == NULL) {
-		server->session_resume_idle =
-		    wl_event_loop_add_idle(wl_display_get_event_loop(server->wl_display),
-					   session_resume_reconcile, server);
+		server->session_resume_idle = wl_event_loop_add_idle(
+		    wl_display_get_event_loop(server->wl_display), handle_session_resume, server);
 	}
 }
 
@@ -70,7 +70,7 @@ struct shale_output *shale_output_from_wlr(struct shale_server *server,
 	return NULL;
 }
 
-/* Also while it is dark, by idle or by a power client: then it keeps its monitor and its windows.
+/* Also while it sleeps, by idle or by a power client: then it keeps its monitor and its windows.
  */
 bool shale_output_in_use(const struct shale_output *output) {
 	return output->wlr_output->enabled || output->monitor != 0 || output->mirror_source != NULL;
@@ -83,7 +83,7 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
 	shale_placement_move_monitor(server, output->monitor, rect);
-	shale_events_mark(server, SHALE_EVENTS_MONITORS);
+	shale_events_changed(server, SHALE_EVENTS_MONITORS);
 	shale_fx_blur_output_update(output);
 	shale_session_lock_output_update(output);
 	shale_placement_set_area(server, output->monitor, rect);
@@ -126,9 +126,9 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 			 * logical monitors; resume reconciliation handles
 			 * missing connectors. */
 			output->monitor = 0;
-			shale_events_mark(output->server,
-					  SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
-			shale_log_debug("output %s suspended; preserving monitor %s",
+			shale_events_changed(output->server,
+					     SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES);
+			shale_log_debug("monitor %s suspended; preserving monitor %s",
 					output->wlr_output->name,
 					shale_monitor_identity(output->server, monitor));
 		} else {
@@ -141,8 +141,8 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&output->link);
 	struct shale_server *server = output->server;
 	free(output);
-	shale_mirror_reconcile(server); /* what showed it can have another source */
-	shale_mirror_overlap_reconcile(server);
+	shale_mirror_update_all(server); /* what showed it can have another source */
+	shale_mirror_update_overlap(server);
 	shale_session_lock_maybe_acknowledge(server);
 	shale_output_management_update(server);
 }
@@ -179,7 +179,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 		return;
 	}
 	if (!shale_syncobj_output_allowed(server, wlr_output)) {
-		shale_log_error("output %s lacks timelines required by active "
+		shale_log_error("monitor %s lacks timelines required by active "
 				"explicit synchronization",
 				wlr_output->name);
 		return;
@@ -258,7 +258,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
 	shale_session_lock_output_update(output);
-	shale_mirror_reconcile(server);
+	shale_mirror_update_all(server);
 	/* A default-profile output may never call the reconfiguration path.
 	 * Publish it immediately so newly bound output managers see heads. */
 	shale_output_management_update(server);

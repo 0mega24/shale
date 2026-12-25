@@ -46,9 +46,9 @@ class OverviewStage(Stage):
     def cards(self):
         return {self.names()[id]: card['box'] for id, card in self.stream.cards.items()}
 
-    def panels(self, what='box'):
+    def thumbnails(self, what='box'):
         """In the order of the line."""
-        found = {self.stream.subspaces[id]['name']: panel[what] for id, panel in self.stream.panels.items()}
+        found = {self.stream.subspaces[id]['name']: thumbnail[what] for id, thumbnail in self.stream.thumbnails.items()}
         return {name: found[name] for name in self.spaces if name in found}
 
     def selected(self):

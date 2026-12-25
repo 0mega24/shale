@@ -390,9 +390,9 @@ if wayland_client.found() and wlr_protocols.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['matrix 0', 'matrix 1', 'matrix 2', 'rules off', 'rules block', 'copies off', 'copies block', 'appears off',
-                    'appears block', 'moves off', 'moves block', 'changes off', 'changes block', 'border off', 'border block',
-                    'ends off', 'ends block', 'covered off', 'covered block', 'recorded off', 'recorded block']
+    foreach part : ['matrix 0', 'matrix 1', 'matrix 2', 'rules hide', 'rules black', 'copies hide', 'copies black', 'appears hide',
+                    'appears black', 'moves hide', 'moves black', 'changes hide', 'changes black', 'border hide', 'border black',
+                    'ends hide', 'ends black', 'covered hide', 'covered black', 'recorded hide', 'recorded black']
       contract_tests += {'name': 'private_' + part.underscorify(), 'prog': 'contract/private.py', 'args': part.split(), 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
@@ -473,9 +473,9 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'overview_activation', 'prog': 'contract/overview_activation.py', 'bins': devices}
     contract_tests += {'name': 'overview_workspaces', 'prog': 'contract/overview_workspaces.py', 'bins': devices}
     foreach direction : ['horizontal', 'vertical']
-      foreach arrangement : ['workspaces', 'rows']
-        contract_tests += {'name': 'overview_table_@0@_@1@'.format(arrangement, direction), 'prog': 'contract/overview_table.py',
-                           'args': [direction, arrangement], 'bins': devices}
+      foreach style : ['workspaces', 'windows']
+        contract_tests += {'name': 'overview_table_@0@_@1@'.format(style, direction), 'prog': 'contract/overview_table.py',
+                           'args': [direction, style], 'bins': devices}
       endforeach
     endforeach
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}

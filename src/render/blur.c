@@ -159,7 +159,7 @@ void shale_fx_blur_configure(struct shale_server *server) {
 }
 
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel) {
-	toplevel->blur = wlr_scene_blur_create(toplevel->scene_tree, 0, 0);
+	toplevel->blur = fx_blur_create(toplevel->scene_tree, 0, 0);
 	if (toplevel->blur == NULL) {
 		return false;
 	}
@@ -175,7 +175,7 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 	bool enabled =
 	    shale_toplevel_effective_blur(toplevel) && toplevel->scene_tree->node.enabled;
 	if (!enabled) {
-		wlr_scene_blur_set_transparency_mask_source(toplevel->blur, NULL);
+		fx_blur_set_transparency_mask_source(toplevel->blur, NULL);
 		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
 		return;
 	}
@@ -192,35 +192,34 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 				: shale_focused_subspace(toplevel->server);
 	float opacity = (float)clamp_double(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
 	fx_rect_place(toplevel->blur, (struct wlr_box){0, 0, width, height});
-	wlr_scene_blur_set_corner_radius(toplevel->blur,
-					 blur_corner_radius(toplevel, width, height));
-	wlr_scene_blur_set_should_only_blur_bottom_layer(
-	    toplevel->blur,
-	    shale_toplevel_effective_blur_xray(toplevel) || toplevel->blur_automatic_cache);
-	wlr_scene_blur_set_strength(toplevel->blur,
-				    shale_fx_blur_node_strength(toplevel->server, subspace));
+	fx_blur_set_corner_radius(toplevel->blur, blur_corner_radius(toplevel, width, height));
+	fx_blur_set_should_only_blur_bottom_layer(toplevel->blur,
+						  shale_toplevel_effective_blur_xray(toplevel) ||
+						      toplevel->blur_automatic_cache);
+	fx_blur_set_strength(toplevel->blur,
+			     shale_fx_blur_node_strength(toplevel->server, subspace));
 	/* Alpha fades the result without changing the kernel. In particular,
 	 * xray blur at full strength can keep using its preblurred backdrop. */
-	wlr_scene_blur_set_alpha(toplevel->blur, opacity);
+	fx_blur_set_alpha(toplevel->blur, opacity);
 
 	struct wlr_scene_buffer *mask = NULL;
 	if (shale_toplevel_effective_blur_ignore_transparent(toplevel)) {
 		mask = surface_buffer(toplevel->content_tree, shale_toplevel_surface(toplevel));
 	}
-	wlr_scene_blur_set_transparency_mask_source(toplevel->blur, mask);
+	fx_blur_set_transparency_mask_source(toplevel->blur, mask);
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
 }
 
-void shale_fx_blur_picture_update(struct wlr_scene_blur *blur, struct shale_toplevel *toplevel,
+void shale_fx_blur_picture_update(struct fx_blur *blur, struct shale_toplevel *toplevel,
 				  struct wlr_scene_buffer *content, double scale, double opacity) {
 	bool enabled = shale_toplevel_effective_blur(toplevel);
-	wlr_scene_blur_set_transparency_mask_source(
+	fx_blur_set_transparency_mask_source(
 	    blur,
 	    enabled && shale_toplevel_effective_blur_ignore_transparent(toplevel) ? content : NULL);
 	float strength =
 	    shale_fx_blur_node_strength(toplevel->server, shale_toplevel_config_subspace(toplevel));
-	wlr_scene_blur_set_strength(blur, strength * (float)clamp_double(scale, 0.0, 1.0));
-	wlr_scene_blur_set_alpha(blur, (float)clamp_double(opacity, 0.0, 1.0));
+	fx_blur_set_strength(blur, strength * (float)clamp_double(scale, 0.0, 1.0));
+	fx_blur_set_alpha(blur, (float)clamp_double(opacity, 0.0, 1.0));
 	wlr_scene_node_set_enabled(&blur->node, enabled);
 }
 
@@ -235,7 +234,7 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 	}
 	bool enabled = layer_blur_enabled(surface) && surface->layer_surface->surface->mapped;
 	if (surface->blur == NULL && enabled) {
-		surface->blur = wlr_scene_blur_create(surface->scene_layer_surface->tree, 0, 0);
+		surface->blur = fx_blur_create(surface->scene_layer_surface->tree, 0, 0);
 		if (surface->blur == NULL) {
 			return;
 		}
@@ -245,7 +244,7 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 		return;
 	}
 	if (!enabled) {
-		wlr_scene_blur_set_transparency_mask_source(surface->blur, NULL);
+		fx_blur_set_transparency_mask_source(surface->blur, NULL);
 		wlr_scene_node_set_enabled(&surface->blur->node, false);
 		return;
 	}
@@ -256,25 +255,25 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 		return;
 	}
 	wlr_scene_node_set_position(&surface->blur->node, 0, 0);
-	wlr_scene_blur_set_size(surface->blur, width, height);
-	wlr_scene_blur_set_corner_radius(surface->blur, 0);
+	fx_blur_set_size(surface->blur, width, height);
+	fx_blur_set_corner_radius(surface->blur, 0);
 	surface->blur_xray = layer_blur_xray(surface);
-	wlr_scene_blur_set_should_only_blur_bottom_layer(surface->blur, surface->blur_xray);
-	wlr_scene_blur_set_strength(surface->blur, layer_blur_strength(surface));
-	wlr_scene_blur_set_alpha(surface->blur, 1.0f);
+	fx_blur_set_should_only_blur_bottom_layer(surface->blur, surface->blur_xray);
+	fx_blur_set_strength(surface->blur, layer_blur_strength(surface));
+	fx_blur_set_alpha(surface->blur, 1.0f);
 	struct wlr_scene_buffer *mask = NULL;
 	if (layer_blur_ignore_transparent(surface)) {
 		mask = surface_buffer(surface->scene_layer_surface->tree,
 				      surface->layer_surface->surface);
 	}
-	wlr_scene_blur_set_transparency_mask_source(surface->blur, mask);
+	fx_blur_set_transparency_mask_source(surface->blur, mask);
 	wlr_scene_node_lower_to_bottom(&surface->blur->node);
 	wlr_scene_node_set_enabled(&surface->blur->node, true);
 }
 
 void shale_fx_blur_output_create(struct shale_output *output) {
-	output->optimized_blur = wlr_scene_optimized_blur_create(
-	    shale_fx_layer(output->server, SHALE_FX_BLUR_CACHE), 0, 0);
+	output->optimized_blur =
+	    fx_optimized_blur_create(shale_fx_layer(output->server, SHALE_FX_BLUR_CACHE), 0, 0);
 	shale_fx_blur_output_update(output);
 }
 
@@ -292,10 +291,10 @@ void shale_fx_blur_output_update(struct shale_output *output) {
 	}
 	bool moved = node->x != box.x || node->y != box.y;
 	wlr_scene_node_set_position(node, box.x, box.y);
-	wlr_scene_optimized_blur_set_size(output->optimized_blur, box.width, box.height);
+	fx_optimized_blur_set_size(output->optimized_blur, box.width, box.height);
 	/* The cache holds what lies under it, so a move needs a re-render. */
 	if (moved) {
-		wlr_scene_optimized_blur_mark_dirty(output->optimized_blur);
+		fx_optimized_blur_mark_dirty(output->optimized_blur);
 	}
 }
 
@@ -308,6 +307,6 @@ void shale_fx_blur_output_destroy(struct shale_output *output) {
 
 void shale_fx_blur_output_dirty(struct shale_output *output) {
 	if (output != NULL && output->optimized_blur != NULL) {
-		wlr_scene_optimized_blur_mark_dirty(output->optimized_blur);
+		fx_optimized_blur_mark_dirty(output->optimized_blur);
 	}
 }

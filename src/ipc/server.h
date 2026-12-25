@@ -18,8 +18,9 @@ struct ipc_name {
 	const char *name;
 };
 
-extern const struct ipc_name ipc_node_states[];
-extern const struct ipc_name ipc_layers[];
+extern const struct ipc_name ipc_node_states[];	  /* of node -t */
+extern const struct ipc_name ipc_window_states[]; /* enum shale_window_state */
+extern const struct ipc_name ipc_levels[];
 extern const struct ipc_name ipc_node_flags[];
 extern const struct ipc_name ipc_dirs[];
 extern const struct ipc_name ipc_layouts[];
@@ -28,6 +29,11 @@ extern const struct ipc_name ipc_filters[];
 
 const char *ipc_name_of(const struct ipc_name *table, int value, const char *fallback);
 bool ipc_value_of(const struct ipc_name *table, const char *name, int *value);
+
+/* renamed.c */
+/* The end of an error, ": it is NEW now", for a word of before the renaming, or "". The place is
+ * what the word is for: "setting", "rule", a subject of shalec, the key of a choice. */
+const char *ipc_renamed(const char *place, const char *word);
 
 /* selector.c */
 /* By a selector, as in a command. A plain name comes first, so it can have a dot. 0 or NULL for

@@ -9,7 +9,7 @@ static void animate_dim(struct shale_server *server, double target) {
 	struct shale_idle_state *idle = &server->idle;
 	uint32_t now = shale_now_msec();
 	double from = shale_animation_opacity_at(&idle->dim_animation, now);
-	int duration = shale_config_get_int(server, "idle.fade_duration_ms", 500);
+	int duration = shale_config_get_int(server, "idle.fade_ms", 500);
 	if (duration > 60000) {
 		duration = 60000;
 	}
@@ -111,7 +111,7 @@ static void run_stage(struct shale_server *server, int stage) {
 	struct shale_idle_state *idle = &server->idle;
 	const struct shale_idle_entry *entry = &idle->entries[stage];
 	idle->current_stage = stage;
-	shale_events_mark(server, SHALE_EVENTS_SESSION);
+	shale_events_changed(server, SHALE_EVENTS_SESSION);
 	if (strcmp(entry->action, "dim") == 0) {
 		enter_dim(server);
 	} else if (strcmp(entry->action, "off") == 0) {
@@ -120,7 +120,7 @@ static void run_stage(struct shale_server *server, int stage) {
 			if (output->wlr_output->enabled && !output->power_off_pending) {
 				output->idle_power_off = true;
 				shale_output_set_power(output, false);
-			} else if (output->wake_failed) { /* it stays dark until an input */
+			} else if (output->wake_failed) { /* it stays asleep until an input */
 				output->wake_failed = false;
 				output->idle_power_off = true;
 			}
@@ -204,7 +204,7 @@ void shale_idle_notify_activity(struct shale_server *server) {
 	struct shale_idle_state *idle = &server->idle;
 	if (idle->current_stage >= 0) {
 		idle->current_stage = -1;
-		shale_events_mark(server, SHALE_EVENTS_SESSION);
+		shale_events_changed(server, SHALE_EVENTS_SESSION);
 		exit_dim(server);
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {

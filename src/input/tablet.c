@@ -41,7 +41,7 @@ static void pad_surface_destroy(struct wl_listener *l, void *data) {
 	struct shale_tablet_pad *p = wl_container_of(l, p, surface_destroy);
 	pad_leave(p);
 }
-static bool same_group(struct wlr_input_device *a, struct wlr_input_device *b) {
+static bool same_device(struct wlr_input_device *a, struct wlr_input_device *b) {
 	return wlr_input_device_is_libinput(a) && wlr_input_device_is_libinput(b) &&
 	       libinput_device_get_device_group(wlr_libinput_get_device_handle(a)) ==
 		   libinput_device_get_device_group(wlr_libinput_get_device_handle(b));
@@ -49,7 +49,7 @@ static bool same_group(struct wlr_input_device *a, struct wlr_input_device *b) {
 static void pads_focus(struct shale_tablet_tool *tool, struct wlr_surface *surface) {
 	struct shale_tablet_pad *p;
 	wl_list_for_each(p, &tool->server->tablet_pads, link) {
-		if (!p->tablet && same_group(&p->pad->base, &tool->tablet->wlr_tablet->base)) {
+		if (!p->tablet && same_device(&p->pad->base, &tool->tablet->wlr_tablet->base)) {
 			p->tablet = tool->tablet;
 		}
 		if (p->tablet != tool->tablet || p->surface == surface) {
@@ -179,7 +179,7 @@ static void become_pointer(struct shale_tablet_tool *t) {
 static void tool_position(struct shale_tablet_tool *t, uint32_t time, struct shale_dpoint pos) {
 	double x = pos.x, y = pos.y;
 	struct shale_server *s = t->server;
-	const char *name = shale_config_get(s, "input.tablet_output");
+	const char *name = shale_config_get(s, "input.tablet_monitor");
 	struct wlr_output *mapped = NULL;
 	shale_for_each_monitor(m, s) {
 		const struct shale_output *output = shale_monitor_output(s, m);
@@ -320,11 +320,11 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 	}
 	bool down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
 	if (down) {
-		shale_workspace_swipe_land(s);
+		shale_workspace_change_land(s);
 	}
 	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 	if (down) {
-		shale_input_note_user_action(s);
+		shale_input_count_action(s);
 	}
 	if (t->fallback && shale_overview_handle_button(s, BTN_LEFT, down)) {
 		t->holds_card = s->overview.pressed != NULL;

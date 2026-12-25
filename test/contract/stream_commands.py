@@ -70,7 +70,7 @@ def check_alone(session):
     """A client that only runs commands gets the answers and no state, until it asks for it."""
     stream = Stream(session, watch=False)
     stream.send(b'{"type":"a word of a later version"}\n')
-    for number, (args, ok) in enumerate(((['config', 'window_gap', '7'], True), (['nonsense'], False), (['config', 'window_gap'], True))):
+    for number, (args, ok) in enumerate(((['config', 'outer_gap', '7'], True), (['nonsense'], False), (['config', 'outer_gap'], True))):
         stream.send(json.dumps({'type': 'do', 'id': number, 'args': args}).encode() + b'\n')
         done = stream.read()
         assert (done['type'], done['id'], done['ok']) == ('done', number, ok), done
@@ -82,7 +82,7 @@ def check_alone(session):
 
 def check_locked(session, client, stream):
     """A locked window refuses each close, in the tree and in the scratchpad, until it is unlocked or killed."""
-    session.ipc('rule', '-a', 'c', 'locked=on')
+    session.ipc('rule', '-a', 'c', 'protected=on')
 
     def opened(client):
         client('open', 'c')
@@ -93,14 +93,14 @@ def check_locked(session, client, stream):
         client('sync')
         return 'closed c' not in client.events
     window = opened(client)
-    assert 'node -g locked=off' in stream.do('node', window, '-c')['error'] and stays()
+    assert 'node -g protected=off' in stream.do('node', window, '-c')['error'] and stays()
     assert stream.do('node', window, '-f')['ok'] and stream.do('scratchpad', 'move', 'pad')['ok']
     assert stream.do('scratchpad', 'toggle', 'pad')['ok']
     assert 'scratchpad move takes it out' in stream.do('node', '-c')['error'] and stays()
     # Back from the scratchpad it is as it was: locked, and with the flag off it closes.
     assert stream.do('scratchpad', 'move')['ok']
     assert stream.do('node', window, '-c')['error'] and stays()
-    assert stream.do('node', window, '-g', 'locked=off')['ok'] and stream.do('node', window, '-c')['ok']
+    assert stream.do('node', window, '-g', 'protected=off')['ok'] and stream.do('node', window, '-c')['ok']
     session.wait(lambda: 'closed c' in client.events, 'the window to close')
     stream.until(lambda windows: window not in windows)
     # A kill ends its client, so the window is of another one.

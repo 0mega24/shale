@@ -15,7 +15,7 @@ from wire import Wire  # noqa: E402
 
 GREY, BLACK = '808080', '000000'
 MONITOR, OTHER = 'HEADLESS-1', 'HEADLESS-2'
-CONFIG = '''config{["animation.profile"] = "none", ["zoom.max"] = 8, ["idle.power_fade_duration_ms"] = 0}
+CONFIG = '''config{["animation.profile"] = "none", ["zoom.max"] = 8, ["idle.power_fade_ms"] = 0}
 rule("a", {state = "floating", size = "160x96", position = "640,300"}) rule("red", {state = "floating", size = "160x96", position = "0,0"})
 rule("leaf", {state = "floating", size = "160x96", position = "160,0"}) rule("white", {state = "floating", size = "160x96", position = "320,0"})
 rule("film", {state = "fullscreen"}) rule("bright", {state = "floating", size = "400x200", position = "100,300"})
@@ -228,7 +228,7 @@ def picture(stage):
         stage.wait(lambda: recorder.take(f'watch {MONITOR} {color}'), lambda: f'{color} in the recording: {recorder.events}')
     recorded('ff0000')
     for on in True, False:
-        for rule, hidden in ('capture=off', GREY), ('capture=block', BLACK):
+        for rule, hidden in ('private=hide', GREY), ('private=black', BLACK):
             stage.hdr(not on)
             shows(not on)
             stage.ipc('rule', '-a', 'red', rule)

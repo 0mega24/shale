@@ -33,7 +33,7 @@ static bool in_borderless_monocle(const struct shale_toplevel *toplevel, shale_i
 }
 
 /* Explicit border rules take precedence over the client's Motif preference.
- * Keep the preference separate from NODE_FLAG_BORDERLESS so hint changes
+ * Keep the preference separate from SHALE_WINDOW_FLAG_BORDERLESS so hint changes
  * cannot erase the rule. */
 bool shale_toplevel_server_decorations(struct shale_toplevel *top) {
 	if (!top->xwayland_surface) {
@@ -56,7 +56,7 @@ int shale_toplevel_border_width_on(struct shale_toplevel *toplevel, shale_id d) 
 	}
 	if (d != 0 &&
 	    (in_borderless_monocle(toplevel, d) || shale_toplevel_is_fullscreen(toplevel) ||
-	     (toplevel->flags & NODE_FLAG_BORDERLESS) != 0)) {
+	     (toplevel->flags & SHALE_WINDOW_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
 	return shale_subspace_border_width(toplevel->server,
@@ -119,13 +119,13 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 						  false);
 }
 
-static double toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
-	if (toplevel->rule_effects.dim_inactive_set) {
-		return clamp_opacity(toplevel->rule_effects.dim_inactive);
+static double toplevel_effective_dim_unfocused(struct shale_toplevel *toplevel) {
+	if (toplevel->rule_effects.dim_unfocused_set) {
+		return clamp_opacity(toplevel->rule_effects.dim_unfocused);
 	}
 	shale_id d = shale_toplevel_config_subspace(toplevel);
-	return clamp_opacity(
-	    shale_config_get_double_for_subspace(toplevel->server, d, "dim_inactive.default", 0.0));
+	return clamp_opacity(shale_config_get_double_for_subspace(toplevel->server, d,
+								  "dim_unfocused.strength", 0.0));
 }
 
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
@@ -138,7 +138,7 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 
 /* Parts of shale_border_update_box(); it alone passes bw and radius, in this order. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
-void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct wlr_scene_shadow *shadow,
+void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct fx_shadow *shadow,
 				 struct wlr_box outer, int radius, double scale, double opacity) {
 	struct shale_server *server = toplevel->server;
 	shale_id d = shale_toplevel_config_subspace(toplevel);
@@ -160,10 +160,10 @@ void shale_toplevel_place_shadow(struct shale_toplevel *toplevel, struct wlr_sce
 	fx_rect_place(shadow,
 		      (struct wlr_box){outer.x + offset_x - margin, outer.y + offset_y - margin,
 				       outer.width + margin * 2, outer.height + margin * 2});
-	wlr_scene_shadow_set_blur_sigma(shadow, sigma);
-	wlr_scene_shadow_set_corner_radius(shadow, radius);
-	wlr_scene_shadow_set_color(shadow, color);
-	wlr_scene_shadow_set_clipped_region(
+	fx_shadow_set_blur_sigma(shadow, sigma);
+	fx_shadow_set_corner_radius(shadow, radius);
+	fx_shadow_set_color(shadow, color);
+	fx_shadow_set_clipped_region(
 	    shadow, (struct clipped_region){
 			.corners = corner_radii_all(radius),
 			.area = {margin - offset_x, margin - offset_y, outer.width, outer.height},
@@ -177,7 +177,7 @@ static void border_shadow_update(struct shale_toplevel *toplevel, struct wlr_box
 	if (toplevel->shadow == NULL) {
 		float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		toplevel->shadow =
-		    wlr_scene_shadow_create(toplevel->scene_tree, 1, 1, 0, 1.0f, shadow_color);
+		    fx_shadow_create(toplevel->scene_tree, 1, 1, 0, 1.0f, shadow_color);
 		toplevel->shadow->node.data = toplevel;
 		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
 	}
@@ -210,14 +210,14 @@ static void border_nodes_create(struct shale_toplevel *toplevel) {
 void shale_toplevel_dim_color(struct shale_toplevel *toplevel, bool focused, bool urgent,
 			      float color[4]) {
 	struct shale_server *server = toplevel->server;
-	const char *key = "dim_inactive.unfocused_color";
+	const char *key = "dim_unfocused.color";
 	if (urgent) {
-		key = "dim_inactive.urgent_color";
+		key = "dim_unfocused.urgent_color";
 	}
 	shale_config_get_color_for_subspace(server, shale_toplevel_config_subspace(toplevel), key,
 					    color);
 	scene_rect_color_apply_opacity(color,
-				       focused ? 0.0 : toplevel_effective_dim_inactive(toplevel));
+				       focused ? 0.0 : toplevel_effective_dim_unfocused(toplevel));
 }
 
 static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
@@ -234,7 +234,7 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct wlr_box r
 	shale_dim_fade_to(toplevel, dim_color);
 	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
 	fx_rect_place(toplevel->dim_overlay, (struct wlr_box){-bw, -bw, r.width, r.height});
-	wlr_scene_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
+	fx_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
 	wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 }
 
@@ -245,13 +245,13 @@ void shale_border_rects_place(struct wlr_scene_rect *edges[4], struct wlr_scene_
 			      const struct fx_paint *paint) {
 	(void)corners;
 	fx_rect_place(edges[0], box);
-	wlr_scene_rect_set_corner_radii(edges[0], corner_radii_all(radius));
-	wlr_scene_rect_set_clipped_region(
-	    edges[0], (struct clipped_region){
-			  .area = {bw, bw, positive_or_zero(box.width - 2 * bw),
-				   positive_or_zero(box.height - 2 * bw)},
-			  .corners = corner_radii_all(positive_or_zero(radius - bw)),
-		      });
+	fx_rect_set_corner_radii(edges[0], corner_radii_all(radius));
+	fx_rect_set_clipped_region(edges[0],
+				   (struct clipped_region){
+				       .area = {bw, bw, positive_or_zero(box.width - 2 * bw),
+						positive_or_zero(box.height - 2 * bw)},
+				       .corners = corner_radii_all(positive_or_zero(radius - bw)),
+				   });
 	fx_rect_set_paint(edges[0], paint);
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
@@ -341,15 +341,15 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	bool hide = !shale_toplevel_server_decorations(toplevel) ||
 		    in_borderless_monocle(toplevel, shale_toplevel_subspace(toplevel)) ||
 		    shale_toplevel_is_fullscreen(toplevel) ||
-		    (toplevel->flags & NODE_FLAG_BORDERLESS) != 0;
+		    (toplevel->flags & SHALE_WINDOW_FLAG_BORDERLESS) != 0;
 	struct wlr_box box = shale_toplevel_current_animated_box(toplevel, toplevel->box);
-	shale_border_update_box(toplevel, box, focused, (toplevel->flags & NODE_FLAG_URGENT) != 0,
-				hide);
+	shale_border_update_box(toplevel, box, focused,
+				(toplevel->flags & SHALE_WINDOW_FLAG_URGENT) != 0, hide);
 }
 
-void shale_border_refresh(struct shale_toplevel *toplevel) {
+void shale_border_apply(struct shale_toplevel *toplevel) {
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
-	if (shale_placement_is_scratch(toplevel)) {
+	if (shale_placement_is_scratchpad(toplevel)) {
 		shale_border_update_box(toplevel, toplevel->box, focused, false, false);
 	} else {
 		shale_border_update(toplevel, focused);

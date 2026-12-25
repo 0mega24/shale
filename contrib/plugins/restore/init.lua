@@ -136,16 +136,16 @@ return function(options)
             if subspace and not window.parent and window.app_id ~= "" and not (window.app_id .. subspace.name):find("%c") then
                 local monitor, box = monitors[window.monitor], window.box
                 local place = "0 0 0 0"
-                if window.mode == "floating" and monitor and not window.fullscreen then
+                if window.state == "floating" and monitor and not window.fullscreen then
                     place = ("%d %d %d %d"):format(box.x - monitor.box.x, box.y - monitor.box.y, box.width, box.height)
                 end
                 local flags = { window.fullscreen and "fullscreen" or nil }
                 for _, flag in ipairs(window.flags) do
-                    if flag == "sticky" or flag == "hidden" then
+                    if flag == "sticky" or flag == "minimized" then
                         flags[#flags + 1] = flag
                     end
                 end
-                local line = { window.app_id, subspace.name, monitor and monitor.name or "", window.mode, table.concat(flags, " "), place }
+                local line = { window.app_id, subspace.name, monitor and monitor.name or "", window.state, table.concat(flags, " "), place }
                 list[#list + 1] = { workspace = subspace.name, x = box.x, y = box.y, id = id, line = table.concat(line, "\t") }
             end
         end
@@ -184,7 +184,7 @@ return function(options)
         end
     end
 
-    -- The box comes after the mode, when the window floats.
+    -- The box comes after the state, when the window floats.
     local function set_box(id, place)
         local window = shale.get("window")[id]
         local monitor = window and shale.get("monitor")[window.monitor]
@@ -206,10 +206,11 @@ return function(options)
         if target and target ~= window.subspace then
             shale.run("node", window.id, "-w", ("0x%x"):format(target))
         end
-        if place.mode ~= window.mode then
-            shale.run("node", window.id, "-t", place.mode)
+        if place.state ~= window.state then
+            shale.run("node", window.id, "-t", place.state)
         end
         for flag in place.flags:gmatch("%a+") do
+            flag = flag == "hidden" and "minimized" or flag -- in a file of before 2026-12-24
             if flag == "fullscreen" then
                 shale.run("node", window.id, "-t", flag)
             else
@@ -311,7 +312,7 @@ return function(options)
         end
         waiting = {}
         local line = "([^\t\n]+)\t([^\t\n]+)\t([^\t\n]*)\t([%a_]+)\t([%a ]*)\t(%-?%d+) (%-?%d+) (%d+) (%d+)\n"
-        for name, workspace, monitor, mode, flags, x, y, width, height in saved:gmatch(line) do
+        for name, workspace, monitor, state, flags, x, y, width, height in saved:gmatch(line) do
             if not waiting[name] then
                 local command = starts and not skip[name] and (programs[name] or find_command(name)) or nil
                 waiting[name] = { places = {}, start_at = wait, command = command }
@@ -319,7 +320,7 @@ return function(options)
             end
             local places = waiting[name].places
             places[#places + 1] = {
-                workspace = workspace, monitor = monitor, mode = mode, flags = flags,
+                workspace = workspace, monitor = monitor, state = state, flags = flags,
                 x = tonumber(x), y = tonumber(y), width = tonumber(width), height = tonumber(height),
             }
         end

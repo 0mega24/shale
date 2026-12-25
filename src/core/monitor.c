@@ -4,7 +4,7 @@
 
 #include "internal.h"
 
-/* Two connected displays with one identity are told apart by their port from then on. */
+/* Two connected displays with one identity are told apart by their connector from then on. */
 static struct shale_monitor *add_monitor(struct shale_model *model, struct shale_display display,
 					 shale_id twin) {
 	struct shale_monitor *monitor = shale_table_add(&model->monitors);
@@ -14,8 +14,8 @@ static struct shale_monitor *add_monitor(struct shale_model *model, struct shale
 	shale_text_copy(monitor->identity, sizeof(monitor->identity), display.identity);
 	struct shale_monitor *other = shale_monitor_find(model, twin);
 	if (other != NULL) {
-		other->by_port = true;
-		monitor->by_port = true;
+		other->by_connector = true;
+		monitor->by_connector = true;
 	}
 	return monitor;
 }
@@ -27,9 +27,9 @@ static bool is_area_of(struct shale_box area, struct shale_box box) {
 }
 
 shale_id shale_monitor_connect(struct shale_model *model, struct shale_display display) {
-	char identity[SHALE_IDENTITY_SIZE], port[SHALE_NAME_SIZE];
+	char identity[SHALE_IDENTITY_SIZE], connector[SHALE_NAME_SIZE];
 	if (!shale_text_copy(identity, sizeof(identity), display.identity) ||
-	    !shale_text_copy(port, sizeof(port), display.port) ||
+	    !shale_text_copy(connector, sizeof(connector), display.connector) ||
 	    !is_area_of(display.area, display.box)) {
 		return 0;
 	}
@@ -41,8 +41,8 @@ shale_id shale_monitor_connect(struct shale_model *model, struct shale_display d
 			continue;
 		}
 		twin = monitor->id;
-		if (strcmp(monitor->port, port) == 0 ||
-		    (!monitor->by_port && !monitor->connected)) {
+		if (strcmp(monitor->connector, connector) == 0 ||
+		    (!monitor->by_connector && !monitor->connected)) {
 			found = monitor;
 		}
 	}
@@ -54,14 +54,14 @@ shale_id shale_monitor_connect(struct shale_model *model, struct shale_display d
 		return 0;
 	}
 	shale_id id = found->id;
-	memcpy(found->port, port, sizeof(port));
+	memcpy(found->connector, connector, sizeof(connector));
 	found->box = display.box;
 	found->area = display.area;
 	found->connected = true;
 	changed = changed || found->external != display.external;
 	found->external = display.external;
 	if (changed) {
-		shale_rules_apply(model);
+		shale_workspace_lines_apply(model);
 	} else {
 		shale_model_resolve(model);
 	}
@@ -95,7 +95,7 @@ bool shale_monitor_set_key(struct shale_model *model, shale_id id, const char *k
 		}
 	}
 	memcpy(monitor->key, copy, sizeof(copy));
-	shale_rules_apply(model); /* a line can name it now */
+	shale_workspace_lines_apply(model); /* a line can name it now */
 	return true;
 }
 
@@ -145,7 +145,7 @@ bool shale_monitor_focus(struct shale_model *model, shale_id id) {
 	}
 	const struct shale_window *focus = shale_window_find(model, model->now.focus);
 	shale_model_store_focus(model);
-	/* The window with the focus keeps it, but a scratch window goes. */
+	/* The window with the focus keeps it, but a scratchpad window goes. */
 	if (model->now.focus_monitor != id || (focus != NULL && focus->subspace == 0)) {
 		model->focus = 0;
 		monitor->focused = ++model->clock;
@@ -221,7 +221,7 @@ shale_id shale_monitor_find_toward(const struct shale_model *model, shale_id fro
 			continue;
 		}
 		bool beside = a.y < b.y + b.height && b.y < a.y + a.height;
-		if (shale_direction_is_stacked(direction)) {
+		if (shale_direction_is_top_bottom(direction)) {
 			beside = a.x < b.x + b.width && b.x < a.x + a.width;
 		}
 		if (best == 0 || (beside && !best_beside) ||

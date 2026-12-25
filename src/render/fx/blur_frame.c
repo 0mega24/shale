@@ -436,7 +436,7 @@ static void meet_box(pixman_region32_t *out, const pixman_region32_t *region,
 				       (unsigned)positive_or_zero(box->height));
 }
 
-static void meet_screen(const struct fx_view *view, pixman_region32_t *region) {
+static void clip_to_target(const struct fx_view *view, pixman_region32_t *region) {
 	meet_box(region, region, &(struct wlr_box){0, 0, view->width, view->height});
 }
 
@@ -650,7 +650,7 @@ static void plan_blur(const struct frame_plan *plan, struct fx_kept *kept,
 	pixman_region32_subtract(&need, &need, &kept->valid);
 	pixman_region32_union(&kept->pending, &kept->pending, &need);
 	fx_expand(&need, fx_blur_reach(&kept->kernel));
-	meet_screen(plan->view, &need);
+	clip_to_target(plan->view, &need);
 	pixman_region32_union(looks_at, looks_at, &need);
 	pixman_region32_fini(&need);
 }
@@ -797,7 +797,7 @@ static struct fx_kept *background_of(struct fx_output *output) {
 }
 
 /* The screen as it is now, as a texture, or 0. */
-static GLuint screen_texture(struct fx_pass *pass) {
+static GLuint target_texture(struct fx_pass *pass) {
 	if (pass->texture == NULL) {
 		pass->texture = wlr_texture_from_buffer(pass->renderer->inner, pass->buffer);
 	}
@@ -831,7 +831,7 @@ struct fx_kept *fx_kept_draw(struct fx_pass *pass, const struct fx_rect *fx) {
 			job.source = background != NULL ? background->plain.texture : 0;
 			job.source_box = background != NULL ? background->box : kept->box;
 		} else {
-			job.source = screen_texture(pass);
+			job.source = target_texture(pass);
 		}
 		if (job.source == 0 ||
 		    !fx_texture_resize(&kept->blurred, kept->box.width, kept->box.height)) {
@@ -979,7 +979,7 @@ static void prepare_picture(struct fx_output *output, const struct fx_picture *p
 	pixman_region32_init(&region);
 	pixman_region32_copy(&region, picture->region);
 	fx_view_region(&output->view, &region);
-	meet_screen(&output->view, &region);
+	clip_to_target(&output->view, &region);
 	struct frame_plan plan = {.output = output,
 				  .view = &output->view,
 				  .now = nodes.data,
@@ -1063,7 +1063,7 @@ bool fx_picture_is_old(const struct wlr_scene_output *scene_output, const pixman
 		now += now < now_end ? 1 : 0;
 		old += old < end ? 1 : 0;
 	}
-	meet_screen(&output->view, changed);
+	clip_to_target(&output->view, changed);
 	wl_array_release(&nodes);
 	return waits || pixman_region32_not_empty(changed);
 }

@@ -47,7 +47,7 @@ struct shale_stream {
 static void close_client(struct stream_client *client) {
 	if (client->watches) {
 		client->events->watchers--;
-		shale_events_mark(client->events->server, 0);
+		shale_events_changed(client->events->server, 0);
 	}
 	wl_list_remove(&client->link);
 	if (client->source != NULL) {
@@ -230,7 +230,7 @@ static void run_command(struct stream_client *client, yyjson_val *root) {
 	}
 	client->done = shale_done_message(yyjson_obj_get(root, "id"), response.ok, text);
 	free(response.payload);
-	shale_events_mark(server, 0); /* the turn ends also when nothing changed */
+	shale_events_changed(server, 0); /* the turn ends also when nothing changed */
 }
 
 /* Why the stream of this client ends with the line, or NULL. */
@@ -249,7 +249,7 @@ static const char *handle_line(struct stream_client *client, char *line, size_t 
 		} else {
 			client->watches = true;
 			client->events->watchers++;
-			shale_events_mark(client->events->server, 0);
+			shale_events_changed(client->events->server, 0);
 		}
 	} /* a message of another type is for a later shale */
 	yyjson_doc_free(doc);

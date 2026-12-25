@@ -12,7 +12,7 @@ from stage import Stage  # noqa: E402
 PLACES = {'laptop': (1280, 720), 'desk': (2560, 720), 'tv': (0, 720), 'crt': (1280, 0)}  # HEADLESS-1 and so on
 IDS = {name: f'unknown:unknown:HEADLESS-{i}' for i, name in enumerate(PLACES, 1)}
 CONFIG = 'config("monitor.primary", {"desk", "laptop"})\n' + ''.join(
-    f'monitor("{IDS[name]}", {{name = "{name}", pos = {{{x}, {y}}}}})\n' for name, (x, y) in PLACES.items()) + '''
+    f'monitor("{IDS[name]}", {{name = "{name}", position = {{{x}, {y}}}}})\n' for name, (x, y) in PLACES.items()) + '''
 workspace("home", {"laptop"}, {"desk"}, {"crt"}) workspace("film", {"tv", "any"})
 '''
 # The steps, the primary monitor after them, and the setting when they change it.
@@ -33,7 +33,7 @@ ROWS = [
     ('its subspace goes to the primary', 'ipc subspace -f film; a: open a; on a tv; ipc monitor tv --enabled false; on a desk', 'desk', None),
     ('and along with it', 'ipc monitor crt --primary; on a crt', 'crt', f'{IDS["crt"]}; gone; desk'),
     ('none of the list is here: the top-left one', 'ipc monitor laptop --primary; on a laptop; ipc config monitor.primary gone', 'crt', 'gone'),
-    ('it moves away', 'ipc monitor crt --pos 5120,2000', 'laptop', None),
+    ('it moves away', 'ipc monitor crt --position 5120,2000', 'laptop', None),
 ]
 
 

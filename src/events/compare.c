@@ -74,8 +74,9 @@ static void move_windows(struct shale_events *events) {
 static void require_mark(bool marked, const struct shale_record_type *type, uint32_t id,
 			 const char *what) {
 	if (!marked) {
-		shale_log_error("events: %s %u changed (%s), and nobody called shale_events_mark",
-				type->name, id, what);
+		shale_log_error(
+		    "events: %s %u changed (%s), and nobody called shale_events_changed",
+		    type->name, id, what);
 		abort();
 	}
 }
@@ -139,7 +140,7 @@ static void compare_kind(struct shale_events *events, enum shale_record_kind kin
 }
 
 /* A turn changes few of the windows, and to read all of them costs too much. */
-static void compare_window(struct shale_events *events, const struct marked_window *marked,
+static void compare_window(struct shale_events *events, const struct changed_window *marked,
 			   size_t *next) {
 	struct shale_records *records = &events->records[SHALE_RECORD_WINDOW];
 	struct shale_window_record now, *was;
@@ -159,8 +160,8 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 
 /* What follows the windows and the input. True: something was behind. */
 static bool update_followers(struct shale_server *server) {
-	bool changed = shale_popups_sync(server);
-	changed |= shale_move_chord_update(server);
+	bool changed = shale_popups_update(server);
+	changed |= shale_pick_place_update(server);
 	changed |= shale_input_method_update_popups(server);
 	changed |= shale_transient_seats_update(server);
 	return shale_protocols_update_idle(server) || changed;
@@ -174,18 +175,18 @@ static void update_marked(struct shale_events *events) {
 	/* Any tile that gets newer ends it, also below fullscreen, where no box changes. */
 	wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
 		if (toplevel->told_maximized != shale_toplevel_is_maximized(toplevel)) {
-			shale_events_mark_window(toplevel);
+			shale_events_changed_window(toplevel);
 		}
 	}
 	if (events->marked & (SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES)) {
 		wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
-			shale_toplevel_sync(toplevel);
+			shale_toplevel_update(toplevel);
 		}
 	}
 	/* The list can grow here. */
 	for (size_t i = 0; i < events->window_count; i++) {
 		if (events->windows[i].toplevel != NULL) {
-			shale_toplevel_sync(events->windows[i].toplevel);
+			shale_toplevel_update(events->windows[i].toplevel);
 		}
 	}
 	update_followers(events->server);
@@ -208,7 +209,7 @@ static void take_turn(struct shale_events *events) {
 	/* These are few, and any other change can move the focus, change a stack or change what a
 	 * key of a move takes. */
 	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_STACK |
-			      SHALE_EVENTS_MONITORS | SHALE_EVENTS_MOVE;
+			      SHALE_EVENTS_MONITORS | SHALE_EVENTS_PICK_PLACE;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
@@ -254,9 +255,9 @@ static int check_turn(void *data) {
 	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
-		if (shale_toplevel_sync(toplevel)) {
+		if (shale_toplevel_update(toplevel)) {
 			shale_log_error("events: window %u changed for its client or the bars, and "
-					"nobody called shale_events_mark",
+					"nobody called shale_events_changed",
 					toplevel->id);
 			abort();
 		}
@@ -264,7 +265,7 @@ static int check_turn(void *data) {
 	if (update_followers(events->server)) {
 		shale_log_error(
 		    "events: what follows the windows (update_followers) is behind, and nobody "
-		    "called shale_events_mark");
+		    "called shale_events_changed");
 		abort();
 	}
 	return 0;
@@ -277,14 +278,14 @@ static void want_end_turn(struct shale_events *events) {
 	}
 }
 
-void shale_events_mark(struct shale_server *server, unsigned int kinds) {
+void shale_events_changed(struct shale_server *server, unsigned int kinds) {
 	if (server->events != NULL) {
 		server->events->marked |= kinds;
 		want_end_turn(server->events);
 	}
 }
 
-void shale_events_mark_window(struct shale_toplevel *toplevel) {
+void shale_events_changed_window(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->events_marked || toplevel->server->events == NULL) {
 		return;
 	}
@@ -295,18 +296,18 @@ void shale_events_mark_window(struct shale_toplevel *toplevel) {
 		events->windows = shale_xrealloc(events->windows, events->window_capacity *
 								      sizeof(*events->windows));
 	}
-	events->windows[events->window_count++] = (struct marked_window){toplevel->id, toplevel};
+	events->windows[events->window_count++] = (struct changed_window){toplevel->id, toplevel};
 	toplevel->events_marked = true;
 	want_end_turn(events);
 }
 
-void shale_events_mark_windows(struct shale_server *server) {
+void shale_events_changed_windows(struct shale_server *server) {
 	struct shale_toplevel *toplevel;
 	if (server->events == NULL) {
 		return;
 	}
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		shale_events_mark_window(toplevel);
+		shale_events_changed_window(toplevel);
 	}
 }
 
@@ -328,7 +329,7 @@ void shale_events_init(struct shale_server *server) {
 		events->records[kind].size = events->spare[kind].size =
 		    shale_record_types[kind].size;
 	}
-	shale_events_mark(server, (1U << SHALE_RECORD_KINDS) - 1);
+	shale_events_changed(server, (1U << SHALE_RECORD_KINDS) - 1);
 	const char *check = getenv("SHALE_CHECK_MODEL");
 	if (check != NULL && strcmp(check, "1") == 0) {
 		events->check = wl_event_loop_add_timer(

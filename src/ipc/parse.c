@@ -162,7 +162,8 @@ bool ipc_parse_selector(const char *tok, struct ipc_selector *sel, char *err, si
 			continue;
 		}
 		if (!is_filter_word(seg)) {
-			snprintf(err, errlen, "unknown selector modifier '%s'", seg);
+			snprintf(err, errlen, "unknown selector modifier '%s'%s", seg,
+				 ipc_renamed("filter", seg));
 			return false;
 		}
 		if (sel->filter_count >= IPC_MAX_FILTERS) {
@@ -223,25 +224,27 @@ static bool read_node_flag(struct words *in, const char *word, struct ipc_action
 		}
 	}
 	int flag;
-	if (!ipc_value_of(ipc_node_flags, act->str, &flag) || flag == NODE_FLAG_BORDERLESS) {
-		return fail(in, "unknown node flag '%s'", act->str);
+	if (!ipc_value_of(ipc_node_flags, act->str, &flag) ||
+	    flag == SHALE_WINDOW_FLAG_BORDERLESS) {
+		return fail(in, "unknown window flag '%s'%s", act->str,
+			    ipc_renamed("window flag", act->str));
 	}
 	return true;
 }
 
 /* [~]DIR */
-static bool read_presel_dir(struct words *in, const char *word, struct ipc_action *act) {
+static bool read_preselect(struct words *in, const char *word, struct ipc_action *act) {
 	act->ivalue = word[0] == '~';
 	word += act->ivalue;
 	int dir;
 	if (!ipc_value_of(ipc_dirs, word, &dir)) {
-		return fail(in, "invalid presel direction '%s'", word);
+		return fail(in, "invalid direction '%s'", word);
 	}
 	act->d1 = dir;
 	return true;
 }
 
-static bool read_presel_ratio(struct words *in, const char *word, struct ipc_action *act) {
+static bool read_preselect_ratio(struct words *in, const char *word, struct ipc_action *act) {
 	return read_double(in, "-o", word, 0.0, 1.0, &act->d1);
 }
 
@@ -277,7 +280,7 @@ static bool read_move(struct words *in, const char *word, struct ipc_action *act
 }
 
 /* [DIR] */
-static bool read_chord(struct words *in, const char *word, struct ipc_action *act) {
+static bool read_pick_place(struct words *in, const char *word, struct ipc_action *act) {
 	(void)word;
 	act->ivalue = -1;
 	if (count_left(in) > 0 && ipc_value_of(ipc_dirs, in->argv[in->next], &act->ivalue)) {
@@ -345,7 +348,7 @@ static bool read_split(struct words *in, const char *word, struct ipc_action *ac
 }
 
 /* DX DY */
-static bool read_view(struct words *in, const char *word, struct ipc_action *act) {
+static bool read_pan(struct words *in, const char *word, struct ipc_action *act) {
 	(void)word;
 	if (count_left(in) < 2) {
 		return fail(in, "-v requires DX DY");
@@ -372,7 +375,7 @@ static bool read_place(struct words *in, const char *word, struct ipc_action *ac
 		top = strtol(comma + 1, &end, 10);
 	}
 	if (!pair || end == comma + 1 || *end != '\0' || !shale_output_place_valid(left, top)) {
-		return fail(in, "--pos requires X,Y, each from -%d to %d, got '%s'",
+		return fail(in, "--position requires X,Y, each from -%d to %d, got '%s'",
 			    SHALE_OUTPUT_PLACE_MAX, SHALE_OUTPUT_PLACE_MAX, word);
 	}
 	act->d1 = (double)left;
@@ -415,13 +418,13 @@ static bool read_zoom(struct words *in, const char *word, struct ipc_action *act
 }
 
 static const struct ipc_name axes[] = {
-    {SHALE_HORIZONTAL, "horizontal"}, {SHALE_VERTICAL, "vertical"}, {0, NULL}};
+    {SHALE_TOP_BOTTOM, "horizontal"}, {SHALE_LEFT_RIGHT, "vertical"}, {0, NULL}};
 static const struct ipc_name turns[] = {{1, "forward"}, {0, "backward"}, {0, NULL}};
 static const struct ipc_name booleans[] = {{1, "true"}, {0, "false"}, {0, NULL}};
 
 static const struct flag node_flags[] = {
     {"-f", "--focus", NACT_FOCUS, .takes = SELECTOR_OR_TARGET},
-    {"-w", "--to-workspace", NACT_TO_SUBSPACE, .takes = SELECTOR,
+    {"-w", "--to-workspace", NACT_TO_WORKSPACE, .takes = SELECTOR,
      .missing = "-w requires a workspace selector"},
     {"-m", "--to-monitor", NACT_TO_MONITOR, .takes = SELECTOR,
      .missing = "-m requires a monitor selector"},
@@ -429,18 +432,18 @@ static const struct flag node_flags[] = {
     {"-s", "--swap", NACT_SWAP, .takes = SELECTOR, .missing = "-s requires a selector"},
     {"-g", "--flag", NACT_FLAG, .takes = OWN, .missing = "-g requires FLAG[=on|off|toggle]",
      .read = read_node_flag},
-    {"-l", "--layer", NACT_LAYER, .takes = WORD, .missing = "-l requires below|normal|above",
-     .words = ipc_layers, .invalid = "invalid layer"},
+    {"-l", "--level", NACT_LEVEL, .takes = WORD, .missing = "-l requires below|normal|above",
+     .words = ipc_levels, .invalid = "invalid level"},
     {"-t", "--state", NACT_STATE, .takes = WORD, .missing = "-t requires a state",
      .words = ipc_node_states, .invalid = "invalid state"},
-    {"-p", "--presel-dir", NACT_PRESEL_DIR, .takes = OWN, .missing = "-p requires [~]DIR",
-     .read = read_presel_dir},
-    {"-o", "--presel-ratio", NACT_PRESEL_RATIO, .takes = OWN, .missing = "-o requires a ratio",
-     .read = read_presel_ratio},
+    {"-p", "--preselect", NACT_PRESEL_DIR, .takes = OWN, .missing = "-p requires [~]DIR",
+     .read = read_preselect},
+    {"-o", "--preselect-ratio", NACT_PRESEL_RATIO, .takes = OWN, .missing = "-o requires a ratio",
+     .read = read_preselect_ratio},
     {"-r", "--ratio", NACT_RATIO, .takes = OWN, .missing = "-r requires a ratio, next or prev",
      .read = read_ratio},
     {"-v", "--move", NACT_MOVE, .takes = OWN, .read = read_move},
-    {NULL, "--chord", NACT_CHORD, .takes = OWN, .read = read_chord},
+    {NULL, "--pick-place", NACT_PICK_PLACE, .takes = OWN, .read = read_pick_place},
     {"-D", "--drop", NACT_DROP, .takes = OWN, .missing = drop_usage, .read = read_drop},
     {"-z", "--resize", NACT_RESIZE, .takes = OWN, .read = read_resize},
     {"-F", "--flip", NACT_FLIP, .takes = WORD, .missing = "-F requires horizontal|vertical",
@@ -451,7 +454,7 @@ static const struct flag node_flags[] = {
      .words = turns, .invalid = "invalid circulate direction"},
     {"-c", "--close", NACT_CLOSE, .takes = NOTHING},
     {"-k", "--kill", NACT_KILL, .takes = NOTHING},
-    {"-i", "--insert-receptacle", NACT_INSERT_RECEPTACLE, .takes = NOTHING},
+    {"-i", "--insert-slot", NACT_INSERT_SLOT, .takes = NOTHING},
     {NULL, "--split", NACT_SPLIT, .takes = OWN, .read = read_split},
     {.long_name = NULL},
 };
@@ -460,9 +463,9 @@ static const struct flag subspace_flags[] = {
     {"-f", "--focus", SACT_FOCUS, .takes = SELECTOR_OR_TARGET},
     {"-s", "--swap", SACT_SWAP, .takes = SELECTOR, .missing = "-s requires a selector"},
     {"-l", "--layout", SACT_LAYOUT, .takes = TEXT,
-     .missing = "-l requires tiled|monocle|scroll|canvas|NAME|next|prev"},
-    {"-v", "--view", SACT_MOVE_VIEW, .takes = OWN, .read = read_view},
-    {NULL, "--add-void", SACT_ADD_VOID, .takes = SELECTOR_OR_NONE},
+     .missing = "-l requires tree|monocle|columns|canvas|NAME|next|prev"},
+    {"-v", "--pan", SACT_MOVE_VIEW, .takes = OWN, .read = read_pan},
+    {NULL, "--add-spacer", SACT_ADD_SPACER, .takes = SELECTOR_OR_NONE},
     {.long_name = NULL},
 };
 
@@ -472,7 +475,8 @@ static const struct flag monitor_flags[] = {
     {NULL, "--mode", MACT_MODE, .takes = TEXT, .missing = "--mode requires WxH[@RATE[Hz]]"},
     {NULL, "--scale", MACT_SCALE, .takes = OWN, .missing = "--scale requires a factor",
      .read = read_scale},
-    {NULL, "--pos", MACT_POS, .takes = OWN, .missing = "--pos requires X,Y", .read = read_place},
+    {NULL, "--position", MACT_POS, .takes = OWN, .missing = "--position requires X,Y",
+     .read = read_place},
     {NULL, "--transform", MACT_TRANSFORM, .takes = OWN, .missing = "--transform requires a value",
      .read = read_transform},
     {NULL, "--vrr", MACT_VRR, .takes = WORD, .missing = "--vrr requires off, on or fullscreen",
@@ -544,7 +548,8 @@ static bool parse_actions(struct words *in, const char *subject, const struct fl
 		const char *name = in->argv[in->next++];
 		const struct flag *flag = find_flag(flags, name);
 		if (flag == NULL) {
-			return fail(in, "unknown %s flag '%s'", subject, name);
+			return fail(in, "unknown %s flag '%s'%s", subject, name,
+				    ipc_renamed(subject, name));
 		}
 		struct ipc_action *act = &out->actions[out->action_count++];
 		act->kind = flag->kind;
@@ -560,10 +565,13 @@ static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
 	struct ipc_action_command *out = &cmd->u.workspace;
 	while (count_left(in) > 0) {
 		const char *a = in->argv[in->next++];
-		if (!flag_is(a, "-a", "--activate")) {
-			return fail(in, "unknown workspace flag '%s'", a);
+		bool focus = flag_is(a, "-f", "--focus");
+		if (!focus && !flag_is(a, "-a", "--show")) {
+			return fail(in, "unknown workspace flag '%s'%s", a,
+				    ipc_renamed("workspace", a));
 		}
-		const char *name = take_word(in, "-a requires a workspace NAME");
+		const char *name = take_word(in, focus ? "-f requires a workspace NAME"
+						       : "-a requires a workspace NAME");
 		if (name == NULL) {
 			return false;
 		}
@@ -571,6 +579,7 @@ static bool parse_workspace(struct words *in, struct ipc_command *cmd) {
 			return fail(in, "too many workspace actions");
 		}
 		struct ipc_action *act = &out->actions[out->action_count++];
+		act->kind = focus ? WACT_FOCUS : WACT_SHOW;
 		if (!copy_word(in, name, act->str, sizeof(act->str))) {
 			return false;
 		}
@@ -638,6 +647,24 @@ static bool join_options(struct words *in, char *dst, size_t dstlen) {
 	return true;
 }
 
+/* A rule takes words that it does not know, but not one with a new name: it would do nothing. */
+static bool no_old_option(struct words *in) {
+	for (int i = in->next; i < in->argc; i++) {
+		const char *word = in->argv[i];
+		size_t length = strcspn(word, "=");
+		char key[64];
+		snprintf(key, sizeof(key), "%.*s", (int)length, word);
+		const char *now = ipc_renamed("rule", key);
+		if (now[0] == '\0' && strcmp(key, "state") == 0 && word[length] == '=') {
+			now = ipc_renamed("state", word + length + 1);
+		}
+		if (now[0] != '\0') {
+			return fail(in, "no option '%s'%s", word, now);
+		}
+	}
+	return true;
+}
+
 static bool parse_rule(struct words *in, struct ipc_command *cmd) {
 	struct ipc_rule_command *out = &cmd->u.rule;
 	const char *a = take_word(in, "rule requires -a/-r/-l");
@@ -649,6 +676,7 @@ static bool parse_rule(struct words *in, struct ipc_command *cmd) {
 		const char *pattern = take_word(in, "-a requires PATTERN [OPT...]");
 		return pattern != NULL &&
 		       copy_word(in, pattern, out->pattern, sizeof(out->pattern)) &&
+		       no_old_option(in) &&
 		       join_options(in, out->options_raw, sizeof(out->options_raw));
 	}
 	if (flag_is(a, "-r", "--remove")) {
@@ -783,12 +811,12 @@ static bool parse_wm(struct words *in, struct ipc_command *cmd) {
 	return fail(in, "unknown wm flag '%s'", a);
 }
 
-/* [--mode MODE] [--filter FILTER] [--reverse] */
+/* [--style STYLE] [--filter FILTER] [--reverse] */
 static bool read_overview_options(struct words *in, struct ipc_overview_command *out) {
 	while (count_left(in) > 0) {
 		const char *flag = in->argv[in->next++];
-		char *dest = out->mode;
-		size_t destlen = sizeof(out->mode);
+		char *dest = out->style;
+		size_t destlen = sizeof(out->style);
 		if (strcmp(flag, "--reverse") == 0) {
 			out->reverse = true;
 			continue;
@@ -796,8 +824,9 @@ static bool read_overview_options(struct words *in, struct ipc_overview_command 
 		if (strcmp(flag, "--filter") == 0) {
 			dest = out->filter;
 			destlen = sizeof(out->filter);
-		} else if (strcmp(flag, "--mode") != 0) {
-			return fail(in, "unknown overview flag '%s'", flag);
+		} else if (strcmp(flag, "--style") != 0) {
+			return fail(in, "unknown overview flag '%s'%s", flag,
+				    ipc_renamed("overview", flag));
 		}
 		if (count_left(in) == 0) {
 			return fail(in, "%s requires a value", flag);

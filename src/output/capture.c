@@ -66,7 +66,7 @@ void shale_capture_answer_waiting(struct shale_server *server) {
 bool shale_toplevel_capture_create(struct shale_toplevel *toplevel) {
 	/* A persistent X11 menu XID can be temporarily dissociated from its
 	 * wl_surface. Restore its capture scene on associate, not on unlock. */
-	if (toplevel->server->session_locked || toplevel->privacy != SHALE_PUBLIC ||
+	if (toplevel->server->session_locked || toplevel->privacy != SHALE_PRIVATE_NO ||
 	    !shale_toplevel_surface(toplevel)) {
 		return true;
 	}
@@ -96,7 +96,8 @@ void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked)
 			shale_toplevel_capture_destroy(toplevel);
 		} else if (toplevel->image_capture_scene == NULL) {
 			if (!shale_toplevel_capture_create(toplevel)) {
-				shale_log_error("failed to restore window capture scene");
+				shale_log_error(
+				    "the picture of a window: its scene is not back in place");
 			}
 		}
 	}

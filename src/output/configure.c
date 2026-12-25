@@ -63,7 +63,7 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	if (output->scene_output == NULL) {
 		output->scene_output = wlr_scene_output_create(server->scene, output->wlr_output);
 		if (output->scene_output == NULL) {
-			shale_log_error("cannot allocate scene output");
+			shale_log_error("no memory for the scene of a monitor");
 			abort();
 		}
 	}
@@ -100,8 +100,8 @@ void shale_output_leave_layout(struct shale_server *server, struct shale_output 
 	shale_session_lock_maybe_acknowledge(server);
 }
 
-void shale_output_sync_configuration(struct shale_server *server, struct shale_output *output,
-				     bool enabled, bool has_position, int x, int y) {
+void shale_output_apply_configuration(struct shale_server *server, struct shale_output *output,
+				      bool enabled, bool has_position, int x, int y) {
 	if (!enabled) {
 		shale_mirror_end(output);
 		shale_output_leave_layout(server, output);
@@ -129,7 +129,7 @@ static void place_auto(struct shale_server *server, struct shale_output *output)
 	}
 }
 
-/* A dark output that the configuration does not disable stays dark. */
+/* An output that sleeps and that the configuration does not disable stays asleep. */
 static bool stays_dark(const struct shale_output *output, const struct wlr_output_state *state) {
 	bool disables = (state->committed & WLR_OUTPUT_STATE_ENABLED) != 0 && !state->enabled;
 	return output != NULL && !output->wlr_output->enabled && shale_output_in_use(output) &&
@@ -226,8 +226,8 @@ static bool test_states(struct shale_server *server, struct wlr_output_swapchain
 	return changed && test_buffers(manager, states, count);
 }
 
-/* wlroots takes a scale and a transform for a dark output, but a mode only together with the power.
- * So the test has both, and the mode waits until the output wakes. */
+/* wlroots takes a scale and a transform for an output that sleeps, but a mode only together with
+ * the power. So the test has both, and the mode waits until the output wakes. */
 bool shale_output_commit_states(struct shale_server *server,
 				struct wlr_backend_output_state *states, size_t count,
 				bool test_only) {
@@ -302,7 +302,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 	}
 	for (size_t i = 0; i < count; i++) {
 		if (outputs[i] == NULL) {
-			snprintf(err, errlen, "no such output");
+			snprintf(err, errlen, "no such monitor");
 			return false;
 		}
 	}
@@ -321,7 +321,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 		}
 	}
 	if (enabled_count == 0) {
-		snprintf(err, errlen, "cannot disable the last enabled output");
+		snprintf(err, errlen, "the last monitor that is on cannot be turned off");
 		return false;
 	}
 
@@ -359,7 +359,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 	}
 	free(states);
 	if (!ok) {
-		snprintf(err, errlen, "backend rejected output configuration");
+		snprintf(err, errlen, "the monitor refuses these settings");
 		return false;
 	}
 	/* Bind newly-enabled destinations before disconnect-policy migration
@@ -374,9 +374,9 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			if (!enabled) {
 				shale_output_forget_power(outputs[i]);
 			}
-			shale_output_sync_configuration(server, outputs[i], enabled,
-							configs[i].has_position, configs[i].x,
-							configs[i].y);
+			shale_output_apply_configuration(server, outputs[i], enabled,
+							 configs[i].has_position, configs[i].x,
+							 configs[i].y);
 			if (configs[i].auto_position) {
 				place_auto(server, outputs[i]);
 			}
@@ -387,10 +387,10 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			shale_vrr_set(outputs[i], configs[i].vrr);
 		}
 		if (configs[i].has_enabled) {
-			shale_mirror_reconcile(server); /* the source of one can come or go */
+			shale_mirror_update_all(server); /* the source of one can come or go */
 		}
 	}
-	shale_mirror_overlap_reconcile(server);
+	shale_mirror_update_overlap(server);
 	return true;
 }
 

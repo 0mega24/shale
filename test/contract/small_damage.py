@@ -136,7 +136,7 @@ with Session(RULES) as session:
     for window in 'f1', 'f2', 'f3':
         client('open', window)
     ids = {w['app_id']: w['id'] for w in session.state().listed()}
-    session.ipc('node', ids['f2'], '-g', 'hidden=on')
+    session.ipc('node', ids['f2'], '-g', 'minimized=on')
     before = drawn()
     session.ipc('node', ids['f3'], '-f')
     if pixels := drawn() - before:

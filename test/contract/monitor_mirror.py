@@ -15,7 +15,7 @@ from stage import Stage  # noqa: E402
 LEFT, RIGHT = (f'monitor("unknown:unknown:HEADLESS-{i}", {{name = "%s"%s}}) ' for i in (1, 2))
 NAMES = LEFT % ('left', '') + RIGHT % ('right', '')
 SPACES = NAMES + 'workspace("own", {"HEADLESS-2", "any"}) workspace("guest", {"HEADLESS-1", "any"})'
-AWAY = (('--pos 100,50', '--pos 1280,0'), ('--enabled false', '--enabled true'))
+AWAY = (('--position 100,50', '--position 1280,0'), ('--enabled false', '--enabled true'))
 
 
 def comes_back():
@@ -43,44 +43,44 @@ ROWS = [
      'left@0,0 HEADLESS-2=HEADLESS-3 *HEADLESS-3@1280,0'),
     ('a mirror of a mirror shows its source', 'ipc monitor left --mirror HEADLESS-2; refused HEADLESS-3 --mirror HEADLESS-1',
      'HEADLESS-1=HEADLESS-3 HEADLESS-2=HEADLESS-3 *HEADLESS-3@0,0'),
-    ('it shows its own again', 'ipc monitor HEADLESS-1 --mirror off; ipc monitor HEADLESS-3 --pos 1280,0; ipc monitor left --pos 0,0', 'left@0,0 HEADLESS-2=HEADLESS-3 *HEADLESS-3@1280,0'),
+    ('it shows its own again', 'ipc monitor HEADLESS-1 --mirror off; ipc monitor HEADLESS-3 --position 1280,0; ipc monitor left --position 0,0', 'left@0,0 HEADLESS-2=HEADLESS-3 *HEADLESS-3@1280,0'),
     ('that one is off', 'ipc monitor HEADLESS-3 --enabled false', '*left@0,0 HEADLESS-2=left'),
     ('and on', 'ipc monitor HEADLESS-3 --enabled true', 'left@0,0 HEADLESS-2=HEADLESS-3 *HEADLESS-3@1280,0'),
     ('and unplugged', 'monitors SIGHUP 2', '*left@0,0 HEADLESS-2=left'),
     ('without it', 'config mirror.HEADLESS-2', '*left@0,0 right@1280,0'),
     ('by the file', f'reload {NAMES}config("mirror.HEADLESS-2", "HEADLESS-1")', '*left@0,0 HEADLESS-2=left'),
     ('not in the file any more', f'reload {NAMES}', '*left@0,0 right@1280,0'),
-    ('over the other one', 'ipc monitor left --pos 0,0; ipc monitor right --pos 100,50; draws', '*left@0,0 HEADLESS-2~left@100,50'),
+    ('over the other one', 'ipc monitor left --position 0,0; ipc monitor right --position 100,50; draws', '*left@0,0 HEADLESS-2~left@100,50'),
     # Rounding put the part a hair beside the picture, and wlroots stops then
-    ('over a turned one', 'ipc monitor right --pos 1280,0 --scale 2; ipc monitor left --pos 0,0 --scale 1.75 --transform 180; ipc monitor right --pos 201,50; draws; '
-     'ipc monitor right --pos 1280,0 --scale 1; ipc monitor left --pos 0,0 --scale 1 --transform normal', '*left@0,0 right@1280,0'),
-    ('beside it', 'ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
+    ('over a turned one', 'ipc monitor right --position 1280,0 --scale 2; ipc monitor left --position 0,0 --scale 1.75 --transform 180; ipc monitor right --position 201,50; draws; '
+     'ipc monitor right --position 1280,0 --scale 1; ipc monitor left --position 0,0 --scale 1 --transform normal', '*left@0,0 right@1280,0'),
+    ('beside it', 'ipc monitor right --position 1280,0', '*left@0,0 right@1280,0'),
     ('of itself', 'refused left --mirror left', '*left@0,0 right@1280,0'),
     # Its settings do not make it a monitor again: that one would show the picture of the other
-    ('a mirror with other settings', 'ipc monitor right --mirror left; ipc monitor HEADLESS-2 --mode 800x600 --scale 2 --pos 3000,0; draws; '
+    ('a mirror with other settings', 'ipc monitor right --mirror left; ipc monitor HEADLESS-2 --mode 800x600 --scale 2 --position 3000,0; draws; '
      'ipc monitor HEADLESS-2 --mode 1280x720 --scale 1 --enabled true; draws', '*left@0,0 HEADLESS-2=left'),
     ('the source is off, and one monitor stays', 'ipc monitor left --enabled false; refused HEADLESS-2 --enabled false', '*right@0,0'),
-    ('a mirror that is off is no mirror', 'ipc monitor left --enabled true; ipc monitor left --pos 0,0; ipc monitor right --mirror left; '
+    ('a mirror that is off is no mirror', 'ipc monitor left --enabled true; ipc monitor left --position 0,0; ipc monitor right --mirror left; '
      'ipc monitor HEADLESS-2 --enabled false; refused left --enabled false', '*left@0,0'),
-    ('and a monitor when it is on', 'ipc monitor HEADLESS-2 --enabled true; ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
+    ('and a monitor when it is on', 'ipc monitor HEADLESS-2 --enabled true; ipc monitor right --position 1280,0', '*left@0,0 right@1280,0'),
     ('the source by the setting is off', 'config mirror.HEADLESS-2 HEADLESS-1; ipc monitor left --enabled false', '*right@0,0'),
     ('and on', 'ipc monitor left --enabled true', '*left@0,0 HEADLESS-2=left'),
-    ('without the setting', 'config mirror.HEADLESS-2; ipc monitor left --pos 0,0; ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
+    ('without the setting', 'config mirror.HEADLESS-2; ipc monitor left --position 0,0; ipc monitor right --position 1280,0', '*left@0,0 right@1280,0'),
     # The source shows a subspace of its mirror and goes. The mirror takes that subspace back, and the
     # source shows its own again, with a window that was never on it: that window does not enter the source.
     ('a window that was never on right', f'reload {SPACES} workspace("other", {{"HEADLESS-2"}}); a: open a; node a -w guest; ipc subspace -f other',
      '*left@0,0 right@1280,0, a on left: >guest'),
     ('the source goes', f'node a -w own; ipc monitor left --mirror right; ipc subspace -f guest; reload {SPACES}; monitors SIGHUP 1',
      '*left@0,0, a on left: guest >own'),
-    ('and is back', 'monitors SIGUSR2 2; ipc monitor left --pos 0,0', None),
+    ('and is back', 'monitors SIGUSR2 2; ipc monitor left --position 0,0', None),
     *comes_back(),
-    ('a reload names a mirror', f'ipc monitor HEADLESS-2 {AWAY[0][0]}; reload {LEFT % ("left", "")}{RIGHT % ("file2", "")}; ipc monitor file2 --pos 1280,0',
+    ('a reload names a mirror', f'ipc monitor HEADLESS-2 {AWAY[0][0]}; reload {LEFT % ("left", "")}{RIGHT % ("file2", "")}; ipc monitor file2 --position 1280,0',
      '*left@0,0 file2@1280,0, a on left: >2'),
     ('a reload turns it on', f'ipc monitor HEADLESS-2 --enabled false; reload {LEFT % ("left", "")}{RIGHT % ("file", ", enabled = true")}; '
-     'ipc monitor file --pos 1280,0', '*left@0,0 file@1280,0, a on left: >2'),
-    ('the other one took its name', 'ipc monitor HEADLESS-2 -n given; ipc monitor given --pos 100,50; ipc monitor HEADLESS-1 -n given; '
-     'ipc monitor given --pos 0,0', '*given@0,0 HEADLESS-2~given@100,50, a on given: >2'),
-    ('so it has the one of the file', 'ipc monitor HEADLESS-2 --pos 1280,0', '*given@0,0 file@1280,0, a on given: >2'),
+     'ipc monitor file --position 1280,0', '*left@0,0 file@1280,0, a on left: >2'),
+    ('the other one took its name', 'ipc monitor HEADLESS-2 -n given; ipc monitor given --position 100,50; ipc monitor HEADLESS-1 -n given; '
+     'ipc monitor given --position 0,0', '*given@0,0 HEADLESS-2~given@100,50, a on given: >2'),
+    ('so it has the one of the file', 'ipc monitor HEADLESS-2 --position 1280,0', '*given@0,0 file@1280,0, a on given: >2'),
 ]
 
 
@@ -121,7 +121,7 @@ class Mirror(Stage):
         self.signal(signal.SIGUSR1)
 
     def gone(self):
-        assert all(m['connector'] != 'HEADLESS-2' or not m['connected'] for m in self.state().monitors.values()), self.stream.monitors
+        assert all(m['connector'] != 'HEADLESS-2' or not m['in_use'] for m in self.state().monitors.values()), self.stream.monitors
 
     def refused(self, *args):
         try:
@@ -139,8 +139,8 @@ class Mirror(Stage):
             if source:
                 part = output['mirror_region']
                 text.append(connector + ('~' if part else '=') + found[source]['name'] + ('@{x},{y}'.format(**part) if part else ''))
-                assert not monitor or not monitor['connected'] and monitor['mirror_of'] == found[source]['id'], (monitor, output)
-            elif monitor and monitor['connected']:
+                assert not monitor or not monitor['in_use'] and monitor['mirror_of'] == found[source]['id'], (monitor, output)
+            elif monitor and monitor['in_use']:
                 text.append('*' * monitor['primary'] + monitor['name'] + '@{x},{y}'.format(**monitor['box']))
                 assert monitor['mirror_of'] is None, monitor
         text = ' '.join(text)
@@ -151,7 +151,7 @@ class Mirror(Stage):
         return text
 
 
-STILL = 'config{["animation.profile"] = "none", border_width = 0, window_gap = 0}\n'
+STILL = 'config{["animation.profile"] = "none", border_width = 0, outer_gap = 0}\n'
 with Mirror(NAMES) as stage:
     stage.named['hand'] = stage.hand
     stage.start('a')

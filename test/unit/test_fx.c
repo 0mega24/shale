@@ -189,7 +189,7 @@ static void test_handover(struct wlr_scene_output *output, struct wlr_scene *sce
 	struct wlr_buffer *blue = color_buffer(0x0000ff, false);
 	struct wlr_scene_buffer *window = wlr_scene_buffer_create(&scene->tree, blue);
 	CHECK(!sees(&ground->node, 0, 0)); /* the window has no alpha */
-	wlr_scene_buffer_set_corner_radii(window, corner_radii_all(RADIUS));
+	fx_buffer_set_corner_radii(window, corner_radii_all(RADIUS));
 	CHECK(sees(&ground->node, 0, 0) && !sees(&ground->node, RADIUS, RADIUS));
 	draw(output);
 	CHECK(fx_handover_holds);
@@ -206,8 +206,8 @@ static void test_handover(struct wlr_scene_output *output, struct wlr_scene *sce
 	struct wlr_scene_rect *border =
 	    wlr_scene_rect_create(&scene->tree, WINDOW + 4, WINDOW + 4, red);
 	fx_rect_set_color(border, red);
-	wlr_scene_rect_set_corner_radius(border, RADIUS);
-	wlr_scene_rect_set_clipped_region(
+	fx_rect_set_corner_radius(border, RADIUS);
+	fx_rect_set_clipped_region(
 	    border, (struct clipped_region){{2, 2, WINDOW, WINDOW}, corner_radii_all(RADIUS - 2)});
 	struct fx_rect *fx = fx_rect_get(border);
 	struct wlr_render_color sent = {border->color[0], border->color[1], border->color[2],
@@ -245,7 +245,7 @@ static void test_scanout(struct wlr_scene_output *output, struct wlr_scene *scen
 		int radius = i == 1 ? RADIUS : 0;
 		struct wlr_buffer *blue = color_buffer(0x0000ff, true);
 		wlr_scene_buffer_set_buffer(window, blue);
-		wlr_scene_buffer_set_corner_radii(window, corner_radii_all(radius));
+		fx_buffer_set_corner_radii(window, corner_radii_all(radius));
 		struct wlr_output_state state;
 		wlr_output_state_init(&state);
 		wlr_damage_ring_add_whole(&output->damage_ring);
@@ -266,12 +266,12 @@ static void test_gone(struct wlr_scene_output *output, struct wlr_scene *scene) 
 	struct wlr_scene_tree *tree = wlr_scene_tree_create(&scene->tree);
 	fx_blur_set_kernel((struct blur_data){
 	    .num_passes = 2, .radius = 2, .brightness = 1, .contrast = 1, .saturation = 1});
-	struct wlr_scene_blur *blur = wlr_scene_blur_create(tree, WINDOW, WINDOW);
+	struct fx_blur *blur = fx_blur_create(tree, WINDOW, WINDOW);
 	struct wlr_buffer *blue = color_buffer(0x80000080, false);
 	struct wlr_scene_buffer *window = wlr_scene_buffer_create(tree, blue);
-	wlr_scene_buffer_set_corner_radii(window, corner_radii_all(RADIUS));
-	wlr_scene_blur_set_transparency_mask_source(blur, window);
-	wlr_scene_shadow_create(tree, WINDOW, WINDOW, RADIUS, 8, (float[4]){0, 0, 0, .5f});
+	fx_buffer_set_corner_radii(window, corner_radii_all(RADIUS));
+	fx_blur_set_transparency_mask_source(blur, window);
+	fx_shadow_create(tree, WINDOW, WINDOW, RADIUS, 8, (float[4]){0, 0, 0, .5f});
 	draw(output);
 	CHECK(at(WINDOW / 2, WINDOW / 2) != 0x00ff00 && fx_blur_memory() > 0);
 
@@ -298,7 +298,7 @@ static void test_limit(struct wlr_scene_output *output, struct wlr_scene *scene)
 	struct wlr_scene_rect *ground = wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
 	struct wlr_scene_rect *mark = wlr_scene_rect_create(&scene->tree, SIZE / 2, SIZE, red);
 	for (int i = 0; i < 3; i++) {
-		struct wlr_scene_blur *blur = wlr_scene_blur_create(&scene->tree, WINDOW, WINDOW);
+		struct fx_blur *blur = fx_blur_create(&scene->tree, WINDOW, WINDOW);
 		wlr_scene_node_set_position(&blur->node, i * WINDOW / 2, i * WINDOW / 2);
 	}
 	draw(output);
@@ -334,13 +334,12 @@ static void test_below_background(struct wlr_scene_output *output, struct wlr_sc
 	const struct blur_data before = *fx_blur_kernel();
 	fx_blur_set_kernel((struct blur_data){1, 1, 0, 1, 1, 1});
 	struct wlr_scene_rect *ground = wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
-	struct wlr_scene_blur *bar = wlr_scene_blur_create(&scene->tree, SIZE, WINDOW);
-	struct wlr_scene_optimized_blur *background =
-	    wlr_scene_optimized_blur_create(&scene->tree, SIZE, SIZE);
-	struct wlr_scene_blur *tile = wlr_scene_blur_create(&scene->tree, WINDOW, WINDOW);
+	struct fx_blur *bar = fx_blur_create(&scene->tree, SIZE, WINDOW);
+	struct fx_optimized_blur *background = fx_optimized_blur_create(&scene->tree, SIZE, SIZE);
+	struct fx_blur *tile = fx_blur_create(&scene->tree, WINDOW, WINDOW);
 	wlr_scene_node_set_position(&tile->node, 0, WINDOW);
-	wlr_scene_blur_set_should_only_blur_bottom_layer(bar, true);
-	wlr_scene_blur_set_should_only_blur_bottom_layer(tile, true);
+	fx_blur_set_should_only_blur_bottom_layer(bar, true);
+	fx_blur_set_should_only_blur_bottom_layer(tile, true);
 	for (int i = 0; i < 2; i++) {
 		draw(output);
 		CHECK(at(8, 8) == 0x00ff00 && at(8, WINDOW + 8) == 0x00ff00);
@@ -369,7 +368,7 @@ static void test_edge(struct wlr_scene_output *output, struct wlr_scene *scene) 
 	struct wlr_scene_rect *ground = wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
 	struct wlr_scene_tree *window = wlr_scene_tree_create(&scene->tree);
 	struct wlr_scene_tree *inside = wlr_scene_tree_create(window);
-	CHECK(wlr_scene_blur_create(inside, WINDOW, WINDOW) != NULL);
+	CHECK(fx_blur_create(inside, WINDOW, WINDOW) != NULL);
 	struct wlr_scene_rect *border = wlr_scene_rect_create(window, 1, 1, red);
 	fx_tree_set_frame(inside, border);
 	const float scales[] = {1.1f, 1.25f, 1.5f, 1.75f};
@@ -380,7 +379,7 @@ static void test_edge(struct wlr_scene_output *output, struct wlr_scene *scene) 
 		wlr_scene_node_set_position(&window->node, i % 8, i % 8);
 		wlr_scene_node_set_position(&inside->node, width, width);
 		wlr_scene_rect_set_size(border, WINDOW + 2 * width, WINDOW + 2 * width);
-		wlr_scene_rect_set_clipped_region(
+		fx_rect_set_clipped_region(
 		    border, (struct clipped_region){.area = {width, width, WINDOW, WINDOW}});
 		fx_rect_set_color(ground, i % 2 == 0 ? green : blue);
 		draw(output);
@@ -405,7 +404,7 @@ static void test_noise(struct wlr_scene_output *output, struct wlr_scene *scene)
 	fx_blur_set_kernel(kernel);
 	struct wlr_scene_rect *ground =
 	    wlr_scene_rect_create(&scene->tree, SIZE, SIZE, (float[4]){.4f, .4f, .4f, 1});
-	struct wlr_scene_blur *blur = wlr_scene_blur_create(&scene->tree, SIZE, SIZE);
+	struct fx_blur *blur = fx_blur_create(&scene->tree, SIZE, SIZE);
 	draw(output);
 	double off[SIZE][SIZE], sum = 0, square = 0, right = 0, below = 0, rows = 0, columns = 0;
 	for (int y = 0; y < SIZE; y++) {
@@ -444,16 +443,16 @@ static void test_without(struct wlr_scene_output *output, struct wlr_scene *scen
 	wlr_scene_rect_create(&scene->tree, SIZE, SIZE, green);
 	struct wlr_buffer *blue = color_buffer(0x0000ff, false);
 	struct wlr_scene_buffer *window = wlr_scene_buffer_create(&scene->tree, blue);
-	wlr_scene_buffer_set_corner_radii(window, corner_radii_all(RADIUS));
-	struct wlr_scene_shadow *shadow =
-	    wlr_scene_shadow_create(&scene->tree, SIZE, SIZE, 4, 8, (float[4]){1, 1, 1, .5f});
-	struct wlr_scene_blur *blur = wlr_scene_blur_create(&scene->tree, WINDOW, WINDOW);
+	fx_buffer_set_corner_radii(window, corner_radii_all(RADIUS));
+	struct fx_shadow *shadow =
+	    fx_shadow_create(&scene->tree, SIZE, SIZE, 4, 8, (float[4]){1, 1, 1, .5f});
+	struct fx_blur *blur = fx_blur_create(&scene->tree, WINDOW, WINDOW);
 	struct wlr_scene_rect *border = wlr_scene_rect_create(&scene->tree, WINDOW, WINDOW, red);
-	wlr_scene_rect_set_clipped_region(
-	    border, (struct clipped_region){{2, 2, WINDOW - 4, WINDOW - 4}, {0}});
+	fx_rect_set_clipped_region(border,
+				   (struct clipped_region){{2, 2, WINDOW - 4, WINDOW - 4}, {0}});
 	struct wlr_scene_rect *dim = wlr_scene_rect_create(&scene->tree, 8, 8, red);
 	wlr_scene_node_set_position(&dim->node, SIZE - 8, 0);
-	wlr_scene_rect_set_corner_radius(dim, 4);
+	fx_rect_set_corner_radius(dim, 4);
 	draw(output);
 	CHECK(at(0, 0) == 0xff0000 && at(SIZE - 1, 0) != 0xff0000);
 

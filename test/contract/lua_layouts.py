@@ -14,9 +14,9 @@ from session import Failed  # noqa: E402
 from stage import Stage  # noqa: E402
 
 # The line that names a layout can stand above the one that makes it.
-CONFIG = '''config{["corner.radius"] = 0, ["layout.mode"] = "columns"}
+CONFIG = '''config{["corner.radius"] = 0, ["layout.default"] = "even_columns"}
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})
-plugin("columns") plugin("master_stack") plugin("centred_master", {ratio = 0.6})
+plugin("even_columns") plugin("master_stack") plugin("centered_master", {ratio = 0.6})
 calls = 0
 layout("counts", function(area, windows)
     calls = calls + 1
@@ -36,14 +36,14 @@ command("twice", function() shale.run("subspace", "-l", "master_stack") return s
 '''
 # `tiles` has the windows from the left and then from the top, each with x,y,width,height. The monitor is 1280x720.
 COMMANDS = [
-    ('columns share the width', 'open a; tiles a 0,0,1280,720; open b; tiles a 0,0,640,720 b 640,0,640,720; open c; '
-     'tiles a 0,0,427,720 b 427,0,426,720 c 853,0,427,720; close b; tiles a 0,0,640,720 c 640,0,640,720; layout columns'),
+    ('even_columns share the width', 'open a; tiles a 0,0,1280,720; open b; tiles a 0,0,640,720 b 640,0,640,720; open c; '
+     'tiles a 0,0,427,720 b 427,0,426,720 c 853,0,427,720; close b; tiles a 0,0,640,720 c 640,0,640,720; layout even_columns'),
     ('the other two', 'open a; open b; open c; ipc subspace -l master_stack; layout master_stack; tiles a 0,0,640,720 b 640,0,640,360 c 640,360,640,360; '
-     'ipc subspace -l centred_master; tiles c 0,0,256,720 a 256,0,768,720 b 1024,0,256,720; open d; '
+     'ipc subspace -l centered_master; tiles c 0,0,256,720 a 256,0,768,720 b 1024,0,256,720; open d; '
      'tiles c 0,0,256,720 a 256,0,768,720 b 1024,0,256,360 d 1024,360,256,360'),
     ('a window opens after the one with the focus', 'open a; open b; node a -f; open c; tiles a 0,0,427,720 c 427,0,426,720 b 853,0,427,720'),
     ('next and prev turn between monocle and the one of the config', 'open a; open b; ipc subspace -l next; layout monocle; tiles a 0,0,1280,720 b 0,0,1280,720; '
-     'ipc subspace -l prev; layout columns; tiles a 0,0,640,720 b 640,0,640,720; ipc subspace -l tiled; layout tiled'),
+     'ipc subspace -l prev; layout even_columns; tiles a 0,0,640,720 b 640,0,640,720; ipc subspace -l tree; layout tree'),
     ('the focus goes along the boxes', 'open a; open b; open c; ipc subspace -l master_stack; node -f north; focus b; node -f west; focus a; node -f east; focus b; '
      'node -f south; focus c'),
     ('a move swaps with the window there, and at the end goes to the next monitor', 'open a; open b; open c; ipc subspace -l master_stack; node c -v west; '
@@ -57,7 +57,7 @@ COMMANDS = [
      'node a -B; tiles a 0,0,427,720 b 427,0,426,720 c 853,0,427,720'),
     ('the edge of the first window is that of the whole stack', 'open a; open b; open c; open d; ipc subspace -l master_stack; node a -z right -140 0; '
      'tiles a 0,0,500,720 b 500,0,780,240 c 500,240,780,240 d 500,480,780,240; node c -z left 100 0; node c -z bottom 0 60; '
-     'tiles a 0,0,600,720 b 600,0,680,240 c 600,240,680,300 d 600,540,680,180; ipc subspace -l tiled; ipc subspace -l master_stack; '
+     'tiles a 0,0,600,720 b 600,0,680,240 c 600,240,680,300 d 600,540,680,180; ipc subspace -l tree; ipc subspace -l master_stack; '
      'tiles a 0,0,600,720 b 600,0,680,240 c 600,240,680,300 d 600,540,680,180'),
     ('an edge that the function does not move stays, and the tree does not show', 'open a; open b; ipc subspace -l counts; '
      'node a -z right 50 0; tiles a 0,0,200,720 b 200,0,200,720; layout counts'),
@@ -66,19 +66,19 @@ COMMANDS = [
      'tiles a 0,0,427,720 b 427,0,426,720 c 853,0,427,720; node b -t floating; tiles a 0,0,640,720 c 640,0,640,720; node b -t tiled; '
      'tiles a 0,0,427,720 b 427,0,426,720 c 853,0,427,720'),
     ('pseudo tiled in the middle of its box', 'open a; open b; node b -t floating; size b 320 200; node b -t pseudo_tiled; box b 800 260 320 200; box a 0 0 640 720'),
-    ('gaps', 'ipc config window_gap 20; ipc config window_gap_inner 10; open a; open b; tiles a 20,20,615,680 b 645,20,615,680'),
-    ('a window that has no room floats', 'ipc config layout.min_window_width 500; open a; open b; open c; is_ c state floating; '
+    ('gaps', 'ipc config outer_gap 20; ipc config inner_gap 10; open a; open b; tiles a 20,20,615,680 b 645,20,615,680'),
+    ('a window that has no room floats', 'ipc config layout.min_window_width 500; open a; open b; open c; is_ c kind floating; '
      'tiles a 0,0,640,720 b 640,0,640,720'),
     ('to another workspace, which has its own shares', 'open a; open b; open c; node a -z right 100 0; node a -w two; tiles b 0,0,790,720 c 790,0,490,720; '
      'ipc subspace -f two; tiles a 0,0,1280,720; node a -w one; ipc subspace -f one; tiles b 0,0,527,720 c 527,0,326,720 a 853,0,427,720'),
     ('a swap of subspaces', 'open a; open b; ipc subspace -f two; ipc subspace -l master_stack; open c; ipc subspace one -s two; layout master_stack; '
-     'tiles a 0,0,640,720 b 640,0,640,720; ipc subspace -f one; layout columns; tiles c 0,0,1280,720'),
+     'tiles a 0,0,640,720 b 640,0,640,720; ipc subspace -f one; layout even_columns; tiles c 0,0,1280,720'),
     ('a function runs once for each change', 'open a; open b; ipc subspace -l counts; count; node a -f; node b -f; ipc subspace -f two; ipc subspace -f one; '
      'ipc query -T; ran 0; node a -s b; ran 1; open c; ran 1; node c -t fullscreen; node c -t tiled; ran 0'),
     ('commands inside a call of Lua', 'open a; open b; ipc lua twice; tiles b 0,0,640,720 a 640,0,640,720'),
-    ('no such layout', 'refused no_layout_`rows\' subspace -l rows; refused no_layout config layout.mode rows; layout columns'.replace('`', "'")),
+    ('no such layout', 'refused no_layout_`rows\' subspace -l rows; refused no_layout config layout.default rows; layout even_columns'.replace('`', "'")),
     ('no answer shows the tree, and the window opens', 'ipc subspace -l not_three; open a; open b; tiles a 0,0,1280,100 b 0,100,1280,100; '
-     'open c; is_ c state tiled; filled; open d; tiles a 0,0,1280,100 b 0,100,1280,100 c 0,200,1280,100 d 0,300,1280,100'),
+     'open c; is_ c kind tiled; filled; open d; tiles a 0,0,1280,100 b 0,100,1280,100 c 0,200,1280,100 d 0,300,1280,100'),
     ('the monitor goes and comes back', 'open a; open b; node a -z right 100 0; monitors SIGHUP 1; monitors SIGUSR2 2; ipc subspace -f one; '
      'tiles a 0,0,740,720 b 740,0,540,720'),
 ]
@@ -129,7 +129,7 @@ class Layouts(Stage):
         self.wait(lambda: name not in self.windows(), f'the end of {name}')
 
     def shape(self):
-        windows = [(name, w['box']) for name, w in self.windows().items() if w['state'] == 'tiled' and w['subspace']['id'] == self.stream.focus['subspace']]
+        windows = [(name, w['box']) for name, w in self.windows().items() if w['kind'] == 'tiled' and w['subspace']['id'] == self.stream.focus['subspace']]
         return [f'{name} {",".join(map(str, box.values()))}' for name, box in sorted(windows, key=lambda item: (item[1]['x'], item[1]['y'], item[0]))]
 
     def tiles(self, *want):
@@ -170,14 +170,14 @@ class Layouts(Stage):
         assert self.calls - was == int(times), f'the function ran {self.calls - was} times, not {times}'
 
     def reload(self, config):
-        (self.path/'config/shale/init.lua').write_text('config("animation.profile", "none")\nconfig{border_width = 0, window_gap = 0}\n' + config)
+        (self.path/'config/shale/init.lua').write_text('config("animation.profile", "none")\nconfig{border_width = 0, outer_gap = 0}\n' + config)
         self.signal(signal.SIGUSR1)
 
     def reset(self):
         for name in self.windows():
             self.close(name)
         for space in 'side', 'two', 'one':
-            self.do(f'ipc subspace -f {space}; ipc subspace -l counts; ipc subspace -l columns')
+            self.do(f'ipc subspace -f {space}; ipc subspace -l counts; ipc subspace -l even_columns')
 
 
 def table(stage, rows):
@@ -190,7 +190,7 @@ def table(stage, rows):
         except Exception as error:
             error.add_note(f'in the row: {what}')
             raise
-        stage.do('ipc config window_gap 0; ipc config window_gap_inner 0; ipc config layout.min_window_width 80')
+        stage.do('ipc config outer_gap 0; ipc config inner_gap 0; ipc config layout.min_window_width 80')
         stage.reset()
     wrong += stage.config_errors() if rows is POINTER else []
     assert not wrong, '\n'.join(wrong)
@@ -201,7 +201,7 @@ def errors(stage):
     wrong = []
     stage.do('open a; open b')
     for what, body, error in BAD:
-        stage.reload(CONFIG.replace('"columns"}', '"bad"}') + f'layout("bad", function(area, windows) {body} end)\n')
+        stage.reload(CONFIG.replace('"even_columns"}', '"bad"}') + f'layout("bad", function(area, windows) {body} end)\n')
         stage.do('open c; close c; node a -s b; node a -s b')
         got = stage.config_errors()
         if len(got) != 1 or error not in got[0] or "layout('bad')" not in got[0]:
@@ -209,13 +209,13 @@ def errors(stage):
         shape = ' '.join(stage.shape())
         if shape != 'a 0,0,640,720 b 640,0,640,720':
             wrong.append(f'{what}: the windows are {shape}')
-    for line, error in (('config("layout.mode", "none")', "layout.mode: 'none' is not"), ('layout("scroll", print)', 'shale has this word already'),
-                        ('layout("columns", print)', 'there is one with this name already')):
-        stage.reload(CONFIG.replace('["layout.mode"] = "columns"', '') + line + '\n')
+    for line, error in (('config("layout.default", "none")', "layout.default: 'none' is not"), ('layout("columns", print)', 'shale has this word already'),
+                        ('layout("even_columns", print)', 'there is one with this name already')):
+        stage.reload(CONFIG.replace('["layout.default"] = "even_columns"', '') + line + '\n')
         got = stage.config_errors()
         if len(got) != 1 or error not in got[0]:
             wrong.append(f'{line}: the errors are {got}')
-        stage.layout('tiled')
+        stage.layout('tree')
     assert not wrong, '\n'.join(wrong)
 
 
@@ -224,14 +224,14 @@ def reload(stage):
     stage.do('open a; open b; open c; node a -s c; node c -z right 100 0; tiles c 0,0,527,720 b 527,0,326,720 a 853,0,427,720')
     stage.reload(CONFIG)
     stage.do('tiles c 0,0,527,720 b 527,0,326,720 a 853,0,427,720')
-    rows = '''layout("columns", function(area, windows) local boxes = {}
+    rows = '''layout("even_columns", function(area, windows) local boxes = {}
         for i in ipairs(windows) do boxes[i] = {x = 0, y = (i - 1) * 200, width = 300, height = 200} end return boxes end)\n'''
-    stage.reload(CONFIG.replace('plugin("columns")', '') + rows)
-    stage.do('tiles c 0,0,300,200 b 0,200,300,200 a 0,400,300,200; layout columns')
-    stage.reload(CONFIG.replace('"columns"}', '"master_stack"}'))
+    stage.reload(CONFIG.replace('plugin("even_columns")', '') + rows)
+    stage.do('tiles c 0,0,300,200 b 0,200,300,200 a 0,400,300,200; layout even_columns')
+    stage.reload(CONFIG.replace('"even_columns"}', '"master_stack"}'))
     stage.do('layout master_stack; tiles c 0,0,640,720 b 640,0,640,360 a 640,360,640,360; ipc subspace -l counts')
     stage.reload('workspace("one", {"HEADLESS-1"})\n')
-    stage.do('layout tiled; filled; is_ a state tiled')
+    stage.do('layout tree; filled; is_ a kind tiled')
     assert not stage.config_errors(), stage.config_errors()
 
 

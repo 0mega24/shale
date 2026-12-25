@@ -89,7 +89,7 @@ void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activate
 	if (toplevel->foreign_handle != NULL) {
 		wlr_foreign_toplevel_handle_v1_set_activated(toplevel->foreign_handle, activated);
 	}
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 }
 
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen) {
@@ -142,7 +142,7 @@ static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) 
 	place_at_rest(toplevel);
 	shale_toplevel_set_enabled(toplevel, false);
 	shale_effects_apply_toplevel(toplevel);
-	shale_pointer_rebase(toplevel->server);
+	shale_pointer_schedule_lookup(toplevel->server);
 }
 
 void shale_toplevel_come_in_view(struct shale_toplevel *toplevel) {
@@ -177,9 +177,9 @@ void shale_toplevel_leave_view(struct shale_toplevel *toplevel) {
 	} else {
 		disable_toplevel_scene(toplevel, NULL);
 	}
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	shale_xwayland_restack(toplevel->server);
-	shale_pointer_rebase(toplevel->server);
+	shale_pointer_schedule_lookup(toplevel->server);
 }
 
 void shale_toplevel_go_behind(struct shale_toplevel *toplevel) {
@@ -195,11 +195,11 @@ void shale_toplevel_go_behind(struct shale_toplevel *toplevel) {
 			toplevel->anim = (struct shale_animation_state){.active = true};
 		}
 		toplevel->anim.on_complete = disable_toplevel_scene;
-		shale_animation_kick(toplevel->server);
+		shale_animation_schedule(toplevel->server);
 	}
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	shale_xwayland_restack(toplevel->server);
-	shale_pointer_rebase(toplevel->server);
+	shale_pointer_schedule_lookup(toplevel->server);
 }
 
 /* True while the fade of shale_toplevel_set_visible(toplevel, false) runs. */
@@ -232,11 +232,12 @@ void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 		entering = true;
 	}
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	if (entering) {
 		/* Undo the partial fade of a hide: the scene skips a disabled window. */
 		shale_effects_apply_toplevel(toplevel);
-		shale_pointer_rebase(toplevel->server); /* it can be below a pointer that rests */
+		shale_pointer_schedule_lookup(
+		    toplevel->server); /* it can be below a pointer that rests */
 	}
 	shale_xwayland_restack(toplevel->server);
 }
@@ -249,7 +250,7 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	}
 	bool hiding = shale_toplevel_hiding(toplevel);
 	bool entering = !toplevel->scene_tree->node.enabled || hiding;
-	bool slides = toplevel->server->workspace_swipe.changes == SHALE_WORKSPACE_SLIDE;
+	bool slides = toplevel->server->workspace_change.changes == SHALE_WORKSPACE_SLIDE;
 	if (visible) {
 		if (entering && !slides) { /* first: it goes on from where a hide is */
 			shale_toplevel_start_show_animation(toplevel);
@@ -258,7 +259,7 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 		shale_toplevel_set_enabled(toplevel, true);
 		shale_effects_apply_toplevel(toplevel);
 		if (hiding) { /* it takes input again */
-			shale_pointer_rebase(toplevel->server);
+			shale_pointer_schedule_lookup(toplevel->server);
 		}
 		return;
 	}
@@ -272,16 +273,16 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	} else {
 		shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
 	}
-	shale_events_mark_window(toplevel); /* it leaves the stack of its monitor */
+	shale_events_changed_window(toplevel); /* it leaves the stack of its monitor */
 	shale_xwayland_restack(toplevel->server);
-	shale_pointer_rebase(toplevel->server);
+	shale_pointer_schedule_lookup(toplevel->server);
 }
 
 /* Send close immediately; retained animation begins when unmap occurs. The locked flag stops each
  * request to close, from a command and from a taskbar. A kill passes. */
 bool shale_toplevel_close(struct shale_toplevel *toplevel) {
-	if (toplevel->flags & NODE_FLAG_LOCKED) {
-		shale_log_info("window %u is locked and stays open", toplevel->id);
+	if (toplevel->flags & SHALE_WINDOW_FLAG_PROTECTED) {
+		shale_log_info("window %u is protected and stays open", toplevel->id);
 		return false;
 	}
 	/* A close request may open a save dialog or be cancelled. Keep the
@@ -303,7 +304,7 @@ bool shale_toplevel_kill(struct shale_toplevel *toplevel) {
 	return reached;
 }
 
-bool shale_toplevel_sync(struct shale_toplevel *top) {
+bool shale_toplevel_update(struct shale_toplevel *top) {
 	bool changed = shale_toplevel_update_window_state(top);
 	return shale_foreign_toplevel_update(top) || changed;
 }

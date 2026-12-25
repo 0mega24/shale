@@ -159,7 +159,7 @@ static const struct builtin_profile builtins[] = {
 	.geometry = {0},
     },
     {
-	.name = "skippy",
+	.name = "quick",
 	.open_show =
 	    {
 		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
@@ -347,7 +347,7 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 		return (struct shale_anim_kind_spec){0};
 	}
 	bool shows = kind == SHALE_ANIM_KIND_SHOW;
-	if (toplevel->server->workspace_swipe.changes == SHALE_WORKSPACE_FADE &&
+	if (toplevel->server->workspace_change.changes == SHALE_WORKSPACE_FADE &&
 	    (shows || kind == SHALE_ANIM_KIND_HIDE)) {
 		/* All windows by one profile, so that the workspaces fade as a whole. */
 		const struct shale_anim_kind_spec *show =

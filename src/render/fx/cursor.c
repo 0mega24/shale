@@ -214,7 +214,7 @@ void shale_fx_cursor_plane(struct wlr_output *output) {
 		chain->slots[i].buffer = buffer_create(plane, fd, drawn);
 		if (chain->slots[i].buffer == NULL) {
 			shale_log_error(
-			    "output %s: no memory for the cursor plane, so each move of "
+			    "monitor %s: no memory for the cursor plane, so each move of "
 			    "the pointer draws a frame",
 			    output->name);
 			if (i == 0) {
@@ -226,7 +226,7 @@ void shale_fx_cursor_plane(struct wlr_output *output) {
 	}
 	wlr_swapchain_destroy(output->cursor_swapchain);
 	output->cursor_swapchain = chain;
-	shale_log_debug("output %s: the CPU copies the pointer to the cursor plane", output->name);
+	shale_log_debug("monitor %s: the CPU copies the pointer to the cursor plane", output->name);
 }
 
 struct wlr_buffer *fx_cursor_drawn(struct wlr_buffer *base) {

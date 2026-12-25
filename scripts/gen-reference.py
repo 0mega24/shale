@@ -447,6 +447,7 @@ def build_model():
     shale_table = re.findall(r'lua_pushcfunction\(L, shale_lua_call_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
     values = re.findall(r'lua_pushcfunction\(L, \w+\);\s*lua_setglobal\(L, "(\w+)"\)', lua_src)  # such as each(), which stages nothing
     lua = {*table_names(lua_src, 'lua_apis'), *values, *('shale.' + name for name in shale_table)}
+    lua -= {'profile'}  # only an error, with the new name
     literals = {lit for text in sources.values() for lit in STRING.findall(text)}
     literals.update(*setting_choices(source_of(sources, CONFIG_TABLE)).values())
     found = problems(subjects, ipc_docs(), keys, cfgdocs, lua, literals)

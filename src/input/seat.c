@@ -132,9 +132,9 @@ void shale_seat_finish(struct shale_server *server) {
 		wl_event_source_remove(server->pointer_follow_idle);
 		server->pointer_follow_idle = NULL;
 	}
-	if (server->pointer_rebase_idle != NULL) {
-		wl_event_source_remove(server->pointer_rebase_idle);
-		server->pointer_rebase_idle = NULL;
+	if (server->pointer_lookup_idle != NULL) {
+		wl_event_source_remove(server->pointer_lookup_idle);
+		server->pointer_lookup_idle = NULL;
 	}
 	shale_tablet_finish(server);
 	shale_touch_finish(server);

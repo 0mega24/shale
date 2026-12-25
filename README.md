@@ -5,8 +5,8 @@ and control it with `shalec`, whose commands follow bspwm.
 
 ![A new window opens between two others, and each takes the same share of the monitor](https://github.com/0mega24/shale/blob/media/multi-split.gif?raw=true)
 
-- Tiles in a tree that you shape yourself, a row of columns that scrolls, a plane without an end, or a layout that you write in Lua.
-- Several monitors: each keeps its settings on any port, a workspace can be on several, and windows come home after a replug.
+- Tiles in a tree that you shape yourself, columns side by side that are wider than the monitor, a plane without an end, or a layout that you write in Lua.
+- Several monitors: each keeps its settings on any connector, a workspace can be on several, and windows come home after a replug.
 - An Overview of all windows, live, to drag them from one workspace to another.
 - Blur, shadows, rounded corners, borders with a gradient, and animations, each as you like it or off.
 - `init.lua`: keys, rules, hooks, plugins, programs at the start, what happens when you are away. A reload changes only what changed.

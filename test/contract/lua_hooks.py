@@ -14,7 +14,7 @@ from stream import Stream  # noqa: E402
 
 KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows',
          'focus': 'focus', 'stack': 'stack', 'session': 'session', 'card': 'cards', 'overview': 'overview',
-         'move': 'move'}
+         'thumbnail': 'thumbnails', 'pick_place': 'pick_place'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.
 HEAD = '''
 local function text(v)
@@ -79,7 +79,7 @@ TIMERS = [
      [3, 6]),
     ('64 at once', 'for i = 1, 63 do shale.after(10, function() log(1) end) end', [1] * 63),
     ('a hook', 'shale.after(10, function() shale.run("subspace", "-l", "monocle") '
-     'shale.after(10, function() shale.run("subspace", "-l", "tiled") end) end)', ['monocle', 'tiled']),
+     'shale.after(10, function() shale.run("subspace", "-l", "tree") end) end)', ['monocle', 'tree']),
 ]
 
 
@@ -212,7 +212,7 @@ def main():
         seen = {kind: plain(getattr(stream, name)) for kind, name in KINDS.items()}
         told = set()
         for step in (lambda: client('open', 'second'), lambda: client('title', 'second', 'a"new\\title'),
-                     lambda: session.ipc('node', 'focused', '--chord'), lambda: (client('key', '1', '1'), client('key', '1', '0')),
+                     lambda: session.ipc('node', 'focused', '--pick-place'), lambda: (client('key', '1', '1'), client('key', '1', '0')),
                      lambda: session.ipc('subspace', '-l', 'monocle'), lambda: session.ipc('subspace', '-f', '2'),
                      lambda: session.ipc('monitor', '-n', 'desk'), lambda: client('close', 'second'),
                      lambda: session.ipc('overview', 'open'), lambda: session.ipc('overview', 'search', 'x'),
@@ -239,7 +239,7 @@ def main():
         assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('subspace', True, True),
                         ('monitor', True, True), ('focus', True, True), ('stack', True, True), ('overview', True, False), ('overview', True, True),
                         ('overview', False, True), ('card', True, False), ('card', False, True),
-                        ('move', True, False), ('move', False, True)}, told
+                        ('pick_place', True, False), ('pick_place', False, True)}, told
 
         # A bad hook costs only itself: the next one of the same kind works.
         good = 'on("window", function(new) log(new.title) end)'
@@ -277,7 +277,7 @@ def main():
         hooks.save('on("window", function(new) log(new.app_id) while true do end end)')
         session.ipc('subspace', '-l', 'monocle')
         assert len(hooks.lines()) == 1 and len(hooks.errors()) == 1
-        session.ipc('subspace', '-l', 'tiled')
+        session.ipc('subspace', '-l', 'tree')
         client('close', 'third')
         client('close', 'second')
 

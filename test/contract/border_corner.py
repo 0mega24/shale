@@ -14,8 +14,8 @@ from session import pixel  # noqa: E402
 from stage import Stage  # noqa: E402
 
 BORDER, RADIUS = 4, 14  # with the gap of 20 the client draws the whole width of its window, with and without a border
-CONFIG = f'''config{{border_width = {BORDER}, ["corner.radius"] = {RADIUS}, window_gap = 20, borderless_monocle = false,
-    gapless_monocle = false, focused_border_color = "#FF0000", normal_border_color = "#FF0000"}}
+CONFIG = f'''config{{border_width = {BORDER}, ["corner.radius"] = {RADIUS}, outer_gap = 20, borderless_monocle = false,
+    gapless_monocle = false, focused_border_color = "#FF0000", unfocused_border_color = "#FF0000"}}
 '''
 RED, HALF, CONTENT = (255, 0, 0), (128, 0, 0), (128, 128, 128)
 ROWS = [  # the steps, and the color in the middle of each edge
@@ -30,7 +30,7 @@ ROWS = [  # the steps, and the color in the middle of each edge
     ('a command takes the border', 'ipc rule -a * border=off', CONTENT),
     ('monocle', 'ipc subspace -l monocle', CONTENT),
     ('a command drops the rule', 'ipc rule -r all', RED),
-    ('the focused window floats', 'ipc config normal_border_color #00FF00; node a -t floating', RED),
+    ('the focused window floats', 'ipc config unfocused_border_color #00FF00; node a -t floating', RED),
 ]
 
 
@@ -97,7 +97,7 @@ with Edges(CONFIG) as stage:
         # Whole logical pixels at each scale, so grim resizes nothing. The client draws a width in steps of 8: the gap lets it fill its place.
         stage.border, gap = border, next(gap for gap in range(21, 25) if ((840 if '90' in turn or '270' in turn else 1260) / scale - 2 * gap - 2 * border) % 8 == 0)
         stage.ipc('monitor', 'HEADLESS-1', '--mode', '1260x840', '--transform', turn, '--scale', scale)
-        stage.ipc('config', 'window_gap', gap)
+        stage.ipc('config', 'outer_gap', gap)
         stage.ipc('config', 'border_width', border)
         stage.rest()
         for _ in range(20):  # each picture is a frame, and the first one can be too early
@@ -106,7 +106,7 @@ with Edges(CONFIG) as stage:
                 break
         else:
             wrong.append(f'{turn}, scale {scale}, border {border}: ' + '; '.join(uneven[:6]))
-    stage.do(f'ipc monitor HEADLESS-1 --mode 1280x720 --transform normal --scale 1; ipc config window_gap 20; ipc config border_width {BORDER}')
+    stage.do(f'ipc monitor HEADLESS-1 --mode 1280x720 --transform normal --scale 1; ipc config outer_gap 20; ipc config border_width {BORDER}')
     stage.border = BORDER
     stage.rest()
     for what, steps, want in ROWS:

@@ -20,7 +20,7 @@ struct shale_monitor_record {
 	const char *identity, *connector, *name;
 	uint32_t mirror_of; /* the monitor whose picture it shows */
 	const char *stack; /* the ids of its shown windows with a comma between them, front first */
-	bool connected, on, primary; /* on: not dark by idle or by a power client */
+	bool in_use, awake, primary; /* awake: not asleep by idle or by a power client */
 	struct wlr_box box, area;    /* of the last time that it was connected, as the next line */
 	float scale;
 	enum wl_output_transform transform;
@@ -47,16 +47,16 @@ struct shale_subspace_record {
 
 struct shale_window_record {
 	struct shale_record head;
-	uint32_t subspace; /* 0 = scratch */
-	uint32_t monitor;  /* 0 = scratch, or its subspace is parked */
+	uint32_t subspace; /* 0 = scratchpad */
+	uint32_t monitor;  /* 0 = scratchpad, or its subspace is parked */
 	uint32_t parent;   /* the window that it is a dialog of, or 0 */
 	const char *title, *app_id, *identifier;
-	enum shale_window_mode mode;
+	enum shale_window_state state;
 	bool fullscreen, maximized;
 	bool visible; /* also while the animation of its hide runs */
 	struct wlr_box box;
-	enum shale_layer layer;
-	unsigned int flags; /* enum shale_node_flag */
+	enum shale_level level;
+	unsigned int flags; /* enum shale_window_flag */
 	bool private;	    /* black in each picture of the monitor */
 	uint32_t pid;	    /* 0 = not known */
 };
@@ -92,7 +92,7 @@ struct shale_card_record {
 };
 
 /* A workspace in the open Overview. Its id is that of the subspace. */
-struct shale_panel_record {
+struct shale_thumbnail_record {
 	struct shale_record head;
 	struct wlr_box box, label; /* the small monitor, and the room for the name */
 };
@@ -100,13 +100,13 @@ struct shale_panel_record {
 /* None while the Overview is closed. Its id is 1. */
 struct shale_overview_record {
 	struct shale_record head;
-	const char *mode, *filter, *search;
-	uint32_t selected; /* a window; 0 = none */
-	uint32_t move;	   /* ms that a card takes to a new box */
+	const char *style, *filter, *search;
+	uint32_t selected;     /* a window; 0 = none */
+	uint32_t card_move_ms; /* ms that a card takes to a new box */
 };
 
-/* None while no key moves a window (move_chord.c). Its id is 1. */
-struct shale_move_record {
+/* None while no key moves a window (pick_place.c). Its id is 1. */
+struct shale_pick_place_record {
 	struct shale_record head;
 	uint32_t window;
 	int step;			       /* 0: the keys take a target; 1: a part of it */
@@ -123,8 +123,8 @@ enum shale_record_kind {
 	SHALE_RECORD_CARD,
 	SHALE_RECORD_OVERVIEW,
 	SHALE_RECORD_STACK,
-	SHALE_RECORD_PANEL,
-	SHALE_RECORD_MOVE,
+	SHALE_RECORD_THUMBNAIL,
+	SHALE_RECORD_PICK_PLACE,
 	SHALE_RECORD_KINDS,
 };
 
@@ -148,7 +148,7 @@ enum shale_field_kind {
 	SHALE_FIELD_WORD,  /* an enum */
 	SHALE_FIELD_FLAGS, /* bits */
 	SHALE_FIELD_IDLE,  /* from here on: changes with what session.c writes */
-	SHALE_FIELD_CHORD,
+	SHALE_FIELD_CHAIN,
 	SHALE_FIELD_CONFIG,
 };
 

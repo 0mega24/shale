@@ -41,7 +41,7 @@ PLACES = [
      'lies b side away; focus a; ipc monitor HEADLESS-2 --enabled true; lies b side 2560,0; focus a'),
     ('the monitor goes from which the pointer moves a tile', f'{GRAB_TILE}; ipc monitor HEADLESS-1 --enabled false; lies b home away; {DROP}; '
      'lies b side 0,0; focus b; ipc monitor HEADLESS-1 --enabled true; lies b side 0,0; lies a home 2560,0'),
-    ('a client drags its window, and drops it', f'{GRAB_TAB}; release; lies tab side 1542,42; focus a; lies a home 0,0; is tab state floating'),
+    ('a client drags its window, and drops it', f'{GRAB_TAB}; release; lies tab side 1542,42; focus a; lies a home 0,0; is tab kind floating'),
     ('it cancels: a tile has its cell again, and floats where it would have before', f'{GRAB_TAB}; tell a drop-source; lies tab home 640,0; release; tree a|tab; on side -; '
      'node tab -t floating; lies tab home 320,144; node tab -v 100 30; node tab -t tiled; to a 50 50; press; settle; tell a drag a tab; pointer_by 1500 0; '
      'lies tab side 1542,42; tell a drop-source; lies tab home 640,0; release; node tab -t floating; lies tab home 420,174'),
@@ -52,8 +52,8 @@ PLACES = [
     ('to a hidden subspace', f'{FLOAT}; node f -w far; lies f far hidden; focus a; ipc subspace -f far; lies f far 320,144; focus f; '
      'ipc subspace -f home; lies f far hidden; focus a'),
     ('its monitor moves and gets another scale while the subspace is hidden', f'{FLOAT}; ipc subspace -f far; lies a home hidden; '
-     'ipc monitor HEADLESS-1 --pos 0,1000; box a 0 1000 1280 720; box f 320 1144 640 432; ipc monitor HEADLESS-1 --scale 2; box a 0 1000 640 360; '
-     'ipc monitor HEADLESS-1 --scale 1; ipc monitor HEADLESS-1 --pos 0,0; box a 0 0 1280 720; lies a home hidden; ipc subspace -f home; '
+     'ipc monitor HEADLESS-1 --position 0,1000; box a 0 1000 1280 720; box f 320 1144 640 432; ipc monitor HEADLESS-1 --scale 2; box a 0 1000 640 360; '
+     'ipc monitor HEADLESS-1 --scale 1; ipc monitor HEADLESS-1 --position 0,0; box a 0 0 1280 720; lies a home hidden; ipc subspace -f home; '
      'lies a home 0,0; box f 320 144 640 432; focus f'),
     ('while no monitor is here', f'{FLOAT}; monitors SIGHUP 2; monitors SIGHUP 1; monitors SIGHUP 0; lies f home away; node f -w far; lies f far away; node a -w side; lies a side away; '
      'open n; lies n home away; monitors SIGUSR2 1; lies n home 0,0; focus n; lies f far hidden; lies a side away; monitors SIGUSR2 2; lies a side 1280,0'),
@@ -68,8 +68,8 @@ PLACES = [
     ('a fullscreen tile that nobody sees gets sticky', 'open a; node a -t fullscreen; ipc subspace -f far; lies a home hidden; node a -g sticky=on; '
      'lies a home hidden; focus -; node a -t floating; lies a far 320,144; focus a'),
     ('it gets a cell where it is', f'{STICKY}; node f -t tiled; lies f far 0,0; tree f; ipc subspace -f home; lies f far hidden; tree a; focus a'),
-    ('it hides', f'{FLOAT}; node f -g sticky=on; node f -g hidden=on; lies f home hidden; focus a; ipc subspace -f far; lies f far hidden; focus -; '
-     'node f -g hidden=off; lies f far 320,144; focus f; ipc subspace -f home; lies f home 320,144; focus a'),
+    ('it hides', f'{FLOAT}; node f -g sticky=on; node f -g minimized=on; lies f home hidden; focus a; ipc subspace -f far; lies f far hidden; focus -; '
+     'node f -g minimized=off; lies f far 320,144; focus f; ipc subspace -f home; lies f home 320,144; focus a'),
     ('its monitor goes', f'{FLOAT}; node f -w side; node f -g sticky=on; ipc monitor HEADLESS-2 --enabled false; lies f side away; ipc subspace -f far; '
      'lies f side away; node f -g sticky=off; ipc monitor HEADLESS-2 --enabled true; lies f side 2880,144'),
     ('a window leaves the scratchpad on another monitor', 'open a; open p; ipc scratchpad move S; lies p - away; ipc monitor -f HEADLESS-2; '
@@ -81,9 +81,9 @@ PLACES = [
     ('a window goes to the scratchpad while the pointer moves it', f'{FLOAT}; {GRAB}; pointer_by 20 0; ipc scratchpad move S; pointer_by 900 0; '
      f'lies f - away; {DROP}; focus a; {HERE}; ipc scratchpad toggle S; lies f - 320,180; ipc scratchpad move; tree a|f'),
     ('a fullscreen tile goes to the scratchpad', 'open a; open p; node p -t fullscreen; lies p home 0,0; ipc scratchpad move S; tree a; '
-     'ipc monitor -f HEADLESS-2; ipc scratchpad toggle S; lies p - 1600,180; ipc scratchpad move; lies p side 1280,0; is p state tiled'),
+     'ipc monitor -f HEADLESS-2; ipc scratchpad toggle S; lies p - 1600,180; ipc scratchpad move; lies p side 1280,0; is p kind tiled'),
     ('the monitor of a fullscreen tile goes', f'{AB}; node b -t fullscreen; node b -w side; lies b side 1280,0; focus a; lies a home 0,0; '
-     'ipc monitor HEADLESS-2 --enabled false; lies b side away; ipc monitor HEADLESS-2 --enabled true; lies b side 2560,0; is b state fullscreen; '
+     'ipc monitor HEADLESS-2 --enabled false; lies b side away; ipc monitor HEADLESS-2 --enabled true; lies b side 2560,0; is b kind fullscreen; '
      'node b -t tiled; node b -w home; tree a|b'),
 ]
 
@@ -115,7 +115,7 @@ SPAN = [
     ('the focus goes over the bezel', 'open a; open b; node -f west; focus a; refused no_matching_node_to_focus node -f east.local; node -f east; focus b; '
      'node b -c; gone b; ipc subspace -f side; open s; node a -f; refused no_matching_node_to_focus node -f east'),
     ('a layout and a balance are for all monitors', 'open a; open b; open c; open d; node c -r 0.7; lies d home 3456,0; node a -f; node -B; lies d home 3200,0; '
-     'refused node_is_in_no_split node -E; ipc subspace -l monocle; layouts monocle monocle monocle; ipc subspace -l next; layouts tiled tiled tiled'),
+     'refused node_is_in_no_split node -E; ipc subspace -l monocle; layouts monocle monocle monocle; ipc subspace -l next; layouts tree tree tree'),
     ('off', 'ipc config -w home layout.span false; open a; open b; tree a|b'),
 ]
 

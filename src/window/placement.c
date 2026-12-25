@@ -70,7 +70,7 @@ void shale_placement_finish(struct shale_server *server) {
 	free((void *)server->windows);
 	server->windows = NULL;
 	server->window_count = 0;
-	server->mon = 0;
+	server->focused_monitor = 0;
 	free(server->lines);
 	server->lines = NULL;
 	server->line_count = 0;
@@ -82,11 +82,11 @@ static struct shale_box to_core(struct wlr_box box) {
 				  box.height > 0 ? box.height : 1};
 }
 
-/* The panel of a laptop has one of these ports. */
-static bool is_external(const char *port) {
+/* The panel of a laptop has one of these connectors. */
+static bool is_external(const char *connector) {
 	static const char *const panels[] = {"eDP", "LVDS", "DSI"};
 	for (size_t i = 0; i < sizeof(panels) / sizeof(panels[0]); i++) {
-		if (strncmp(port, panels[i], strlen(panels[i])) == 0) {
+		if (strncmp(connector, panels[i], strlen(panels[i])) == 0) {
 			return false;
 		}
 	}
@@ -98,29 +98,30 @@ static struct shale_box part_of(struct wlr_box area, struct wlr_box box) {
 	return to_core(wlr_box_intersection(&area, &area, &box) ? area : box);
 }
 
-static shale_id connect_display(struct shale_server *server, const char *identity, const char *port,
-				struct wlr_box rect, struct wlr_box area) {
+static shale_id connect_display(struct shale_server *server, const char *identity,
+				const char *connector, struct wlr_box rect, struct wlr_box area) {
 	return shale_monitor_connect(&server->model,
 				     (struct shale_display){.identity = identity,
-							    .port = port,
+							    .connector = connector,
 							    .box = to_core(rect),
 							    .area = part_of(area, rect),
-							    .external = is_external(port)});
+							    .external = is_external(connector)});
 }
 
 /* After a console switch the monitor of core is still connected. The same display can come back on
- * another port, and must not count as a second one. */
-static void end_suspension(struct shale_server *server, const char *identity, const char *port) {
+ * another connector, and must not count as a second one. */
+static void end_suspension(struct shale_server *server, const char *identity,
+			   const char *connector) {
 	shale_id same = 0;
 	shale_for_each(struct shale_monitor, monitor, &server->model.monitors) {
 		if (!monitor->connected || strcmp(monitor->identity, identity) != 0 ||
 		    shale_monitor_output(server, monitor->id) != NULL) {
 			continue;
 		}
-		if (strcmp(monitor->port, port) == 0) {
+		if (strcmp(monitor->connector, connector) == 0) {
 			return;
 		}
-		if (!monitor->by_port) { /* else it is the other of two that look the same */
+		if (!monitor->by_connector) { /* else it is the other of two that look the same */
 			same = monitor->id;
 		}
 	}
@@ -129,15 +130,15 @@ static void end_suspension(struct shale_server *server, const char *identity, co
 
 shale_id shale_placement_connect(struct shale_server *server, const struct wlr_output *output,
 				 struct wlr_box rect) {
-	const char *port = output->name != NULL ? output->name : "none";
+	const char *connector = output->name != NULL ? output->name : "none";
 	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	shale_output_identity_string(output, identity, sizeof(identity));
-	end_suspension(server, identity, port);
-	return connect_display(server, identity, port, rect, rect);
+	end_suspension(server, identity, connector);
+	return connect_display(server, identity, connector, rect, rect);
 }
 
-/* The monitor of a name in the config: a name from monitor(), a port or an identity. One that is
- * here comes first, because a port can have had another monitor. */
+/* The monitor of a name in the config: a name from monitor(), a connector or an identity. One that
+ * is here comes first, because a connector can have had another monitor. */
 static shale_id monitor_named(struct shale_server *server, const char *name) {
 	shale_id best = 0;
 	int best_rank = 0;
@@ -166,7 +167,7 @@ static void name_monitor(struct shale_server *server, const char *name,
 }
 
 static bool configure(struct shale_server *server) {
-	struct shale_subspace_rule *rules = shale_xcalloc(server->line_count, sizeof(*rules));
+	struct shale_workspace_line *rules = shale_xcalloc(server->line_count, sizeof(*rules));
 	struct line *lines = shale_xcalloc(server->line_count, sizeof(*lines));
 	for (size_t i = 0; i < server->line_count; i++) {
 		const struct shale_subspace_line *line = &server->lines[i];
@@ -205,12 +206,12 @@ const struct shale_window *shale_toplevel_window(const struct shale_toplevel *to
 bool shale_toplevel_is_tiled(const struct shale_toplevel *toplevel) {
 	const struct shale_window *window = shale_toplevel_window(toplevel);
 	return window != NULL && window->fullscreen == 0 &&
-	       (window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED);
+	       (window->state == SHALE_WINDOW_TILED || window->state == SHALE_WINDOW_PSEUDO_TILED);
 }
 
 bool shale_toplevel_is_floating(const struct shale_toplevel *toplevel) {
 	const struct shale_window *window = shale_toplevel_window(toplevel);
-	return window != NULL && window->fullscreen == 0 && window->mode == SHALE_WINDOW_FLOATING;
+	return window != NULL && window->fullscreen == 0 && window->state == SHALE_WINDOW_FLOATING;
 }
 
 bool shale_toplevel_is_fullscreen(const struct shale_toplevel *toplevel) {
@@ -218,9 +219,9 @@ bool shale_toplevel_is_fullscreen(const struct shale_toplevel *toplevel) {
 	return window != NULL && window->fullscreen != 0;
 }
 
-bool shale_toplevel_is_hidden(const struct shale_toplevel *toplevel) {
+bool shale_toplevel_is_minimized(const struct shale_toplevel *toplevel) {
 	const struct shale_window *window = shale_toplevel_window(toplevel);
-	return window != NULL && window->hidden;
+	return window != NULL && window->minimized;
 }
 
 static const struct shale_window_place *place_of(const struct shale_toplevel *toplevel) {
@@ -238,8 +239,9 @@ bool shale_toplevel_is_behind(const struct shale_toplevel *toplevel) {
 unsigned int shale_toplevel_flags(const struct shale_toplevel *toplevel) {
 	const struct shale_window *window = shale_toplevel_window(toplevel);
 	return toplevel->flags |
-	       (window != NULL && window->hidden ? (unsigned int)NODE_FLAG_HIDDEN : 0) |
-	       (window != NULL && window->sticky ? (unsigned int)NODE_FLAG_STICKY : 0);
+	       (window != NULL && window->minimized ? (unsigned int)SHALE_WINDOW_FLAG_MINIMIZED
+						    : 0) |
+	       (window != NULL && window->sticky ? (unsigned int)SHALE_WINDOW_FLAG_STICKY : 0);
 }
 
 struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel) {
@@ -470,17 +472,18 @@ static const struct shale_window *open_window(struct shale_toplevel *toplevel,
 }
 
 bool shale_placement_open_window(struct shale_toplevel *toplevel, shale_id d,
-				 enum shale_window_mode mode) {
+				 enum shale_window_state state) {
 	struct shale_model *model = &toplevel->server->model;
 	const struct shale_window *window;
 	if (toplevel->id != 0) { /* from the scratchpad */
-		shale_window_set_mode(model, toplevel->id, mode);
+		shale_window_set_state(model, toplevel->id, state);
 		shale_window_move_to_subspace(model, toplevel->id, d);
 		window = shale_window_find(model, toplevel->id);
 	} else {
-		window = open_window(toplevel, (struct shale_opening){.subspace = d, .mode = mode});
+		window =
+		    open_window(toplevel, (struct shale_opening){.subspace = d, .state = state});
 	}
-	return window != NULL && window->mode == SHALE_WINDOW_TILED;
+	return window != NULL && window->state == SHALE_WINDOW_TILED;
 }
 
 void shale_placement_close_window(struct shale_toplevel *toplevel) {
@@ -488,7 +491,7 @@ void shale_placement_close_window(struct shale_toplevel *toplevel) {
 		toplevel->server->windows[shale_id_row(toplevel->id)] = NULL;
 		shale_for_each(struct shale_window, dialog, &toplevel->server->model.windows) {
 			if (dialog->parent == toplevel->id) { /* it gets another parent */
-				shale_events_mark_window(
+				shale_events_changed_window(
 				    shale_placement_window(toplevel->server, dialog->id));
 			}
 		}
@@ -501,14 +504,14 @@ void shale_placement_tell_parent(struct shale_toplevel *toplevel) {
 	const struct shale_toplevel *parent = shale_toplevel_parent(toplevel);
 	if (shale_window_set_parent(&toplevel->server->model, toplevel->id,
 				    parent != NULL ? parent->id : 0)) {
-		shale_events_mark_window(toplevel);
+		shale_events_changed_window(toplevel);
 	}
 }
 
-bool shale_placement_is_scratch(const struct shale_toplevel *toplevel) {
+bool shale_placement_is_scratchpad(const struct shale_toplevel *toplevel) {
 	const struct shale_window *window =
 	    shale_window_find(&toplevel->server->model, toplevel->id);
-	return window != NULL && window->mode == SHALE_WINDOW_SCRATCH;
+	return window != NULL && window->state == SHALE_WINDOW_SCRATCHPAD;
 }
 
 bool shale_placement_is_visible(const struct shale_toplevel *toplevel) {
@@ -518,9 +521,10 @@ bool shale_placement_is_visible(const struct shale_toplevel *toplevel) {
 
 void shale_placement_make_scratch(struct shale_toplevel *toplevel) {
 	if (toplevel->id == 0) {
-		open_window(toplevel, (struct shale_opening){.mode = SHALE_WINDOW_SCRATCH});
+		open_window(toplevel, (struct shale_opening){.state = SHALE_WINDOW_SCRATCHPAD});
 	} else {
-		shale_window_set_mode(&toplevel->server->model, toplevel->id, SHALE_WINDOW_SCRATCH);
+		shale_window_set_state(&toplevel->server->model, toplevel->id,
+				       SHALE_WINDOW_SCRATCHPAD);
 	}
 }
 
@@ -573,7 +577,7 @@ static void place_window(struct shale_server *server, struct shale_toplevel *top
 	if (wlr_box_equal(&box, &toplevel->given)) {
 		return;
 	}
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	shale_toplevel_apply_outer_box(toplevel, box);
 	if (toplevel->scene_tree != NULL) {
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
@@ -603,7 +607,7 @@ static void show_window(struct shale_server *server, struct shale_toplevel *topl
 			const void *data) {
 	const bool *visible = data;
 	bool shown = shale_toplevel_is_visible(toplevel) && !shale_toplevel_hiding(toplevel);
-	bool out = shale_toplevel_is_scrolled_out(toplevel);
+	bool out = shale_toplevel_out_of_view(toplevel);
 	const struct shale_output *last = out ? find_last_output(toplevel) : NULL;
 	if (shale_toplevel_drawn(toplevel) != *visible ||
 	    (out && (last == NULL ||
@@ -625,7 +629,7 @@ void shale_placement_place(struct shale_toplevel *toplevel) {
 		return;
 	}
 	if (shale_toplevel_window(toplevel)->sticky) { /* seen on another subspace now */
-		shale_events_mark_window(toplevel);
+		shale_events_changed_window(toplevel);
 		show_window(server, toplevel, &(bool){shale_toplevel_drawn(toplevel)});
 		shale_scene_restack(server);
 	}
@@ -655,16 +659,16 @@ void shale_placement_move_monitor(struct shale_server *server, shale_id m, struc
 
 /* What core says, for the live windows. animates: the user changed the workspace. */
 static void apply(struct shale_server *server, bool animates) {
-	shale_events_mark(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES |
-				      SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_FOCUS);
-	shale_events_mark_windows(server); /* their monitors */
-	shale_workspace_change_begin(server, animates);
+	shale_events_changed(server, SHALE_EVENTS_MONITORS | SHALE_EVENTS_SUBSPACES |
+					 SHALE_EVENTS_WORKSPACES | SHALE_EVENTS_FOCUS);
+	shale_events_changed_windows(server); /* their monitors */
+	shale_workspace_change_before(server, animates);
 	for (int visible = 0; visible < 2 && !all_away(server); visible++) {
 		for_each_window(server, show_window, &(bool){visible});
 	}
 	for_each_window(server, place_window, NULL);
 	shale_tree_relayout(server);
-	shale_workspace_change_end(server);
+	shale_workspace_change_after(server);
 }
 
 void shale_placement_relayout(struct shale_server *server) {
@@ -674,7 +678,7 @@ void shale_placement_relayout(struct shale_server *server) {
 		for_each_window(server, show_window, &(bool){visible});
 	}
 	const struct shale_toplevel *focused = server->focused_toplevel;
-	if (shale_placement_focused(server) != server->mon ||
+	if (shale_placement_focused(server) != server->focused_monitor ||
 	    (focused != NULL && focused->id != 0 && focused->id != server->model.now.focus)) {
 		shale_refocus(server);
 	}
@@ -722,7 +726,7 @@ void shale_placement_disconnect(struct shale_server *server, shale_id m) {
 static void apply_shown(struct shale_server *server) {
 	apply(server, true);
 	shale_protocols_update_idle(server);
-	shale_pointer_rebase(server); /* another window is below it */
+	shale_pointer_schedule_lookup(server); /* another window is below it */
 }
 
 void shale_placement_focus_subspace(struct shale_server *server, shale_id d) {
@@ -731,7 +735,7 @@ void shale_placement_focus_subspace(struct shale_server *server, shale_id d) {
 	if (!shown) {
 		apply_shown(server);
 	}
-	shale_focus_sync(server);
+	shale_focus_update_monitor(server);
 }
 
 void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place) {
@@ -739,7 +743,7 @@ void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place
 	shale_id d = shale_toplevel_subspace(toplevel);
 	bool shown = d == 0 || shale_toplevel_workspace_shown(toplevel);
 	struct shale_box was, all, view;
-	bool scrolls = shale_subspace_find_scroll(&server->model, d, &was, &view);
+	bool scrolls = shale_subspace_find_pan(&server->model, d, &was, &view);
 	shale_placement_tell_parent(toplevel); /* a press ends one that the client took away */
 	if (in_place) {
 		shale_window_focus_in_place(&server->model, toplevel->id);
@@ -749,12 +753,12 @@ void shale_placement_focus_window(struct shale_toplevel *toplevel, bool in_place
 	if (!shown) {
 		apply_shown(server);
 	} else if (shale_tree_follow_fill(server) ||
-		   (scrolls && shale_subspace_find_scroll(&server->model, d, &all, &view) &&
+		   (scrolls && shale_subspace_find_pan(&server->model, d, &all, &view) &&
 		    (all.x != was.x ||
 		     all.y != was.y))) { /* also when the window itself is fullscreen and stays */
 		shale_tree_relayout_subspace(server, d);
 	}
-	shale_focus_sync(server);
+	shale_focus_update_monitor(server);
 }
 
 static shale_id workspace_named(const struct shale_server *server, const char *name) {
@@ -779,7 +783,7 @@ bool shale_placement_show_workspace(struct shale_server *server, const char *nam
 shale_id shale_placement_find(struct shale_server *server, const char *name) {
 	shale_id workspace = workspace_named(server, name);
 	return workspace != 0 ? shale_subspace_find_for(&server->model, &server->model.now,
-							workspace, server->mon)
+							workspace, server->focused_monitor)
 			      : 0;
 }
 
@@ -827,20 +831,19 @@ static double minimum_ratio(struct shale_server *server, shale_id d, const char 
 /* A word that shale does not have is the name of a layout() function. */
 static void read_layout(struct shale_server *server, shale_id d,
 			struct shale_subspace_settings *settings) {
-	const char *name = shale_config_get_for_subspace(server, d, "layout.mode");
+	const char *name = shale_config_get_for_subspace(server, d, "layout.default");
 	int layout = SHALE_LAYOUT_TREE;
 	if (name != NULL && name[0] != '\0' && !ipc_value_of(ipc_layouts, name, &layout)) {
-		layout = SHALE_LAYOUT_FUNCTION;
-		snprintf(settings->function, sizeof(settings->function), "%s", name);
+		layout = SHALE_LAYOUT_CUSTOM;
+		snprintf(settings->custom_layout, sizeof(settings->custom_layout), "%s", name);
 	}
 	settings->layout = (enum shale_subspace_layout)layout;
 }
 
 /* What the ends of a row leave free beside the gap that each column has. */
 static int row_inset(struct shale_server *server, shale_id d) {
-	return positive_or_zero(
-	    shale_config_get_int_for_subspace(server, d, "window_gap", 0) -
-	    shale_config_get_int_for_subspace(server, d, "window_gap_inner", 0) / 2);
+	return positive_or_zero(shale_config_get_int_for_subspace(server, d, "outer_gap", 0) -
+				shale_config_get_int_for_subspace(server, d, "inner_gap", 0) / 2);
 }
 
 static bool tell_settings(struct shale_server *server, shale_id d) {
@@ -851,7 +854,7 @@ static bool tell_settings(struct shale_server *server, shale_id d) {
 		shale_config_get_int_for_subspace(server, d, "layout.min_window_height", 60),
 	    .min_width_ratio = minimum_ratio(server, d, "layout.min_window_width_ratio"),
 	    .min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio"),
-	    .column_width = shale_config_get_double_for_subspace(server, d, "scroll.width", 0.5),
+	    .column_width = shale_config_get_double_for_subspace(server, d, "columns.width", 0.5),
 	    .canvas_width = shale_config_get_double_for_subspace(server, d, "canvas.width", 0.5),
 	    .canvas_height = shale_config_get_double_for_subspace(server, d, "canvas.height", 1),
 	    .row_inset = row_inset(server, d),
@@ -864,7 +867,7 @@ static bool tell_settings(struct shale_server *server, shale_id d) {
 static void mark_on_monitor(struct shale_server *server, struct shale_toplevel *toplevel,
 			    const void *data) {
 	if (shale_toplevel_monitor(server, toplevel) == *(const shale_id *)data) {
-		shale_events_mark_window(toplevel);
+		shale_events_changed_window(toplevel);
 	}
 }
 
@@ -886,7 +889,7 @@ void shale_placement_measure(struct shale_server *server, shale_id m) {
 			}
 		}
 		shale_model_update(&server->model);
-		shale_events_mark(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */
+		shale_events_changed(server, SHALE_EVENTS_SUBSPACES); /* maybe another layout */
 	}
 	for_each_window(server, mark_on_monitor, &m);
 }

@@ -8,17 +8,24 @@ One word for each thing, in code, docs and messages.
 
 | Word | Meaning | Not |
 |---|---|---|
-| monitor | A display that shale remembers by its identity, also while unplugged. It has a name | `screen`, `mon`, `role` |
-| output | Only the display of wlroots and its settings | |
+| monitor | What a person sees. Shale remembers it by its identity, also while unplugged. It has a name | `screen`, `mon`, `role` |
+| output | Only in code: the object of wlroots, and the parts of Wayland with this name. A text says monitor | |
 | workspace | What a number key shows. It has one subspace or more | `group` |
 | subspace | The part of a workspace for one monitor, with its own tiled windows | `section`, `desktop`, `desk` |
-| window | One app window, Wayland or X11 | `toplevel`, `tl` |
+| window | One app window, Wayland or X11 | `tl` |
 | node | A cell of the split tree, or a split. Nothing else | |
 
+- `struct shale_toplevel` is the part of a window that Wayland or X11 has: its surface and what is drawn. Core and all texts say window.
 - A client is a program that is connected to a socket of shale. It is not a window.
-- "Layer" alone says nothing. A window has a stack level (below, normal, above). A bar is a layer surface. The
-  scene has layers of its own.
-- A protocol keeps its own words in the file that has them in its name: `toplevel` in `toplevel_drag.c`.
+- A window has a level (`below`, `normal`, `above`). A bar or a wallpaper is a layer surface. The scene has layers of its own.
+- A **cell** is a node without children. A **slot** is an empty cell that the next window takes, and a **spacer** one that stays empty.
+- A window is **minimized** by a flag, and **protected** when a command does not close it. **Locked** is only the session.
+- A monitor is **asleep** or awake, and its **connector** is where the cable is.
+- A **bind** has a key; a **chain** and a **table** have more than one. The Overview has a **selection**, and a small workspace in it is
+  a **thumbnail**.
+- `columns` is a layout, `top_bottom` in the code is a split with one child above the other.
+- A protocol keeps its own words in the file that has them in its name: `toplevel` in `toplevel_drag.c`, all of them in
+  a file `*_protocol.c`.
 
 ## Names
 
@@ -41,9 +48,8 @@ One word for each thing, in code, docs and messages.
 - A value of an enum starts with `SHALE_`.
 - A parameter has the name of its type: `server`, `window`, `subspace`, `monitor`, `node`, `output`.
 
-`make names` holds the "Not" columns above and the first three rules, for `src/core/` and `src/events/`. The other folders
-are older than the rules. Their code gets the new names when it is written again, or it leaves with the
-[workspace model](roadmap.md#stages). Do not rename it before.
+`make names` holds the "Not" columns above for all of `src/`, and the first three rules for `src/core/` and `src/events/`. The
+other folders are older than those three: a function there gets such a name when it is written again.
 
 ## Format
 

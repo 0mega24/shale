@@ -12,8 +12,8 @@ local terminal = first("foot ghostty kitty alacritty konsole xterm")
 local launcher = first("fuzzel wmenu-run bemenu-run")
 
 config({
-    window_gap = 8, -- pixels to the edge of the monitor
-    window_gap_inner = 8, -- and between two windows
+    outer_gap = 8, -- pixels to the edge of the monitor
+    inner_gap = 8, -- and between two windows
     border_width = 2,
     -- focus_follows_pointer = true,
     -- ["keyboard.layout"] = "de",
@@ -43,7 +43,7 @@ end
 
 -- The workspaces 1 to 9 and 0. With Shift the window goes there.
 for i = 0, 9 do
-    bind("super+" .. i, "shalec subspace -f " .. i)
+    bind("super+" .. i, "shalec workspace -f " .. i)
     bind("super+shift+" .. i, "shalec node -w " .. i)
 end
 

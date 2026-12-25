@@ -42,7 +42,7 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	struct wlr_surface *owner = menu != NULL ? shale_popup_owner(menu->base->surface) : NULL;
 	double dx = 0, dy = 0;
 	server->pointer_was_locked |= !shale_constraints_motion(server, &dx, &dy);
-	shale_events_mark(server, SHALE_EVENTS_FOCUS);
+	shale_events_changed(server, SHALE_EVENTS_FOCUS);
 	if (owner != NULL && owner != surface) {
 		wlr_seat_keyboard_end_grab(seat);
 	}
@@ -72,13 +72,13 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 		return false;
 	}
 	shale_id subspace = shale_toplevel_subspace(toplevel);
-	if (!shale_toplevel_is_hidden(toplevel) || subspace == 0 ||
+	if (!shale_toplevel_is_minimized(toplevel) || subspace == 0 ||
 	    !shale_monitor_live(server, shale_toplevel_monitor(server, toplevel)) ||
 	    server->session_locked) {
 		return true;
 	}
 	shale_scratchpad_show_family(toplevel);
-	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
+	shale_tree_set_flag(toplevel, SHALE_WINDOW_FLAG_MINIMIZED, false);
 	return true;
 }
 
@@ -91,8 +91,9 @@ static struct shale_toplevel *front_dialog(struct shale_toplevel *toplevel) {
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent != toplevel->xdg_toplevel ||
 			    !shale_toplevel_surface(child)->mapped ||
-			    !shale_toplevel_has_monitor(child) || shale_toplevel_is_hidden(child) ||
-			    (shale_placement_is_scratch(child) &&
+			    !shale_toplevel_has_monitor(child) ||
+			    shale_toplevel_is_minimized(child) ||
+			    (shale_placement_is_scratchpad(child) &&
 			     !shale_placement_is_visible(child))) {
 				continue;
 			}
@@ -144,7 +145,7 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 	shale_border_update(toplevel, true);
 	shale_effects_apply_toplevel(toplevel);
-	shale_events_mark(server, SHALE_EVENTS_FOCUS);
+	shale_events_changed(server, SHALE_EVENTS_FOCUS);
 }
 
 /* Who chose the window. Core counts one that it named itself as used only when the user chose it,
@@ -153,14 +154,14 @@ static void take_keyboard(struct shale_toplevel *toplevel, struct wlr_surface *s
 enum chosen_by { CHOSEN_BY_CORE, CHOSEN_BY_SWIPE, CHOSEN_BY_USER, CHOSEN_BY_POINTER };
 
 static void end_urgent(struct shale_toplevel *toplevel) {
-	if (shale_toplevel_subspace(toplevel) && (toplevel->flags & NODE_FLAG_URGENT)) {
-		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
+	if (shale_toplevel_subspace(toplevel) && (toplevel->flags & SHALE_WINDOW_FLAG_URGENT)) {
+		shale_tree_set_flag(toplevel, SHALE_WINDOW_FLAG_URGENT, false);
 	}
 }
 
 void shale_focus_used(struct shale_server *server, struct wlr_surface *surface) {
 	struct shale_toplevel *toplevel = server->focused_toplevel;
-	if (surface != NULL && toplevel != NULL && (toplevel->flags & NODE_FLAG_URGENT) &&
+	if (surface != NULL && toplevel != NULL && (toplevel->flags & SHALE_WINDOW_FLAG_URGENT) &&
 	    shale_popup_owner(surface) == shale_toplevel_surface(toplevel)) {
 		end_urgent(toplevel);
 	}
@@ -169,7 +170,7 @@ void shale_focus_used(struct shale_server *server, struct wlr_surface *surface) 
 static bool focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface,
 			   enum chosen_by by) {
 	if (toplevel == NULL || !shale_toplevel_has_monitor(toplevel) ||
-	    shale_toplevel_is_hidden(toplevel)) {
+	    shale_toplevel_is_minimized(toplevel)) {
 		return false;
 	}
 	struct shale_server *server = toplevel->server;
@@ -218,11 +219,11 @@ bool shale_focus_toplevel_by_swipe(struct shale_toplevel *toplevel) {
 
 /* The focused monitor and its current subspace are the ones of core. While all monitors are away
  * they stay. */
-void shale_focus_sync(struct shale_server *server) {
+void shale_focus_update_monitor(struct shale_server *server) {
 	shale_id m = shale_placement_focused(server);
 	if (m == 0) {
-		if (!shale_monitor_has_place(server, server->mon)) {
-			server->mon = shale_monitor_next_placed(server, 0, true);
+		if (!shale_monitor_has_place(server, server->focused_monitor)) {
+			server->focused_monitor = shale_monitor_next_placed(server, 0, true);
 		}
 		return;
 	}
@@ -230,7 +231,7 @@ void shale_focus_sync(struct shale_server *server) {
 	    shale_window_find(&server->model, server->model.now.focus);
 	const shale_id d = focus != NULL ? focus->subspace : 0;
 	struct shale_box was, all, view;
-	bool scrolls = shale_subspace_find_scroll(&server->model, d, &was, &view);
+	bool scrolls = shale_subspace_find_pan(&server->model, d, &was, &view);
 	shale_model_store_focus(&server->model);
 	/* A row or a canvas goes to the window that core gave the focus, and can take it to the
 	 * next monitor. */
@@ -238,12 +239,12 @@ void shale_focus_sync(struct shale_server *server) {
 		m = shale_placement_focused(server);
 		shale_model_store_focus(&server->model);
 	}
-	server->mon = m;
-	if (scrolls && shale_subspace_find_scroll(&server->model, d, &all, &view) &&
+	server->focused_monitor = m;
+	if (scrolls && shale_subspace_find_pan(&server->model, d, &all, &view) &&
 	    (all.x != was.x || all.y != was.y)) {
 		shale_tree_relayout_subspace(server, d);
 	}
-	shale_events_mark(server, SHALE_EVENTS_FOCUS);
+	shale_events_changed(server, SHALE_EVENTS_FOCUS);
 }
 
 static void drop_keyboard(struct shale_server *server) {
@@ -294,7 +295,7 @@ static bool menu_stays(const struct shale_toplevel *menu) {
 
 void shale_refocus(struct shale_server *server) {
 	shale_pointer_follow(server, false);
-	shale_focus_sync(server);
+	shale_focus_update_monitor(server);
 	struct shale_toplevel *held = server->focused_toplevel;
 	/* A layer surface that has the keyboard keeps it. */
 	bool stays = held == NULL    ? server->seat != NULL && shale_layer_has_keyboard(server)
@@ -308,9 +309,9 @@ void shale_refocus(struct shale_server *server) {
 }
 
 void shale_refocus_monitor(struct shale_server *server) {
-	if (shale_monitor_live(server, server->mon) &&
-	    shale_placement_focused(server) != server->mon) {
-		shale_monitor_focus(&server->model, server->mon);
+	if (shale_monitor_live(server, server->focused_monitor) &&
+	    shale_placement_focused(server) != server->focused_monitor) {
+		shale_monitor_focus(&server->model, server->focused_monitor);
 	}
 	shale_refocus(server);
 }

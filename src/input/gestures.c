@@ -103,7 +103,7 @@ void shale_gestures_forget_device(struct shale_server *server,
 	struct shale_gestures *g = server->gestures;
 	if (g != NULL && g->state == FOLLOWED && g->touchpad == device) {
 		g->state = PASSING;
-		shale_workspace_swipe_release(server, shale_now_msec());
+		shale_workspace_change_release(server, shale_now_msec());
 	}
 }
 static void focus_changed(struct wl_listener *listener, void *data) {
@@ -176,7 +176,7 @@ static void hold_back_begin(struct shale_gestures *g, unsigned kind) {
 		any |= (i >= SHALE_PINCH_IN) == (kind == 1) && is_bound(g, (enum shale_gesture)i);
 	}
 	g->can_follow = kind == 0 && g->fingers == FOLLOW_FINGERS && allowed(g->server) &&
-			shale_config_get_bool(g->server, "gestures.follow", false);
+			shale_config_get_bool(g->server, "gestures.follow_fingers", false);
 	g->state = PASSING;
 	if ((any || g->can_follow) && !shale_protocols_shortcuts_inhibited(g->server)) {
 		g->state = WAITING;
@@ -190,13 +190,13 @@ static void hold_back_update(struct shale_gestures *g, unsigned kind, uint32_t t
 	if (g->state == WAITING && g->can_follow && way >= FOLLOW_DISTANCE &&
 	    !is_bound(g, direction(g, kind))) {
 		if (direction(g, kind) >= SHALE_SWIPE_UP &&
-		    !shale_workspace_swipe_pans(g->server)) {
+		    !shale_workspace_change_pans(g->server)) {
 			hand_over(&g->targets[kind], time);
 			return;
 		}
 		g->state = FOLLOWED;
-		shale_workspace_swipe_start(g->server, g->dx < 0);
-		shale_workspace_swipe_move(g->server, (struct shale_dpoint){g->dx, g->dy}, time);
+		shale_workspace_change_start(g->server, g->dx < 0);
+		shale_workspace_change_move(g->server, (struct shale_dpoint){g->dx, g->dy}, time);
 		return;
 	}
 	bool far = way >= SWIPE_DISTANCE;
@@ -220,7 +220,7 @@ static void hold_back_update(struct shale_gestures *g, unsigned kind, uint32_t t
  */
 static void hold_back_end(struct shale_gestures *g, unsigned kind, uint32_t time) {
 	if (g->state == FOLLOWED) {
-		shale_workspace_swipe_release(g->server, time);
+		shale_workspace_change_release(g->server, time);
 	} else if (g->state == WAITING && !is_bound(g, direction(g, kind))) {
 		hand_over(&g->targets[kind], time);
 	}
@@ -230,7 +230,7 @@ static void hold_back_end(struct shale_gestures *g, unsigned kind, uint32_t time
 static bool hold_back(struct shale_gestures *g, unsigned event_kind, void *data) {
 	if (g->server->session_locked || g->server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
 		if (g->state == FOLLOWED) {
-			shale_workspace_swipe_release(g->server, shale_now_msec());
+			shale_workspace_change_release(g->server, shale_now_msec());
 		}
 		g->state = PASSING;
 		return false;
@@ -248,8 +248,8 @@ static bool hold_back(struct shale_gestures *g, unsigned event_kind, void *data)
 	case 1: {
 		const struct wlr_pointer_swipe_update_event *e = data;
 		if (g->state == FOLLOWED) {
-			shale_workspace_swipe_move(g->server, (struct shale_dpoint){e->dx, e->dy},
-						   e->time_msec);
+			shale_workspace_change_move(g->server, (struct shale_dpoint){e->dx, e->dy},
+						    e->time_msec);
 			return true;
 		}
 		g->touchpad = &e->pointer->base;

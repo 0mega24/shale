@@ -32,7 +32,7 @@ static bool is_beside(const struct shale_monitor *a, const struct shale_monitor 
 }
 
 static bool can_join(const struct shale_subspace *subspace) {
-	return (subspace->layout == SHALE_LAYOUT_SCROLL ||
+	return (subspace->layout == SHALE_LAYOUT_COLUMNS ||
 		subspace->layout == SHALE_LAYOUT_CANVAS) &&
 	       subspace->settings.spans;
 }
@@ -152,8 +152,7 @@ static bool is_before(const struct shale_model *model, const struct shale_arrang
 	if (at_a != at_b) {
 		return at_a < at_b;
 	}
-	return a->scroll.rank != b->scroll.rank ? a->scroll.rank < b->scroll.rank
-						: a->order < b->order;
+	return a->pan.rank != b->pan.rank ? a->pan.rank < b->pan.rank : a->order < b->order;
 }
 
 static void add_member(const struct shale_model *model, const struct shale_arrangement *result,
@@ -290,7 +289,7 @@ void shale_span_set_rest(struct shale_model *model, shale_id subspace,
 	shale_for_each(struct shale_subspace, other, &model->subspaces) {
 		if (other->id == subspace || places[shale_id_row(other->id)].span.lead ==
 						 places[shale_id_row(subspace)].span.lead) {
-			shale_scroll_set_rest(other, window);
+			shale_pan_set_rest(other, window);
 		}
 	}
 }
@@ -304,7 +303,7 @@ void shale_span_pass_rest(struct shale_model *model, const struct shale_window *
 	}
 	const struct shale_window *newest = shale_span_newest(
 	    model, &model->now, model->now.subspaces[shale_id_row(subspace->id)].span.lead);
-	if (shale_scroll_rests(subspace, newest) &&
+	if (shale_pan_rests(subspace, newest) &&
 	    model->now.windows[shale_id_row(window->id)].visible) {
 		shale_span_set_rest(model, subspace->id, window);
 	}

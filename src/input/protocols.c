@@ -150,13 +150,13 @@ bool shale_protocols_idle_inhibited(struct shale_server *server) {
 static void inhibitor_mapped(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct idle_inhibitor *entry = wl_container_of(listener, entry, map);
-	shale_events_mark(entry->server, SHALE_EVENTS_FOCUS);
+	shale_events_changed(entry->server, SHALE_EVENTS_FOCUS);
 }
 
 static void inhibitor_unmapped(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct idle_inhibitor *entry = wl_container_of(listener, entry, unmap);
-	shale_events_mark(entry->server, SHALE_EVENTS_FOCUS);
+	shale_events_changed(entry->server, SHALE_EVENTS_FOCUS);
 }
 
 static void inhibitor_destroy(struct wl_listener *listener, void *data) {
@@ -216,7 +216,7 @@ static void ring(struct wl_listener *listener, void *data) {
 		if (shale_toplevel_surface(toplevel) == root &&
 		    shale_toplevel_subspace(toplevel) != 0 &&
 		    !shale_toplevel_is_focused(server, toplevel)) {
-			shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, true);
+			shale_tree_set_flag(toplevel, SHALE_WINDOW_FLAG_URGENT, true);
 			return;
 		}
 	}
@@ -325,7 +325,7 @@ static void dialog_apply_modal(struct dialog_policy *policy) {
 		return;
 	}
 	if (policy->dialog->modal && shale_toplevel_is_tiled(toplevel) &&
-	    shale_toplevel_window(toplevel)->mode == SHALE_WINDOW_TILED) {
+	    shale_toplevel_window(toplevel)->state == SHALE_WINDOW_TILED) {
 		shale_tree_float_toplevel(policy->server, toplevel);
 	}
 	if (policy->dialog->modal && toplevel->xdg_toplevel->base->surface->mapped) {

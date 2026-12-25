@@ -13,12 +13,12 @@ from stage import Stage  # noqa: E402
 # Slow and linear: the change comes in the fade. A run that misses it runs again, four times as slow. The geometry
 # too: the client takes its size after the open, and a fade goes on in the time of the resize.
 SLOW = 'duration_ms=4000, curve="linear"'
-FADE = f'profile("test", {{open={{{SLOW}}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
+FADE = f'animation("test", {{open={{{SLOW}}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
 # It is past the half in about a second and stands near 0.9 for ten minutes.
 STANDS = 'duration_ms=600000, curve="cubic-bezier(0, 1.7, 0, 0.5)"'
-SLIDE = f'profile("test", {{open={{{STANDS}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
-NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
-PLACE = f'profile("test", {{open={{duration_ms=0}}, show={{duration_ms=200}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
+SLIDE = f'animation("test", {{open={{{STANDS}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
+NONE = 'animation("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
+PLACE = f'animation("test", {{open={{duration_ms=0}}, show={{duration_ms=200}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
 FULLSCREEN, BACK, MOVE = 'node w -t fullscreen', 'ipc subspace -f 1', 'node w -v 20 0'
 GREY, BLACK = (128, 128, 128), (0, 0, 0)
 # name: profile, state of the window, change in the open fade, changes after a switch of the subspace
@@ -26,7 +26,7 @@ GREY, BLACK = (128, 128, 128), (0, 0, 0)
 # the one on screen)
 CASES = {
     'tiled': (FADE, 'tiled', 'ipc monitor HEADLESS-1 --scale 2', [], None),
-    'gap': (SLIDE, 'tiled', 'ipc config window_gap 200', [], None),
+    'gap': (SLIDE, 'tiled', 'ipc config outer_gap 200', [], None),
     'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], '1'),
     'sent': (FADE, 'tiled', None, ['node w -w 2'], '2'),
     'floating, sent': (FADE, 'floating', None, ['node w -w 2'], '2'),
@@ -114,8 +114,8 @@ def result(name):
 
 def leaves_scratchpad(geometry, before):
     """before: it was a tile already, and comes back to the same place."""
-    config = (f'profile("test", {{show={{duration_ms=1000}}, hide={{duration_ms=0}}, geometry={{duration_ms={geometry}}}}})\n'
-              'config("animation.profile", "test")\nconfig("xwayland.enabled", "false")\nrule("w", {state = "scratch"})\n')
+    config = (f'animation("test", {{show={{duration_ms=1000}}, hide={{duration_ms=0}}, geometry={{duration_ms={geometry}}}}})\n'
+              'config("animation.profile", "test")\nconfig("xwayland.enabled", "false")\nrule("w", {state = "scratchpad"})\n')
     with Stage(config, WLR_HEADLESS_OUTPUTS='1') as stage:
         stage.move(1279, 719)
         client = stage.start('w')

@@ -32,14 +32,14 @@ static bool is_listed(struct shale_binding *const *candidates, int i, int depth)
 	return false;
 }
 
-yyjson_mut_val *shale_chord_value(yyjson_mut_doc *doc, struct shale_server *server) {
-	const struct shale_hkd_state *hkd = &server->hkd;
-	struct shale_binding *const *candidates = hkd->candidates;
-	int count = hkd->candidate_count, depth = hkd->depth;
-	if (hkd->lock_depth >= 0) {
-		candidates = hkd->lock_candidates;
-		count = hkd->lock_candidate_count;
-		depth = hkd->lock_depth;
+yyjson_mut_val *shale_chain_value(yyjson_mut_doc *doc, struct shale_server *server) {
+	const struct shale_binds *binds = &server->binds;
+	struct shale_binding *const *candidates = binds->candidates;
+	int count = binds->candidate_count, depth = binds->depth;
+	if (binds->table_depth >= 0) {
+		candidates = binds->table_candidates;
+		count = binds->table_candidate_count;
+		depth = binds->table_depth;
 	}
 	if (count == 0) {
 		return yyjson_mut_null(doc);

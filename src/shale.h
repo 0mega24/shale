@@ -6,7 +6,7 @@
 #include "base/log.h"
 #include "base/process.h"
 #include "config/config.h"
-#include "events/mark.h"
+#include "events/changed.h"
 #include "input/input.h"
 #include "ipc/server.h"
 #include "output/output.h"
@@ -43,7 +43,7 @@ struct shale_perf_stats {
 
 struct shale_server {
 	struct shale_gestures *gestures;
-	struct shale_workspace_swipe workspace_swipe;
+	struct shale_workspace_change workspace_change;
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;
@@ -161,7 +161,7 @@ struct shale_server {
 
 	/* The monitor where the user is. In the middle of a command core can be ahead of it. While
 	 * all monitors are away it stays. */
-	shale_id mon;
+	shale_id focused_monitor;
 
 	struct shale_model model;	 /* only src/window/placement.c and tree.c change it */
 	struct shale_toplevel **windows; /* by the row of the core window; placement.c */
@@ -180,8 +180,8 @@ struct shale_server {
 	struct shale_config config;
 	struct shale_rule_store rules;
 	bool private_rules; /* a rule has the option capture */
-	struct shale_hkd_state hkd;
-	struct shale_move_chord move_chord;
+	struct shale_binds binds;
+	struct shale_pick_place pick_place;
 	struct shale_overview overview;
 	struct wl_event_source *animation_timer;
 	struct shale_resizes resizes;
@@ -244,8 +244,8 @@ struct shale_server {
 	struct {
 		struct shale_dpoint told, cursor; /* and where the pointer was after it */
 	} absolute;				  /* the last place that a device told */
-	struct wl_event_source *pointer_rebase_idle;
-	bool pointer_rebase_due;
+	struct wl_event_source *pointer_lookup_idle;
+	bool pointer_lookup_due;
 	bool pointer_was_locked; /* until the next motion or press: the keyboard left the lock */
 	bool cursor_hidden;
 	struct wl_event_source *pointer_follow_idle;
@@ -253,16 +253,16 @@ struct shale_server {
 	uint32_t pointer_follow_monitor_id;
 	bool pointer_follow_by_pointer;
 
-	struct wlr_scene_rect *tiled_move_preview;
-	struct shale_animation_state tiled_move_preview_anim;
-	struct shale_animation_state tiled_move_preview_fade_anim;
-	struct wlr_box tiled_move_preview_box;
-	float tiled_move_preview_color[4];
-	shale_id tiled_move_target_id;	    /* a window */
-	shale_id tiled_move_target_monitor; /* a drop there, where no tile is */
-	shale_id tiled_move_target_canvas;  /* a subspace: a drop there, where the pointer is */
-	uint32_t tiled_move_scrolled_ms;    /* when the view last moved for it; 0 = it rests */
-	enum shale_tiled_drop_zone tiled_move_target_zone;
+	struct wlr_scene_rect *drop_preview;
+	struct shale_animation_state drop_preview_anim;
+	struct shale_animation_state drop_preview_fade_anim;
+	struct wlr_box drop_preview_box;
+	float drop_preview_color[4];
+	shale_id tile_drag_target_id;	   /* a window */
+	shale_id tile_drag_target_monitor; /* a drop there, where no tile is */
+	shale_id tile_drag_target_canvas;  /* a subspace: a drop there, where the pointer is */
+	uint32_t tile_drag_scrolled_ms;	   /* when the view last moved for it; 0 = it rests */
+	enum shale_tiled_drop_zone tile_drag_target_zone;
 
 	struct wlr_output_layout *output_layout;
 	struct wlr_output_manager_v1 *output_manager;

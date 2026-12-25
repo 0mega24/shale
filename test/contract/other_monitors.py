@@ -12,7 +12,7 @@ from session import HANG, Session  # noqa: E402
 RULES = ''.join(f'rule("{monitor}{i}", {{workspace = "{monitor}"}})\n' for monitor in 'abc' for i in range(5))
 RULES += ''.join(f'rule("{monitor}{i}", {{state = "floating"}})\n' for monitor in 'abc' for i in (2, 3))
 RULES += ''.join(f'workspace("{monitor}", {{"HEADLESS-{i}"}})\n' for i, monitor in enumerate('abc', 1))
-PROFILE = 'config("animation.profile", "skippy")\nprofile("skippy", {geometry = {duration_ms = %d}})\n'
+PROFILE = 'config("animation.profile", "quick")\nanimation("quick", {geometry = {duration_ms = %d}})\n'
 # On the monitor beside it, an animation draws no frame of its own steps, about 30. What can reach over the edge is
 # its start, its end, and each commit of a client: wlroots sets the size back until shale scales it again. The most
 # commits are 4, when a window opens: two of the new one, and one of each tile that makes room.
@@ -30,7 +30,7 @@ CHANGES = {  # on the first monitor: the least and the most frames that it draws
     'a window opens': (2, 99, 'open', 'a4'),
     'a window closes': (2, 99, 'close', 'a4'),
     'a setting without a picture': (0, 0, 'config', 'zoom.curve', 'linear'),
-    'a layout with the same sizes': (0, 0, 'config', 'window_gap', '0'),
+    'a layout with the same sizes': (0, 0, 'config', 'outer_gap', '0'),
 }
 
 
@@ -83,7 +83,7 @@ AGAIN = {  # the state of the window, and what gives it its size back
     'a floating window': ('floating', ['node w -v LEFT UP', 'node w -z right WIDTH 0', 'node w -z bottom 0 HEIGHT']),
     'a tile, in a layout with the same tile': ('tiled', ['subspace -l monocle']),
     'a tile that floats in the same box': ('tiled', ['node w -t floating']),
-    'in the scratchpad': ('scratch', ['scratchpad toggle w', 'scratchpad toggle w']),
+    'in the scratchpad': ('scratchpad', ['scratchpad toggle w', 'scratchpad toggle w']),
 }
 FULL = 'config("borderless_monocle", false)\nconfig("floating.width_ratio", 1)\nconfig("floating.height_ratio", 1)\n'
 for case, (state, back) in AGAIN.items():
@@ -97,7 +97,7 @@ for case, (state, back) in AGAIN.items():
             inside = [i // 3 for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
             return [inside[-1] % width - inside[0] % width + 1, inside[-1] // width - inside[0] // width + 1]
         client('open', 'w')
-        if state == 'scratch':
+        if state == 'scratchpad':
             session.ipc('scratchpad', 'toggle', 'w')
         first = size()
         client('size', 'w', '400', '300')

@@ -164,7 +164,7 @@ static void start_waiting(struct shale_server *server, bool only_new) {
 			start(top, now);
 		}
 	}
-	shale_pointer_rebase(server);
+	shale_pointer_schedule_lookup(server);
 }
 
 /* The end of the turn: all boxes of the change are known, and the clients have been asked. */

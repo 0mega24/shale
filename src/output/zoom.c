@@ -89,7 +89,7 @@ static void start_moving(struct shale_output *output) {
 	if (!output->zoom_moves) {
 		output->zoom_moves = true;
 		output->zoom_ms = shale_now_msec();
-		shale_animation_kick(output->server);
+		shale_animation_schedule(output->server);
 	}
 }
 
@@ -205,7 +205,7 @@ static void set_level(struct shale_output *output, double level, int duration_ms
 	shale_ramp_turn(&output->zoom_ramp, log(level), now, (uint32_t)duration_ms, curve);
 	if (level != output->zoom_to) {
 		output->zoom_to = level;
-		shale_events_mark(server, SHALE_EVENTS_MONITORS);
+		shale_events_changed(server, SHALE_EVENTS_MONITORS);
 	}
 	start_moving(output);
 	if (duration_ms == 0) {

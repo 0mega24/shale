@@ -13,7 +13,7 @@ from canvas import GRAB, LOOSE, Canvas  # noqa: E402
 from scroll_layout import LEFT, RIGHT  # noqa: E402
 from scroll_span import FIVE, FOUR, OVER, Span  # noqa: E402
 
-CONFIG = scroll_span.CONFIG.replace('"scroll"', '"canvas"')
+CONFIG = scroll_span.CONFIG.replace('"columns"', '"canvas"')
 # Windows of half a monitor lie as in a row. `row` has the x and the width of each, `plane` also the y and the height.
 TWO = 'open a; open b; plane a 0 0 640 720, b 640 0 640 720'
 # b is on the right monitor, one height lower than a on the left one, and the view shows that height.
@@ -24,11 +24,11 @@ COMMANDS = [
     ('the focus goes over both, and further', f'{FIVE}; node -f west; focus d; node -f west; focus c; node -f west; focus b; node -f west; focus a; '
      'row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640); node -f east; node -f east; node -f east; focus d; node -f east; focus e; '
      'row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
-    ('a window moves over the bezel, and the tiles leave it on that monitor', f'{TWO}; node b -v east; plane a 0 0 640 720, b 1280 0 640 720; focus b; ipc subspace -l tiled; '
-     'box a 0 0 1280 720; box b 1280 0 1280 720; ipc subspace -l canvas; node b -v west; plane a 0 0 640 720, b 640 0 640 720; ipc subspace -l tiled; box b 640 0 640 720'),
-    ('-m too', f'{TWO}; node b -m {RIGHT}; plane a 0 0 640 720, b 1280 0 640 720; ipc subspace -l tiled; box a 0 0 1280 720; box b 1280 0 1280 720'),
+    ('a window moves over the bezel, and the tiles leave it on that monitor', f'{TWO}; node b -v east; plane a 0 0 640 720, b 1280 0 640 720; focus b; ipc subspace -l tree; '
+     'box a 0 0 1280 720; box b 1280 0 1280 720; ipc subspace -l canvas; node b -v west; plane a 0 0 640 720, b 640 0 640 720; ipc subspace -l tree; box b 640 0 640 720'),
+    ('-m too', f'{TWO}; node b -m {RIGHT}; plane a 0 0 640 720, b 1280 0 640 720; ipc subspace -l tree; box a 0 0 1280 720; box b 1280 0 1280 720'),
     ('the view moves on both monitors, and no tree changes', f'{FOUR}; node b -f; ipc subspace -v 0.25 0.25; plane a -320 -180 640 720, b 320 -180 640 720, c 960 -180 640 720, d 1600 -180 640 720; '
-     'focus b; ipc subspace -l tiled; box a 0 0 640 720; box b 640 0 640 720; box c 1280 0 640 720; box d 1920 0 640 720'),
+     'focus b; ipc subspace -l tree; box a 0 0 640 720; box b 640 0 640 720; box c 1280 0 640 720; box d 1920 0 640 720'),
     ('the window in the middle of the monitor gets the focus', f'{TWO}; node b -m {RIGHT}; node a -f; ipc subspace -v 0.6 0; '
      'row (a -768 640), b 512 640; focus b'),
     ('none is left there: none has it, and no other monitor gets it. A move of the view brings it back', f'{LOW}; focus None; is_ b visible True; ipc subspace -v 0 -0.5; focus a'),
@@ -48,14 +48,14 @@ COMMANDS = [
      'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
     ('two canvases become one, and each monitor shows what it did', f'ipc config layout.span false; {TWO}; ipc monitor -f {RIGHT}; open c; open d; row_of pair a 0 640, b 640 640, c 1280 640, d 1920 640; '
      'ipc config layout.span true; row a 0 640, b 640 640, c 1280 640, d 1920 640; node a -f; node b -v east; row (a -640 640), c 640 640, d 1280 640, b 1920 640'),
-    ('another layout, and back', f'{FIVE}; ipc subspace -l tiled; ipc subspace -l canvas; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640; ipc subspace -l scroll; '
-     'layout scroll; ipc subspace -l canvas; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
+    ('another layout, and back', f'{FIVE}; ipc subspace -l tree; ipc subspace -l canvas; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640; ipc subspace -l columns; '
+     'layout columns; ipc subspace -l canvas; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
 ]
 POINTER = [
     ('a click on the other half brings the window in view', f'{OVER}; move 1400 300; forget; press; release; heard w press b; focus b; row a -256 640, b 384 896'),
     ('a hover there gives the focus and moves nothing', f'{OVER}; ipc config focus_follows_pointer true; move 300 300; move 1400 300; focus b; row a 0 640, b 640 896'),
     ('a drag to the other monitor, and the tiles leave it there', f'{TWO}; {GRAB}; move 960 300; press; move 1700 300; release; {LOOSE}; plane a 0 0 640 720, b 1280 0 640 720; focus b; '
-     'ipc subspace -l tiled; box a 0 0 1280 720; box b 1280 0 1280 720'),
+     'ipc subspace -l tree; box a 0 0 1280 720; box b 1280 0 1280 720'),
     ('the view stands still at the bezel', f'{TWO}; {GRAB}; move 960 300; press; move 1277 300; sleep .3; move 1283 300; sleep .3; row a 0 640, b 640 640; move 960 300; release; {LOOSE}'),
     ('and goes along at the outer edge, on both monitors', f'{TWO}; {GRAB}; move 960 300; press; move 2557 300; west_of a -300; move 2300 300; release; {LOOSE}; focus b'),
 ]

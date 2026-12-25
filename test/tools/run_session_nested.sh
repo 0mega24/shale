@@ -17,11 +17,11 @@ fail() { echo "FAIL: $*" >&2; cat "$tmp/log" >&2; exit 1; }
 mkdir -p "$tmp/dots/shale" "$tmp/dots/app" "$tmp/home" "$tmp/run"
 ln -s "$tmp/dots" "$tmp/home/.config"
 chmod 700 "$tmp/run"
-echo 'config("window_gap", 33)' >"$tmp/home/.config/shale/look.lua"
+echo 'config("outer_gap", 33)' >"$tmp/home/.config/shale/look.lua"
 cat >"$tmp/home/.config/shale/init.lua" <<EOF
 require("look")
 autostart("touch $tmp/autostarted")
-config("window_gap_inner", os.getenv("DBUS_SESSION_BUS_ADDRESS"):find("outer") and 1 or 2)
+config("inner_gap", os.getenv("DBUS_SESSION_BUS_ADDRESS"):find("outer") and 1 or 2)
 os.execute('echo "\$DBUS_SESSION_BUS_ADDRESS" >$tmp/bus')
 idle({{timeout_ms = 200, action = "touch $tmp/idled"}})
 EOF
@@ -32,13 +32,13 @@ export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
 "$root/scripts/run-session.sh" "$(realpath --relative-to="$root" "$MESON_BUILD_ROOT")" >"$tmp/log" 2>&1 &
 pid=$!
 i=0
-until gap=$("$SHALEC_BIN" config window_gap 2>/dev/null); do
+until gap=$("$SHALEC_BIN" config outer_gap 2>/dev/null); do
 	i=$((i + 1))
 	[ "$i" -lt 200 ] || fail "shale did not start"
 	sleep 0.05
 done
-[ "$gap" = 33 ] || fail "the user's config did not load: window_gap $gap"
-[ "$("$SHALEC_BIN" config window_gap_inner)" = 2 ] || fail "the outer D-Bus session is reachable"
+[ "$gap" = 33 ] || fail "the user's config did not load: outer_gap $gap"
+[ "$("$SHALEC_BIN" config inner_gap)" = 2 ] || fail "the outer D-Bus session is reachable"
 # Both would run right after the start.
 sleep 1
 [ -d "$tmp/run/shale-nested/app" ] || fail "the config of other programs is not linked"
@@ -54,7 +54,7 @@ kill "$pid"
 wait "$pid" 2>/dev/null || true
 pid=""
 i=0
-while "$SHALEC_BIN" config window_gap >/dev/null 2>&1 || bus_alive; do
+while "$SHALEC_BIN" config outer_gap >/dev/null 2>&1 || bus_alive; do
 	i=$((i + 1))
 	[ "$i" -lt 100 ] || fail "the nested shale or its D-Bus daemon outlived the script"
 	sleep 0.05

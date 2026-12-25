@@ -131,7 +131,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	} else if (shale_toplevel_is_floating(toplevel) && !shale_toplevel_is_maximized(toplevel)) {
 		resync_floating_box_to_surface_size(toplevel,
 						    answers); /* before content_committed */
-	} else if (shale_placement_is_scratch(toplevel) &&
+	} else if (shale_placement_is_scratchpad(toplevel) &&
 		   toplevel->xdg_toplevel->scheduled.width == asked.width &&
 		   toplevel->xdg_toplevel->scheduled.height == asked.height &&
 		   drawn.width <= asked.width && drawn.height <= asked.height) {
@@ -143,7 +143,7 @@ static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
 	shale_private_update(toplevel->server);
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }
@@ -152,7 +152,7 @@ static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
 	shale_private_update(toplevel->server);
-	shale_events_mark_window(toplevel);
+	shale_events_changed_window(toplevel);
 	shale_overview_handle_title(toplevel->server);
 	shale_foreign_toplevel_update(toplevel);
 }

@@ -151,7 +151,7 @@ def ends(stage):
     level(1, 'after the lock')
     stage.zoom(3)
     stage.ipc('monitor', MONITOR, '--enabled', 'false')
-    stage.ipc('monitor', MONITOR, '--enabled', 'true', '--pos', '-1280,0')
+    stage.ipc('monitor', MONITOR, '--enabled', 'true', '--position', '-1280,0')
     stage.do('rest')
     stage.tap(-640, 0)
     assert near(stage.reached('a'), (640, 0)), 'after the monitor was off'

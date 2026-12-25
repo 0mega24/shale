@@ -29,7 +29,7 @@ rule("floats", {state = "floating"})
 rule("full", {state = "fullscreen"})
 rule("far", {workspace = "far"})
 for _, name in ipairs{"1", "first-frames", "far"} do workspace(name, {"HEADLESS-1"}) end
-rule("scratch", {state = "scratch"})
+rule("scratch", {state = "scratchpad"})
 '''
 # app: what comes before it opens. Each one opens beside the ones before.
 FIRST_FRAMES = {
@@ -164,7 +164,7 @@ with Slow(CONFIG) as stage:
 
     # In the scratchpad it stays in the middle, as it opens, comes again, and on another scale.
     in_front = lambda: next(tuple(w['box'].values()) for w in stage.state().windows.values() if w['app_id'] == 'steps')
-    stage.do('ipc rule -a steps state=scratch size=643x400')
+    stage.do('ipc rule -a steps state=scratchpad size=643x400')
     stage.named['steps']('open', 'steps')
     for scale, fits in ('1', (1600, 160, 638, 400)), ('1', (1600, 160, 638, 400)), ('1.25', (1472, 88, 638, 400)), ('1', (1600, 160, 638, 400)):
         stage.do(f'ipc monitor HEADLESS-2 --scale {scale}; ipc scratchpad toggle steps')
@@ -183,7 +183,7 @@ with Slow(CONFIG) as stage:
     stage.do('again: sync')
     time.sleep(.3)  # nothing more may come
     assert stage.windows()['again']['box'] == before, f'{before} became {stage.windows()["again"]["box"]}'
-    stage.do('again: close again; ipc config window_gap 10; ipc subspace -f first-frames')
+    stage.do('again: close again; ipc config outer_gap 10; ipc subspace -f first-frames')
 
     wrong = []
     for app, steps in FIRST_FRAMES.items():

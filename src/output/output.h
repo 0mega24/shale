@@ -33,7 +33,7 @@ struct shale_output {
 	struct shale_server *server;
 	struct wlr_output *wlr_output;
 	struct wlr_scene_output *scene_output;
-	struct wlr_scene_optimized_blur *optimized_blur;
+	struct fx_optimized_blur *optimized_blur;
 
 	/* Frames rendered, and those that rebuilt the blurred background. */
 	uint64_t blur_frames, blur_cache_rebuilds;
@@ -130,7 +130,7 @@ struct shale_output {
 	bool wake_failed; /* it should be on: the next input tries again, and a new renderer */
 	uint32_t wake_tried_ms;
 
-	/* The mode that a dark output gets when it wakes. Without a width there is none. */
+	/* The mode that an output gets when it wakes. Without a width there is none. */
 	int wake_width, wake_height, wake_refresh_mhz;
 
 	enum shale_vrr vrr; /* the setting */
@@ -212,8 +212,8 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 bool shale_output_commit_states(struct shale_server *server,
 				struct wlr_backend_output_state *states, size_t count,
 				bool test_only);
-void shale_output_sync_configuration(struct shale_server *server, struct shale_output *output,
-				     bool enabled, bool has_position, int x, int y);
+void shale_output_apply_configuration(struct shale_server *server, struct shale_output *output,
+				      bool enabled, bool has_position, int x, int y);
 /* Its monitor is gone then: the output is disabled, or becomes a mirror. */
 void shale_output_leave_layout(struct shale_server *server, struct shale_output *output);
 /* The mode of config in the state: one that the output offers, or a custom one. */
@@ -258,10 +258,10 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 void shale_mirror_render(struct shale_output *output);
 /* Applies `mirror.<connector|identity>` = `primary` or a source monitor
  * name/connector/identity to every connected output. */
-void shale_mirror_reconcile(struct shale_server *server);
+void shale_mirror_update_all(struct shale_server *server);
 /* Turns each enabled output that overlaps a larger one into a region mirror
  * of it, and restores region mirrors that no longer overlap. */
-void shale_mirror_overlap_reconcile(struct shale_server *server);
+void shale_mirror_update_overlap(struct shale_server *server);
 
 /* monitor.c */
 struct wlr_box shale_box_from_core(struct shale_box box);
@@ -292,7 +292,7 @@ shale_id shale_toplevel_monitor(const struct shale_server *server,
 shale_id shale_monitor_subspace(const struct shale_server *server, shale_id m);
 /* All of it. Empty for 0, and before it has a size. */
 struct wlr_box shale_monitor_box(const struct shale_server *server, shale_id m);
-/* The part that panels leave free. */
+/* The part that bars leave free. */
 struct wlr_box shale_monitor_free_rect(const struct shale_server *server, shale_id m);
 /* Without the edges that the display does not show. */
 struct wlr_box shale_monitor_content_rect(const struct shale_server *server, shale_id m);
@@ -313,7 +313,7 @@ shale_id shale_listed_primary(struct shale_server *server);
 /* That one, else the top-left one. */
 shale_id shale_primary_monitor(struct shale_server *server);
 void shale_monitor_make_primary(struct shale_server *server, shale_id m);
-/* What the user calls it, or its port. */
+/* What the user calls it, or its connector. */
 const char *shale_monitor_label(const struct shale_server *server, shale_id m);
 void shale_monitor_rename(struct shale_server *server, shale_id m, const char *name);
 bool shale_monitor_matches_name(const struct shale_server *server, shale_id m, const char *name);
@@ -327,7 +327,7 @@ void shale_output_init(struct shale_server *server);
  * other outputs away and gives them again. */
 void shale_output_put_primary_first(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
-void shale_output_reconcile_session_resume(struct shale_server *server);
+void shale_output_handle_session_resume(struct shale_server *server);
 bool shale_output_in_use(const struct shale_output *output);
 struct shale_output *shale_output_from_wlr(struct shale_server *server,
 					   const struct wlr_output *wlr_output);

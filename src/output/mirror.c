@@ -42,7 +42,7 @@ static void release_frame(struct shale_output *source) {
 static void set_source(struct shale_output *output, struct shale_output *source) {
 	struct shale_output *old = output->mirror_source;
 	output->mirror_source = source;
-	shale_events_mark(output->server, SHALE_EVENTS_MONITORS);
+	shale_events_changed(output->server, SHALE_EVENTS_MONITORS);
 	if (source != NULL) {
 		wlr_output_lock_attach_render(source->wlr_output, true);
 	}
@@ -118,7 +118,7 @@ void shale_mirror_output_finish(struct shale_output *output) {
 bool shale_output_mirror(struct shale_server *server, struct shale_output *output,
 			 struct shale_output *source, char *err, size_t errlen) {
 	if (output == NULL || source == NULL) {
-		snprintf(err, errlen, "no such output");
+		snprintf(err, errlen, "no such monitor");
 		return false;
 	}
 	/* Mirroring a mirror clones its source rather than chaining copies. */
@@ -126,15 +126,16 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 		source = source->mirror_source;
 	}
 	if (source == output) {
-		snprintf(err, errlen, "an output cannot mirror itself");
+		snprintf(err, errlen, "a monitor cannot mirror itself");
 		return false;
 	}
 	if (!output->wlr_output->enabled || !source->wlr_output->enabled || source->monitor == 0) {
-		snprintf(err, errlen, "both outputs must be enabled");
+		snprintf(err, errlen, "both monitors must be on");
 		return false;
 	}
 	if (has_mirrors(server, output)) {
-		snprintf(err, errlen, "%s is mirrored by another output", output->wlr_output->name);
+		snprintf(err, errlen, "another monitor mirrors %s, so it cannot mirror one itself",
+			 output->wlr_output->name);
 		return false;
 	}
 	if (output->mirror_source == source) {
@@ -169,11 +170,11 @@ void shale_output_unmirror(struct shale_server *server, struct shale_output *out
 	}
 	bool region = output->mirror_region;
 	clear_source(output);
-	/* Also a dark one: it is a monitor when it wakes. */
+	/* Also one that sleeps: it is a monitor when it wakes. */
 	wlr_output_create_global(output->wlr_output, server->wl_display);
 	bool was_unbound = output->monitor == 0;
-	shale_output_sync_configuration(server, output, true, region, output->mirror_x,
-					output->mirror_y);
+	shale_output_apply_configuration(server, output, true, region, output->mirror_x,
+					 output->mirror_y);
 	if (was_unbound && output->monitor != 0) {
 		shale_lua_output_bound(output);
 	}
@@ -376,7 +377,7 @@ static struct shale_output *find_source(struct shale_server *server, struct shal
 	return NULL;
 }
 
-void shale_mirror_reconcile(struct shale_server *server) {
+void shale_mirror_update_all(struct shale_server *server) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (!output->wlr_output->enabled) {
@@ -414,7 +415,7 @@ static void overlap_box(struct shale_output *output, struct wlr_box *box) {
 	wlr_output_layout_get_box(output->server->output_layout, output->wlr_output, box);
 }
 
-void shale_mirror_overlap_reconcile(struct shale_server *server) {
+void shale_mirror_update_overlap(struct shale_server *server) {
 	if (server->mirror_overlap_reconciling) {
 		return;
 	}

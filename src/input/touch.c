@@ -258,8 +258,8 @@ static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *t
 static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_touch_down);
 	struct wlr_touch_down_event *event = data;
-	shale_input_note_user_action(server);
-	shale_workspace_swipe_land(server);
+	shale_input_count_action(server);
+	shale_workspace_change_land(server);
 	shale_input_activity(server, server->seat);
 
 	double lx, ly;

@@ -139,8 +139,8 @@ MOVES = [
     ('flip back', (300, 100), 'node a -F vertical'),
     ('swap', (300, 100), 'node a -s c'),
     ('swap back', (300, 100), 'node c -s a'),
-    ('gap', (300, 100), 'ipc config window_gap 40'),
-    ('no gap', (300, 100), 'ipc config window_gap 0'),
+    ('gap', (300, 100), 'ipc config outer_gap 40'),
+    ('no gap', (300, 100), 'ipc config outer_gap 0'),
     ('floating', (900, 500), 'node c -t floating'),
     ('floating move', (900, 500), 'node c -v 30 20'),
     ('floating resize', (900, 500), 'node c -z left -50 0'),
@@ -158,7 +158,7 @@ def window_at(stage, x, y):
         for name, w in windows.items():
             box = w['box']
             left, top = x - box['x'], y - box['y']
-            if w['visible'] and w['state'] == state and 0 <= left < box['width'] and 0 <= top < box['height']:
+            if w['visible'] and w['kind'] == state and 0 <= left < box['width'] and 0 <= top < box['height']:
                 return name, left - box['width'] % 8 // 2, top  # the client draws in steps of 8, in the middle
     return None
 
@@ -177,7 +177,7 @@ def told(before, news):
 
 
 def moves():
-    with Stage(WORKSPACES + 'config("focus_follows_pointer", true)\nprofile("moving", {geometry = {duration_ms = 100}})\n',
+    with Stage(WORKSPACES + 'config("focus_follows_pointer", true)\nanimation("moving", {geometry = {duration_ms = 100}})\n',
                WLR_HEADLESS_OUTPUTS='1') as stage:
         for profile in ('none', 'moving'):
             stage.ipc('config', 'animation.profile', 'none')
@@ -232,7 +232,7 @@ class Bordered(Stage):
 
 
 def stays():
-    with Bordered('config("focused_border_color", "#ff0000")\nprofile("moving", {geometry = {duration_ms = 100}})\n',
+    with Bordered('config("focused_border_color", "#ff0000")\nanimation("moving", {geometry = {duration_ms = 100}})\n',
                   WLR_HEADLESS_OUTPUTS='1') as stage:
         stage.start('n', 'pointer')
         stage.open('w', 'pointer')
@@ -242,7 +242,7 @@ def stays():
             """The picture has the edge of the window where it belongs: the animation is over."""
             w = stage.windows()['w']
             box = w['box']
-            color = '808080' if w['state'] == 'fullscreen' else 'ff0000'
+            color = '808080' if w['kind'] == 'fullscreen' else 'ff0000'
             return stage.look('HEADLESS-1', box['x'] + box['width'] - 1, 300, 1, 1) == color
         for held in ('', 'w: lock-pointer w'):
             stage.do(held)
@@ -431,18 +431,18 @@ FOCUS = [
     ('nor one in the overview', 'ipc overview open; node a -f; ipc overview close',
      {'a': 'focus', 'b': 'leave; enter 60 100', 's': 'unfocus'}),
     ('nor a click in the overview',
-     'ipc overview open --mode workspaces --filter current-workspace; to s 700 420; press; release',
+     'ipc overview open --style workspaces --filter current-workspace; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
     ('a button that goes down before the overview and up in it',
-     'press; ipc overview open --mode workspaces; release; ipc overview close', {'s': 'press; leave; enter 700 420'}),
+     'press; ipc overview open --style workspaces; release; ipc overview close', {'s': 'press; leave; enter 700 420'}),
     ('holds the pointer no longer', 'press; release; to b 60 100; to s 700 420',
      {'s': 'press; release; leave; enter 700 420', 'b': 'enter 60 100; leave'}),
-    ('nor Escape, after a move of the choice', 'ipc overview open --mode workspaces; key 15; key 1',
+    ('nor Escape, after a move of the choice', 'ipc overview open --style workspaces; key 15; key 1',
      {'s': 'leave; enter 700 420'}),
     ('nor a key without a bind, and no window gets it',
-     'ipc overview open --mode workspaces; hand: modifiers 4; key 25; hand: modifiers 0; ipc overview close',
+     'ipc overview open --style workspaces; hand: modifiers 4; key 25; hand: modifiers 0; ipc overview close',
      {'s': 'leave; enter 700 420'}),
-    ('a key in the overview does', 'ipc overview open --mode workspaces; key 15; key 28',
+    ('a key in the overview does', 'ipc overview open --style workspaces; key 15; key 28',
      {'a': 'focus; enter 320 360', 's': 'leave; unfocus; enter 700 420; leave'}),
     ('a new window in the place of a closed one, on a subspace of its own',
      'ipc subspace -f reuse; move 10 10; t: open t',
@@ -576,7 +576,7 @@ TOUCH = [
     ('the touch goes on after it', 'finger down 7 a 25 50; finger up 7', {'a': 'down 7 25 50; up 7'}),
     # The Overview: a finger does what the pointer does
     ('a finger that shale takes away chooses nothing',
-     'ipc overview open --mode workspaces --filter current-workspace; finger down 7 b 320 360; finger cancel 7', {'s': 'leave'}),
+     'ipc overview open --style workspaces --filter current-workspace; finger down 7 b 320 360; finger cancel 7', {'s': 'leave'}),
     ('a tap on a window', 'finger down 7 b 320 360; finger up 7; is_ b focused True', {'b': 'enter 320 360'}),
     # A layer
     ('a layer', 'ipc monitor HEADLESS-1 -f; bar: layer bar top 32; rest', None),
@@ -658,8 +658,8 @@ GAMES = [
     ('a device that tells places turns the view too', 'to a 60 50; to a 70 50; to a 70 50',
      {'a': 'relative 30 20; relative 10 0'}),
     ('a mouse between', 'pointer_by 5 0; to a 60 50', {'a': 'relative 5 0; relative -10 0'}),
-    ('the window hides', 'node a -g hidden=on', {'a': 'unlocked-pointer; leave'}),
-    ('it shows', 'node a -g hidden=off; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer; relative -30 -20'}),
+    ('the window hides', 'node a -g minimized=on', {'a': 'unlocked-pointer; leave'}),
+    ('it shows', 'node a -g minimized=off; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer; relative -30 -20'}),
     ('it goes to another subspace', 'node a -w away',
      {'a': 'unlocked-pointer; leave', 'b': 'enter 30 30'}),
     ('it comes back', 'node a -w home; node a -f; to a 30 30', {'a': 'enter 30 30; locked-pointer', 'b': 'leave'}),
@@ -1013,7 +1013,7 @@ LAUNCHER = [
     ('ipc scratchpad toggle pad; ipc scratchpad hide pad', 'b'), ('t: open t', 't'),
     ('t: open t; t: close t', 'b'), ('node h -f; t: open t', 't'), ('t: open t; node h -f', 'h'),
     ('t: open t; ipc subspace -f HEADLESS-1/away', 'h'), ('node h -f; ipc rule -a t workspace=away; t: open t', 'h'),
-    ('ipc rule -a t workspace=away follow=on; t: open t', 't'), ('ipc rule -a t hidden=on; t: open t', 'b'),
+    ('ipc rule -a t workspace=away go_to_window=on; t: open t', 't'), ('ipc rule -a t minimized=on; t: open t', 'b'),
     ('node b -t fullscreen; t: open t; node b -t tiled', 'b'),
     # A press on the layer: a capture tool takes its picture with it
     ('ipc scratchpad toggle pad; move 100 10; press; release', 'd'),
@@ -1096,7 +1096,7 @@ def launcher(stage):
 
 def keyboard():
     slow = '{duration_ms = 60000, tracks = {"opacity"}}'
-    with Stage(WORKSPACES + f'profile("minute", {{open = {slow}, close = {slow}}})\n'
+    with Stage(WORKSPACES + f'animation("minute", {{open = {slow}, close = {slow}}})\n'
                'bind("F10", function() shale.run("overview", "toggle") end)\n') as stage:
         three(stage, 'pointer', 'keyboard')
         for name in ('bar', 'card', 't', 'd', 'h'):
@@ -1143,10 +1143,10 @@ SETTINGS = [
     ('a bad call keeps all of them', 'input("type:touchpad", "flat")', {}),
     ('a type that does not exist', ['config', '-i', 'type:trackpad', 'input.tap_to_click', 'true'],
      "invalid value 'trackpad' for type, not one of: "),
-    ('a setting that is not for one device', ['config', '-i', PAD, 'input.tablet_output', 'DP-1'],
-     "'input.tablet_output' is not a setting of one device"),
-    ('nor is a setting of something else', ['config', '-i', PAD, 'window_gap', '4'],
-     "'window_gap' is not a setting of one device"),
+    ('a setting that is not for one device', ['config', '-i', PAD, 'input.tablet_monitor', 'DP-1'],
+     "'input.tablet_monitor' is not a setting of one device"),
+    ('nor is a setting of something else', ['config', '-i', PAD, 'outer_gap', '4'],
+     "'outer_gap' is not a setting of one device"),
 ]
 LACKS = "'fake mouse' has no "
 
@@ -1229,7 +1229,7 @@ FAMILY = [
     ('the same, from the window', 'move 340 300; press; release; move 100 10; press; release', None, ALL),
     ('a launcher takes the keyboard of the window', 'move 340 300; press; release; bars: layer menu top 32 exclusive', None, KEPT),
     ('a dialog that the user hides stays hidden',
-     'bars: close menu; node dialog -f; node second -g hidden=on; ipc scratchpad hide pad; ipc scratchpad toggle pad', 'dialog', 'dialog pad'),
+     'bars: close menu; node dialog -f; node second -g minimized=on; ipc scratchpad hide pad; ipc scratchpad toggle pad', 'dialog', 'dialog pad'),
     ('another window gets the focus', 'node second -f; node b -f', 'b', ''),
     ('back after another window', 'ipc scratchpad toggle pad', 'second', ALL),
     ('another scratchpad', 'forget; ipc scratchpad toggle other', 'other', ''),
@@ -1496,11 +1496,11 @@ def changes():
 
 # --- fades: what fades out takes no input. The fade lasts longer than the test
 def fades():
-    with Stage(WORKSPACES + 'profile("slide", {hide = {duration_ms = 0}, show = {duration_ms = 600000, offset_dx = 60, '
+    with Stage(WORKSPACES + 'animation("slide", {hide = {duration_ms = 0}, show = {duration_ms = 600000, offset_dx = 60, '
                'tracks = {"opacity", "scale", "offset"}}})\n'
-               'profile("slow", {hide = {duration_ms = 600000}, show = {duration_ms = 0}, '
+               'animation("slow", {hide = {duration_ms = 600000}, show = {duration_ms = 0}, '
                'close = {duration_ms = 600000}})\n'
-               'profile("leaves", {hide = {duration_ms = 1}, show = {duration_ms = 0}})\n') as stage:
+               'animation("leaves", {hide = {duration_ms = 1}, show = {duration_ms = 0}})\n') as stage:
         three(stage, 'pointer', 'keyboard')
         for name in 'ed':
             stage.start(name, 'pointer', 'keyboard')
@@ -1561,10 +1561,10 @@ SLIDES = [  # q was the right half, and floats in the middle: only the float, bo
 
 def slides():
     still = ', '.join(f'{kind} = {{duration_ms = 0}}' for kind in ('open', 'show', 'hide', 'close'))
-    with Stage(f'config("focus_follows_pointer", true)\nprofile("slow", {{geometry = {{duration_ms = 600000}}, {still}}})\n'
-               'profile("grow", {open = {duration_ms = 100000000, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
+    with Stage(f'config("focus_follows_pointer", true)\nanimation("slow", {{geometry = {{duration_ms = 600000}}, {still}}})\n'
+               'animation("grow", {open = {duration_ms = 100000000, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
                'config("animation.layer.half", "grow")\n'
-               'profile("open", {open = {duration_ms = 1500, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
+               'animation("open", {open = {duration_ms = 1500, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
                'config("animation.layer.opening", "open")\n') as stage:
         stage.x11_display()
         stage.open('p', 'pointer')
@@ -1653,7 +1653,7 @@ def holds():
 
 
 def covers():
-    with Stage('profile("grow", {open = {duration_ms = 150, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n') as stage:
+    with Stage('animation("grow", {open = {duration_ms = 150, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n') as stage:
         three(stage, 'pointer')
         stage.start('bar', 'pointer')
         stage.do('to a 100 100; press; release; forget')
@@ -1670,7 +1670,7 @@ def focus():
 
 
 
-# --- follow: gestures.follow. Three fingers pull the next workspace in: the workspaces with the focus one after the
+# --- follow: gestures.follow_fingers. Three fingers pull the next workspace in: the workspaces with the focus one after the
 # other, the steps, and the windows that show at the end, the one with the focus first. a is tiled, the others are
 # 200x150 in the middle of the monitor. Each list is a test of its own, as they wait for frames most of the time.
 FOLLOW = [[
@@ -1712,8 +1712,8 @@ FOLLOW = [[
     ('another direction', 'one', 'to a 30 30; begin; fake swipe update 2 30 100; fake swipe end 200; heard a swipe-end', 'a s'),
     ('a bind of its own', 'one', 'ipc wm --bind swipe:3:left -- true; fingers .6 900; fake swipe end 1200; '
      'ipc wm --unbind swipe:3:left', 'a s'),
-    ('off', 'one', 'to a 30 30; ipc config gestures.follow false; begin; fingers .6 900; fake swipe end 1200; '
-     'heard a swipe-end; ipc config gestures.follow true', 'a s'),
+    ('off', 'one', 'to a 30 30; ipc config gestures.follow_fingers false; begin; fingers .6 900; fake swipe end 1200; '
+     'heard a swipe-end; ipc config gestures.follow_fingers true', 'a s'),
 ], [
     ('a lock', 'one', 'fingers .6 900; hand: lock; heard hand locked; fake swipe end 1200; hand: unlock', 'a s'),
     ('the overview', 'one', 'fingers .6 900; ipc overview open; fake swipe end 1200; ipc overview close', 'a s'),
@@ -1737,7 +1737,7 @@ FOLLOW = [[
 ]]
 
 
-# animation.workspace: a command changes the workspace, and the picture takes 100000 s to follow. The way is slow, fast in the middle and slow.
+# animation.workspace_change: a command changes the workspace, and the picture takes 100000 s to follow. The way is slow, fast in the middle and slow.
 HALF, REST = 'fake clock 50000; still', 'fake clock 100001'
 CHANGE = [[
     ('to the next one', 'one', f'ipc subspace -f two; edge a 0; {HALF}; edge a -640; edge b 640; {REST}; edge b 0', 'b s'),
@@ -1766,9 +1766,9 @@ CHANGE = [[
     ('its monitor goes away', 'one side', f'ipc subspace -f both; {HALF}; monitors SIGHUP 1; edge d 0; monitors SIGUSR2 2; {REST}', 'd e'),
     ('a lock', 'one', f'ipc subspace -f two; {HALF}; hand: lock; heard hand locked; hand: unlock; edge b 0', 'b s'),
     ('the overview', 'one', f'ipc subspace -f two; {HALF}; ipc overview open; ipc overview close; edge b 0', 'b s'),
-    ('off', 'one', 'ipc config animation.workspace none; ipc config animation.profile none; ipc subspace -f two; edge b 0', 'b s'),
+    ('off', 'one', 'ipc config animation.workspace_change none; ipc config animation.profile none; ipc subspace -f two; edge b 0', 'b s'),
     ('without an animation', 'one', 'ipc config animation.profile none; ipc subspace -f two; edge b 0', 'b s'),
-    ('a fade', 'one', f'ipc config animation.workspace fade; ipc subspace -f two; fake clock 50000; tint 100 40; tint 640 60; '
+    ('a fade', 'one', f'ipc config animation.workspace_change fade; ipc subspace -f two; fake clock 50000; tint 100 40; tint 640 60; '
      f'ipc subspace -f one; tint 100 40; fake clock 50000; tint 100 60; {REST}; edge a 0', 'a s'),
 ]]
 
@@ -1783,14 +1783,14 @@ CHANGE += [[
     ('tilted', 'one', f'{TILT} 3; alike two; {REST}; {TILT} 0', 'b s'),
     ('with underscan', 'one', f'{EDGES % ((40,) * 4)}; alike two; {REST}; {EDGES % ((0,) * 4)}', 'b s'),
     ('fullscreen', 'one', f'node a -t fullscreen; alike two; {REST}; node a -t tiled', 'b s'),
-    ('a row of columns', 'one', f'ipc config layout.mode scroll; f: open f; f: open g; still; alike two; {REST}; f: close f; f: close g; ipc config layout.mode tiled', 'b s'),
-    ('a canvas', 'one', f'ipc config layout.mode canvas; f: open f; node a -f; ipc subspace -f two; {HALF}; edge a -640; shows 900 340 000000; edge b 640; '
-     f'{REST}; f: close f; heard f closed f; ipc config layout.mode tiled', 'b s'),
+    ('a row of columns', 'one', f'ipc config layout.default columns; f: open f; f: open g; still; alike two; {REST}; f: close f; f: close g; ipc config layout.default tree', 'b s'),
+    ('a canvas', 'one', f'ipc config layout.default canvas; f: open f; node a -f; ipc subspace -f two; {HALF}; edge a -640; shows 900 340 000000; edge b 640; '
+     f'{REST}; f: close f; heard f closed f; ipc config layout.default tree', 'b s'),
     ('a window over two monitors is only on its own', 'one', 'f: open f fixed; settle; node f -v 600 0; shows 1300 340 808080; alike two; '
      f'shows 600 340 808080; shows 1300 340 000000; {REST}; shows 1300 340 000000; ipc subspace -f one; {HALF}; shows 1300 340 000000; '
      f'{REST}; shows 1300 340 808080; f: close f; heard f closed f', 'a s'),
-    ('a private window that leaves', 'one', f'ipc rule -a a capture=block; alike two; shows 100 340 000000; shows 1240 340 808080; {REST}; ipc rule -r all', 'b s'),
-    ('a private window that comes', 'one', f'ipc rule -a b capture=block; alike two; shows 100 340 808080; shows 1240 340 000000; {REST}; ipc rule -r all', 'b s'),
+    ('a private window that leaves', 'one', f'ipc rule -a a private=black; alike two; shows 100 340 000000; shows 1240 340 808080; {REST}; ipc rule -r all', 'b s'),
+    ('a private window that comes', 'one', f'ipc rule -a b private=black; alike two; shows 100 340 808080; shows 1240 340 000000; {REST}; ipc rule -r all', 'b s'),
 ]]
 
 class Follow(Stage):
@@ -1799,7 +1799,7 @@ class Follow(Stage):
 
     def at_workspaces(self, *names):
         self.both = len(names) > 1
-        self.ipc('config', 'animation.workspace', 'none')
+        self.ipc('config', 'animation.workspace_change', 'none')
         if self.change != 'none':
             self.ipc('config', 'animation.profile', 'none')
         for name in ('side', *names):
@@ -1812,7 +1812,7 @@ class Follow(Stage):
         self.places = {name: w['box'] for name, w in self.windows().items()}
         if self.change != 'none':
             self.ipc('config', 'animation.profile', 'slow')
-            self.ipc('config', 'animation.workspace', self.change)
+            self.ipc('config', 'animation.workspace_change', self.change)
         self.stream.catch_up()
         self.stream.sent = []
         self.revision = self.stream.revision
@@ -1907,8 +1907,8 @@ class Follow(Stage):
 
 
 def follow(rows, change='none'):
-    config = 'profile("slow", {show = {duration_ms = 100000000, curve = "linear"}, hide = {duration_ms = 0}})\n' if change != 'none' else ''
-    config += f'config{{["gestures.follow"] = true, ["animation.profile"] = "{"default" if change == "none" else "none"}"}}\n' + ''.join(
+    config = 'animation("slow", {show = {duration_ms = 100000000, curve = "linear"}, hide = {duration_ms = 0}})\n' if change != 'none' else ''
+    config += f'config{{["gestures.follow_fingers"] = true, ["animation.profile"] = "{"default" if change == "none" else "none"}"}}\n' + ''.join(
         f'workspace("{name}", {{"HEADLESS-{monitor}"}})\n' for name, monitor in
         (('one', 1), ('two', 1), ('three', 1), ('side', 2), ('shore', 2)))
     config += 'workspace("both", {"HEADLESS-1"}, {"HEADLESS-2"})\nworkspace("new", {"any"})\n'

@@ -58,7 +58,7 @@ Builds with Nix are in `build-nix*/` and builds of the host in `build*/`, so the
 2. `make run`: in a Wayland or X11 session, shale opens as a window with your config, but without `autostart()` and
    `idle()`, and with a D-Bus session of its own. A config file that a program makes there is lost at the next run.
    `WLR_WL_OUTPUTS=2 make run` opens two monitors; close one to unplug it.
-3. `make run` on a second TTY (Ctrl+Alt+F3): real outputs, touchpad, suspend and lock. The logs are `shale.log` and
+3. `make run` on a second TTY (Ctrl+Alt+F3): real monitors, touchpad, suspend and lock. The logs are `shale.log` and
    `shale-session.log` in `$XDG_RUNTIME_DIR`. Ctrl+Alt+F1 goes back.
 4. `make promote`, then log out and in.
 
@@ -118,11 +118,11 @@ without a config of their own, and home-manager into `~/.config/shale`.
 ```nix
 programs.shale = {
   settings = {
-    window_gap = 8;
+    outer_gap = 8;
     blur.enabled = true;
   };
   monitors."DEL:U2720Q:ABC123".name = "desk";
-  scopes.desk.window_gap = 12;
+  scopes.desk.outer_gap = 12;
   rules = [ { pattern = "firefox:*:*"; workspace = "2"; } ];
   binds."super+Return" = "ghostty";
   autostart = [ "waybar" ];
@@ -135,10 +135,10 @@ programs.shale = {
 | Option | Lua |
 |---|---|
 | `settings` | `config()`: every key of the [reference](settings.md) |
-| `mirrors`, `scratchpads`, `layerAnimations` | the keys `mirror.*`, `scratchpad.profile_*` and `animation.layer.*` |
+| `mirrors`, `scratchpads`, `layerAnimations` | the keys `mirror.*`, `scratchpad.command.*` and `animation.layer.*` |
 | `scopes` | `config_for()` |
 | `inputs` | `input()` |
-| `monitors`, `workspaces`, `profiles`, `rules`, `binds`, `gestures`, `autostart`, `idle` | the function of that name |
+| `monitors`, `workspaces`, `animations`, `rules`, `binds`, `gestures`, `autostart`, `idle` | the function of that name |
 | `hooks`, `commands` | `on()` and `command()` |
 | `plugins` | `plugin()`: folders of Lua by name |
 | `extraLua`, `luaModules` | Lua at the end of `init.lua`, and files beside it |

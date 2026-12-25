@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""The layout scroll: the windows of a subspace are columns in a row that is wider than its monitor.
+"""The layout columns: the windows of a subspace are columns in a row that is wider than its monitor.
 
 scroll_layout.py commands|pointer|x11|private|side_by_side|overview|swipe|menus|leaves|edge left|edge right"""
 import os
@@ -15,10 +15,10 @@ from session import changed, pixels_of  # noqa: E402
 from stage import Stage  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
-CONFIG = '''config{["corner.radius"] = 0, ["layout.mode"] = "scroll", ["gestures.follow"] = true}
+CONFIG = '''config{["corner.radius"] = 0, ["layout.default"] = "columns", ["gestures.follow_fingers"] = true}
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})
 workspace("pair", {"HEADLESS-1"}, {"HEADLESS-2", "HEADLESS-1"})
-profile("slow", {open = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"},
+animation("slow", {open = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"},
     close = {tracks = {"opacity"}, duration_ms = 1200, curve = "linear"}, geometry = {tracks = {"scale"}, duration_ms = 1200}})
 '''
 # `row` has the windows from the left, each with its x and its width; one in brackets is out of view. The monitor is 1280 wide.
@@ -46,21 +46,21 @@ COMMANDS = [
     ('fullscreen of a column out of view', 'open a; open b; open c; node a -t fullscreen; node a -f; focus a; is_ a visible True; box a 0 0 1280 720; '
      'node a -t tiled; row a 0 640, b 640 640, (c 1280 640); ipc config animation.profile slow; node c -t fullscreen; node c -f; focus c; '
      'is_ c visible True; still; is_ c visible True; ipc config animation.profile none; node c -t tiled; row (a -640 640), b 0 640, c 640 640'),
-    ('the setting changes the layout of a subspace', 'open a; open b; open c; ipc config layout.mode tiled; layout tiled; ipc config layout.mode monocle; '
-     'layout monocle; ipc config layout.mode scroll; layout scroll; row (a -640 640), b 0 640, c 640 640'),
+    ('the setting changes the layout of a subspace', 'open a; open b; open c; ipc config layout.default tree; layout tree; ipc config layout.default monocle; '
+     'layout monocle; ipc config layout.default columns; layout columns; row (a -640 640), b 0 640, c 640 640'),
     ('the row follows a fullscreen column that gets the focus', 'open a; open b; open c; open d; node a -t fullscreen; node d -f; node a -f; node b -f; '
      'focus b; is_ b visible True; node a -t tiled; row a 0 640, b 640 640, (c 1280 640), (d 1920 640)'),
     ('a column comes from the next monitor', 'ipc config animation.profile slow; ipc monitor -f HEADLESS-2; open a; open b; ipc monitor -f HEADLESS-1; open c; '
      'node b -f; node c -v east; focus c; is_ c visible True; still; ipc config animation.profile none; xs c 1280, a 1920, b 2560'),
     ('a floating window does not move the row, and its column comes back', 'open a; open b; open c; node a -t floating; is_ a visible True; '
      'row b 0 640, c 640 640; node a -t tiled; row (a -640 640), b 0 640, c 640 640; node a -f; row a 0 640, b 640 640, (c 1280 640)'),
-    ('a floating window takes its cell along, and two halves of a column are columns', 'ipc subspace -l tiled; open a; open c; node c -D a south; open b; '
-     'node b -D a east; ipc subspace -l scroll; node c -t floating; row a 0 320, b 320 320; node c -w two; row a 0 640, b 640 640; '
+    ('a floating window takes its cell along, and two halves of a column are columns', 'ipc subspace -l tree; open a; open c; node c -D a south; open b; '
+     'node b -D a east; ipc subspace -l columns; node c -t floating; row a 0 320, b 320 320; node c -w two; row a 0 640, b 640 640; '
      'node c -w one; row a 0 640, b 640 640'),
-    ('also when it goes to the next monitor by its place', 'ipc subspace -l tiled; open a; open c; node c -D a south; open b; '
-     'node b -D a east; ipc subspace -l scroll; node c -t floating; row a 0 320, b 320 320; node c -v 1280 0; row a 0 640, b 640 640'),
-    ('a change of the layout loses nothing', 'open a; open b; open c; node b -r 0.7; ipc subspace -l tiled; layout tiled; '
-     'ipc subspace -l scroll; layout scroll; widths a 640, b 896, c 640; ipc subspace -l next; layout monocle; ipc subspace -l next; layout scroll'),
+    ('also when it goes to the next monitor by its place', 'ipc subspace -l tree; open a; open c; node c -D a south; open b; '
+     'node b -D a east; ipc subspace -l columns; node c -t floating; row a 0 320, b 320 320; node c -v 1280 0; row a 0 640, b 640 640'),
+    ('a change of the layout loses nothing', 'open a; open b; open c; node b -r 0.7; ipc subspace -l tree; layout tree; '
+     'ipc subspace -l columns; layout columns; widths a 640, b 896, c 640; ipc subspace -l next; layout monocle; ipc subspace -l next; layout columns'),
     ('a window that opens behind the focus does not move the row', 'ipc subspace -f side; open a; open b; open c; node a -f; '
      'ipc subspace -f one; open d; ipc rule -a e workspace=side; open e; focus d; ipc monitor -f HEADLESS-2; ipc subspace -f side; focus a; '
      'row a 1280 640, e 1920 640, (b 2560 640), (c 3200 640)'),
@@ -69,15 +69,15 @@ COMMANDS = [
     ('the monitor of the row goes and comes back', 'ipc subspace -f side; open a; open b; open c; node c -r 0.4; node a -f; '
      'monitors SIGHUP 1; monitors SIGUSR2 2; ipc subspace -f side; xs a 1280, b 1920, c 2560'),
     # The letters and the preview of a column that is out of view stand at the edge where it is.
-    ('move mode to a column out of view', 'open a; open b; open c; node b --chord west; chord edge h=0,0,192,720 j=0,528,640,192 '
+    ('a move with two keys to a column out of view', 'open a; open b; open c; node b --pick-place west; chord edge h=0,0,192,720 j=0,528,640,192 '
      'k=0,0,640,192 space=192,192,256,336; key 35; chord -; row b 0 640, a 640 640, (c 1280 640)'),
-    ('a column out of view can be hidden', 'open a; open b; open c; node a -f; node c -g hidden=on; is_ c visible False; node b -r 0.6; is_ c visible False; '
-     'ipc rule -a d hidden=on; open d; is_ d visible False; focus a; node a -r 0.6; is_ d visible False; node c -f; is_ c visible True'),
+    ('a column out of view can be hidden', 'open a; open b; open c; node a -f; node c -g minimized=on; is_ c visible False; node b -r 0.6; is_ c visible False; '
+     'ipc rule -a d minimized=on; open d; is_ d visible False; focus a; node a -r 0.6; is_ d visible False; node c -f; is_ c visible True'),
     ('a column comes back while it still moves out of view', 'open a; open b; open c; ipc config animation.profile slow; node b -v west; node b -f; focus b; '
      'is_ b visible True; node c -f; node b -t pseudo_tiled; node b -f; is_ b visible True; node b -t tiled; ipc config animation.profile none; still; row b 0 640, a 640 640, (c 1280 640)'),
-    ('a column is hidden while it moves out of view', 'open a; open b; open c; node a -f; ipc config animation.profile slow; node c -f; node a -g hidden=on; '
+    ('a column is hidden while it moves out of view', 'open a; open b; open c; node a -f; ipc config animation.profile slow; node c -f; node a -g minimized=on; '
      'still; is_ a visible False; ipc config animation.profile none; row (a -640 640), b 0 640, c 640 640'),
-    ('a hidden window keeps its place in the row', 'open a; open b; open c; node b -g hidden=on; row (a -640 640), (b 0 640), c 640 640; '
+    ('a hidden window keeps its place in the row', 'open a; open b; open c; node b -g minimized=on; row (a -640 640), (b 0 640), c 640 640; '
      'node b -f; row (a -640 640), b 0 640, c 640 640'),
 ]
 # a is 640 wide and has the focus. b is 896 wide, so its right end lies in the layout on the other monitor. n is alone there.
@@ -97,7 +97,7 @@ POINTER = [
     ('a resize on the other monitor leaves the row, and the focus brings its column in', f'{WIDE}; ipc subspace -f side; open m; ipc subspace -f one; node a -f; '
      'ipc config focus_follows_pointer true; move 300 300; move 900 300; focus b; row a 0 640, b 640 896; node n -z right -100 0; box m 1820 0 640 720; row a 0 640, b 640 896; '
      'node b -f; row a -256 640, b 384 896'),
-    ('a drag of an edge changes the column at its left', f'{WIDE}; ipc config pointer_action3 resize_side; hand: modifiers 64; move 600 300; press 273; '
+    ('a drag of an edge changes the column at its left', f'{WIDE}; ipc config pointer.right_drag resize_side; hand: modifiers 64; move 600 300; press 273; '
      'move 500 300; row a 0 540, b 540 896; move 560 300; release 273; hand: modifiers 0; row a 0 600, b 600 896'),
 ]
 # The same with X11 windows. X has no edges: there p lies over q, and q over p.
@@ -142,9 +142,9 @@ SWIPE = [
     ('a window opens and one closes', f'{FOUR}; fingers 500 900; open e; close d; fingers 510 1000; fake swipe end 1200; focus b; '
      'row (a -640 640), e 0 640, b 640 640, (c 1280 640)'),
     ('all windows close', f'{FOUR}; fingers 500 900; close a; close b; close c; close d; fingers 510 1000; fake swipe end 1200; on one'),
-    ('a hidden window stays hidden', 'open a; open b; open d; ipc rule -a c focus=off; open c; node c -D d south; node d -f; node b -f; node d -g hidden=on; node a -f; begin; '
+    ('a hidden window stays hidden', 'open a; open b; open d; ipc rule -a c x11_popup_focus=off; open c; node c -D d south; node d -f; node b -f; node d -g minimized=on; node a -f; begin; '
      'fingers 600 900; fake swipe end 1200; focus c; is_ d visible False'),
-    ('another layout', f'{FOUR}; fingers 500 900; ipc subspace -l tiled; fingers 510 1000; fake swipe end 1200; focus a; layout tiled; is_ d visible True'),
+    ('another layout', f'{FOUR}; fingers 500 900; ipc subspace -l tree; fingers 510 1000; fake swipe end 1200; focus a; layout tree; is_ d visible True'),
     ('the overview', f'{FOUR}; fingers 500 900; ipc overview open; fake swipe end 1200; ipc overview close; focus a; '
      'row a 0 640, b 640 640, (c 1280 640), (d 1920 640); seam 640'),
     ('the row on the second monitor', 'ipc subspace -f side; open a; open b; open c; begin; fingers -500 900; fake swipe end 1200; focus a; '
@@ -177,7 +177,7 @@ class Row(Stage):
     def shape(self, *keys):
         windows = sorted(self.windows().items(), key=lambda item: (item[1]['box']['x'], item[1]['box']['y']))
         return [(name, *(w['box'][key] for key in keys), w['visible']) for name, w in windows
-                if w['state'] == 'tiled' and w['subspace']['id'] == self.stream.focus['subspace']]
+                if w['kind'] == 'tiled' and w['subspace']['id'] == self.stream.focus['subspace']]
 
     def compare(self, keys, want, **where):
         want = ' '.join(want)
@@ -203,9 +203,9 @@ class Row(Stage):
         assert got == ' '.join(want), f'the places are {got}'
 
     def chord(self, step, *keys):
-        """What the stream says about the move mode: the step, and the box of each key that works."""
+        """What the stream says about the move with two keys: the step, and the box of each key that works."""
         def now():
-            move = self.state().move
+            move = self.state().pick_place
             return (move and [move['step'], *(f"{k['key']}={','.join(map(str, k['box'].values()))}" for k in move['next'])]) or ['-']
         self.until(lambda: now() == [step, *keys], lambda: f'{step} {keys}, not {now()}')
 
@@ -233,7 +233,7 @@ class Row(Stage):
     def small(self, *want):
         def now():
             state = self.state()
-            box = next(p['box'] for id, p in state.panels.items() if state.subspaces[id]['name'] == 'one')
+            box = next(p['box'] for id, p in state.thumbnails.items() if state.subspaces[id]['name'] == 'one')
             cards = {state.windows[id]['app_id']: card['box'] for id, card in state.cards.items() if state.subspaces[str(state.windows[id]['subspace'])]['name'] == 'one'}
             return {name: ((c['x'] - box['x']) / box['width'], (c['y'] - box['y']) / box['height'], c['width'] / box['width']) for name, c in cards.items()}
         places = {name: [int(n) / 1000 for n in numbers] for name, *numbers in (part.split() for part in ' '.join(want).split(', '))}
@@ -288,8 +288,8 @@ class Row(Stage):
     def reset(self):
         for name in self.windows():
             self.close(name, 'x' if 'x' in self.named else 'w')
-        self.do('ipc config focus_follows_pointer false; ipc rule -r all; ipc subspace -f two; ipc subspace -l scroll; ipc subspace -f side; ipc subspace -l scroll; '
-                'ipc subspace -f one; ipc subspace -l scroll; forget')
+        self.do('ipc config focus_follows_pointer false; ipc rule -r all; ipc subspace -f two; ipc subspace -l columns; ipc subspace -f side; ipc subspace -l columns; '
+                'ipc subspace -f one; ipc subspace -l columns; forget')
 
 
 def table(stage, rows):
@@ -318,7 +318,7 @@ def edges(stage, side):
     """A column over the edge ends there: its own monitor shows what it shows of a floating window at the same place, which has
     no limits, and the next monitor shows nothing of it."""
     wrong = []
-    stage.do('ipc config corner.radius 24; ipc config window_gap_inner 80; ipc config shadow.enabled true; '
+    stage.do('ipc config corner.radius 24; ipc config inner_gap 80; ipc config shadow.enabled true; '
              'ipc config shadow.blur_sigma 6; ipc config blur.enabled true; ipc config blur.tiled_backdrop exact')
     stage.do('ipc rule -a * opacity=0.8')
     for scale, turn, tilt in (('1', 'normal', 0), ('1.25', 'normal', 0), ('1.5', '90', 0), ('1.7', 'flipped-270', 0), ('1.3', '180', 0), ('1', 'normal', 2)):
@@ -330,7 +330,7 @@ def edges(stage, side):
             stage.do(f'ipc subspace -f {space}')
             empty = pictures(stage, LEFT, RIGHT)[other]
             # When a column floats, the others must stay: at the left a short row does, at the right one with a hidden column.
-            stage.do(('open far; node far -g hidden=on; ' if focus == 'last' else '') +
+            stage.do(('open far; node far -g minimized=on; ' if focus == 'last' else '') +
                      f'open first; open last; node {focus} -r 0.7; node {focus} -f')
             over = 'last' if focus == 'first' else 'first'
             # The client draws widths in steps of 8.
@@ -370,8 +370,8 @@ def private(stage):
     stage.do('ipc subspace -f one')
     stage.start('left')('layer', 'left', 'background', '0')
     inside, beside, beyond, menu = (1100, 300, 100, 40), (1240, 300, 34, 40), (0, 300, 200, 40), (20, 110, 40, 30)
-    for rule, hidden in ('off', grey), ('block', black):
-        stage.do(f'ipc rule -a p capture={rule}; x: open a; x: open p; node p -r 0.7; node a -f; row a 0 640, p 640 896')
+    for rule, hidden in ('hide', grey), ('black', black):
+        stage.do(f'ipc rule -a p private={rule}; x: open a; x: open p; node p -r 0.7; node a -f; row a 0 640, p 640 896')
         for monitor, area, picture, glass in ((LEFT, inside, hidden, white), (LEFT, beside, hidden, white), (RIGHT, beyond, grey, None)):
             stage.until(lambda: glass in (None, stage.shown(monitor, *area)), lambda: f'{rule}: {area} of {monitor} is {stage.shown(monitor, *area)}')
             got = stage.look(monitor, *area)
@@ -381,7 +381,7 @@ def private(stage):
         # The next monitor is black without its background, and the menu is grey.
         stage.do('right: close right; open a; open p; node p -r 0.7; node a -f; w: popup menu p 600 100 200 60')
         stage.until(lambda: stage.look(RIGHT, *menu) == grey, 'the menu over the edge')
-        stage.do(f'ipc rule -a p capture={rule}')
+        stage.do(f'ipc rule -a p private={rule}')
         got = stage.look(RIGHT, *menu)
         assert got == black, f'{rule}: the menu in a picture of {RIGHT} is {got}'
         # The layer comes to the monitor with the focus.
@@ -393,15 +393,15 @@ def overview(stage):
     # On its way a column shows on no other monitor, also not one that hangs over the edge.
     stage.do('ipc config animation.profile default; ipc config overview.animation slow; ipc config overview.dim_color #000000FF')
     wrong = []
-    for mode in 'workspaces', 'rows':
+    for style in 'workspaces', 'windows':
         stage.do('open a; open b; open c; node b -f; node b -r 0.7; node a -f; still; row a 0 640, b 640 896, (c 1536 640)')
-        for way in ('open', '--mode', mode), ('close',):
+        for way in ('open', '--style', style), ('close',):
             stage.ipc('overview', *way)
             end, seen = time.monotonic() + 1.4, []
             while time.monotonic() < end:
                 seen.append(pixels_of(stage.capture(RIGHT), '808080'))
             if any(seen):
-                wrong.append(f'{mode}, {way[0]}: pixels of a window on the next monitor: {seen}')
+                wrong.append(f'{style}, {way[0]}: pixels of a window on the next monitor: {seen}')
             stage.still()
         stage.reset()
     assert not wrong, '\n'.join(wrong)
@@ -460,8 +460,8 @@ def menus(stage):
 def leaves(stage):
     """A column that is no column any more comes to its new place, and does not cross the next monitor for it."""
     wrong = []
-    for steps in ('ipc subspace -l tiled', 'node b -r 1; ipc subspace -l tiled', 'ipc subspace -l monocle', 'ipc config layout.mode tiled',
-                  'node c -t floating', 'node c -t fullscreen', 'ipc subspace -l tiled; node c -v west'):
+    for steps in ('ipc subspace -l tree', 'node b -r 1; ipc subspace -l tree', 'ipc subspace -l monocle', 'ipc config layout.default tree',
+                  'node c -t floating', 'node c -t fullscreen', 'ipc subspace -l tree; node c -v west'):
         stage.do('open a; open b; open c; node b -r 0.7; node a -f; still; ipc config animation.profile slow')
         stage.do(steps)
         end, seen = time.monotonic() + 1.4, []
@@ -469,7 +469,7 @@ def leaves(stage):
             seen.append(pixels_of(stage.capture(RIGHT), '808080'))
         if any(seen):
             wrong.append(f'{steps}: pixels of a column on the next monitor: {seen}')
-        stage.do('ipc config animation.profile none; ipc config layout.mode scroll; ipc subspace -l scroll; close a; close b; close c')
+        stage.do('ipc config animation.profile none; ipc config layout.default columns; ipc subspace -l columns; close a; close b; close c')
     # At rest a floating window can lie over the edge.
     stage.do('open a; open b; node b -t floating; node b -v 500 0; node b -t tiled; open c; node a -f; still; ipc config animation.profile slow; node b -t floating; still')
     assert pixels_of(stage.capture(RIGHT), '808080'), 'a floating window over the edge is still cut'

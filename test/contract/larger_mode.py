@@ -14,10 +14,10 @@ from wire import Wire  # noqa: E402
 
 LEFT, RIGHT, THIRD = 'HEADLESS-1', 'HEADLESS-2', 'HEADLESS-3'
 SMALL, LARGE = (1280, 720), (1920, 1080)
-CONFIG = '''config("idle.power_fade_duration_ms", 0) config("focused_border_color", "#FF4040") config("border_width", 5)
-monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}, transform = "%s", scale = %s%s})
-monitor("unknown:unknown:HEADLESS-2", {pos = {5000, 0}})
-monitor("unknown:unknown:HEADLESS-3", {pos = {9000, 0}, mode = "1920x1080"})
+CONFIG = '''config("idle.power_fade_ms", 0) config("focused_border_color", "#FF4040") config("border_width", 5)
+monitor("unknown:unknown:HEADLESS-1", {position = {0, 0}, transform = "%s", scale = %s%s})
+monitor("unknown:unknown:HEADLESS-2", {position = {5000, 0}})
+monitor("unknown:unknown:HEADLESS-3", {position = {9000, 0}, mode = "1920x1080"})
 workspace("one", {"HEADLESS-1"}) workspace("two", {"HEADLESS-2"})
 '''
 TURNED, PLAIN = ('90', '1.5'), ('normal', '1')

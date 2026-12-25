@@ -82,7 +82,7 @@ static void synchronize(struct shale_text_inputs *owner) {
 	}
 	wl_signal_emit_mutable(&owner->changed, NULL);
 }
-void shale_text_input_refresh(struct shale_server *s) {
+void shale_text_input_update(struct shale_server *s) {
 	if (s->text_inputs) {
 		synchronize(s->text_inputs);
 	}

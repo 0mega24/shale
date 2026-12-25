@@ -22,28 +22,28 @@ PLACES = [
      'lines home:1 a:unknown:unknown:HEADLESS-2 b:nope:nope:nope,2; by_monitor home a,b'),
     ('another size and scale, and the window goes along', 'open a; ipc monitor --mode 640x480; box a 0 0 640 480; ipc monitor --mode 1280x720; '
      'box a 0 0 1280 720; refused from_0.5_to_8.0 monitor --scale 0.25; ipc monitor --scale 1.5; box a 0 0 853 480'),
-    ('the order is that of the places, also after a replug', 'ipc monitor HEADLESS-1 --pos 1280,0; ipc monitor HEADLESS-2 --pos 0,0; '
+    ('the order is that of the places, also after a replug', 'ipc monitor HEADLESS-1 --position 1280,0; ipc monitor HEADLESS-2 --position 0,0; '
      f'ipc subspace -f ^1/^1; {THERE}; ipc subspace -f ^2/^1; {HERE}; {OFF}; {ON}; monitor HEADLESS-2 box 2560,0,1280,720; '
      f'ipc subspace -f ^1/^1; {HERE}; ipc subspace -f ^2/^1; {THERE}'),
     ('the monitor in a direction, also with a panel between', f'start bar; {SECOND}; tell bar layer bar top 32; '
      f'ipc monitor -f west; {HERE}; refused no_such_monitor monitor -f west; refused no_such_monitor monitor -f south; '
-     f'ipc monitor -f east; {THERE}; ipc monitor HEADLESS-1 --pos 0,0; ipc monitor HEADLESS-2 --pos 100,720; ipc monitor -f north; {HERE}; ipc monitor -f south; {THERE}; '
+     f'ipc monitor -f east; {THERE}; ipc monitor HEADLESS-1 --position 0,0; ipc monitor HEADLESS-2 --position 100,720; ipc monitor -f north; {HERE}; ipc monitor -f south; {THERE}; '
      f'refused no_such_monitor monitor -f east; {OFF}; refused no_such_monitor monitor -f south'),
-    ('one with no place of its own makes room', 'ipc monitor HEADLESS-2 --pos 222,111; monitor HEADLESS-2 box 222,111,1280,720; '
+    ('one with no place of its own makes room', 'ipc monitor HEADLESS-2 --position 222,111; monitor HEADLESS-2 box 222,111,1280,720; '
      'monitor HEADLESS-1 box 1502,111,1280,720'),
     ('on again, with a change', 'ipc monitor HEADLESS-2 --enabled false; by_monitor home,far; ipc monitor HEADLESS-2 --enabled true --transform 180; '
      'monitor HEADLESS-2 transform 180; by_monitor home,far side'),
     ('swap', f'open a; ipc subspace -s side; by_monitor home,far side; at a 2/side; ipc subspace home -s side; at a 1/home; '
      'ipc subspace ^2/side -s ^1/home; at a 2/side; ipc subspace ^1/home -s ^2/side; at a 1/home; by_monitor home,far side'),
     ('a rule sends a window to the next monitor', f'ipc rule -a a monitor=next; open a; at a 2/side; {HERE}; focus -; '
-     f'ipc rule -a b monitor=next follow=on; open b; at b 2/side; {THERE}; focus b'),
+     f'ipc rule -a b monitor=next go_to_window=on; open b; at b 2/side; {THERE}; focus b'),
     ('a preselection stays for the next window here', 'open a; node -p east; ipc rule -a b workspace=side; open b; at b 2/side; tree a|.'),
     ('a bar has its space, but not from a fullscreen window', 'open a; start bar; tell bar layer bar top 32; box a 0 32 1280 688; '
      f'node a -t fullscreen; box a 0 0 1280 720; node a -t tiled; box a 0 32 1280 688; {SECOND}; tell bar layer beside top 40; open b; '
      'box b 1280 40 1280 680; box a 0 32 1280 688; tell bar close bar; box a 0 0 1280 720; box b 1280 40 1280 680'),
     ('a change shows at once on a monitor without the focus', f'{AB}; node a -w side; node b -w side; {HERE}; box a 1280 0 640 720; '
-     'ipc config window_gap 40; box a 1320 40 600 640; ipc config window_gap 0; box a 1280 0 640 720; '
-     'ipc subspace side -l monocle; box a 1280 0 1280 720; ipc subspace side -l tiled; box a 1280 0 640 720; node a -r 0.3; box a 1280 0 384 720; '
+     'ipc config outer_gap 40; box a 1320 40 600 640; ipc config outer_gap 0; box a 1280 0 640 720; '
+     'ipc subspace side -l monocle; box a 1280 0 1280 720; ipc subspace side -l tree; box a 1280 0 640 720; node a -r 0.3; box a 1280 0 384 720; '
      'node a -t floating; node a -t tiled; at a 2/side; box a 1280 0 384 720'),
 ]
 
@@ -123,9 +123,9 @@ LEAVES = [
     ('a guest goes home', f'{two("d1 d2", "s1 s2")}; {OFF}; {show("d1", "s1")}; {ON}; shows d1 s1'),
     ('the file drops it', f'{two("d1 d2 d5", "s1 s2")}; {show("s2", "d1", "d5")}; {two("d1 d2", "s1 s2")}; shows d1 s2'),
     ('after a replug', f'{two("d1 d2", "s1 s2 s3")}; {show("s1", "s3")}; {OFF}; {ON}; {two("d1 d2 s3", "s1 s2")}; shows d1 s1'),
-    ('an action is for the subspace that it names', 'ipc subspace side --add-void; ipc subspace side --add-void; tree -; '
-     'ipc subspace side -l monocle; ipc subspace -f side; layouts tiled monocle; tree .|.; ipc subspace -f home; '
-     'ipc subspace side -l next; layouts tiled tiled; ' + '; '.join(f'refused no_such_subspace subspace none {action}' for action in ('-l monocle', '-s home', '--add-void'))),
+    ('an action is for the subspace that it names', 'ipc subspace side --add-spacer; ipc subspace side --add-spacer; tree -; '
+     'ipc subspace side -l monocle; ipc subspace -f side; layouts tree monocle; tree .|.; ipc subspace -f home; '
+     'ipc subspace side -l next; layouts tree tree; ' + '; '.join(f'refused no_such_subspace subspace none {action}' for action in ('-l monocle', '-s home', '--add-spacer'))),
 ]
 
 # `workspace -a` keeps the monitor with the focus, and each monitor without a subspace of it as it is.

@@ -4,7 +4,7 @@
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
 monitor or on none, a new window is in the focused subspace, a window that somebody records goes on drawing, and a client of the event stream knows
 what the queries say. At the end every window can still
-get the focus. A scene in which nothing changes draws no frame, also in the overview, in the move mode, with
+get the focus. A scene in which nothing changes draws no frame, also in the overview, in a move with two keys, with
 a mirror and while it is locked. Many steps run while three fingers pull another workspace in, or while a client is stopped
 for longer than its neighbours wait for it.
 
@@ -40,9 +40,9 @@ SPANS = SEED % 2 == 1
 RULES = {
     'plain': {},
     'glass': {'opacity': 0.5, 'corner': 9, 'border': 'off'},
-    'top': {'layer': 'above', 'marked': True, 'corner': 3},
-    'dark': {'hidden': True},
-    'pad': {'state': 'scratch', 'layer': 'below', 'border': 'off', 'opacity': 0.7},
+    'top': {'level': 'above', 'marked': True, 'corner': 3},
+    'dark': {'minimized': True},
+    'pad': {'state': 'scratchpad', 'level': 'below', 'border': 'off', 'opacity': 0.7},
 }
 # As fake_edid.so reads them. One is longer than most, over 128 bytes.
 MONITORS = ['DP-1 Acme One 1', f'DP-2 {"Long" * 15} {"Name" * 15} {"2" * 30}', 'DP-3 Acme Three 3', 'DP-4 Acme Four 4']
@@ -56,7 +56,7 @@ def lua(value):
     return f'"{value}"' if isinstance(value, str) else str(value).lower()
 
 
-CONFIG = '''config{["gestures.follow"] = true, ["border.fade_ms"] = 60, focused_border_color = "#5CC4C4,#C678DD,45deg",
+CONFIG = '''config{["gestures.follow_fingers"] = true, ["border.fade_ms"] = 60, focused_border_color = "#5CC4C4,#C678DD,45deg",
   marked_border_color = "#FFFFFF", floating_border_color = "#E5C07B"}
 ''' + f'config("layout.span", {str(SPANS).lower()})\n' + '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
                    for kind, rule in RULES.items() if rule)
@@ -67,27 +67,27 @@ CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s})' % (':'.j
 # It has no swipes: after one the focus changes only when the workspace has arrived.
 MOVES = SEED % 3 == 0
 if MOVES:
-    CONFIG += '\nprofile("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.mode"] = "%s"}' % ('canvas' if SEED % 4 > 1 else 'scroll')
+    CONFIG += '\nanimation("moves", {geometry = {duration_ms = 200}})\nconfig{["animation.profile"] = "moves", ["layout.default"] = "%s"}' % ('canvas' if SEED % 4 > 1 else 'columns')
 else:  # The others change the workspace as one picture.
-    CONFIG += '\nprofile("comes", {show = {duration_ms = 150}, hide = {duration_ms = 0}})\n'
-    CONFIG += 'config{["animation.profile"] = "comes", ["animation.workspace"] = "%s"}' % ('slide' if SEED % 3 == 1 else 'fade')
+    CONFIG += '\nanimation("comes", {show = {duration_ms = 150}, hide = {duration_ms = 0}})\n'
+    CONFIG += 'config{["animation.profile"] = "comes", ["animation.workspace_change"] = "%s"}' % ('slide' if SEED % 3 == 1 else 'fade')
 CONFIG += '''
 -- The first window at the left, the others beside it. Now and then it fails.
 layout("stack", function(area, windows)
     if #windows % 8 == 7 then error("seven") end
     if #windows == 1 then return {area} end
-    local width, y, total, boxes = math.floor(area.width * windows[1].share_x / (windows[1].share_x + windows[2].share_x)), 0, 0, {}
+    local width, y, total, boxes = math.floor(area.width * windows[1].weight_x / (windows[1].weight_x + windows[2].weight_x)), 0, 0, {}
     boxes[1] = {x = 0, y = 0, width = width, height = area.height}
-    for i = 2, #windows do total = total + windows[i].share_y end
+    for i = 2, #windows do total = total + windows[i].weight_y end
     for i = 2, #windows do
-        local height = area.height * windows[i].share_y / total
+        local height = area.height * windows[i].weight_y / total
         boxes[i] = {x = width, y = y, width = area.width - width, height = height}
         y = y + height
     end
     return boxes
 end)
 command("hide", function(args)
-    shale.run("node", args[1], "-g", "hidden")
+    shale.run("node", args[1], "-g", "minimized")
     return shale.get("window")[tonumber(args[1])].app_id
 end)
 command("hide_later", function(args)
@@ -114,10 +114,10 @@ class Window:
         rule = RULES[name.split('-')[0]]
         self.name = name
         self.client = client
-        self.in_scratchpad = rule.get('state') == 'scratch'
-        flags = {flag for flag in ('marked', 'hidden') if rule.get(flag)}
+        self.in_scratchpad = rule.get('state') == 'scratchpad'
+        flags = {flag for flag in ('marked', 'minimized') if rule.get(flag)}
         self.flags = flags | ({'borderless'} if rule.get('border') == 'off' else set())
-        self.layer = rule.get('layer', 'normal')
+        self.level = rule.get('level', 'normal')
         self.opacity = rule.get('opacity', 1.0)
         self.corner = rule.get('corner', 0)
 
@@ -148,7 +148,7 @@ class Walk:
 
     def monitors(self):
         """The ones that are on, from left to right."""
-        return sorted((m for m in self.session.state().monitors.values() if m['on']), key=lambda m: (m['box']['x'], m['box']['y']))
+        return sorted((m for m in self.session.state().monitors.values() if m['awake']), key=lambda m: (m['box']['x'], m['box']['y']))
 
     def shown(self):
         """The windows that shale must list."""
@@ -256,12 +256,12 @@ class Walk:
         errors = [error for error in self.stream.session['config']['errors'] if error.endswith(': seven')]
         config = {'loads': self.loads, 'errors': errors, 'error_count': len(errors)}
         return (sorted(w.name for w in self.windows.values() if w.in_scratchpad),
-                {'locked': self.locker is not None, 'xwayland_hangs': 0, 'idle': None, 'chord': None, 'config': config}, sorted(self.lister.events))
+                {'locked': self.locker is not None, 'xwayland_hangs': 0, 'idle': None, 'chain': None, 'config': config}, sorted(self.lister.events))
 
     def has(self):
         windows = self.session.state().windows.values()
-        return (sorted(w['app_id'] for w in windows if w['mode'] == 'scratch'), self.stream.session,
-                sorted(f"listed {w['app_id']} {w['identifier']}" for w in windows if w['identifier'] or w['mode'] != 'scratch'))
+        return (sorted(w['app_id'] for w in windows if w['state'] == 'scratchpad'), self.stream.session,
+                sorted(f"listed {w['app_id']} {w['identifier']}" for w in windows if w['identifier'] or w['state'] != 'scratchpad'))
 
     def check_shown(self):
         """The parts of the state fit each other, and a new client gets the same as one that had each patch."""
@@ -275,7 +275,7 @@ class Walk:
         for key in (*KINDS, *SINGLES):
             assert getattr(late, key) == getattr(self.stream, key), f'{key}: {getattr(late, key)}, not {getattr(self.stream, key)}'
         subspaces, focus = self.stream.subspaces.values(), self.stream.focus
-        live = {m['id'] for m in self.stream.monitors.values() if m['connected']}
+        live = {m['id'] for m in self.stream.monitors.values() if m['in_use']}
         assert {s['monitor'] for s in subspaces} - {None} <= live, (subspaces, live)
         assert all(str(s['workspace']) in self.stream.workspaces for s in subspaces), subspaces
         shown = {(s['monitor'], s['workspace']) for s in subspaces if s['shown']}
@@ -287,7 +287,7 @@ class Walk:
         assert not subspace or subspace['monitor'] == focus['monitor'] and subspace['shown'], (focus, subspace)
         self.here = focus['subspace'] if live else self.here
         window = self.stream.windows.get(str(focus['window']))
-        if window and window['mode'] != 'scratch':
+        if window and window['state'] != 'scratchpad':
             seen = self.stream.subspaces[str(window['subspace'])]
             # A sticky one stays in one part of a workspace, also when the user goes to another part, and that is empty.
             beside = 'sticky' in window['flags'] and (seen['monitor'], seen['workspace']) == (subspace['monitor'], subspace['workspace'])
@@ -310,8 +310,8 @@ class Walk:
 
     def check_traits(self, window, node):
         root = self.session.query('-T', '-n', node)['root']
-        got = (set(root['flags']) - {'urgent'}, root['layer'], root['effects']['opacity'])
-        want = (window.flags, window.layer, window.opacity)
+        got = (set(root['flags']) - {'urgent'}, root['level'], root['effects']['opacity'])
+        want = (window.flags, window.level, window.opacity)
         assert got == want, f'{window.name} has {got}, not {want}'
         # A fullscreen window and one that fills a monocle subspace have square corners.
         assert root['effects']['corner'] in (window.corner, 0), f'{window.name}: {root["effects"]}, not {window.corner}'
@@ -341,9 +341,9 @@ class Walk:
     def is_alone(self, name, at):
         """The only tile of a monitor that shows the same workspace, or a column of the same row."""
         part, here = (self.stream.subspaces[str(id)] for id in (at, self.here))
-        if part['workspace'] == here['workspace'] and part['layout'] == here['layout'] == 'scroll':
+        if part['workspace'] == here['workspace'] and part['layout'] == here['layout'] == 'columns':
             return True
-        tiles = [w['app_id'] for w in self.listed() if w['state'] == 'tiled' and w['visible'] and w['monitor']['id'] == part['monitor']]
+        tiles = [w['app_id'] for w in self.listed() if w['kind'] == 'tiled' and w['visible'] and w['monitor']['id'] == part['monitor']]
         return part['workspace'] == here['workspace'] and part['monitor'] != here['monitor'] and set(tiles) <= {name}
 
     def open_away(self):
@@ -421,7 +421,7 @@ class Walk:
         def leaves(node):
             return [leaf for child in node['children'] for leaf in leaves(child)] if 'children' in node else [node]
         root = self.session.query('-T')['root']
-        return [leaf['id'] for leaf in leaves(root) if not leaf['client']] if root else []
+        return [leaf['id'] for leaf in leaves(root) if not leaf['window']] if root else []
 
     def cells(self):
         """Empty cells come, and a window goes to one, or they swap, or one gets the focus."""
@@ -429,7 +429,7 @@ class Walk:
             return False
         window, node = self.pick()
         # Four, not three: a recorded window whose width is no multiple of 4 crashes llvmpipe (docs/known-issues.md).
-        commands = [('node', '-i'), ('subspace', self.subspace(), '--add-void', node), ('node', node, '--split', 'east', '4'),
+        commands = [('node', '-i'), ('subspace', self.subspace(), '--add-spacer', node), ('node', node, '--split', 'east', '4'),
                     ('node', node, '-p', self.rng.choice(['west', 'south']))]
         if empty := self.empty_cells():
             cell = self.rng.choice(empty)
@@ -442,8 +442,8 @@ class Walk:
         if not self.shown():
             return False
         window, node = self.pick()
-        self.ipc('node', node, '-g', 'hidden')
-        window.flags ^= {'hidden'}
+        self.ipc('node', node, '-g', 'minimized')
+        window.flags ^= {'minimized'}
         return window.name
 
     def stick(self):
@@ -461,7 +461,7 @@ class Walk:
                 if self.stream.subspaces[str(id)]['monitor'] != monitor:
                     continue  # it was hidden, and opened on the blank monitor with the focus
                 w = next(w for w in self.listed() if w['id'] == node)
-                hidden = 'hidden' in window.flags or w['state'] == 'fullscreen'
+                hidden = 'minimized' in window.flags or w['kind'] == 'fullscreen'
                 assert hidden or w['visible'] and w['subspace']['name'] == name, f'{name} is shown without the sticky {w}'
         replugged = self.replug()
         self.ipc('node', node, '-g', 'sticky=off')
@@ -479,9 +479,9 @@ class Walk:
         name = self.rng.choice(sorted(ids))
         command = self.rng.choice(['hide', 'hide_later'])
         assert self.ipc('lua', command, ids[name]) == name
-        self.windows[name].flags ^= {'hidden'}
-        hidden = 'hidden' in self.windows[name].flags
-        self.session.wait(lambda: ('hidden' in self.stream.windows[ids[name]]['flags']) == hidden, command)
+        self.windows[name].flags ^= {'minimized'}
+        hidden = 'minimized' in self.windows[name].flags
+        self.session.wait(lambda: ('minimized' in self.stream.windows[ids[name]]['flags']) == hidden, command)
         return name, command
 
     def scratchpad(self):
@@ -540,7 +540,7 @@ class Walk:
         self.try_ipc('node', node, '-f')
         w = next(w for w in self.listed() if w['id'] == node)
         if self.on_screen(w) and not self.locker:
-            window.flags -= {'hidden'}
+            window.flags -= {'minimized'}
             assert w['focused'], f'{window.name} does not get the focus: {w}'
         return w['focused']
 
@@ -548,12 +548,12 @@ class Walk:
         """In the middle of a window, if possible one with others there. The one that is in front gets the focus."""
         if self.locker or not self.windows:
             return False
-        monitors = [monitor for monitor in self.stream.monitors.values() if monitor['connected']]
+        monitors = [monitor for monitor in self.stream.monitors.values() if monitor['in_use']]
         spots = []
         for monitor in monitors:
             stack = [self.stream.windows[str(id)] for id in monitor['stack']]
             shown = [s for s in self.stream.subspaces.values() if s['monitor'] == monitor['id'] and s['shown']]
-            if len(shown) > 1 and any(s['layout'] in ('scroll', 'canvas') for s in shown):
+            if len(shown) > 1 and any(s['layout'] in ('columns', 'canvas') for s in shown):
                 continue  # the stream does not say where a window ends that the subspace beside it cuts
             for box in [w['box'] for w in stack]:
                 x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
@@ -582,7 +582,7 @@ class Walk:
 
     def subspaces(self):
         a, b = self.subspace(), self.subspace()
-        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'scroll', 'canvas', 'stack', 'tiled'])),
+        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-l', self.rng.choice(['next', 'columns', 'canvas', 'stack', 'tree'])),
                                    (a, '-v', self.rng.choice([-1, -0.3, 0, 0.5]), self.rng.choice([-0.4, 0, 0.6, 2]))])
         self.try_ipc('subspace', *command)
         return command
@@ -611,10 +611,10 @@ class Walk:
         if len(boxes) < 2:
             return False
         name, box = boxes[-1]
-        self.session.ipc('monitor', name, '--pos', f"{boxes[0][1]['x'] - box['width']},{box['y']}")
+        self.session.ipc('monitor', name, '--position', f"{boxes[0][1]['x'] - box['width']},{box['y']}")
         self.check()
         for connector, box in boxes:  # all: a monitor without a set position gives way to the others
-            self.session.ipc('monitor', connector, '--pos', f"{box['x']},{box['y']}")
+            self.session.ipc('monitor', connector, '--position', f"{box['x']},{box['y']}")
         return name
 
     def edid(self, monitor):
@@ -650,17 +650,17 @@ class Walk:
         fullscreen window the tiled ones keep the size they had, also one that a layout would change, so
         there the rectangle does not count."""
         listed = self.listed()
-        full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen' and w['monitor']}
+        full = {w['monitor']['id'] for w in listed if w['kind'] == 'fullscreen' and w['monitor']}
         corners = {m['id']: m['box'] for m in self.monitors()}
         places = {}
         for w in listed:
             box, corner = dict(w['box']), corners.get(w['monitor'] and w['monitor']['id'])
             if corner:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
-            counts = corner and (w['state'] in ('floating', 'fullscreen')
+            counts = corner and (w['kind'] in ('floating', 'fullscreen')
                                  or w['monitor']['id'] not in full)
             # One that leaves counts as visible until it is off.
-            places[w['app_id']] = (w['state'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], SEED % 3 != 1 or w['visible'], counts and box)
+            places[w['app_id']] = (w['kind'], w['subspace']['id'], w['monitor'] and w['monitor']['name'], SEED % 3 != 1 or w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.monitors():
             places[m['connector']] = (self.session.state().names(m['name']), sorted(
@@ -678,11 +678,11 @@ class Walk:
         # A client that draws another size than it was asked for moves its window a little. Its answer can wait behind
         # frames of the old size (FIFO). It draws a width in steps of 8, and the border is 2 wide. One on X11 has a size of its own.
         self.session.wait(lambda: all(0 <= w['box'][k] - self.session.root(w['id'])['content_size'][k] < 12 for w in self.listed()
-                                      if w['state'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
+                                      if w['kind'] == 'floating' and self.windows[w['app_id']].client.program == 'WAYLAND_CLIENT_BIN'
                                       for k in ('width', 'height')), 'the floating windows to draw')
         before, order = self.places(), [m['name'] for m in self.monitors()]
         heights = {m['connector']: (m['box']['y'], m['box']['height']) for m in self.monitors()}
-        tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['state'] in ('tiled', 'pseudo_tiled')]
+        tiled = [(w, self.stream.subspaces[str(w['subspace']['id'])], w['monitor'] and w['monitor']['name']) for w in self.listed() if w['kind'] in ('tiled', 'pseudo_tiled')]
         ids = {m['id']: m['connector'] for m in self.monitors()}
         shown = {(s['name'], ids[s['monitor']]) for s in self.stream.subspaces.values() if s['shown'] and s['monitor'] in ids}
         gone = []
@@ -703,7 +703,7 @@ class Walk:
             guests = {(name, heights[monitor]) for name, monitor in shown if monitor in [m.split()[0] for m in gone]}
             for w, subspace, monitor in tiled:
                 guest = any(name == subspace['name'] and height != heights.get(monitor) for name, height in guests)
-                if subspace['layout'] in ('scroll', 'canvas') and (other_order or guest or (subspace['name'], heights.get(monitor)) not in left):
+                if subspace['layout'] in ('columns', 'canvas') and (other_order or guest or (subspace['name'], heights.get(monitor)) not in left):
                     moved.pop(w['app_id'], None)
         assert not moved, f'not in their place after {gone} went and {back} came: {moved}'
         return gone, back
@@ -762,7 +762,7 @@ class Walk:
     def covered(self, name):
         """Whether the windows in front of a focused one leave nothing of it: such a window gets no frame."""
         def rank(w):
-            return w['state'] == 'fullscreen', ('below', 'normal', 'above').index(w['layer']), w['state'] == 'floating'
+            return w['kind'] == 'fullscreen', ('below', 'normal', 'above').index(w['level']), w['kind'] == 'floating'
 
         def edges(box):
             return box['x'], box['y'], box['x'] + box['width'], box['y'] + box['height']
@@ -801,8 +801,8 @@ class Walk:
             self.session.ipc(*begin)
             self.check_rest(scene)
             self.session.ipc(*end)
-        if self.shown() and self.try_ipc('node', 'focused', '--chord'):
-            self.check_rest('the move mode')
+        if self.shown() and self.try_ipc('node', 'focused', '--pick-place'):
+            self.check_rest('the move with two keys')
         self.lock()  # ends the move
         self.check_rest('a lock')
         self.lock()

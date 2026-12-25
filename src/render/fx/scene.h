@@ -62,9 +62,9 @@ struct fx_paint {
 };
 
 /* A shadow, a blur and the picture of the background are rectangles of wlroots too. */
-#define wlr_scene_shadow wlr_scene_rect
-#define wlr_scene_blur wlr_scene_rect
-#define wlr_scene_optimized_blur wlr_scene_rect
+#define fx_shadow wlr_scene_rect
+#define fx_blur wlr_scene_rect
+#define fx_optimized_blur wlr_scene_rect
 
 enum fx_kind {
 	FX_BOX, /* one color, with round corners and a hole */
@@ -113,9 +113,9 @@ bool fx_tree_get_limits(struct wlr_scene_tree *tree, struct wlr_box *limits);
 /* Moves and resizes the whole rectangle, within the limits of its tree. */
 void fx_rect_place(struct wlr_scene_rect *rect, struct wlr_box box);
 
-void wlr_scene_rect_set_corner_radius(struct wlr_scene_rect *rect, int radius);
-void wlr_scene_rect_set_corner_radii(struct wlr_scene_rect *rect, struct fx_corner_radii corners);
-void wlr_scene_rect_set_clipped_region(struct wlr_scene_rect *rect, struct clipped_region hole);
+void fx_rect_set_corner_radius(struct wlr_scene_rect *rect, int radius);
+void fx_rect_set_corner_radii(struct wlr_scene_rect *rect, struct fx_corner_radii corners);
+void fx_rect_set_clipped_region(struct wlr_scene_rect *rect, struct clipped_region hole);
 void fx_rect_set_color(struct wlr_scene_rect *rect, const float color[static 4]);
 /* Colors multiplied by their alpha. A border that stays where it is damages only its own pixels.
  */
@@ -125,8 +125,7 @@ bool fx_rect_is_seen(const struct wlr_scene_rect *rect);
 bool fx_paint_same(const struct fx_paint *a, const struct fx_paint *b);
 void fx_rect_ignore_input(struct wlr_scene_rect *rect);
 
-void wlr_scene_buffer_set_corner_radii(struct wlr_scene_buffer *buffer,
-				       struct fx_corner_radii corners);
+void fx_buffer_set_corner_radii(struct wlr_scene_buffer *buffer, struct fx_corner_radii corners);
 struct fx_corner_radii fx_buffer_corners(struct wlr_scene_buffer *buffer);
 /* The corners are those of a larger box, and the buffer shows a part of it. */
 void fx_buffer_set_outside(struct wlr_scene_buffer *buffer, struct fx_sides outside);
@@ -136,31 +135,27 @@ struct fx_sides fx_buffer_outside(struct wlr_scene_buffer *buffer);
 void fx_buffer_set_opaque(struct wlr_scene_buffer *buffer, const pixman_region32_t *opaque);
 const pixman_region32_t *fx_buffer_opaque(struct wlr_scene_buffer *buffer);
 
-struct wlr_scene_shadow *wlr_scene_shadow_create(struct wlr_scene_tree *parent, int width,
-						 int height, int radius, float sigma,
-						 const float color[static 4]);
-void wlr_scene_shadow_set_corner_radius(struct wlr_scene_shadow *shadow, int radius);
-void wlr_scene_shadow_set_blur_sigma(struct wlr_scene_shadow *shadow, float sigma);
-void wlr_scene_shadow_set_color(struct wlr_scene_shadow *shadow, const float color[static 4]);
-void wlr_scene_shadow_set_clipped_region(struct wlr_scene_shadow *shadow,
-					 struct clipped_region hole);
+struct fx_shadow *fx_shadow_create(struct wlr_scene_tree *parent, int width, int height, int radius,
+				   float sigma, const float color[static 4]);
+void fx_shadow_set_corner_radius(struct fx_shadow *shadow, int radius);
+void fx_shadow_set_blur_sigma(struct fx_shadow *shadow, float sigma);
+void fx_shadow_set_color(struct fx_shadow *shadow, const float color[static 4]);
+void fx_shadow_set_clipped_region(struct fx_shadow *shadow, struct clipped_region hole);
 
-struct wlr_scene_blur *wlr_scene_blur_create(struct wlr_scene_tree *parent, int width, int height);
-void wlr_scene_blur_set_size(struct wlr_scene_blur *blur, int width, int height);
-void wlr_scene_blur_set_corner_radius(struct wlr_scene_blur *blur, int radius);
-void wlr_scene_blur_set_corner_radii(struct wlr_scene_blur *blur, struct fx_corner_radii corners);
-void wlr_scene_blur_set_strength(struct wlr_scene_blur *blur, float strength);
-void wlr_scene_blur_set_alpha(struct wlr_scene_blur *blur, float alpha);
-void wlr_scene_blur_set_should_only_blur_bottom_layer(struct wlr_scene_blur *blur, bool only);
+struct fx_blur *fx_blur_create(struct wlr_scene_tree *parent, int width, int height);
+void fx_blur_set_size(struct fx_blur *blur, int width, int height);
+void fx_blur_set_corner_radius(struct fx_blur *blur, int radius);
+void fx_blur_set_corner_radii(struct fx_blur *blur, struct fx_corner_radii corners);
+void fx_blur_set_strength(struct fx_blur *blur, float strength);
+void fx_blur_set_alpha(struct fx_blur *blur, float alpha);
+void fx_blur_set_should_only_blur_bottom_layer(struct fx_blur *blur, bool only);
 /* The blur shows only where this buffer is not fully transparent. NULL: everywhere. */
-void wlr_scene_blur_set_transparency_mask_source(struct wlr_scene_blur *blur,
-						 struct wlr_scene_buffer *mask);
+void fx_blur_set_transparency_mask_source(struct fx_blur *blur, struct wlr_scene_buffer *mask);
 
-struct wlr_scene_optimized_blur *wlr_scene_optimized_blur_create(struct wlr_scene_tree *parent,
-								 int width, int height);
-void wlr_scene_optimized_blur_set_size(struct wlr_scene_optimized_blur *blur, int width,
-				       int height);
-void wlr_scene_optimized_blur_mark_dirty(struct wlr_scene_optimized_blur *blur);
+struct fx_optimized_blur *fx_optimized_blur_create(struct wlr_scene_tree *parent, int width,
+						   int height);
+void fx_optimized_blur_set_size(struct fx_optimized_blur *blur, int width, int height);
+void fx_optimized_blur_mark_dirty(struct fx_optimized_blur *blur);
 
 /* How large the blur is; the settings and the strength count in it. */
 int blur_data_calc_size(const struct blur_data *data);

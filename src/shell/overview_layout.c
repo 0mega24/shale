@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define NAME_WIDTH 4 /* room for a name beside a panel, in label heights */
+#define NAME_WIDTH 4 /* room for a name beside a thumbnail, in label heights */
 
 static int round_positive(double value) {
 	int rounded = (int)(value + 0.5);
@@ -30,7 +30,7 @@ static double fit_scale(const struct shale_overview_rect *source, struct shale_o
 static bool valid_options(const struct shale_overview_layout_options *options, size_t count) {
 	return options != NULL && count > 0 && options->bounds.width > 0 &&
 	       options->bounds.height > 0 && options->outer_gap >= 0 && options->inner_gap >= 0 &&
-	       options->subspace_gap >= 0 && options->subspace_label_height >= 0;
+	       options->workspace_gap >= 0 && options->workspace_label_height >= 0;
 }
 
 /* From left to right by the left edge, then from top to bottom. */
@@ -91,7 +91,7 @@ static struct row take_row(struct shale_overview_layout_item **order, size_t beg
 			whole = row;
 			start = i;
 		}
-		int gap = other ? options->subspace_gap : options->inner_gap;
+		int gap = other ? options->workspace_gap : options->inner_gap;
 		int width = row.width + (i > begin ? gap : 0) +
 			    round_positive(order[i]->source.width * scale);
 		if (i > begin && width > room) {
@@ -115,7 +115,7 @@ static int flow(struct shale_overview_layout_item **order, size_t count,
 		if (row.width > options->bounds.width - options->outer_gap * 2) {
 			return -1;
 		}
-		y += (begin > 0 ? options->inner_gap : 0) + options->subspace_label_height;
+		y += (begin > 0 ? options->inner_gap : 0) + options->workspace_label_height;
 		int x = options->bounds.x + (options->bounds.width - row.width) / 2;
 		for (size_t i = begin; place && i < row.end; i++) {
 			int width = round_positive(order[i]->source.width * scale);
@@ -124,7 +124,7 @@ static int flow(struct shale_overview_layout_item **order, size_t count,
 			    x, y + (row.height - height) / 2, width, height};
 			bool last =
 			    i + 1 < count && order[i + 1]->subspace_id != order[i]->subspace_id;
-			x += width + (last ? options->subspace_gap : options->inner_gap);
+			x += width + (last ? options->workspace_gap : options->inner_gap);
 		}
 		y += row.height;
 		begin = row.end;
@@ -147,8 +147,7 @@ bool shale_overview_layout_rows(struct shale_overview_layout_item *items, size_t
 	}
 	sort_items(order, count);
 	int room = options->bounds.height - options->outer_gap * 2;
-	double fits = 0.0,
-	       high = options->max_preview_scale > 0.0 ? options->max_preview_scale : 8.0;
+	double fits = 0.0, high = options->max_card_scale > 0.0 ? options->max_card_scale : 8.0;
 	double scale = high;
 	for (int i = 0; i < 24; i++) {
 		int height = flow(order, count, options, scale, false, 0);
@@ -199,7 +198,7 @@ static bool push_apart(struct shale_overview_layout_item *items, size_t count,
 						   options->bounds.width - options->outer_gap * 2,
 						   options->bounds.height - options->outer_gap * 2};
 	int gap = options->inner_gap;
-	double max_scale = options->max_preview_scale;
+	double max_scale = options->max_card_scale;
 	long long source_area = 0;
 	int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
 	for (size_t i = 0; i < count; i++) {
@@ -344,8 +343,8 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 			scale = height_scale;
 		}
 	}
-	if (options->max_preview_scale > 0.0 && options->max_preview_scale < scale) {
-		scale = options->max_preview_scale;
+	if (options->max_card_scale > 0.0 && options->max_card_scale < scale) {
+		scale = options->max_card_scale;
 	}
 	if (scale <= 0.0) {
 		return false;
@@ -370,8 +369,8 @@ bool shale_overview_layout_filmstrip(struct shale_overview_layout_item *items, s
 	return true;
 }
 
-double shale_overview_layout_strip(struct shale_overview_rect *panels, size_t count, size_t current,
-				   const struct shale_overview_strip *strip) {
+double shale_overview_layout_strip(struct shale_overview_rect *thumbnails, size_t count,
+				   size_t current, const struct shale_overview_strip *strip) {
 	const struct shale_overview_rect *bounds = &strip->bounds;
 	bool down = strip->vertical;
 	int room = down ? strip->label_height * NAME_WIDTH : strip->label_height;
@@ -399,7 +398,7 @@ double shale_overview_layout_strip(struct shale_overview_rect *panels, size_t co
 		y += room / 2;
 	}
 	for (size_t i = 0; i < count; i++) {
-		panels[i] = (struct shale_overview_rect){x, y, width, height};
+		thumbnails[i] = (struct shale_overview_rect){x, y, width, height};
 		*(down ? &y : &x) += step;
 	}
 	return (double)width / strip->width;

@@ -24,7 +24,7 @@ STEPS = [
 PARENT, CHILD = bytes((0x20, 0x48, 0x60)), bytes((0, 255, 0))
 # One animation that no machine is slow enough to see the end of, and one that ends at once.
 CONFIG = 'config("blur.enabled", true)\nconfig("blur.xray", false)\n' + ''.join(
-    f'profile("{name}", {{open = {{duration_ms = {ms}, curve = "linear", tracks = {{"scale"}}, scale_from = 0.5}}}})\n'
+    f'animation("{name}", {{open = {{duration_ms = {ms}, curve = "linear", tracks = {{"scale"}}, scale_from = 0.5}}}})\n'
     f'config("animation.layer.{name}", "{name}")\n' for name, ms in (('endless', 3600000), ('short', 100)))
 
 

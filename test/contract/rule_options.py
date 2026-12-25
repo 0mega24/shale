@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """What a rule does to a window that opens, one table for each option."""
+import itertools
+import json
 import sys
 from pathlib import Path
 
@@ -19,7 +21,7 @@ PLACES = [
     ('a window of one fixed size', 'w fixed', 'size=640x400', (540, 305, 200, 150)),
     ('a dialog', 'w child main', 'size=640x400', (320, 180, 640, 400)),
     ('a tiled window', 'w', 'size=640x400', (640, 40, 640, 680)),
-    ('a scratchpad', 'w', 'state=scratch size=640x400', (320, 180, 640, 400)),
+    ('a scratchpad', 'w', 'state=scratchpad size=640x400', (320, 180, 640, 400)),
     ('a position from the left and top', 'w', 'state=floating size=640x400 position=20,30', (20, 70, 640, 400)),
     ('from the right and bottom', 'w', 'state=floating size=640x400 position=-20,-30', (620, 290, 640, 400)),
     ('in %', 'w', 'state=floating size=640x400 position=50%,100%', (320, 320, 640, 400)),
@@ -30,7 +32,7 @@ PLACES = [
     ('of a window of one fixed size', 'w fixed', 'position=100%,0', (1080, 40, 200, 150)),
     ('of a dialog', 'w child main', 'size=640x400 position=0,0', (0, 40, 640, 400)),
     ('of a tiled window', 'w', 'position=0,0', (640, 40, 640, 680)),
-    ('of a scratchpad', 'w', 'state=scratch size=1280x200 position=0,0', (0, 40, 1280, 200)),
+    ('of a scratchpad', 'w', 'state=scratchpad size=1280x200 position=0,0', (0, 40, 1280, 200)),
 ]
 
 # The rule, and steps with what follows: is the session held awake. b has no rule.
@@ -67,6 +69,40 @@ ASKS = [
     ('w: open w; node b -f; b: lock; heard b locked; w: activate w; settle; b: unlock', 'w',
      {'focus': 'urgent', 'off': ''}),
 ]
+
+# Each other option: its values, the rest of the rule, and steps after the window is open. No two of the values look the same, and
+# none looks as without the option.
+LOOKS = {
+    'workspace': (['away'],),
+    'monitor': (['HEADLESS-2'],),
+    'state': (['floating', 'fullscreen', 'maximized', 'scratchpad'],),
+    'level': (['below', 'above'],),
+    'go_to_window': (['on'], 'workspace=away'),
+    'x11_popup_focus': (['on'], '', 'menu x still still'),
+    'sticky': (['on'],),
+    'protected': (['on'],),
+    'marked': (['on'],),
+    'urgent': (['on'], 'workspace=away'),  # the focus would end it
+    'minimized': (['on'],),
+    'border': (['off'],),
+    'private': (['hide', 'black'], 'state=floating'),
+    'opacity': (['0.5'],),
+    'corner': (['30'],),
+    'blur': (['on'],),
+    'blur_xray': (['off'], 'blur=on'),
+    'blur_strength': (['1'], 'blur=on', 'bar: layer still top 100 bar'),
+    'blur_ignore_transparent': (['on'], 'blur=on', 'w: alpha w clear; w: draw w'),
+    'dim_unfocused': (['0.9'], '', 'node main -f'),
+    'animation': (['none'],),
+    'focused_border_color': (['#FF0000'],),
+    'unfocused_border_color': (['#FF0000'], '', 'node main -f'),
+    'urgent_border_color': (['#FF0000'], '', 'node main -f; node w -g urgent=on'),
+    'marked_border_color': (['#FF0000'], 'marked=on'),
+    'protected_border_color': (['#FF0000'], 'protected=on'),
+    'sticky_border_color': (['#FF0000'], 'sticky=on'),
+    'floating_border_color': (['#FF0000'], 'state=floating'),
+}
+OTHERS = {'size', 'position', 'idle_inhibit', 'activation'}  # in the tables above
 
 
 def rule(stage, *words):
@@ -142,6 +178,57 @@ def asks(stage):
     stage.do('b: close b')
 
 
+
+class Bordered(Stage):
+    border = 4
+
+
+def looks(stage):
+    """All that a test can see of a window with a rule: the stream, the tree, the blur and a picture."""
+    stream = Stream(stage)
+    stream.apply()
+
+    def here():
+        return next((w for w in stream.windows.values() if w['app_id'] == 'w'), None)
+
+    def look(options, steps):
+        rule(stage, *(['*', *options] if options else []))
+        stage.named['w']('open', 'w')
+        stream.until(lambda _: here())
+        stage.do(steps)
+        stage.settle()
+        stage.rest()
+        stage.still()
+        stream.do('query', '-T')
+        window = here()
+        focus = next((w['app_id'] for w in stream.windows.values() if w['id'] == stream.focus['window']), None)
+        blur = [[node.get(key) for key in ('path', 'strength')] for node in stage.query('--blur')['nodes']]
+        tree = {} if window['state'] == 'scratchpad' else stage.root(window['id'])
+        seen = [{k: v for k, v in window.items() if k not in ('id', 'identifier')}, {**tree, 'id': 0}, focus, blur]
+        picture = stage.capture('HEADLESS-1')
+        for client in ('x', 'bar'):
+            if 'still' in steps and client in steps.replace(':', ' ').split():
+                stage.do(f'{client}: close still')
+        stage.do('w: close w')
+        stream.until(lambda _: not here())
+        stage.ipc('subspace', '-f', 'HEADLESS-1/home')
+        return json.dumps(seen, sort_keys=True), picture
+
+    schema = json.loads((Path(__file__).resolve().parents[2]/'nix/config.json').read_text())
+    options = {option['key'] for option in schema['rules']}
+    assert options == LOOKS.keys() | OTHERS, f'an option without a row, or a row without one: {options ^ (LOOKS.keys() | OTHERS)}'
+    without = {}
+    wrong = []
+    for option, (values, rest, steps) in ((option, (*row, '', '')[:3]) for option, row in LOOKS.items()):
+        words = rest.split()
+        if (rest, steps) not in without:
+            without[rest, steps] = look(words, steps)
+            again = look(words, steps)
+            assert again == without[rest, steps], f'{rest or "no rule"}: the same window looks different: {again[0]}, {without[rest, steps][0]}'
+        seen = {'none': without[rest, steps]} | {value: look([*words, f'{option}={value}'], steps) for value in values}
+        wrong += [f'{option}: {a} and {b} are the same' for a, b in itertools.combinations(seen, 2) if seen[a] == seen[b]]
+    assert not wrong, '\n'.join(wrong)
+
 LINES = 'workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("other", {"HEADLESS-2"})\n'
 with Stage(LINES, args=['-d']) as stage:  # the debug log says when the session is held
     stage.x11_display()
@@ -151,3 +238,14 @@ with Stage(LINES, args=['-d']) as stage:  # the debug log says when the session 
     places(stage)
     idles(stage)
     asks(stage)
+
+with Bordered(LINES + '''config{["animation.profile"] = "appear", ["blur.enabled"] = true, ["blur.xray"] = true, ["blur.noise"] = 0}
+animation("appear", {open = {duration_ms = 1}, geometry = {duration_ms = 1}, show = {duration_ms = 1}, hide = {duration_ms = 1}})
+''', args=['-d'], WLR_HEADLESS_OUTPUTS='2') as stage:
+    stage.x11_display()
+    stage.start('main')('layer', 'wall', 'background', '0', 'wall')
+    stage.named['main']('open', 'main')
+    stage.start('w')
+    stage.start('bar')
+    stage.start('x', program='X11_TEST_CLIENT_BIN')
+    looks(stage)

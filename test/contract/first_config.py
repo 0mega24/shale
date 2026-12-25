@@ -45,7 +45,7 @@ class First(Session):
     def shown(self):
         """What a key can change: each window with its place, the one with the keyboard, the workspace and the Overview."""
         state = self.state()
-        windows = {w['app_id']: (w['mode'], w['fullscreen'], state.workspaces[str(state.subspaces[str(w['subspace'])]['workspace'])]['name'],
+        windows = {w['app_id']: (w['state'], w['fullscreen'], state.workspaces[str(state.subspaces[str(w['subspace'])]['workspace'])]['name'],
                                  (w['box']['x'], w['box']['y'])) for w in state.windows.values()}
         focus = state.focus
         window = state.windows.get(str(focus['window']), {}).get('app_id')
@@ -67,7 +67,7 @@ def run(text, errors, settings):
             session.wait(lambda: condition(*session.shown()), lambda: f'{keys}: {what}, there is {session.shown()}')
 
         assert [error.split(':', 1)[1] for error in session.config_errors()] == errors, session.config_errors()
-        got = [session.ipc('config', key) for key in ('window_gap', 'window_gap_inner', 'border_width')]
+        got = [session.ipc('config', key) for key in ('outer_gap', 'inner_gap', 'border_width')]
         assert got == settings, got
         after('Return', 'a terminal', lambda windows, focus, *_: focus == 'foot1')
         after('Return', 'two terminals', lambda windows, focus, *_: focus == 'foot2')
@@ -106,11 +106,11 @@ def run(text, errors, settings):
         session.init.write_text(MORE)
         tap('shift+r')
         session.wait(lambda: session.ipc('config', 'border_width') == '7', 'the new config')
-        assert session.config_errors() == [] and session.ipc('config', 'window_gap') == '0', session.config_errors()
+        assert session.config_errors() == [] and session.ipc('config', 'outer_gap') == '0', session.config_errors()
         # Without its bind the binds are back, and nothing else of the built-in config.
         session.init.write_text(MORE.split(' bind')[0])
         session.signal(10)
-        assert (session.ipc('config', 'border_width'), session.ipc('config', 'window_gap')) == ('7', '0')
+        assert (session.ipc('config', 'border_width'), session.ipc('config', 'outer_gap')) == ('7', '0')
         session.quit = lambda: send(f'modifiers {SUPER + SHIFT}', f'key {KEYS["e"]} 1')
     print(f'{"an empty home" if text is None else "a broken config"} PASS')
 

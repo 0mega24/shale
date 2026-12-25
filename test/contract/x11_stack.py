@@ -70,13 +70,13 @@ ROWS = [
      'x: drag P 8; pause .3; pointer_by 40 30; release; box P 240 230 300 200; pointer_by 40 30; x: drag P 8; pause .3; pointer_by 40 30; box P 240 230 300 200; '
      'to P 50 50; press; pause .3; x: drag P 4; pause .3; pointer_by 20 10; release; box P 240 230 320 210; '
      'node P -t tiled; pause .3; box P 0 0 1280 720; to P 50 50; press; pause .3; x: drag P 8; pause .3; pointer_by 40 30; release; box P 0 0 1280 720'),
-    ('it minimizes itself, and not under a lock', 'x: open P; focus P; x: minimize P; focus None; node P -g hidden=off; node P -f; focus P; w: lock; heard w locked; '
+    ('it minimizes itself, and not under a lock', 'x: open P; focus P; x: minimize P; focus None; node P -g minimized=off; node P -f; focus P; w: lock; heard w locked; '
      'x: minimize P; pause .3; w: unlock; focus P'),
     ('it opens with a call for attention', 'x: open P; ipc rule -a Q workspace=two; x: open Q urgent; pause .3; flags Q urgent'),
-    ('a menu keeps the keyboard, and gives it back', 'x: open P; x: open Q; node P -f; ipc rule -a M focus=on; menu x M; focus None; '
-     'node Q -g hidden=on; pause .2; focus None; x: close M; focus P'),
+    ('a menu keeps the keyboard, and gives it back', 'x: open P; x: open Q; node P -f; ipc rule -a M x11_popup_focus=on; menu x M; focus None; '
+     'node Q -g minimized=on; pause .2; focus None; x: close M; focus P'),
     # The launcher must not give the keyboard back to a menu that closed: the sanitizer build finds the read.
-    ('a menu closes while a launcher has the keyboard', 'ipc rule -a M focus=on; menu x M; pause .3; w: layer L top 32 exclusive; x: close M; '
+    ('a menu closes while a launcher has the keyboard', 'ipc rule -a M x11_popup_focus=on; menu x M; pause .3; w: layer L top 32 exclusive; x: close M; '
      'pause .3; w: close L'),
     ('it asks for a box in the scratchpad, and keeps its own', 'x: open P; focus P; ipc scratchpad move pad; ipc scratchpad toggle pad; '
      'x: box P 10 20 300 200; pause .3; move 700 400; click; gets P 378 218; x: close P'),
@@ -85,7 +85,7 @@ ROWS = [
 ]
 CONFIG = '''config{["corner.radius"] = 0}
 workspace("one", {"any"}) workspace("two", {"any"})
-profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}})
+animation("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}})
 '''
 
 
@@ -273,7 +273,7 @@ def walk(stage):
 
     def step():
         name = rng.choice([*colors.values()])
-        # hidden=off also shows a window of a hidden subspace, with an old buffer: not for this test.
+        # minimized=off also shows a window of a hidden subspace, with an old buffer: not for this test.
         shown = stage.windows()[name]['subspace']['name'] == stage.state().focused('subspace')
         return rng.choice((
             f'node {name} -f', f'node {name} -f',
@@ -281,7 +281,7 @@ def walk(stage):
             f'node {name} -z {rng.choice(("left", "right"))} {rng.randrange(-90, 90)} 0',
             f'node {name} -l {rng.choice(("below", "normal", "above"))}',
             f'node {name} -t {rng.choice(("floating", "floating", "tiled", "fullscreen"))}',
-            f'node {name} -g hidden' if shown else f'node {name} -f',
+            f'node {name} -g minimized' if shown else f'node {name} -f',
             f'node {name} -w {rng.choice(("one", "two"))}',
             f'ipc subspace -f {rng.choice(("one", "one", "two"))}'))
 
