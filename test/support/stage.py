@@ -226,13 +226,6 @@ class Stage(Session):
     def focused(self):
         return next((name for name, w in self.windows().items() if w['focused']), None)
 
-    def until(self, condition, what):
-        """Asks again until it is true, for what no event tells."""
-        end = time.monotonic() + HANG
-        while not condition():
-            assert time.monotonic() < end, f'hang: waited {HANG} s for {what() if callable(what) else what}'
-            self.settle()
-
     def do(self, steps):
         """'to a 5 5; press; a: draw a; node a -s b; ipc overview open': a method of the stage, or a command for
         the client before the colon."""

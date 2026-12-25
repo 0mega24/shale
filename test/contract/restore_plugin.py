@@ -11,6 +11,7 @@ import stat
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,8 +78,17 @@ def windows(session):
 
 
 def wait_saved(session, home, count, what):
-    session.wait(lambda: session.query('-T') and time.sleep(.1) is None and any((home.state/n).read_text() for n in 'ab')
-                 and len(home.saved()) == count, what)
+    session.until(lambda: any((home.state/n).read_text() for n in 'ab') and len(home.saved()) == count, what)
+
+
+def at_once(row, rows):
+    """Each row has a home of its own, and most of its time it waits for the clock of the plugin."""
+    def run(args):
+        with tempfile.TemporaryDirectory() as folder:
+            row(Home(folder), *args)
+    with ThreadPoolExecutor(len(rows)) as pool:
+        for _ in pool.map(run, rows):  # it raises what a row raised
+            pass
 
 
 def places(home):
@@ -104,11 +114,11 @@ def places(home):
     want = [w for w in windows(session) if w[0] != 'question']
     wait_saved(session, home, 6, 'the file')
     # On a slow machine the first save comes before the last change.
-    session.wait(lambda: session.query('-T') and time.sleep(.1) is None and any('sticky' in line for line in home.saved()),
-                 'the last change in the file')
+    session.until(lambda: any('sticky' in line for line in home.saved()),
+                  'the last change in the file')
     crash(session)
     with home.session() as session:
-        session.wait(lambda: time.sleep(.1) is None and session.query('-T') and len(session.state().listed()) == 6, lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')
+        session.until(lambda: len(session.state().listed()) == 6, lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')
         time.sleep(.2)  # a floating one gets its box a moment later
         got = windows(session)
         # Where the tiles of a workspace stand among themselves depends on which program is faster.
@@ -120,7 +130,7 @@ def places(home):
         assert session.config_errors() == [], session.config_errors()
     (home.state/'mark').write_text('')  # it ended too early to be sure of its programs
     with home.session(monitors='1') as session:  # the second monitor is away
-        session.wait(lambda: time.sleep(.1) is None and session.query('-T') and len(session.state().listed()) == 6, lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')
+        session.until(lambda: len(session.state().listed()) == 6, lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')
         assert [w[4] for w in windows(session) if w[0] == 'plain'] == ['side'], windows(session)
         assert session.config_errors() == [], session.config_errors()
 
@@ -154,11 +164,11 @@ def tabs(home):
     node('d', '--tab', 'a')
     assert rows(session) == want, rows(session)
     wait_saved(session, home, 7, 'the file')
-    session.wait(lambda: session.query('-T') and time.sleep(.1) is None and sum(line.count('\t') == 6 for line in home.saved()) == 6, 'the rows in the file')
+    session.until(lambda: sum(line.count('\t') == 6 for line in home.saved()) == 6, 'the rows in the file')
     crash(session)
     with home.session(more=TABS) as session:
-        session.wait(lambda: time.sleep(.1) is None and session.query('-T') and len(session.state().listed()) == 7 and rows(session) == want,
-                     lambda: f'{rows(session)}, not {want}: {home.saved()}')
+        session.until(lambda: len(session.state().listed()) == 7 and rows(session) == want,
+                      lambda: f'{rows(session)}, not {want}: {home.saved()}')
         assert session.config_errors() == [], session.config_errors()
 
 
@@ -167,9 +177,9 @@ def write_file(home, *apps, name='a', number=1, end='end\n'):
     (home.state/name).write_text(f'{number}\n' + ''.join(f'{app}\tone\tHEADLESS-1\ttiled\t\t0 0 0 0\n' for app in apps) + end)
 
 
-def starts(home):
+def start_rows(home):
     odd = 'x "a \\\\"b\\\\" \\\\$HOME `id` \'c\'" %u --name=%c 100%% %F ; $(id)'
-    for what, apps, options, more, want in [
+    return [
             # it opens two windows itself, so it starts once; a terminal starts once for each
             ('a browser', ['web', 'web', 'web'], '', lambda: home.desktop('web', '"web web web"'), ['web web web|']),
             ('each word is a word', ['odd'], '', lambda: home.desktop('odd', odd),
@@ -181,18 +191,26 @@ def starts(home):
             ('a path', ['../applications/evil', '.evil', '/evil'], '', lambda: (home.desktop('evil'), home.desktop('.evil')), []),
             ('skip', ['web'], 'skip = {"web"}', lambda: None, []),
             ('an autostart', ['auto'], '', lambda: home.desktop('auto'), ['auto|']),
-            ('it never comes', ['never', 'plain'], '', lambda: (home.desktop('never', '""'), home.desktop('plain')), ['plain|', '|'])]:
-        more()
-        shutil.rmtree(home.state, ignore_errors=True)
-        home.starts.write_text('')
-        write_file(home, *apps)
-        extra = f'''autostart("'{home.program}' auto")''' if what == 'an autostart' else ''
-        with home.session(options + (', ' if options else '') + 'give_up = 5', extra) as session:
-            time.sleep(4.5)
-            got = home.started()
-            assert sorted(got) == sorted(want), f'{what}: {got}, not {want}'
-            assert session.config_errors() == [], (what, session.config_errors())
-        print(f'{what}: ok', flush=True)
+            ('it never comes', ['never', 'plain'], '', lambda: (home.desktop('never', '""'), home.desktop('plain')), ['plain|', '|'])]
+
+
+def start(home, row):
+    what, apps, options, more, want = start_rows(home)[row]
+    more()
+    write_file(home, *apps)
+    extra = f'''autostart("'{home.program}' auto")''' if what == 'an autostart' else ''
+    with home.session(options + (', ' if options else '') + 'give_up = 5', extra) as session:
+        end = time.monotonic() + 4.5  # one that should not start has the time to do it
+        session.until(lambda: len(home.started()) >= len(want), lambda: f'{what}: {home.started()}, not {want}')
+        time.sleep(max(0, end - time.monotonic()))
+        got = home.started()
+        assert sorted(got) == sorted(want), f'{what}: {got}, not {want}'
+        assert session.config_errors() == [], (what, session.config_errors())
+    print(f'{what}: ok', flush=True)
+
+
+def starts(home):
+    at_once(start, [(row,) for row in range(len(start_rows(home)))])
 
 
 def files(home):
@@ -232,7 +250,7 @@ def files(home):
     (home.state/newest).write_text(text[:-6])
     session = home.session()
     session.__enter__()
-    session.wait(lambda: time.sleep(.1) is None and session.query('-T') and home.started() == ['plain|'], 'one program')
+    session.until(lambda: home.started() == ['plain|'], 'one program')
     assert (home.state/'mark').read_text() != '', 'no mark while programs start'
     (home.state/newest).write_text(text)
     crash(session)
@@ -255,75 +273,87 @@ def files(home):
             assert home.started() == [] and session.config_errors() == [], (home.started(), session.config_errors())
 
 
-def ends(home):
+def end(home, what, stop, want):
     """A logout while the mark is there is no crash, and the windows that it closes stay in the file."""
     home.desktop('plain')
     home.desktop('bomb')
-    for what, stop, want in (('wm -q', lambda s: s.ipc('wm', '-q'), ['bomb|', 'plain|']),
-                             ('SIGTERM', lambda s: s.server.send_signal(signal.SIGTERM), ['bomb|', 'plain|']),
-                             ('SIGKILL', lambda s: s.server.kill(), [])):
-        write_file(home, 'plain', 'bomb', number=90)
-        (home.state/'b').write_text('')
-        (home.state/'mark').write_text('')
-        for wanted in ['bomb|', 'plain|'], want:
-            home.starts.write_text('')
-            session = home.session()
-            session.__enter__()
-            if wanted:
-                session.wait(lambda: time.sleep(.1) is None and session.query('-T') and sorted(home.started()) == wanted,
-                             lambda: f'{what}: {home.started()}, not {wanted}')
-            else:
-                time.sleep(3)
-                assert home.started() == [], f'{what}: {home.started()}'
-            assert (home.state/'mark').read_text() != '', f'{what}: no mark'
-            stop(session)
-            session.server.wait()
-            session.__exit__(True, None, None)
-            assert sorted(line.split('\t')[0] for line in home.saved()) == ['bomb', 'plain'], f'{what}: {home.saved()}'
-
-
-def early(home):
-    def file(*apps):
-        write_file(home, *apps, number=90)
-        (home.state/'a').write_text((home.state/'a').read_text().replace('\tone\t', '\ttwo\t'))
-        for name in 'b', 'mark':
-            (home.state/name).write_text('')
+    write_file(home, 'plain', 'bomb', number=90)
+    (home.state/'b').write_text('')
+    (home.state/'mark').write_text('')
+    for wanted in ['bomb|', 'plain|'], want:
         home.starts.write_text('')
+        session = home.session()
+        session.__enter__()
+        if wanted:
+            session.until(lambda: sorted(home.started()) == wanted, lambda: f'{what}: {home.started()}, not {wanted}')
+        else:
+            time.sleep(3)
+            assert home.started() == [], f'{what}: {home.started()}'
+        assert (home.state/'mark').read_text() != '', f'{what}: no mark'
+        stop(session)
+        session.server.wait()
+        session.__exit__(True, None, None)
+        assert sorted(line.split('\t')[0] for line in home.saved()) == ['bomb', 'plain'], f'{what}: {home.saved()}'
 
-    def places_of(session):
-        return sorted((w[0], w[4]) for w in windows(session))
-    # The first window of a program closes, and its real one comes. The file is written after the restore.
-    opens = '(echo "open %s"; exec sleep %s) | "$WAYLAND_CLIENT_BIN" > /dev/null'
-    home.script('splash', '\n'.join([opens % ('splash', 1), 'sleep .5', opens % ('splash', 40)]))
-    file('splash')
+
+def ends(home):
+    at_once(end, [('wm -q', lambda s: s.ipc('wm', '-q'), ['bomb|', 'plain|']),
+                  ('SIGTERM', lambda s: s.server.send_signal(signal.SIGTERM), ['bomb|', 'plain|']),
+                  ('SIGKILL', lambda s: s.server.kill(), [])])
+
+
+OPENS = '(echo "open %s"; exec sleep %s) | "$WAYLAND_CLIENT_BIN" > /dev/null'
+
+
+def file_on_two(home, *apps):
+    write_file(home, *apps, number=90)
+    (home.state/'a').write_text((home.state/'a').read_text().replace('\tone\t', '\ttwo\t'))
+    for name in 'b', 'mark':
+        (home.state/name).write_text('')
+
+
+def places_of(session):
+    return sorted((w[0], w[4]) for w in windows(session))
+
+
+def splash(home):
+    """The first window of a program closes, and its real one comes. The file is written after the restore."""
+    home.script('splash', '\n'.join([OPENS % ('splash', 1), 'sleep .5', OPENS % ('splash', 40)]))
+    file_on_two(home, 'splash')
     with home.session() as session:
         for want in [('splash', 'two')], [], [('splash', 'two')]:
-            session.wait(lambda: time.sleep(.05) is None and session.query('-T') and places_of(session) == want,
-                         lambda: f'splash: {places_of(session)}, not {want}')
+            session.until(lambda: places_of(session) == want,
+                          lambda: f'splash: {places_of(session)}, not {want}')
         time.sleep(8)
         assert [line.split('\t')[1] for line in home.saved()] == ['two'], home.saved()
         session.client()('open', 'later')
         wait_saved(session, home, 2, 'the end of the restore')
         assert home.started() == ['splash|'], home.started()
-    # A reload before and after the first start: no place is lost, and each program starts once.
-    home.script('slow', 'sleep 3\n' + opens % ('slow', 40))
-    for wait, started in (3, []), (1, ['slow|']):
-        file('slow', 'auto', 'there')
-        with home.session(f'wait = {wait}, skip = {{"auto", "there"}}') as session:
-            client = session.client()
-            client('open', 'there')
-            end = time.monotonic() + 20
-            while home.started() != started or places_of(session) != [('there', 'two')]:  # a start is no event
-                assert time.monotonic() < end, (wait, home.started(), places_of(session))
-                time.sleep(.05)
-            session.signal(signal.SIGUSR1)
-            time.sleep(3.5)
-            client('open', 'auto')
-            want = [('auto', 'two'), ('slow', 'two'), ('there', 'two')]
-            session.wait(lambda: time.sleep(.05) is None and session.query('-T') and places_of(session) == want,
-                         lambda: f'{wait}: {places_of(session)}, not {want}')
-            assert len(home.saved()) == 3 and home.started() == ['slow|'], (wait, home.saved(), home.started())
-            assert session.config_errors() == [], session.config_errors()
+
+
+def reload(home, wait, started):
+    """Before and after the first start: no place is lost, and each program starts once."""
+    home.script('slow', 'sleep 3\n' + OPENS % ('slow', 40))
+    file_on_two(home, 'slow', 'auto', 'there')
+    with home.session(f'wait = {wait}, skip = {{"auto", "there"}}') as session:
+        client = session.client()
+        client('open', 'there')
+        end = time.monotonic() + 20
+        while home.started() != started or places_of(session) != [('there', 'two')]:  # a start is no event
+            assert time.monotonic() < end, (wait, home.started(), places_of(session))
+            time.sleep(.05)
+        session.signal(signal.SIGUSR1)
+        time.sleep(3.5)
+        client('open', 'auto')
+        want = [('auto', 'two'), ('slow', 'two'), ('there', 'two')]
+        session.until(lambda: places_of(session) == want,
+                      lambda: f'{wait}: {places_of(session)}, not {want}')
+        assert len(home.saved()) == 3 and home.started() == ['slow|'], (wait, home.saved(), home.started())
+        assert session.config_errors() == [], session.config_errors()
+
+
+def early(home):
+    at_once(lambda own, row, *args: row(own, *args), [(splash,), (reload, 3, []), (reload, 1, ['slow|'])])
 
 
 with tempfile.TemporaryDirectory() as folder:
