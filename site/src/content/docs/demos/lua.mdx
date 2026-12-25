@@ -66,11 +66,24 @@ shalec watch
 
 ## Read the state from Lua
 
-These commands of the capture config use `shale.get`, `shale.monitors`, `shale.query` and `shale.after`; the answers are real:
+Four commands that use `shale.get`, `shale.monitors`, `shale.query` and `shale.after`, and what they answer:
 
 <Example shows={['lua:shale.get', 'lua:shale.query', 'lua:shale.monitors', 'lua:shale.after', 'hook:focus', 'hook:stack']}>
 
-<FileCode path="site/capture.py" lang="python" title="site/capture.py (the config is CONFIG)" />
+```lua
+command("names", function()
+    local names = {}
+    for _, w in pairs(shale.get("window")) do names[#names + 1] = w.app_id end
+    table.sort(names)
+    return table.concat(names, ", ")
+end)
+command("monitors", function() return table.concat(shale.monitors(), "\n") end)
+command("tiles", function() return #shale.query("-T").root.children .. " tiles at the top of the tree" end)
+command("later", function()
+    shale.after(100, function() shale.run("config", "outer_gap", 12) end)
+    return "outer_gap becomes 12 in 100 ms"
+end)
+```
 
 <FileCode path="site/outputs/lua.txt" lang="sh" title="Terminal" />
 
@@ -192,4 +205,4 @@ programs.shale.extraLua = ''require("keys")'';
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

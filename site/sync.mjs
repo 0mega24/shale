@@ -12,14 +12,24 @@ const root = join(import.meta.dirname, '..');
 const out = join(import.meta.dirname, 'src/content/docs/docs');
 const github = 'https://github.com/0mega24/shale';
 
-// Source file (from the repo root) -> page slug.
-const pages = new Map([
-	['CHANGELOG.md', 'docs/changelog'],
-	['CONTRIBUTING.md', 'docs/contributing'],
-	['SECURITY.md', 'docs/security'],
+// Source file (from the repo root) -> page slug. The site is for people who use shale: the pages for contributors, and the
+// ones about the site itself, stay in the repo, and a link to one goes to GitHub.
+const repoOnly = new Set([
+	'README.md',
+	'STYLE_GUIDE.md',
+	'architecture.md',
+	'building.md',
+	'colors.md',
+	'performance.md',
+	'release-checklist.md',
+	'removed.md',
+	'review.md',
+	'roadmap.md',
+	'testing.md',
 ]);
+const pages = new Map([['CHANGELOG.md', 'docs/changelog']]);
 for (const f of readdirSync(join(root, 'docs')).sort()) {
-	if (f.endsWith('.md')) pages.set(`docs/${f}`, f === 'README.md' ? 'docs' : `docs/${f.slice(0, -3).toLowerCase()}`);
+	if (f.endsWith('.md') && !repoOnly.has(f)) pages.set(`docs/${f}`, `docs/${f.slice(0, -3).toLowerCase()}`);
 }
 
 // Fenced code is left alone: its "](" and "#" are not links and headings.
@@ -84,11 +94,7 @@ const settingRows = (text) =>
 		return `| <span id="setting-${key}"></span>\`${key}\` |${rest}${links ? ` Demo: ${links}.` : ''} |`;
 	});
 
-// docs/colors.md: a swatch before each color in a table row. The palette itself becomes the site's CSS (palette.mjs).
-const swatches = (text) =>
-	text.replace(/^\|.*\|$/gm, (row) =>
-		row.replace(/`(#[0-9a-fA-F]{6})`/g, (code, hex) => `<span class="swatch" style="background:${hex}"></span>${code}`),
-	);
+// The palette of docs/colors.md becomes the site's CSS.
 writePalette();
 
 rmSync(out, { recursive: true, force: true });
@@ -98,7 +104,6 @@ for (const [src, slug] of pages) {
 		part.replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${link(src, target)})`),
 	);
 	if (src === 'docs/settings.md') text = outsideCode(text, settingRows);
-	if (src === 'docs/colors.md') text = outsideCode(text, swatches);
 	const file = join(out, `${slug.replace(/^docs\/?/, '') || 'index'}.md`);
 	mkdirSync(dirname(file), { recursive: true });
 	writeFileSync(file, `---\ntitle: ${JSON.stringify(title)}\n---\n\n${text.trimStart()}`);

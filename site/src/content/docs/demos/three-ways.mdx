@@ -1,6 +1,6 @@
 ---
 title: "Lua, Nix and shalec"
-description: "How one setting is set in Lua, in Nix and at runtime, a Nix config with every option, and the site as a NixOS service."
+description: "How one setting is set in Lua, in Nix and at runtime and a Nix config with every option."
 tableOfContents: false
 sidebar:
   order: 16
@@ -48,11 +48,11 @@ shalec config -m desk outer_gap 16
 
 ## Every Nix option
 
-This home-manager config uses every option of `programs.shale`. Below it is the `init.lua` that the module writes from it, built when the outputs were recorded. On NixOS, `extraSessionCommands` and `extraPackages` add to the session.
+This home-manager config uses every option of `programs.shale`. Below it is the `init.lua` that the module writes from it. On NixOS, `extraSessionCommands` and `extraPackages` add to the session.
 
 <Example shows={['nix:programs.shale.extendFirstConfig', 'nix:programs.shale.settings', 'nix:programs.shale.scopes', 'nix:programs.shale.inputs', 'nix:programs.shale.mirrors', 'nix:programs.shale.scratchpads', 'nix:programs.shale.layerAnimations', 'nix:programs.shale.animations', 'nix:programs.shale.monitors', 'nix:programs.shale.workspaces', 'nix:programs.shale.rules', 'nix:programs.shale.binds', 'nix:programs.shale.gestures', 'nix:programs.shale.hooks', 'nix:programs.shale.commands', 'nix:programs.shale.layouts', 'nix:programs.shale.autostart', 'nix:programs.shale.idle', 'nix:programs.shale.extraLua', 'nix:programs.shale.plugins', 'nix:programs.shale.luaModules', 'nix:programs.shale.enable', 'nix:programs.shale.extraSessionCommands', 'nix:programs.shale.extraPackages', 'nix:programs.shale.package']}>
 
-<FileCode path="site/nix/example.nix" lang="nix" title="site/nix/example.nix" />
+<FileCode path="site/nix/example.nix" lang="nix" title="home.nix" />
 
 <FileCode path="site/outputs/nix-init.txt" lang="lua" title="init.lua, as the module writes it" />
 
@@ -67,28 +67,4 @@ programs.shale = {
 
 </Example>
 
-## Host this site
-
-`nixosModules.site` serves these pages with nginx, apart from the compositor's module. With `media`, the clips come from your server instead of GitHub. [Build and install](../../docs/building/#host-this-site) has every option and TLS.
-
-<Example shows={['nix:services.shale-site.enable', 'nix:services.shale-site.package', 'nix:services.shale-site.media', 'nix:services.shale-site.url', 'nix:services.shale-site.hostName', 'nix:services.shale-site.listenAddress', 'nix:services.shale-site.port', 'nix:services.shale-site.openFirewall']}>
-
-```nix
-{
-  imports = [ inputs.shale.nixosModules.site ];
-  services.shale-site = {
-    enable = true;
-    package = inputs.shale.packages.x86_64-linux.docs;
-    media = ./shale-media;
-    url = "https://docs.example.org";
-    hostName = "docs.example.org";
-    listenAddress = "0.0.0.0";
-    port = 80;
-    openFirewall = true;
-  };
-}
-```
-
-</Example>
-
-The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

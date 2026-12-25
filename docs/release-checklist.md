@@ -19,7 +19,7 @@ Severity is the effect on the user, not the cost of the fix.
 ## Version
 
 - [ ] Set the version in `meson.build` and in `flake.nix`, as X.Y.Z or X.Y.Z-rc.N. `shale --version` and `shalec --version` print it.
-- [ ] The install commands in `README.md` and in [building](building.md) name the tag.
+- [ ] The install commands in `README.md` and in [Install](install.md) name the tag.
 - [ ] In `CHANGELOG.md`, `[Unreleased]` becomes `[X.Y.Z] - YYYY-MM-DD`, and a new empty `[Unreleased]` goes above it.
 - [ ] Commit: `chore(release): bump version to X.Y.Z`.
 

@@ -260,7 +260,7 @@ site-search button[data-open-modal] > * {
 	}
 }
 
-/* docs/colors.md: a swatch before each color value. */
+/* A swatch before a color value, as in the terminal colors of the Look demo. */
 .swatch {
 	display: inline-block;
 	width: 0.95em;

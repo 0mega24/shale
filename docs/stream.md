@@ -1,8 +1,7 @@
 # The event stream
 
 The event stream is a Unix socket that sends shale's full state as JSON, then every change, and accepts every command. This
-page is for authors of bars, desktop shells and scripts. Terms follow the [glossary](STYLE_GUIDE.md#words); how the stream
-works inside is in [architecture](architecture.md#state-records).
+page is for authors of bars, desktop shells and scripts. Terms follow the [glossary](STYLE_GUIDE.md#words).
 
 The full state covers the monitors, workspaces, subspaces and windows, the focus, the stacking order, the session, the open
 Overview and a [pick-place move](ipc.md#node--windows-and-the-cells-of-the-tree) in progress (`node --pick-place`).
@@ -10,7 +9,7 @@ Overview and a [pick-place move](ipc.md#node--windows-and-the-cells-of-the-tree)
 ## Socket
 
 The socket is `$XDG_RUNTIME_DIR/shale-stream`, mode 0600, and `SHALE_STREAM` in the session's environment holds its path. A
-second shale in the same runtime directory, such as a nested `make run`, uses `shale-stream-<pid>` and leaves the first socket
+second shale in the same runtime directory, such as a nested one, uses `shale-stream-<pid>` and leaves the first socket
 alone. A stale socket left behind by a crash is replaced.
 
 ## Messages
@@ -19,7 +18,7 @@ alone. A stale socket left behind by a crash is replaced.
 message, for a script that reads the state once. It exits with 1 when shale refused it or the connection broke.
 
 Each line is one JSON object in valid UTF-8. An invalid byte or a truncated character in a title becomes one U+FFFD, and a text
-is cut at 2048 bytes. Below is a complete exchange on one monitor, which `test/contract/stream_example.py` replays. Long lines
+is cut at 2048 bytes. Below is a complete exchange on one monitor. Long lines
 are wrapped here.
 
 ```

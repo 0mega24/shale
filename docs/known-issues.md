@@ -22,7 +22,7 @@ try one of them, please open an issue with the result, even if everything works.
 
 - **On NVIDIA, a window can show stale pixels.** This happens when an application writes a linear dmabuf with the CPU
   (udmabuf) and the data is still in the CPU cache.
-  Workaround: the application must flush the CPU cache before it submits the buffer, as shale's test client does.
+  Workaround: the application must flush the CPU cache before it submits the buffer.
   `DMA_BUF_IOCTL_SYNC` does not help.
   Cause: the GPU reads RAM, not the CPU cache (RTX 5060, driver 620.73.04). A small EGL program without shale shows the problem
   40 times out of 40, and never when it flushes the cache first.
@@ -50,8 +50,7 @@ try one of them, please open an issue with the result, even if everything works.
   frames at the monitor's refresh rate, even for a recorder that captures one frame per second.
   Cause: with ext-image-copy-capture, wlroots reports only that a recorder is active, not when it waits for a frame.
 - **X11 windows sometimes do not appear.** Before 0.20.3, the wlroots X11 window manager (xwm) occasionally loses a window.
-  Workaround in shale: shale wakes the xwm itself (`wake_xwm` in `src/window/xwayland.c`). Remove this when wlroots reads the
-  queue on its own.
+  Workaround in shale: shale wakes the xwm itself (`wake_xwm` in `src/window/xwayland.c`).
   Cause: 0.20.3 still leaves events in the xcb queue until other X traffic arrives (`x11_event_handler` in `xwayland/xwm.c`).
 - **A hung Xwayland freezes shale for 10 to 12 seconds.** Shale then ends Xwayland and all X11 applications; Wayland
   applications keep running ([architecture](architecture.md#x11-windows)). A key or button press that waits for X is delivered
@@ -80,7 +79,7 @@ try one of them, please open an issue with the result, even if everything works.
   application lost its own GL context and does not create a new one, or destroyed its last buffer and does not draw for a new
   size. A fullscreen Wayland window, an input method popup, and a menu of an application with `xdg_wm_base` below version 3 are
   not asked to redraw when they have no buffer, so what is below them shows. The Overview closes.
-  Tested with a simulated loss (`test/support/gpu_reset.c`), not with a driver crash.
+  Tested with a simulated loss, not with a driver crash.
 - **On NVIDIA, the image can be wrong after suspend until each window draws again**, when the driver does not preserve video
   memory (`NVreg_PreserveVideoMemoryAllocations`). Shale has no code for this case. This comes from reading the sources and has
   not been tested.
@@ -129,11 +128,3 @@ try one of them, please open an issue with the result, even if everything works.
 - **A window with very many subsurfaces costs CPU time:** when all of them commit, 40 take 0.25 ms and 160 take 2.5 ms (debug
   build).
   Cause: shale checks all subsurfaces for each one (`apply_content_node`).
-
-## Build and test
-
-- `no DRM FD available`, for example in a sandbox: set `WLR_RENDERER_FORCE_SOFTWARE=1`.
-- Tests that record a window, or give a monitor another mode, need sizes that are a multiple of 4; with other sizes the software
-  renderer [can crash](#wlroots-and-drivers).
-- `test/support/lsan.supp` is only for leaks in dependencies. Remove an entry once the dependency is fixed, and never suppress a
-  function of shale.

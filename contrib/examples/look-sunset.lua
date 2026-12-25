@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- The sunset look: the palette of the site (docs/colors.md) on borders, tabs, the preselection, the drop preview and the Overview.
+-- The sunset look: light blue and coral on dark blue, on borders, tabs, the preselection, the drop preview and the Overview.
 -- Load only one look-*.lua file.
 
 config({

@@ -127,9 +127,81 @@ The example `look-soft.lua`: gaps, rounded corners, a shadow and short animation
 
 ## The sunset look
 
-The example `look-sunset.lua` puts the colors of this site on borders, tabs, the preselection and the Overview; [Colors](../../docs/colors/) has the palette.
+The example `look-sunset.lua` puts light blue and coral on dark blue: on borders, gaps, corners, the shadow, tabs, the preselection, the drop preview and the Overview.
 
-<Clip name="look-sunset" alt="The example look-sunset.lua: the colors of this site on borders, tabs, the preselection and the Overview." shows={['example:look-sunset.lua']} />
+<Clip name="look-sunset" alt="The example look-sunset.lua: light blue and coral on dark blue, on borders, tabs, the preselection and the Overview." shows={['example:look-sunset.lua']} />
+
+Load it next to your config, or copy what you need:
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config({
+    focused_border_color = "#74B9D3,#F89F7D,45deg",
+    unfocused_border_color = "#33445A",
+    urgent_border_color = "#FACC15",
+    ["tabs.focused_color"] = "#F89F7D",
+    ["preselect.color"] = "#F89F7D",
+    ["overview.selection_color"] = "#F89F7D",
+})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale.settings = {
+  focused_border_color = "#74B9D3,#F89F7D,45deg";
+  unfocused_border_color = "#33445A";
+  urgent_border_color = "#FACC15";
+  tabs.focused_color = "#F89F7D";
+  preselect.color = "#F89F7D";
+  overview.selection_color = "#F89F7D";
+};
+```
+
+</TabItem>
+</Tabs>
+
+### Terminal colors to match
+
+The 16 colors of a terminal in the same palette, with `#e7eaef` text on a `#0e151e` background:
+
+| Color | Normal | Bright |
+|---|---|---|
+| Black | <span class="swatch" style="background:#0a1018"></span>`#0a1018` | <span class="swatch" style="background:#2a394c"></span>`#2a394c` |
+| Red | <span class="swatch" style="background:#e06c5a"></span>`#e06c5a` | <span class="swatch" style="background:#f89f7d"></span>`#f89f7d` |
+| Green | <span class="swatch" style="background:#8fb07c"></span>`#8fb07c` | <span class="swatch" style="background:#b4c6a7"></span>`#b4c6a7` |
+| Yellow | <span class="swatch" style="background:#e0a86a"></span>`#e0a86a` | <span class="swatch" style="background:#fac08c"></span>`#fac08c` |
+| Blue | <span class="swatch" style="background:#4f9cbd"></span>`#4f9cbd` | <span class="swatch" style="background:#74b9d3"></span>`#74b9d3` |
+| Magenta | <span class="swatch" style="background:#a78bfa"></span>`#a78bfa` | <span class="swatch" style="background:#c4b1fc"></span>`#c4b1fc` |
+| Cyan | <span class="swatch" style="background:#6fb8b8"></span>`#6fb8b8` | <span class="swatch" style="background:#9fd0e2"></span>`#9fd0e2` |
+| White | <span class="swatch" style="background:#9eb0c7"></span>`#9eb0c7` | <span class="swatch" style="background:#e7eaef"></span>`#e7eaef` |
+
+For foot, in `~/.config/foot/foot.ini`:
+
+```ini
+[colors]
+foreground=e7eaef
+background=0e151e
+regular0=0a1018
+regular1=e06c5a
+regular2=8fb07c
+regular3=e0a86a
+regular4=4f9cbd
+regular5=a78bfa
+regular6=6fb8b8
+regular7=9eb0c7
+bright0=2a394c
+bright1=f89f7d
+bright2=b4c6a7
+bright3=fac08c
+bright4=74b9d3
+bright5=c4b1fc
+bright6=9fd0e2
+bright7=e7eaef
+```
 
 ### Gaps, a gradient border, rounded corners and shadows
 
@@ -177,4 +249,4 @@ shalec config corner.radius 10
 
 </Example>
 
-The video and wallpapers in the clips are from NASA; see [Colors](../../docs/colors/#wallpapers-and-video) for the credits.
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

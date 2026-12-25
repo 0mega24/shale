@@ -1,7 +1,7 @@
 # Settings
 
-This page lists every setting of `config()` with its type, default and scope, grouped by topic. `make docs-check` compares it with
-the code. [Configuration](configuration.md) explains how settings load and which value wins when several are set.
+This page lists every setting of `config()` with its type, default and scope, grouped by topic.
+[Configuration](configuration.md) explains how settings load and which value wins when several are set.
 
 The **Also for** column says where a setting can override its global value, with `config_for()` or `shalec config -m` / `-w`:
 

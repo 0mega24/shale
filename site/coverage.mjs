@@ -116,12 +116,8 @@ export function inventory() {
 		const start = text.indexOf('options.programs.shale = {');
 		const block = start < 0 ? '' : text.slice(start, text.indexOf('\n  };', start) + 1);
 		const names = [...block.matchAll(/^ {4}(\w+) =/gm), ...text.matchAll(/^\s*options\.programs\.shale\.(\w+) =/gm)];
-		for (const [, name] of names) add('nix', `programs.shale.${name}`, '', 'docs/building/#the-configuration-in-nix');
+		for (const [, name] of names) add('nix', `programs.shale.${name}`, '', 'docs/install/#the-configuration-in-nix');
 	}
-	// The options of the site module.
-	const site = read('nix/site-module.nix');
-	const siteBlock = site.slice(site.indexOf('options.services.shale-site = {'), site.indexOf('\n  };', site.indexOf('options.services.shale-site')));
-	for (const [, name] of siteBlock.matchAll(/^ {4}(\w+) =/gm)) add('nix', `services.shale-site.${name}`, '', 'docs/building/#host-this-site');
 
 	// The key bindings of the default config.
 	for (const m of read('contrib/init.lua').matchAll(/^\s*bind\("([^"]+)"(?:\s*\.\.\s*(\w+))?.*?label = "([^"]+)"/gm)) {

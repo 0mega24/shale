@@ -80,7 +80,7 @@ makepkg -si
 }
 ```
 
-The [NixOS section](docs/building.md#nixos) explains where `inputs` comes from, how to add a terminal, and how to write the
+The [NixOS section](docs/install.md#nixos) explains where `inputs` comes from, how to add a terminal, and how to write the
 config in Nix.
 
 **From source** on Arch and Debian testing:
@@ -94,7 +94,7 @@ meson compile -C build
 sudo meson install -C build --skip-subprojects
 ```
 
-[Build and install](docs/building.md) covers the other options, including a per-user install that you can roll back.
+[Install](docs/install.md) covers the other options, including a per-user install that you can roll back.
 
 ## First run
 

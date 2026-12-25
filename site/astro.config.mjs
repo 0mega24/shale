@@ -8,7 +8,8 @@ import { themes } from './src/code-themes.mjs';
 import { shortTables } from './src/plugins/short-tables.mjs';
 import { satteri } from '@astrojs/markdown-satteri';
 
-const docs = (...items) => items.map(([label, slug]) => ({ label, slug: slug ? `docs/${slug}` : 'docs' }));
+const github = 'https://github.com/0mega24/shale';
+const docs = (...items) => items.map(([label, slug]) => ({ label, slug: `docs/${slug}` }));
 
 export default defineConfig({
 	// An empty value, as from a workflow step that did not run, means none.
@@ -16,7 +17,7 @@ export default defineConfig({
 	base: process.env.SITE_BASE || '/',
 	trailingSlash: 'always',
 	// No typographic quotes or dashes: "--" stays as in the docs, and so do the heading ids that GitHub makes from it.
-	markdown: { smartypants: false, processor: satteri({ hastPlugins: [shortTables], features: { smartPunctuation: false } }) },
+	markdown: { processor: satteri({ hastPlugins: [shortTables], features: { smartPunctuation: false } }) },
 	// The site has no images to optimise, and sharp cannot be fetched in the Nix build.
 	image: { service: passthroughImageService() },
 	integrations: [
@@ -24,7 +25,7 @@ export default defineConfig({
 			title: 'shale',
 			description: 'A tiling Wayland compositor for Linux, with a Lua config and its own effects.',
 			favicon: '/favicon.svg',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/0mega24/shale' }],
+			social: [{ icon: 'github', label: 'GitHub', href: github }],
 			lastUpdated: false,
 			customCss: ['./src/generated/palette.css', './src/styles/theme.css'],
 			components: { Hero: './src/components/Hero.astro' },
@@ -34,7 +35,7 @@ export default defineConfig({
 				{
 					label: 'Start',
 					items: [
-						...docs(['Install', 'building'], ['First steps', 'first-steps'], ['Keys', 'keys']),
+						...docs(['Install', 'install'], ['First steps', 'first-steps'], ['Keys', 'keys']),
 						{ label: 'Compared with others', slug: 'compare' },
 					],
 				},
@@ -47,7 +48,6 @@ export default defineConfig({
 						['Monitors and workspaces', 'monitors'],
 						['Windows and layouts', 'windows'],
 						['Lua', 'lua'],
-						['Colors', 'colors'],
 						['Session setup', 'session-integration'],
 					),
 				},
@@ -57,28 +57,10 @@ export default defineConfig({
 				},
 				{
 					label: 'Help',
-					items: docs(
-						['Known issues', 'known-issues'],
-						['Changelog', 'changelog'],
-						['Removed features', 'removed'],
-						['All pages', ''],
-					),
+					items: docs(['Known issues', 'known-issues'], ['Changelog', 'changelog']),
 				},
-				{
-					label: 'Contribute',
-					collapsed: true,
-					items: docs(
-						['Contributing', 'contributing'],
-						['Style guide', 'style_guide'],
-						['Code review', 'review'],
-						['Architecture', 'architecture'],
-						['Testing', 'testing'],
-						['Performance', 'performance'],
-						['Roadmap', 'roadmap'],
-						['Release checklist', 'release-checklist'],
-						['Security', 'security'],
-					),
-				},
+				{ label: 'Contribute', link: `${github}/blob/main/CONTRIBUTING.md` },
+				{ label: 'Security', link: `${github}/blob/main/SECURITY.md` },
 			],
 		}),
 	],

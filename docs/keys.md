@@ -40,7 +40,7 @@ programs.shale = {
 ```
 
 `extendFirstConfig` keeps the key bindings of the default config. Without it they disappear
-[as soon as another file calls `bind()`](building.md#the-configuration-in-nix), and only Super+Tab stays. Leave it out when your
+[as soon as another file calls `bind()`](install.md#the-configuration-in-nix), and only Super+Tab stays. Leave it out when your
 config binds every key you need.
 
 ## Default keys: init.lua
@@ -132,7 +132,7 @@ The soft look: gaps between the windows, rounded corners, a shadow and short ani
 
 ## [look-sunset.lua](../contrib/examples/look-sunset.lua)
 
-The sunset look: the palette of the site (docs/colors.md) on borders, tabs, the preselection, the drop preview and the Overview.
+The sunset look: light blue and coral on dark blue, on borders, tabs, the preselection, the drop preview and the Overview.
 
 ## [media.lua](../contrib/examples/media.lua)
 

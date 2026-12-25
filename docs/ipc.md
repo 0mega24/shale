@@ -4,9 +4,6 @@ This page specifies the `shalec` commands, their selectors and their output, for
 or a desktop shell. The syntax and the selectors are modeled on bspwm's `bspc`. The socket, its messages and the full state
 are in [the event stream](stream.md); a program can send the same arguments there in a `do` message, without `shalec`.
 
-A change to a verb, a flag or a JSON shape updates this page in the same pull request. `make docs-check` compares the names
-here with the code.
-
 ## 1. shalec
 
 Each `shalec` call, such as `shalec node -f west`, sends one command over the event stream. The socket is the one in

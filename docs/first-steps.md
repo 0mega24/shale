@@ -1,6 +1,6 @@
 # First steps
 
-This page is for your first session in shale. It assumes shale is [installed](building.md) and running: you chose **Shale** in
+This page is for your first session in shale. It assumes shale is [installed](install.md) and running: you chose **Shale** in
 your login manager or ran `shale-session` on a text console (TTY).
 
 Until you have a config of your own, shale opens a terminal that lists the default key bindings. The rest of the screen stays
@@ -49,7 +49,7 @@ Most mistakes skip only the item they are in. A syntax error on reload keeps the
 - [Settings](settings.md) lists every setting of `config()`. `reference-config.lua`, in the same folder as the default config,
   contains all of them as a file.
 - [Configuration](configuration.md) explains how the file loads, and lists the other calls.
-- With NixOS or home-manager you can also [write the config in Nix](building.md#the-configuration-in-nix).
+- With NixOS or home-manager you can also [write the config in Nix](install.md#the-configuration-in-nix).
 
 ## Bar, wallpaper and notifications
 

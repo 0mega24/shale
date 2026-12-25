@@ -23,7 +23,7 @@ files() { # VERSION TAG: the repo as it is ready for that version, with the tag 
 	printf '          version = "%s";\n' "$1" >flake.nix
 	printf '# Changelog\n\n## [Unreleased]\n\n## [%s] - 2026-12-25\n\n### Fixed\n\n- One.\n\n## [0.0.9] - 2026-01-01\n\n- Old.\n' "$1" >CHANGELOG.md
 	echo "git clone --branch $2 x" >README.md
-	touch docs/first-steps.md docs/building.md
+	touch docs/first-steps.md docs/install.md
 	git add -A
 	git commit -q --allow-empty -m "$1"
 }
