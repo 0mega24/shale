@@ -242,6 +242,11 @@ SCRATCHPAD = [
      'scratch a; focus -; windows_are -; ipc scratchpad move; windows_are a; focus a'),
     *[(f'the window that a toggle started needs no rule: {how}', f'open c; launch one a {how}; tell a open a; seen a; windows_are c; ipc scratchpad toggle one; '
        'seen -; ipc scratchpad toggle one; seen a; tell a open b; windows_are b,c; seen -') for how in ('direct', 'daemon', 'server', 'x11')],
+    *[(f'a splash window before the window with the rule: {how}', f'open c; ipc rule -a a state=scratchpad; launch one a {how}; tell a open b; seen b; '
+       'tell a open a; seen a; ipc scratchpad toggle one; seen -; ipc scratchpad toggle one; seen a') for how in ('direct', 'x11')],
+    ('a rule with another state decides, not the toggle', 'ipc rule -a a state=floating; launch one a; tell a open a; windows_are a; seen -; focus a'),
+    ('it is a scratchpad again after an unmap, but not once it was moved out', 'open c; launch one a x11; tell a open a; seen a; tell a unmap a; seen -; '
+     'tell a open a; ipc scratchpad toggle one; seen a; windows_are c; ipc scratchpad move; windows_are a,c; tell a unmap a; tell a open a; windows_are a,c'),
     ('show and hide', 'open c; ipc rule -a a state=scratchpad; ipc rule -a b state=scratchpad; scratch a; scratch b; seen -; ipc scratchpad toggle a; '
      'seen a; ipc scratchpad hide; seen -; focus c; ipc scratchpad toggle a; ipc scratchpad hide a; seen -; ipc scratchpad toggle a; '
      'ipc scratchpad toggle; seen -; ipc scratchpad toggle last; seen a; ipc scratchpad move; tree c|a; ipc scratchpad toggle b; seen b; '

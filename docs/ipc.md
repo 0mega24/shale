@@ -456,8 +456,9 @@ shalec scratchpad cycle
 shalec scratchpad move [NAME]
 ```
 
-- A scratchpad window is in no tree. The first window of a program that `toggle` started is one, and `move` or a rule with
-  `state=scratchpad` makes any other window one.
+- A scratchpad window is in no tree. The first window of a program that `toggle` started is one when it opens within 10
+  seconds, unless it is a dialog or a rule gives it another `state`. `move` or a rule with `state=scratchpad` makes any other
+  window one. A program that opens a splash window first needs that rule for its main window.
 - One scratchpad shows at a time, above all other windows. It hides when another window gets the focus.
 - Its dialogs hide and return with it, on the monitor where it shows, and the dialog that had the focus gets it again. A dialog
   that opens while they are hidden stays hidden with them and is marked urgent. `node -f` on a hidden dialog shows them all.

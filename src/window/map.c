@@ -300,9 +300,13 @@ static bool will_get_focus(struct shale_toplevel *toplevel, shale_id d, bool by_
 	       shale_toplevel_covered_by(toplevel, d) == NULL;
 }
 
+/* A rule about its state decides, else whether a toggle started it. */
 static bool opens_as_scratchpad(struct shale_toplevel *toplevel) {
-	return shale_scratchpad_started(toplevel) ||
-	       shale_rule_match_state(toplevel->server, toplevel, "scratchpad");
+	char state[16];
+	if (shale_rule_match_option(toplevel->server, toplevel, "state", state, sizeof(state))) {
+		return shale_rule_match_state(toplevel->server, toplevel, "scratchpad");
+	}
+	return !toplevel_is_transient(toplevel) && shale_scratchpad_started(toplevel);
 }
 
 /* The first configure has the size of the place that the window will get, its bounds and its focus,

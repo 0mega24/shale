@@ -209,6 +209,7 @@ struct shale_toplevel {
 	bool scratchpad_placed;
 
 	pid_t launch; /* the program of a scratchpad whose token it brought; 0 = none */
+	bool scratchpad_by_toggle; /* it is one without a rule, also when it maps again */
 
 	char animation_profile_override[64];
 
@@ -544,7 +545,7 @@ void shale_scratchpad_init(struct shale_server *server);
 struct wlr_box shale_scratchpad_box(struct shale_toplevel *toplevel);
 /* The client draws this when it is asked for a size: the border fits it. */
 void shale_scratchpad_take_answer(struct shale_toplevel *toplevel, struct shale_isize drawn);
-/* Whether a toggle started it, and this is its first window. */
+/* Whether a toggle started its program, and this is the first window of that. */
 bool shale_scratchpad_started(struct shale_toplevel *toplevel);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 /* Before the window maps: whether a toggle gave this token to the program that it started. */

@@ -23,8 +23,9 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 - A refused `shalec node` command leaves a maximized window on its monitor, also in a workspace that spans two monitors.
 - `shalec subspace -v 1 0` moves the view of a canvas by exactly one view. Previously it went too far by the gap, so the next
   window touched the edge of the monitor.
-- A program that `scratchpad toggle` starts opens as a scratchpad without a rule, as the documentation said. Previously it opened
-  as a tile unless a rule with `state=scratchpad` matched it.
+- A program that `scratchpad toggle` starts opens as a scratchpad without a rule, as the documentation said, when its window opens
+  within 10 seconds. Previously it opened as a tile unless a rule with `state=scratchpad` matched it. A rule with another `state`
+  still decides.
 - `shalec node -z` also accepts `west`, `east`, `north` and `south`, like every other command with a direction.
 - `activation = "off"` in a rule also stops the terminal bell from marking a window as urgent.
 
