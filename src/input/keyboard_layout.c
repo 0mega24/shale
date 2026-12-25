@@ -141,7 +141,7 @@ bool shale_keyboard_choose_layout(struct shale_server *server, const char *name,
 				  size_t errlen) {
 	struct shale_keyboard *user = user_keyboard(server);
 	if (user == NULL) {
-		snprintf(err, errlen, "there is no keyboard");
+		snprintf(err, errlen, "there is no keyboard with a layout");
 		return false;
 	}
 	struct xkb_keymap *keymap = user->wlr_keyboard->keymap;

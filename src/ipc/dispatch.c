@@ -535,6 +535,11 @@ static struct ipc_response exec_config_device(struct shale_server *server,
 		return wrong_words(resp_err("%s", err));
 	}
 	if (cmd->has_value) {
+		if (!shale_input_map_check(server, cmd->device,
+					   (struct shale_config_kv){cmd->key, value}, err,
+					   sizeof(err))) {
+			return resp_err("%s", err);
+		}
 		if (!shale_config_set(server, key, value)) {
 			return resp_err("the keyboard settings of '%s' make no keymap (%s '%s')",
 					cmd->device, strrchr(key, '.') + 1, value);
@@ -680,6 +685,13 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 	case WM_KEYBOARD_LAYOUT: {
 		char err[1024];
 		return shale_keyboard_choose_layout(server, cmd->arg, err, sizeof(err))
+			   ? resp_ok(NULL)
+			   : resp_err("%s", err);
+	}
+	case WM_MAP_POSITION: {
+		char err[512];
+		return shale_input_map_move(server, (enum shale_map_target)cmd->value, cmd->device,
+					    err, sizeof(err))
 			   ? resp_ok(NULL)
 			   : resp_err("%s", err);
 	}

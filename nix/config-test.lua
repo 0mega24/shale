@@ -41,6 +41,12 @@ config({
 input("1d50:615e:ZMK Project Corne:0A1B2C3D", {
   ["layout"] = "de"
 })
+input("Wacom HID 5256 Pen", {
+  ["map_keep_shape"] = true,
+  ["map_position"] = "0,0",
+  ["map_size"] = "actual",
+  ["monitor"] = "DP-1"
+})
 input("type:touchpad", {
   ["scroll_method"] = "edge",
   ["tap_to_click"] = false

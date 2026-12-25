@@ -133,7 +133,7 @@ def main():
         becomes('config', {'loads': 3, 'errors': [], 'error_count': 0})
         becomes('idle', 'dim')
         press(session, 'x')
-        becomes('idle', None)
+        stream.until(lambda windows: stream.session['idle'] is None)  # patch by patch: the stage runs again after 300 ms
 
         # The monitor sleeps, and stays the primary: a bar does not move to another one.
         init.write_text(good + 'config("idle.power_fade_ms", 0)\nidle{{timeout_ms = 300, action = "off"}}\n')
