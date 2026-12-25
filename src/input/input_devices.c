@@ -25,7 +25,8 @@ enum device_option {
 	OPTION_COUNT,
 };
 
-/* The words are those of choices[] in config.c. An option without words is a number or a boolean.
+/* The words are those of choices[] in config_schema.c. An option without words is a number or a
+ * boolean.
  */
 static const struct {
 	const char *key;

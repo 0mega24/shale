@@ -64,7 +64,7 @@ export GIT_DIR=$tmp/.git GIT_WORK_TREE=$tmp
 
 # In a new folder: the tables of the reference, then one planted fault for each tool.
 mkdir -p src/new src/core/new test/new
-git mv src/config/config.c src/config/lua_api.c src/ipc/names.c src/ipc/parse.c src/new
+git mv src/config/config_schema.c src/config/lua_api.c src/ipc/names.c src/ipc/parse.c src/new
 gates || { cat out; echo "the reference does not find its tables in src/new"; exit 1; }
 finds() { # the text that the tool must print, the tool
 	want=$1
