@@ -688,9 +688,9 @@ void shale_tree_relayout_monitor(struct shale_server *server, shale_id m) {
 
 void shale_tree_relayout_subspace(struct shale_server *server, shale_id d) {
 	shale_id m = d != 0 ? shale_subspace_monitor(server, d) : 0;
-	/* While its monitor is away its row can be on another one. */
+	/* While its monitor is away, or none is known, its row can be on another one. */
 	shale_for_each(struct shale_subspace, beside, &server->model.subspaces) {
-		if (m != 0 && shale_monitor_subspace(server, m) == 0 &&
+		if ((m == 0 || shale_monitor_subspace(server, m) == 0) &&
 		    shale_subspace_shown(server, beside->id) &&
 		    shale_subspace_shares_row(&server->model, d, beside->id)) {
 			m = shale_subspace_monitor(server, beside->id);

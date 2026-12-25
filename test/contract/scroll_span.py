@@ -15,6 +15,7 @@ from wire import Wire  # noqa: E402
 
 CONFIG = scroll_layout.CONFIG + '''config{["layout.span"] = true}
 workspace("ends", {"HEADLESS-1"}, {"HEADLESS-2"})
+workspace("dock", {"HEADLESS-1"}, {"HEADLESS-9", "HEADLESS-2"})
 animation("crawl", {show = {duration_ms = 100000000, curve = "linear"}, hide = {duration_ms = 0}})
 '''
 # Both monitors are 1280 wide, and the second one begins at 1280. A window in brackets is out of view.
@@ -47,6 +48,9 @@ COMMANDS = [
     ('a new gap and a dialog leave it where it is', 'open a; open b; open c; node a -r 0.7; node b -r 0.7; node c -r 0.7; node a -f; node b -f; row a 384 896, b 1280 896, c 2176 896; '
      'ipc config outer_gap 7; ipc config outer_gap 0; row a 384 896, b 1280 896, c 2176 896; ipc rule -a d state=floating; open d; is_ d kind floating; row a 384 896, b 1280 896, c 2176 896; '
      'close d; focus b; row a 384 896, b 1280 896, c 2176 896; ipc rule -r all'),
+    ('the focus brings a column in view whose first monitor was never here and whose second one is away', 'ipc subspace -f dock; ipc workspace -a dock; ipc subspace -l columns; '
+     f'open a; open b; ipc monitor -f {RIGHT}; open c; open d; monitors SIGHUP 1; node a -f; row a 0 640, b 640 640, (c 1280 640), (d 1920 640); node d -f; focus d; row (a -1280 640), (b -640 640), c 0 640, d 640 640; '
+     'monitors SIGUSR2 2; is_ d visible True'),
     ('a floating window whose monitor is away is seen in fullscreen', 'ipc subspace -f ends; ipc workspace -a ends; open a; open b; open c; node c -t floating; '
      'monitors SIGHUP 1; node c -t fullscreen; focus c; box c 0 0 1280 720; is_ c visible True; node c -t floating; monitors SIGUSR2 2; is_ c visible True'),
     ('a panel has the keyboard, and the column with the focus goes to the next monitor', 'open a; open b; open c; node b -f; w: layer panel overlay 0 exclusive; still; '
