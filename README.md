@@ -47,7 +47,8 @@ sudo meson install -C build --skip-subprojects
 ## Start
 
 Install a terminal such as `foot` and a launcher such as `fuzzel`. Then choose **Shale** in the login manager, or run `shale-session`
-on a text console. Without a config of your own you have these keys, and more in [the first steps](docs/first-steps.md):
+on a text console. Without a config of your own you have these keys. The [key map](docs/keys.md) has all of them, and those of the
+examples in [contrib/examples](contrib/examples), one short file for each feature that you can add:
 
 | Key | |
 |---|---|
@@ -57,7 +58,7 @@ on a text console. Without a config of your own you have these keys, and more in
 | Super+H, J, K, L or an arrow | focus the window on that side; with Shift, move the window there |
 | Super+1 to 9, and 0 | go to a workspace; with Shift, move the window there |
 | Super+O | the Overview |
-| Super+Shift+E | quit |
+| Super+Shift+E, twice | quit |
 
 `make run` in a clone opens shale as a window inside your present session, to try it first.
 

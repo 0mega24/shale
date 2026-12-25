@@ -5,23 +5,13 @@ The monitor is black and empty: shale draws windows, and all else is a program t
 
 ## The keys
 
-Without a config of your own, shale runs [contrib/init.lua](../contrib/init.lua), which is built in:
+Without a config of your own, shale runs [contrib/init.lua](../contrib/init.lua), which is built in. To begin:
 
-| Key | What it does |
-|---|---|
-| Super+Return | A terminal: the first of `foot`, `ghostty`, `kitty`, `alacritty`, `konsole` and `xterm` that is installed |
-| Super+D | A launcher: `fuzzel`, `wmenu-run` or `bemenu-run` |
-| Super+Q | Close the window |
-| Super+Shift+Q | Kill a program that hangs |
-| Super+F | Fullscreen, and back |
-| Super+Space, Super+T | Let the window float, and put it back into its tile |
-| Super+H, J, K, L or an arrow | Focus the window on that side |
-| Super+Shift and the same | Move the window to that side |
-| Super+1 to 9, and 0 | Go to a workspace |
-| Super+Shift and the same | Move the window to that workspace |
-| Super+O | The Overview: all windows and workspaces. Drag a window to another one, or type to search |
-| Super+Shift+R | Load the config again |
-| Super+Shift+E | Quit |
+- Super+Enter opens a terminal: the first of `foot`, `ghostty`, `kitty`, `alacritty`, `konsole` and `xterm` that is installed.
+- Super+D opens a launcher: `fuzzel`, `wmenu-run` or `bemenu-run`.
+- Super+Q closes the window, and Super+Shift+E, twice within a second, quits shale.
+
+The [key map](keys.md) has all keys, and those of the [examples](keys.md#more-keys-and-features) that you can add.
 
 With the mouse: Super and the left button drags a window, Super and the right button changes its size.
 

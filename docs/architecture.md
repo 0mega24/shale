@@ -28,7 +28,7 @@ a launcher, a wallpaper, is a program that talks to it through Wayland, `shalec`
 | `test/` | Tests and their registration ([testing](testing.md)): `unit/`, `contract/` with a real shale, `clients/`, `support/`, and `tools/` for the scripts |
 | `protocol/` | Protocol XML that the build needs |
 | `scripts/` | What the Makefile, Meson and CI call. The head of each file says what it does |
-| `contrib/` | The installed session files ([session](session-integration.md)) the generated `reference-config.lua`, and example plugins |
+| `contrib/` | The installed session files ([session](session-integration.md)), `init.lua` with the [examples](keys.md) that go with it, the generated `reference-config.lua`, and plugins |
 | `nix/` | NixOS and home-manager modules, their options and tests |
 | `subprojects/` | Pins of wlroots, wayland-protocols and yyjson. Only the wraps are tracked |
 
