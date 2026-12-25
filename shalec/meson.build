@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 shalec_exe = executable(
   'shalec',
   files('main.c'),

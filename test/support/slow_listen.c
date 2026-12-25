@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim for stream_connection.py: listen() waits, so a socket path that
- * exists before its socket listens refuses the first client every time (shale-70a). */
+ * exists before its socket listens refuses the first client every time. */
 #define _GNU_SOURCE
 #include <stdlib.h>
 #include <sys/socket.h>

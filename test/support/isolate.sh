@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Runs one test with its own /tmp and network, so that tests that run at once, also those of another
 # checkout or CI job, do not share X displays: X listens on files in /tmp and on abstract sockets,
 # which belong to the network namespace. No PID namespace: tests read /proc, and a CI container may

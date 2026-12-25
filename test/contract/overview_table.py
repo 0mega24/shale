@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The Overview in each direction, arrangement and number of monitors, with the empty workspaces and without them: the
 places, the arrows, the wheel, the drag to another workspace, and the choice."""
 import sys

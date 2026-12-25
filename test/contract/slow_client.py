@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""An app that does not read its events for a moment keeps its connection (shale-aanb). libwayland drops a
+# SPDX-License-Identifier: BSD-2-Clause
+"""An app that does not read its events for a moment keeps its connection. libwayland drops a
 client whose event buffer is full, and the default of 4096 bytes is full after some seconds of pointer
 motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded.
 
-A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
+A new window draws its first frame at the size of its place, wherever that is.
 A floating window that answers two resizes late keeps the last size.
 One of the user that is larger than the monitor stays so when its client rounds the size.
 One that is a tile for a moment has the size that its client draws. So has one after each small resize,

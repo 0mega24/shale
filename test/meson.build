@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # A shale session exports SHALE_STREAM. A test must never reach that live compositor.
 # Each test runs through isolate.sh, with its own X displays.
 isolate = find_program('support/isolate.sh')
@@ -323,7 +324,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_bins += {'X11_CLIENT_BIN': x11_client_exe,
                       'QUEUE_X11_EVENTS_SO': shared_library('queue_x11_events', 'support/queue_x11_events.c', dependencies: xcb)}
   endif
-  # The clients that the new tests share (shale-b8fe.4).
+  # The clients that the tests share.
   wayland_test_client = executable('wayland_test_client',
     files('clients/wayland_client.c', 'clients/wayland_gpu.c', 'clients/wayland_input.c', 'clients/client_loop.c') +
       ext_capture_client_generated + desktop_protocol_generated +

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Starts a built shale: nested inside a Wayland or X11 session, or as a DRM session on a TTY.
 # usage: scripts/run-session.sh BUILD_DIR [--pixman] [--timeout SECONDS]
 # On a TTY it writes $XDG_RUNTIME_DIR/shale.log and shale-session.log.

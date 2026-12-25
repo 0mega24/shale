@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A window with the rule capture is on the monitor and in no picture of it: capture=off shows what is behind it, and
-capture=block is black (shale-t26a.7, shale-8u6h.7).
+capture=block is black.
 
 private.py PART [off|block], or private.py matrix THIRD"""
 import itertools
@@ -435,7 +436,7 @@ def moves(stage, x):
 
 def edge(stage, x):
     """The last row and column of a monitor whose scale does not divide it: no wallpaper ends there. A window that reached
-    over them is gone from them when it goes, and stays on them while something else draws (shale-ihjz.8)."""
+    over them is gone from them when it goes, and stays on them while something else draws."""
     a = stage.open('a', fixed=True)
     stage.do('node a -v -300 -200')
     for scale, turn in (('1.75', 'normal'), ('1.1', '180'), ('1.75', '90'), ('1.1', '270')):
@@ -471,7 +472,7 @@ def edge(stage, x):
 
 def border(stage, x):
     """A half-transparent border over a private window, at scales that are not whole. Where a border ends in the middle of a
-    pixel, the scene draws the window one pixel further than its visible region (shale-bb40)."""
+    pixel, the scene draws the window one pixel further than its visible region."""
     stage.open('a')
     w, h = (stage.windows()['x']['box'][side] - 120 for side in ('width', 'height'))
     stage.node('a', '-t', 'floating')

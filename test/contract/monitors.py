@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Workspaces and the focus on several monitors, which go and come back, and with new lines in init.lua. The words of a row
 are those of commands.py."""
 import sys

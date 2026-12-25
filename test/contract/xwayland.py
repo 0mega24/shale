@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """An X11 client that shale starts by itself, its capture, its change of role, and Xwayland after a restart, and
 its display for other programs."""
 import os
@@ -87,12 +88,12 @@ def life():
 
         steps = Steps(stage, 'map wait destroy')
         there(stage)
-        stage.until(lambda: fills(stage), lambda: f"a tile full of {stage.windows()['XStep']}")  # shale-lv0
+        stage.until(lambda: fills(stage), lambda: f"a tile full of {stage.windows()['XStep']}")  # to the pixel
         steps.go()
         steps.end()
         there(stage, yes=False)
 
-        # shale-bf9.33: a mapped window leaves the tree when it becomes override-redirect, and comes back. wlroots sees
+        # A mapped window leaves the tree when it becomes override-redirect, and comes back. wlroots sees
         # the change with the next configure, so each has a move.
         steps = Steps(stage, 'map wait override-redirect on move 300 300 wait override-redirect off move 200 200 wait destroy')
         there(stage)
@@ -114,7 +115,7 @@ def life():
         steps.end()
         there(stage, yes=False)
 
-        # shale-bf9.36: a floating window cannot move itself off every monitor; partly off is its choice
+        # A floating window cannot move itself off every monitor; partly off is its choice
         stage.ipc('rule', '-a', 'XStep', 'state=floating')
         steps = Steps(stage, 'map wait move -5000 -5000 wait move -50 100 wait destroy')
         there(stage)
@@ -149,7 +150,7 @@ def life():
         for bad in 'nosuchstep', 'override-redirect maybe', 'move 1 x':
             Steps(stage, bad).end(2)
 
-        # shale-bf9.19: Xwayland ends 10 s after its last client and starts again for the next one. That is a new X
+        # Xwayland ends 10 s after its last client and starts again for the next one. That is a new X
         # server: it needs the seat again (clipboard) and has new atom ids. The extra atom makes sure that
         # _NET_FRAME_EXTENTS does not get its old id back by luck.
         stage.until(lambda: 'Restarting Xwayland (lazy)' in stage.log.read_text(errors='replace'), 'the end of Xwayland')
@@ -171,7 +172,7 @@ def life():
 
 
 def wake():
-    """shale-9yg: a flush or a reply that wlroots reads can move X events to the queue of xcb, and wlroots reads that queue
+    """A flush or a reply that wlroots reads can move X events to the queue of xcb, and wlroots reads that queue
     only when more X traffic comes. queue_x11_events.c makes this happen every time."""
     with Stage(LD_PRELOAD=os.environ['QUEUE_X11_EVENTS_SO']) as stage:
         stage.x11_display()

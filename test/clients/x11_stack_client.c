@@ -129,7 +129,7 @@ static bool geometry_is(xcb_connection_t *c, xcb_window_t win, struct geometry w
 	return ok;
 }
 
-/* The WM answers at its own pace, so poll (up to 5 s) instead of a fixed sleep (shale-37h). */
+/* The WM answers at its own pace, so poll (up to 5 s) instead of a fixed sleep. */
 static void assert_geometry(xcb_connection_t *c, xcb_window_t win, struct geometry want) {
 	for (int i = 0; i < 100; i++) {
 		if (geometry_is(c, win, want, false)) {
@@ -191,7 +191,7 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *monitor,
 	xcb_map_window(c, tool);
 	xcb_flush(c);
 	/* The fixed hints win over the 196x116 the window asked for; poll, the WM answers at its
-	 * own pace (shale-37h). */
+	 * own pace. */
 	bool fixed = false;
 	for (int i = 0; i < 100 && !fixed; i++) {
 		usleep(50000);

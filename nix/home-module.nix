@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # home-manager: writes ~/.config/shale/init.lua. The session itself (login entry, portal, keyring) is
 # part of the system: nix/module.nix on NixOS.
 self:

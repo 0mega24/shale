@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A monitor refuses each frame, and each frame has new damage: shale still answers, waits longer between
 the tries, and draws again when the monitor takes a frame. One refused frame is no error: a GPU can be busy. query
 --perf counts them, and the ones that came a refresh late."""

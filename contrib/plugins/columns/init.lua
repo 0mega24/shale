@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: BSD-2-Clause
 -- The layout `columns`: the windows side by side, each as high as the monitor. A resize moves the edge between two.
 return function()
     layout("columns", function(area, windows)

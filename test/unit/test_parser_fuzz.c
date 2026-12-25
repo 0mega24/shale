@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* shale-tzy.1.20: damaged input must not crash the IPC, selector and JSON parsers, and each refusal
+/* Damaged input must not crash the IPC, selector and JSON parsers, and each refusal
  * must say why. The seed is fixed, so a failure comes back in each run. The sanitizer build also
  * reports reads and writes past the end of the input or of a field. */
 #include <stdio.h>
@@ -233,7 +233,7 @@ int main(void) {
 		}
 	}
 
-	/* shale-bf9.6: this many brackets overran the stack. */
+	/* Without a limit on the depth so many brackets overrun the stack. */
 	char *deep = malloc(300001);
 	memset(deep, '[', 300000);
 	deep[300000] = '\0';

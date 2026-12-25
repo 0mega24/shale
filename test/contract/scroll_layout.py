@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The layout scroll: the windows of a subspace are columns in a row that is wider than its monitor (shale-t26a.17).
+# SPDX-License-Identifier: BSD-2-Clause
+"""The layout scroll: the windows of a subspace are columns in a row that is wider than its monitor.
 
 scroll_layout.py commands|pointer|x11|private|side_by_side|overview|swipe|menus|leaves|edge left|edge right"""
 import os

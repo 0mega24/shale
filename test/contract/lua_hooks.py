@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """on() calls a Lua function after a change. The function gets the objects of the event stream. One that loops, fails
 or would block costs only itself, and what a hook changes calls no hook. shale.after() calls one later."""
 import json

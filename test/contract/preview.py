@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A window on a hidden workspace draws only while something asks for it (shale-8u6h.2). The Overview asks
+# SPDX-License-Identifier: BSD-2-Clause
+"""A window on a hidden workspace draws only while something asks for it. The Overview asks
 for each card, on all monitors, and gets at most preview.max_fps frames, also from a client that paces itself
 with FIFO. A recording asks too and has no such limit. While the session is locked nobody can ask."""
 import sys
@@ -74,7 +75,7 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
     overview('close')
     asleep('after the Overview closed')
 
-    # A window that was on its monitor once is no different (shale-0a0o)
+    # A window that was on its monitor once is no different
     for workspace in ('b', 'a'):
         session.ipc('subspace', '-f', f'HEADLESS-1/{workspace}')
     frame('b', 'it was shown')

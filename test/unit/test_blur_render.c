@@ -271,8 +271,8 @@ int main(int argc, char **argv) {
 	struct wlr_scene_buffer *terminal_node =
 	    wlr_scene_buffer_create(&scene->tree, &terminal->base);
 	assert(terminal_node);
-	/* The previous helper/compositor sequence invalidated the whole window.
-	 */
+	/* Two setters of wlroots, as its helper and then a compositor call them, damage the whole
+	 * window. */
 	wlr_scene_buffer_set_opacity(terminal_node, .5f);
 	wlr_scene_buffer_set_opacity(terminal_node, .4f);
 	assert(render(scene_output, reference) == (uint64_t)width * height);

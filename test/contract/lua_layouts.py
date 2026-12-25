@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""layout() in init.lua: a Lua function gives the tiled windows of a subspace their boxes (shale-t26a.8).
+# SPDX-License-Identifier: BSD-2-Clause
+"""layout() in init.lua: a Lua function gives the tiled windows of a subspace their boxes.
 
 lua_layouts.py commands|pointer|errors|reload"""
 import shutil

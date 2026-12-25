@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Runs make check before every push. Skip with SHALE_SKIP_PREPUSH=1.
 set -euo pipefail
 if [ "${SHALE_SKIP_PREPUSH:-}" = 1 ]; then

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
 # Name each missing or wrong part of a running Shale session. Run it in a terminal of the session.
 # Exit 1 when a part is missing that a normal day needs; a warning does not change the status.
 # It cannot check the polkit agent: polkit does not list agents.

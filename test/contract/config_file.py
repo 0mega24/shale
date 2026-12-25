@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """What shale promises about init.lua: what applies, what stays, and the exact error with its file and line.
 
 A row of ITEMS is one bad line. A row of FILES is one load after the other. After each load comes the picture of the

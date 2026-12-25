@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The config that shale has by itself, contrib/init.lua. With an empty home, and with a config that is broken, each of
 its keys works: a stranger can open a terminal, go around, write a config, load it and quit."""
 import os

@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: BSD-2-Clause
 -- The layout `centred_master`: the first window in the middle, and the others in turn at its right and its left, one above
 -- the other. Two windows are side by side. `ratio` (0.5) is the width of the first one, as a part of the monitor.
 return function(options)

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A tile ends at the edge of its monitor with its shadow, at rest and in each frame in which it moves or grows: no pixel
 of it is on the monitor beside it. A floating window can lie over both, also while it changes."""
 import sys

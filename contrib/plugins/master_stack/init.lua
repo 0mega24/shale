@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: BSD-2-Clause
 -- The layout `master_stack`: the first window at the left, and all others one above the other beside it. `ratio` (0.5) is
 -- the width of the first one, as a part of the monitor.
 return function(options)

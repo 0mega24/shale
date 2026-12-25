@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Runs clang-tidy (.clang-tidy) on every tracked C file, one process per file, all cores.
 # usage: scripts/clang-tidy.sh BUILD_DIR [--changed-since=REF] [clang-tidy options...]
 # --changed-since limits the run to the C files that differ from REF (a pull request), and to those that

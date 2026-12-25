@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The window border has one width on the four sides and along each corner arc, at each scale and on a turned monitor, takes the
 opacity of a rule at once, and gives its room to the content when a rule takes it away. It keeps the
 color of the focus when the window starts to float."""

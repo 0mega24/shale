@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: BSD-2-Clause
 -- No gap around a window that is alone on its subspace, and `gap` (8) pixels when there are more.
 return function(options)
     local gap = options.gap or 8

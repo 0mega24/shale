@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A capture of a monitor or a window: it works while nothing draws, a hidden window draws for it, and it ends with its
 window. capture_hidden.py has the window that hides during a capture, private.py what is in the picture."""
 import os
@@ -35,7 +36,7 @@ with Stage('workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"})'
         recording.kill()
     stage.do('ipc monitor HEADLESS-1 --mirror off; ipc monitor HEADLESS-1 -f')
 
-    # The Overview asks for the frames of a hidden window as a capture does (shale-2cc.13).
+    # The Overview asks for the frames of a hidden window as a capture does.
     stage.open('a', 'states')
     stage.forget()
     stage.do('ipc subspace -f away')

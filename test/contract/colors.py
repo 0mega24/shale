@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A half-transparent color of the config, over a window or over black, gives the mix of both and never flares: a scene
 takes premultiplied colors, and a blurred shadow a straight one. The same in the middle of the fade of the Overview.
 And each key of a border, a corner, a shadow and the dimming shows at once on a window that stands still."""

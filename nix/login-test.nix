@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # A password login through greetd on a NixOS machine with only the shale module: the session must
 # find its portal, keyring, PipeWire, Xwayland and systemd target. `nix flake check` runs it (KVM).
 module:

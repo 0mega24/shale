@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """contrib/plugins/restore: the programs of the last session start again, and each window goes to its old place. A session
 here ends as in a crash, by SIGKILL, unless a row needs the usual end. `places`: what comes back. `starts`: which program
 starts, how often, and with which words. `files`: what is written, and when. `ends`: a

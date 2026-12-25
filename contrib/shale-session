@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
 # Display-manager entry point. A direct/nested `shale` invocation leaves the
 # enclosing desktop's D-Bus activation environment alone.
 set -eu

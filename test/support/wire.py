@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 """A Wayland client with no code for any protocol: it reads the XML, so a step can send each request, and each event
 is a line of text.
 

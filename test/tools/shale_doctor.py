@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """contrib/shale-doctor against stub busctl and systemctl: each fault gives its line and exit status."""
 from pathlib import Path
 import socket

@@ -64,7 +64,7 @@ static void test_terminate_orphaned_process_group(void) {
 	CHECK(!process_group_alive(pid));
 }
 
-/* shale-bf9.27: shale blocks its event-loop signals and ignores SIGPIPE; children must not. */
+/* shale blocks its event-loop signals and ignores SIGPIPE; children must not. */
 static void test_spawned_child_has_default_signals(void) {
 	struct shale_child *children = NULL;
 	char path[] = "/tmp/shale-child-XXXXXX";

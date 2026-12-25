@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The four corners of a window are mirror images wherever they are on the monitor: border, content
 and shadow, also on a GPU that has the position of a pixel in 16 bits (support/half_position.c)."""
 import itertools

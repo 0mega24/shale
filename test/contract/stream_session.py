@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The session object of the event stream: a started chord with its next keys, the lock, the idle stage and
 the result of each config load."""
 import os

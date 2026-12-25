@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 pacing_generated = []
 foreach protocol : [['fifo-v1', 'fifo/fifo-v1.xml'], ['commit-timing-v1', 'commit-timing/commit-timing-v1.xml'], ['xdg-toplevel-drag-v1', 'xdg-toplevel-drag/xdg-toplevel-drag-v1.xml']]
   pacing_generated += custom_target(protocol[0] + '-server-protocol.h',

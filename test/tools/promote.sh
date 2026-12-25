@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # make promote and make rollback in a temporary folder: links, refusals and what is kept.
 # usage: promote.sh BUILD_DIR
 set -euo pipefail

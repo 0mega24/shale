@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A test that Meson ends on its timeout, and a test that fails, leave no process behind. Each row is a test in a child
 process, with a shale that works, or one that hangs and so takes no SIGTERM. And a test is red when only the start or the
 end of shale is wrong."""

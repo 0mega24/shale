@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A client that changes a few pixels, as the cursor of a terminal does, makes shale draw only these, whatever
-shale adds to its window (shale-uhce.9), also on a turned monitor. The monitor shows the change and nothing else moves. When its tile has grown,
+shale adds to its window, also on a turned monitor. The monitor shows the change and nothing else moves. When its tile has grown,
 a client that draws its old size again comes to the middle."""
 import sys
 import time
@@ -119,7 +120,7 @@ with Session(RULES) as session:
         returns = session.query('--perf')['context_returns'] - before
         if not least <= returns <= most:
             wrong.append(f'10 x {verb}: the context went back {returns} times, not {least} to {most}')
-    # The order of the windows is new at each command, and what nobody moved is not drawn again (shale-b1ls)
+    # The order of the windows is new at each command, and what nobody moved is not drawn again
     for what, command in (('no empty cell', None), ('a preselection', '-p east'), ('an empty cell', '-i')):
         if command:
             session.ipc('node', *command.split())

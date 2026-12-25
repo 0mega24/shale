@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The Overview beside the table of overview_table.py: the bar above it, the free workspace, the search, the look of a card,
 the settings of an open one, and the moves at the start and the end."""
 import sys

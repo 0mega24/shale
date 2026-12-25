@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """What shale costs at rest and in each frame, in about a minute. `make bench` runs it on the release
 build; docs/performance.md explains the numbers. A report, not a gate.
 

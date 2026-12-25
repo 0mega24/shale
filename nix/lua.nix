@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # Writes the options of options.nix as Lua, and has shale check it: a mistake fails the build.
 {
   lib,

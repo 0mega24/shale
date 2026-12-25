@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The event stream: hello, watch, full and patch, broken clients, and a client that stops reading."""
 import os
 from pathlib import Path

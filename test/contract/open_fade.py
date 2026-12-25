@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""shale-4cn, shale-u6x, shale-a84m: a window that changes its box in a fade still ends the fade, visible or
+# SPDX-License-Identifier: BSD-2-Clause
+"""A window that changes its box in a fade still ends the fade, visible or
 hidden, and at its new box. So does one that leaves the scratchpad while it still comes in."""
 import sys
 from concurrent.futures import ThreadPoolExecutor

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Commands over the event stream: what they answer, and that shale loses none of a client that sends many and
 reads nothing. test/contract/stream_changes.py has what a command changes."""
 import ctypes

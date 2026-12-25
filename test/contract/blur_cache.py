@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The blur of the background is drawn once and kept (shale-9nc.16, shale-tzy.1.21): what changes it draws it again, and
-nothing else does. While no window needs it, it is off (shale-04bn)."""
+# SPDX-License-Identifier: BSD-2-Clause
+"""The blur of the background is drawn once and kept: what changes it draws it again, and
+nothing else does. While no window needs it, it is off."""
 import os
 import subprocess
 import sys
@@ -77,7 +78,7 @@ def main():
             for step in ('b.attach new 0 0', 'b.damage 0 0 1280 40', 'b.commit'):
                 wire(*step.split())
         assert (got := stage.adds(commit)['rebuilds']) == 1, f'a new buffer: {got}'
-        # A new surface changes the background itself, so only its end shows that a bar that moves does (shale-45q).
+        # A new surface changes the background itself, so only its end shows that a bar that moves does.
         bar = stage.start('bar')
         bar('layer', 'bar', 'top', '32')
         assert stage.rebuilds('bar: close bar') > 0, 'the bar below moved'
@@ -99,7 +100,7 @@ def main():
         assert got['rebuilds'] >= 1, f'the blur of the layer itself needs it: {got}'
         bar('close', 'back')
 
-        # Also one that opened there (shale-9nc.9)
+        # Also one that opened there
         stage.do('ipc subspace -f away')
         stage.until(lambda: stage.blurred() == (0, 0), lambda: f'none on a hidden workspace: {stage.blurred()}')
         stage.do('ipc subspace -f home; bar: open c')
@@ -108,7 +109,7 @@ def main():
 
 
 def neighbour():
-    """At a scale that does not divide the monitor the next one reaches into its last column. Its background is not taken (shale-ihjz.12)."""
+    """At a scale that does not divide the monitor the next one reaches into its last column. Its background is not taken."""
     with Blur(CONFIG + 'workspace("side", {"HEADLESS-2"}) rule("d", {blur = true, workspace = "side"})\nconfig("blur.noise", 0)\n') as stage:
         stage.do('ipc monitor HEADLESS-1 --scale 1.1; ipc monitor HEADLESS-1 -f')
         back = stage.start('back')

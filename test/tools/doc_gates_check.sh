@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # The doc gates of `make quick` must fail on a leftover, on drift in both directions and on an empty
 # list. Each case breaks one file in a copy of the tree. The tools must also find a file in a new folder.
 set -euo pipefail
@@ -82,6 +83,7 @@ git add -A
 for want in src/core/new/planted.c src/base/planted.h src/window/planted.c:{1,2,3}; do
 	finds "$want:" make DEV= includes
 done
+finds src/base/planted.h make DEV= licenses
 finds new/planted.sh test/tools/inventory.sh
 finds test/new/meson.build test/tools/meson_path_check.sh
 # The words and verbs of the style guide, one fault of each kind.

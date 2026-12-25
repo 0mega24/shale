@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The pointer has its own plane on a card like NVIDIA, whose plane takes only what the renderer cannot draw (shale-ihjz.7,
-test/support/linear_cursor.c). Its picture is right on turned and scaled monitors, a move draws no frame, and a busy GPU stops
+# SPDX-License-Identifier: BSD-2-Clause
+"""The pointer has its own plane on a card like NVIDIA, whose plane takes only what the renderer cannot draw (test/support/linear_cursor.c). Its picture is right on turned and scaled monitors, a move draws no frame, and a busy GPU stops
 nothing."""
 import os
 import struct
@@ -93,7 +93,7 @@ def main():
         os.write(done, b'1')
         shows(SIZE * 3 // 2, 'normal', 'after the busy time')
 
-        # A reset of the GPU takes a copy that is under way: the picture does not wait for it (shale-n3o7)
+        # A reset of the GPU takes a copy that is under way: the picture does not wait for it
         os.mkfifo(busy)
         session.ipc('monitor', MONITOR, '--scale', 2)
         still()

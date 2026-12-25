@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* LD_PRELOAD shim: a headless output gets the connector, make, model
- * and serial that the file $FAKE_EDID holds, as a real monitor on a dock does (shale-y9w.3.1). */
+ * and serial that the file $FAKE_EDID holds, as a real monitor on a dock does. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>

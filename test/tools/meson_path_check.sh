@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regression for shale-bf9.11: `dir / name + '.xml'` is `(dir / name) + '.xml'`, a plain string.
+# SPDX-License-Identifier: BSD-2-Clause
+# `dir / name + '.xml'` is `(dir / name) + '.xml'`, a plain string.
 # Meson then rejects a wrap subproject path (sandbox violation), so the fallback build fails.
 set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)

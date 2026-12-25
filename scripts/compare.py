@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """shale beside sway, and shale with effects beside swayfx: the same windows of the same client on a headless
 monitor, in turns. `make compare` runs it; docs/performance.md explains the numbers. A report, not a gate.
 
@@ -35,7 +36,7 @@ TRIES = 5  # until all windows draw in the same frames
 IN_GROUPS = ', in groups'
 SOFTWARE = {'TURNS': 2, 'FRAMES': 6, 'REST_SECONDS': 0, 'OPENINGS': 6}  # there the blur of swayfx takes 300 ms of CPU for a frame, and only the script is tested
 PRESSES = 6  # in a turn; the median counts
-OPENINGS = 50  # the same; one takes 12 to 31 ms, most of it the client, and the median of 6 was a matter of luck
+OPENINGS = 50  # the same; one takes 12 to 31 ms, most of it the client, so the median of a few is a matter of luck
 REST_SECONDS = 10  # an RTX 5060 takes about 5 to lower the clock of its memory from 14001 to 810 MHz
 STARTS = 4
 IDLE_SECONDS = 60

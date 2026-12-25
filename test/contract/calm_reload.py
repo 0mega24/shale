@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A reload applies only what changed in init.lua. Each row brings the session into a state, saves the file (as it
 is, and with another line changed), and the state is still there. Then what the file does change applies."""
 import json

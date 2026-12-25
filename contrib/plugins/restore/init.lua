@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: BSD-2-Clause
 -- After a login the programs of the last session start again, and each window goes to its old place. The file
 -- $XDG_STATE_HOME/shale/restore/a or b has a line for each window, and no title.
 local SAVE_MS = 2000 -- after a change

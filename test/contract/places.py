@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Where a window is, on each way that takes it to another subspace. The three monitors are 1280 wide, side by side. One that
 goes and returns is on the right of the others. `far` goes to HEADLESS-3 when a window comes to that one.
 The words of a row are those of commands.py."""

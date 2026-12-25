@@ -1,4 +1,5 @@
-/* With SHALE_CHECK_MODEL a turn that changed something without a mark aborts (shale-b56h.1). */
+// SPDX-License-Identifier: BSD-2-Clause
+/* With SHALE_CHECK_MODEL a turn that changed something without a mark aborts. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

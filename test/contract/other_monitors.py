@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""What happens on one monitor draws no frame on the others (shale-uhce.3), and an animation goes on when a step
+# SPDX-License-Identifier: BSD-2-Clause
+"""What happens on one monitor draws no frame on the others, and an animation goes on when a step
 changes no pixel. A window is told its size when it has to change it, and only then."""
 import sys
 import time
@@ -77,7 +78,7 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
     assert not wrong, '\n'.join(wrong)
     client.kill()
 
-# A window that left the size that it was told, by itself, is told again when shale wants that size (#412).
+# A window that left the size that it was told, by itself, is told again when shale wants that size.
 AGAIN = {  # the state of the window, and what gives it its size back
     'a floating window': ('floating', ['node w -v LEFT UP', 'node w -z right WIDTH 0', 'node w -z bottom 0 HEIGHT']),
     'a tile, in a layout with the same tile': ('tiled', ['subspace -l monocle']),

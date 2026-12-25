@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The Overview ends in the right window, on the right monitor, and each monitor shows the right subspace.
 
 The windows A, B and C are on the subspaces a, b and d. c is empty, and d is on the second monitor."""

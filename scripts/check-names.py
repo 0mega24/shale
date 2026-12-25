@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Check the names that the files in the folders of src/ define (docs/STYLE_GUIDE.md, Words and Names).
 
 The words that a name may not have are the "Not" columns of the style guide.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 """The Overview as its user has it: windows on some workspaces, the event stream, and the devices of the stage."""
 from stage import Stage
 

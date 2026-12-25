@@ -20,7 +20,6 @@ struct wlr_box shale_toplevel_effect_box(struct shale_toplevel *toplevel) {
 	return shale_toplevel_current_animated_box(toplevel, toplevel->box);
 }
 
-/* Keep effect siblings in explicit bottom-to-top order. */
 static void stack_above(struct wlr_scene_node **below, struct wlr_scene_node *node) {
 	if (*below != NULL) {
 		wlr_scene_node_place_above(node, *below);

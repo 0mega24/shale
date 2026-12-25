@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The command lines of shale and shalec, and what shalec makes of each answer and of a connection that ends."""
 import json
 import os

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause
 # Fail when a name from docs/removed.md is still in the tree. Arguments are more repos to search, for all
 # names but those of a `Names here` line.
 set -euo pipefail

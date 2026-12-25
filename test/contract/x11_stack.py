@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """The X server has the windows in the order that the monitor shows, so a click goes to the window that
-is seen (shale-19l, shale-fzi, shale-6lb, shale-1p4), also when X is late or hangs.
+is seen, also when X is late or hangs.
 
 Each X11 window has its own color. After each step of a random walk the colors of a picture are compared with the
 top X window at the same points.
@@ -28,8 +29,8 @@ HOLD = 2  # seconds: a press waits so long for X (HOLD_LIMIT_MS)
 TILE = '640 0 640 720'
 # x is the X11 client and w the Wayland one. `gets` waits for the presses: the window, the place in it and the modifiers.
 ROWS = [
-    # A click while the last subspace fades out is for the window of the new one (shale-1p4), also when X still has the old
-    # order (shale-8l6a). When X answers too late, the click goes out all the same. X then has it and the new order on two
+    # A click while the last subspace fades out is for the window of the new one, also when X still has the old
+    # order. When X answers too late, the click goes out all the same. X then has it and the new order on two
     # sockets, and nothing says which one it reads first: both windows are right.
     ('fades', 'x: open P; ipc subspace -f two; x: open Q; place Q 200 200 300 200; move 300 300; ipc config animation.profile stands; '
      'ipc subspace -f one; pause .1; click; gets P 298 298; ipc subspace -f two; pause .1; click; gets Q 98 98; '
@@ -37,14 +38,14 @@ ROWS = [
      'x stop; count; ipc subspace -f one; click; goes_out; x go; gets P|Q'),
     ('a float slides under the pointer, and the one that was there goes', 'x: open P; x: open Q; place P 200 200 300 200; '
      'place Q 800 200 300 200; move 300 300; pause .3; late .3; node Q -v -600 0; node P -w two; pause .6; click; gets Q 98 98'),
-    ('one that opened on a hidden subspace has not drawn yet (shale-89ym)', 'ipc rule -a P workspace=two; x: open P; late .3; ipc subspace -f two; '
+    ('one that opened on a hidden subspace has not drawn yet', 'ipc rule -a P workspace=two; x: open P; late .3; ipc subspace -f two; '
      'move 900 300; click; gets P 898 298'),
-    ('a Wayland window below a float that closes (shale-9l1)', 'w: open W; x: open P; place P 200 200 300 200; move 300 300; '
+    ('a Wayland window below a float that closes', 'w: open W; x: open P; place P 200 200 300 200; move 300 300; '
      'heard w leave W; pause .3; x: close P; gone P; click; gets W'),
     # A click with ctrl waits for X with its keys, in their order. The pointer waits for nobody: a Wayland window gets its click.
     # `x stop` comes after a swap, which gives P the focus, and a click in P: that arrives when shale has read all that X sent
     # before. Else shale can stand until X goes on (docs/known-issues.md).
-    ('X hangs after a swap (shale-89ym)', 'w: open W; x: open P; x: open Q; late .3; node P -s Q; hand: key 29 1; hand: modifiers 4; to P 50 50; '
+    ('X hangs after a swap', 'w: open W; x: open P; x: open Q; late .3; node P -s Q; hand: key 29 1; hand: modifiers 4; to P 50 50; '
      'click; hand: key 29 0; hand: modifiers 0; gets P 48 48 4; '
      'x stop; node P -s Q; to P 50 50; click; to W 50 50; click; soon W'),
     # What comes after a press that waits also waits, in its order, and goes out at once when the pointer or the keyboard leaves.
@@ -59,10 +60,10 @@ ROWS = [
      'pause .3; w: unlock; silent'),
     ('more motions than shale keeps', 'x: open P; place P 200 200 300 200; pause .3; x stop; count; node P -v 10 0; to P 50 50; press; flood 2100; is_out; x go; '
      'release; heard x press P 48 48'),
-    # shale-059y, shale-vbpt: late_open shows shale nothing of the window before its map request is there too.
+    # late_open shows shale nothing of the window before its map request is there too.
     ('over a fullscreen window', 'x: open P; node P -t fullscreen; x: open Q; focus P; x: open R fullscreen; focus R; '
      'late_open S fullscreen; focus S'),
-    # It asks for maximize and stays tiled, before and after its map. A floating one gets it, until the user sets a state (shale-qxry).
+    # It asks for maximize and stays tiled, before and after its map. A floating one gets it, until the user sets a state.
     ('it maximizes itself', f'x: open P; x: open Q maximized; box Q {TILE}; maximized no; x: maximize Q; maximized no; box Q {TILE}; '
      f'node Q -t floating; x: maximize Q; maximized yes; box Q 0 0 1280 720; node Q -t tiled; maximized no; box Q {TILE}'),
     ('it moves and resizes itself while a button is down, and only as a float', 'x: open P; place P 200 200 300 200; pause .3; to P 50 50; press; heard x press P 48 48; '
@@ -74,7 +75,7 @@ ROWS = [
     ('it opens with a call for attention', 'x: open P; ipc rule -a Q workspace=two; x: open Q urgent; pause .3; flags Q urgent'),
     ('a menu keeps the keyboard, and gives it back', 'x: open P; x: open Q; node P -f; ipc rule -a M focus=on; menu x M; focus None; '
      'node Q -g hidden=on; pause .2; focus None; x: close M; focus P'),
-    # The launcher must not give the keyboard back to a menu that closed (shale-wkqx): the sanitizer build finds the read.
+    # The launcher must not give the keyboard back to a menu that closed: the sanitizer build finds the read.
     ('a menu closes while a launcher has the keyboard', 'ipc rule -a M focus=on; menu x M; pause .3; w: layer L top 32 exclusive; x: close M; '
      'pause .3; w: close L'),
     ('it asks for a box in the scratchpad, and keeps its own', 'x: open P; focus P; ipc scratchpad move pad; ipc scratchpad toggle pad; '

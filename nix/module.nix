@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause
 # The shale session on NixOS: the login entry and the parts that a session needs. The parts are
 # defaults of the usual NixOS options, so `services.gnome.gnome-keyring.enable = false` leaves one out.
 self:

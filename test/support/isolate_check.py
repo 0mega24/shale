@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """Two isolated programs can listen on the same X display at the same time."""
 import os
 import socket

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
 """A monitor takes a larger mode, and lights up again after it was disabled, by each way that shale has. The shim
 refuses what the kernel refuses: such a change without a buffer. The picture is the same after each way."""
 import itertools
