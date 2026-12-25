@@ -20,11 +20,11 @@ UNREAD = object()  # the peer closes before it has read the request, which break
 LINES = [
     ([SHALE, '--help'], 0, '.*--version', '$'),
     ([SHALE, '-h'], 0, '.*--version', '$'),
-    ([SHALE, '--version'], 0, r'shale \d+\.\d+\.\d+ \(wlroots ', '$'),
+    ([SHALE, '--version'], 0, r'shale \d+\.\d+\.\d+(-rc\.\d+)? \(wlroots ', '$'),
     ([SHALE, '--no-such-option'], 2, '$', '.*no-such-option'),
     ([SHALE, 'stray'], 2, '$', ".*unexpected argument 'stray'"),
     ([SHALEC, '--help'], 0, 'usage: ', '$'),
-    ([SHALEC, '--version'], 0, r'shalec \d+\.\d+\.\d+\n$', '$'),
+    ([SHALEC, '--version'], 0, r'shalec \d+\.\d+\.\d+(-rc\.\d+)?\n$', '$'),
     ([SHALEC], 2, '$', 'usage: '),
     ([SHALEC, 'watch', 'more'], 2, '$', '.*watch takes only --once'),
     ([SHALEC, 'watch', '--once', 'more'], 2, '$', '.*watch takes only --once'),

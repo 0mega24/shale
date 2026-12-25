@@ -24,7 +24,10 @@ monitor that shows HDR.
 
 ## Install
 
-On NixOS add the flake `github:0mega24/shale` to your inputs, and to the configuration:
+Take a [release](https://github.com/0mega24/shale/releases), a tag `vX.Y.Z`. The branch `main` is the development version: it can be broken
+at any time.
+
+On NixOS add the flake `github:0mega24/shale/v0.1.0-rc.1` to your inputs, and to the configuration:
 
 ```nix
 {
@@ -33,9 +36,11 @@ On NixOS add the flake `github:0mega24/shale` to your inputs, and to the configu
 }
 ```
 
-On Arch and Debian testing, in a clone of this repo:
+On Arch and Debian testing:
 
 ```sh
+git clone --branch v0.1.0-rc.1 https://github.com/0mega24/shale
+cd shale
 scripts/install-deps.sh
 meson setup build --buildtype=release --force-fallback-for=wlroots-0.20
 meson compile -C build

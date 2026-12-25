@@ -69,6 +69,12 @@ Each wish has a line here, so that none is lost between plans.
 Each decision that still explains the code or the plan, the newest first. How shale works is in the
 [architecture](architecture.md), and what left is in [removed features](removed.md).
 
+### 2026-12-25: users take a release tag, and main is for developers (owner, shale-nj1.27)
+
+The tags are the border between those who work on shale and those who use it. `main` can be broken for some minutes: a pull request
+runs only the tests that it touches, and a merge that breaks another one is taken back ([CI](testing.md#ci)). `make release` tags only a
+commit whose verdict is green, and the tag runs everything once more. The machines of the owner take a tag as every user does.
+
 ### 2026-12-24: the release waits until everything is built, tested and tidy (owner, shale-nj1)
 
 Shale becomes public when it is complete: all features of the table above, tested, measured and made fast, and the code

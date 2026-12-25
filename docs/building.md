@@ -3,11 +3,16 @@
 Three ways lead to a login entry **Shale**: the [NixOS module](#nixos), an install [for all users](#without-nix), and one [for your own
 login](#install-for-your-own-login) that you can roll back. After that, read the [first steps](first-steps.md).
 
+Take a [release](https://github.com/0mega24/shale/releases), a tag `vX.Y.Z`: it gets its page there after a green run of all tests. `main` is
+the development version, for those who work on shale, and it can be broken at any time.
+
 ## Without Nix
 
-On Arch and Debian testing, in a clone of the repo:
+On Arch and Debian testing:
 
 ```sh
+git clone --branch v0.1.0-rc.1 https://github.com/0mega24/shale
+cd shale
 scripts/install-deps.sh      # pacman or apt; --dry-run prints the commands
 meson setup build --buildtype=release --force-fallback-for=wlroots-0.20
 meson compile -C build
@@ -91,7 +96,7 @@ Remove an older `shale` from `/usr/local/bin`, because it comes first on `PATH`.
 Add the flake to your inputs:
 
 ```nix
-inputs.shale.url = "github:0mega24/shale";
+inputs.shale.url = "github:0mega24/shale/v0.1.0-rc.1";   # for a newer release change the tag
 ```
 
 The module adds the login entry, `shale-session.target`, the portals with their routes, PipeWire, Xwayland, polkit, dconf

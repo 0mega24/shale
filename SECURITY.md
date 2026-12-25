@@ -2,8 +2,7 @@
 
 ## Supported versions
 
-Shale is before its 0.1 release. Only the latest commit on `main` gets
-security fixes.
+Only the latest release gets security fixes. A fix is a new release.
 
 ## Report a vulnerability
 
