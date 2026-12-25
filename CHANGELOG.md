@@ -37,6 +37,9 @@ and fixes to a security boundary are Security.
   has it again when you drag it away from there. Before, the fullscreen one got it only at the drop, also when you dropped elsewhere.
 - When you give a monitor its old scale back, with a command or a display tool, two canvases that had parted become one at once. Before,
   they waited for the next command, which then moved windows, also to the other monitor.
+- A `shalec node` command that is refused no longer ends the maximized state of the window.
+- `shalec` refuses a command without a flag (`node focused`) and one with a word too many (`rule -r all extra`). Before, both did nothing or a part and ended with 0.
+- `node -r` and `node -v` name a node that is not there, and a keyboard setting that makes no keymap is said with its key and value.
 
 ## [0.1.0-rc.1] - 2026-12-25
 

@@ -671,7 +671,8 @@ static struct ipc_response set_config(struct shale_server *server,
 		return set_scoped_config(server, cmd, scope);
 	}
 	if (!shale_config_set(server, cmd->key, cmd->value)) {
-		return resp_err("invalid input configuration");
+		return resp_err("the keyboard settings make no keymap (%s '%.128s')", cmd->key,
+				cmd->value);
 	}
 	if (strcmp(cmd->key, "xwayland.enabled") == 0 && !shale_xwayland_update(server)) {
 		return resp_err("failed to update xwayland");
