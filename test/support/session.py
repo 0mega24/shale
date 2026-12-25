@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """One headless shale for a test, with its clients. A test never sleeps: `wait` looks again after each
-event of shale and each line of a client, and HANG is the only limit on time."""
+event of shale and each line of a client, and HANG is the only limit on time. `until` is for what nobody tells."""
 import json
 import os
 import selectors
@@ -73,6 +73,13 @@ def changed(before, after):
             if (a := before[2][y*width*3:(y + 1)*width*3]) != (b := after[2][y*width*3:(y + 1)*width*3])]
     columns = {i // 3 for _, a, b in rows for i in range(width*3) if a[i] != b[i]}
     return (min(columns), rows[0][0], len(columns), len(rows)) if rows else (0, 0, 0, 0)
+
+
+def share(rows):
+    """The rows for this process. Meson cuts a long table into `parts`; by hand it is all of it."""
+    part, parts = map(int, os.environ.get('PART', '0/1').split('/'))
+    rows = list(rows)
+    return rows[len(rows) * part // parts:len(rows) * (part + 1) // parts]
 
 
 class Client:
@@ -178,17 +185,31 @@ class Session:
     def wait(self, condition, what):
         """Returns the first true value of condition(). what: a text, or a function that gives it."""
         end = time.monotonic() + HANG
+        told, reads = True, self.reads
         while True:
             self.poll()
+            told = told or self.reads != reads
             reads = self.reads
             value = condition()
             if value:
+                assert told, f'{what() if callable(what) else what}: it is there, but nothing told it, so the test slept {HANG} s. Use until'
                 return value
             left = end - time.monotonic()
             assert left > 0, f'hang: waited {HANG} s for {what() if callable(what) else what}'
             assert self.server.poll() is None, f'shale ended with status {self.server.returncode}'
             if self.reads == reads:  # else a command in the condition has read an event, which can make it true
                 self.poll(left)
+                told = self.reads != reads
+
+    def settle(self):
+        time.sleep(.05)
+
+    def until(self, condition, what):
+        """Asks again until it is true, for what no event tells: a file, a log, a picture."""
+        end = time.monotonic() + HANG
+        while not condition():
+            assert time.monotonic() < end, f'hang: waited {HANG} s for {what() if callable(what) else what}'
+            self.settle()
 
     # --- shale
     def command(self, *args):

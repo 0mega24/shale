@@ -150,13 +150,11 @@ static int bytes_per_pixel(uint32_t format) {
 	}
 }
 
-/* A new buffer of one color; the server keeps the memory until it releases it. */
-static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uint32_t **map,
-				     int grey) {
-	int stride = width * bytes_per_pixel(format), size = stride * height;
+/* Memory of one color. With map the caller writes in it, and unmaps it. */
+static int make_memory(int size, int grey, uint32_t **map) {
 	int fd = memfd_create("shale-test", MFD_CLOEXEC);
 	if (fd < 0 || ftruncate(fd, size) != 0) {
-		fail("no buffer of %dx%d", width, height);
+		fail("no buffer of %d bytes", size);
 	}
 	void *pixels = must(mmap(NULL, (size_t)size, PROT_WRITE, MAP_SHARED, fd, 0));
 	memset(pixels, grey, (size_t)size);
@@ -165,11 +163,43 @@ static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uin
 	} else {
 		munmap(pixels, (size_t)size);
 	}
+	return fd;
+}
+
+/* Nobody writes in a buffer without map, so those of one size and color share their memory: to fill
+ * it was most of the work of a client. */
+static int plain_memory(int size, int grey) {
+	static struct {
+		int size, grey, fd;
+	} kept[4];
+	static unsigned int next;
+	for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++) {
+		if (kept[i].size == size && kept[i].grey == grey) {
+			return kept[i].fd;
+		}
+	}
+	unsigned int i = next++ % (sizeof(kept) / sizeof(kept[0]));
+	if (kept[i].size != 0) {
+		close(kept[i].fd);
+	}
+	kept[i].size = size;
+	kept[i].grey = grey;
+	kept[i].fd = make_memory(size, grey, NULL);
+	return kept[i].fd;
+}
+
+/* A new buffer of one color; the server keeps the memory until it releases it. */
+static struct wl_buffer *make_buffer(int width, int height, uint32_t format, uint32_t **map,
+				     int grey) {
+	int stride = width * bytes_per_pixel(format), size = stride * height;
+	int fd = map != NULL ? make_memory(size, grey, map) : plain_memory(size, grey);
 	struct wl_shm_pool *pool = wl_shm_create_pool(must(shm), fd, size);
 	struct wl_buffer *buffer =
 	    wl_shm_pool_create_buffer(pool, 0, width, height, stride, format);
 	wl_shm_pool_destroy(pool);
-	close(fd);
+	if (map != NULL) {
+		close(fd);
+	}
 	return buffer;
 }
 
@@ -205,23 +235,26 @@ static void buffer_draw(struct window *w, struct wl_surface *surface, int margin
 		return;
 	}
 	int stride = width + 2 * margin, cursor = margin + 40;
-	uint32_t *pixels;
+	bool striped = stripes, plain = !w->no_alpha && !w->cursor && !striped;
+	uint32_t *pixels = NULL;
 	struct wl_buffer *buffer =
 	    make_buffer(stride, height + 2 * margin,
-			w->no_alpha ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888, &pixels,
-			w->wall ? 0x40 : 0x80);
+			w->no_alpha ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888,
+			plain ? NULL : &pixels, w->wall ? 0x40 : 0x80);
 	for (int i = 0; w->no_alpha && i < stride * (height + 2 * margin); i++) {
 		int row = i / stride;
 		pixels[i] = !w->bar ? 0x808080 : row < 32 ? 0xff808080 : row < 64 ? 0x40202020 : 0;
 	}
-	for (int i = 0; stripes && i < stride * (height + 2 * margin); i++) {
+	for (int i = 0; striped && i < stride * (height + 2 * margin); i++) {
 		int column = (i % stride - margin) / 8;
 		pixels[i] = (uint32_t)(w->name[0] << 16 | (column & 1) << 15 | width / 8);
 	}
 	for (int y = cursor; w->cursor && y < cursor + 16; y++) {
 		memset(pixels + (ptrdiff_t)y * stride + cursor, 0xff, 8 * sizeof(*pixels));
 	}
-	munmap(pixels, (size_t)stride * (size_t)(height + 2 * margin) * sizeof(*pixels));
+	if (!plain) {
+		munmap(pixels, (size_t)stride * (size_t)(height + 2 * margin) * sizeof(*pixels));
+	}
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 	wl_surface_attach(surface, buffer, 0, 0);
 	if (only_cursor) {

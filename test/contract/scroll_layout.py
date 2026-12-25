@@ -410,20 +410,24 @@ def overview(stage):
 def swipe(stage):
     table(stage, SWIPE)
     # The row goes on from where the fingers let go, and nothing of it is on the next monitor.
-    stage.do(f'{FOUR}; ipc config animation.profile slow; fingers 500 900')
-    stage.seam(140)
-    seen = [pixels_of(stage.capture(RIGHT), '808080')]
-    stage.do('fake swipe end 1200')
-    places, end = [140], time.monotonic() + 1.5
-    while time.monotonic() < end:
+    for _ in range(4):  # on a busy machine the way can be over before the second picture
+        stage.do(f'{FOUR}; ipc config animation.profile slow; fingers 500 900')
+        stage.seam(140)
+        seen = [pixels_of(stage.capture(RIGHT), '808080')]
+        stage.do('fake swipe end 1200')
+        places, end = [140], time.monotonic() + 1.5
+        while time.monotonic() < end:
+            places += [min(stage.seams()) % 640]
+            seen.append(pixels_of(stage.capture(RIGHT), '808080'))
+        stage.still()
         places += [min(stage.seams()) % 640]
-        seen.append(pixels_of(stage.capture(RIGHT), '808080'))
-    stage.still()
-    places += [min(stage.seams()) % 640]
-    # On a busy machine few pictures fit into the way.
-    assert places == sorted(places, reverse=True) and places[-1] == 0 and len({*places}) > 2, f'the places of the row: {places}'
-    assert not any(seen), f'pixels of a column on the next monitor: {seen}'
-    stage.reset()
+        assert places == sorted(places, reverse=True) and places[-1] == 0, f'the places of the row: {places}'
+        assert not any(seen), f'pixels of a column on the next monitor: {seen}'
+        stage.reset()
+        if len({*places}) > 2:
+            break
+    else:
+        raise AssertionError(f'the row jumps: {places}')
 
 
 def menus(stage):

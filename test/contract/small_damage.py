@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Session, changed, pixel  # noqa: E402
+from session import Session, changed, pixel, share  # noqa: E402
 from wire import Wire  # noqa: E402
 
 PLAIN = {'opacity': '1.0', 'corner': '0', 'border': '"off"'}
@@ -72,94 +72,94 @@ with Session(RULES) as session:
                 wrong.append(f'{turn}, {case}: the cursor is at {boxes[0][:2]}, not 40, 40')
             client('close', window)
 
-    for turn in 'normal', 'flipped-270':
-        check_cases(turn)
-    session.ipc('monitor', 'HEADLESS-1', '--transform', 'normal')
+    def check_others():
+        # Its card in the Overview draws no more than that either.
+        client('open', 'w0')
+        session.ipc('overview', 'open')
+        drawn()
+        for _ in range(2):
+            before = drawn()
+            pixels = change('blink', 'w0') - before
+            print(f'in the Overview: {pixels} pixels', flush=True)
+            if pixels > 10*18:
+                wrong.append(f'in the Overview shale draws {pixels} pixels for a change of 8x16')
+        session.ipc('overview', 'close')
+        client('close', 'w0')
 
-    # Its card in the Overview draws no more than that either.
-    client('open', 'w0')
-    session.ipc('overview', 'open')
-    drawn()
-    for _ in range(2):
+        client('open', 'w0')
+        client('open', 'w1')
+        session.ipc('node', '-f', next(w['id'] for w in session.state().listed() if w['app_id'] == 'w0'))
+        drawn()
+        client('freeze', 'w0')
+        client('close', 'w1')
+        time.sleep(.3)  # its new tile waits 150 ms for it
+        change('draw', 'w0')
+        width, height, pixels = session.capture()
+        inside = [i for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
+        left, right = min(i//3 % width for i in inside), max(i//3 % width for i in inside)
+        if right - left + 1 > width*3//4 or abs(left - (width - 1 - right)) > 1:
+            wrong.append(f'a window in a tile that grew is from {left} to {right} on a monitor of {width}')
+        client('close', 'w0')
+        # Each window has its own count, so that a drawing one can be found.
+        for window in 'xy':
+            client('open', window)
+        drawn()
+        count = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+        client('draw', 'y')
+        now = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
+        x, y = (str(w['id']) for name in 'xy' for w in session.state().listed() if w['app_id'] == name)
+        if (now[x] - count[x], now[y] - count[y]) != (0, 1):
+            wrong.append(f'one commit of y: {count}, then {now}')
+        # NVIDIA frees its copies of the pixels only when the context goes back: once in 16 MB, which is 5 of these windows.
+        for window in 'xy':
+            client('close', window)
+        client('open', 'w0')
+        for verb, least, most in (('draw', 2, 3), ('blink', 0, 0)):
+            before = session.query('--perf')['context_returns']
+            for _ in range(10):
+                change(verb, 'w0')
+            returns = session.query('--perf')['context_returns'] - before
+            if not least <= returns <= most:
+                wrong.append(f'10 x {verb}: the context went back {returns} times, not {least} to {most}')
+        # The order of the windows is new at each command, and what nobody moved is not drawn again
+        for what, command in (('no empty cell', None), ('a preselection', '-p east'), ('an empty cell', '-i')):
+            if command:
+                session.ipc('node', *command.split())
+            before = drawn()
+            session.ipc('node', '-f', session.state().listed()[0]['id'])
+            if pixels := drawn() - before:
+                wrong.append(f'{what}: the focus for the window that has it draws {pixels} pixels')
+        # A window that hides stays between the others, and nobody sees it.
+        for window in 'f1', 'f2', 'f3':
+            client('open', window)
+        ids = {w['app_id']: w['id'] for w in session.state().listed()}
+        session.ipc('node', ids['f2'], '-g', 'minimized=on')
         before = drawn()
-        pixels = change('blink', 'w0') - before
-        print(f'in the Overview: {pixels} pixels', flush=True)
-        if pixels > 10*18:
-            wrong.append(f'in the Overview shale draws {pixels} pixels for a change of 8x16')
-    session.ipc('overview', 'close')
-    client('close', 'w0')
-
-    client('open', 'w0')
-    client('open', 'w1')
-    session.ipc('node', '-f', next(w['id'] for w in session.state().listed() if w['app_id'] == 'w0'))
-    drawn()
-    client('freeze', 'w0')
-    client('close', 'w1')
-    time.sleep(.3)  # its new tile waits 150 ms for it
-    change('draw', 'w0')
-    width, height, pixels = session.capture()
-    inside = [i for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
-    left, right = min(i//3 % width for i in inside), max(i//3 % width for i in inside)
-    if right - left + 1 > width*3//4 or abs(left - (width - 1 - right)) > 1:
-        wrong.append(f'a window in a tile that grew is from {left} to {right} on a monitor of {width}')
-    client('close', 'w0')
-    # Each window has its own count, so that a drawing one can be found.
-    for window in 'xy':
-        client('open', window)
-    drawn()
-    count = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
-    client('draw', 'y')
-    now = {key: w['commits'] for key, w in session.query('--perf')['windows'].items()}
-    x, y = (str(w['id']) for name in 'xy' for w in session.state().listed() if w['app_id'] == name)
-    if (now[x] - count[x], now[y] - count[y]) != (0, 1):
-        wrong.append(f'one commit of y: {count}, then {now}')
-    # NVIDIA frees its copies of the pixels only when the context goes back: once in 16 MB, which is 5 of these windows.
-    for window in 'xy':
-        client('close', window)
-    client('open', 'w0')
-    for verb, least, most in (('draw', 2, 3), ('blink', 0, 0)):
-        before = session.query('--perf')['context_returns']
-        for _ in range(10):
-            change(verb, 'w0')
-        returns = session.query('--perf')['context_returns'] - before
-        if not least <= returns <= most:
-            wrong.append(f'10 x {verb}: the context went back {returns} times, not {least} to {most}')
-    # The order of the windows is new at each command, and what nobody moved is not drawn again
-    for what, command in (('no empty cell', None), ('a preselection', '-p east'), ('an empty cell', '-i')):
-        if command:
-            session.ipc('node', *command.split())
-        before = drawn()
-        session.ipc('node', '-f', session.state().listed()[0]['id'])
+        session.ipc('node', ids['f3'], '-f')
         if pixels := drawn() - before:
-            wrong.append(f'{what}: the focus for the window that has it draws {pixels} pixels')
-    # A window that hides stays between the others, and nobody sees it.
-    for window in 'f1', 'f2', 'f3':
-        client('open', window)
-    ids = {w['app_id']: w['id'] for w in session.state().listed()}
-    session.ipc('node', ids['f2'], '-g', 'minimized=on')
-    before = drawn()
-    session.ipc('node', ids['f3'], '-f')
-    if pixels := drawn() - before:
-        wrong.append(f'below it a window hides: the focus for the window that has it draws {pixels} pixels')
-    for window in 'f1', 'f2', 'f3', 'w0':
-        client('close', window)
-    # A subsurface goes below its parent, which is one too. The window cuts the left half of the parent, so shale has it at another place
-    # than wlroots.
-    wire = Wire(session)
-    for step in ('window v 1320 760', 'v.xdg.set_window_geometry 20 20 1280 720', 'v.commit', 'bind c wl_subcompositor',
-                 'surface red', 'c.get_subsurface u red v', 'u.set_position -80 120', 'u.set_desync', 'buffer r 200 200 ffff0000', 'red.attach r 0 0',
-                 'surface green', 'c.get_subsurface w green red', 'w.set_position 110 0', 'buffer g 100 100 ff00ff00', 'green.attach g 0 0',
-                 'compositor.create_region all', 'all.add 0 0 100 100', 'green.set_opaque_region all', 'green.commit',
-                 'red.commit', 'v.commit', 'red.commit'):  # at the last one shale has its form from the one before
-        wire(*step.split())
-    drawn()
-    pictures = [pixel(session.capture(), 60, 150)]
-    wire('w.place_below', 'red')
-    wire('red.commit')
-    drawn()
-    pictures.append(pixel(session.capture(), 60, 150))
-    if pictures != [(0, 255, 0), (255, 0, 0)]:
-        wrong.append(f'a subsurface goes below its parent: the monitor shows {pictures}')
-    wire.close()
+            wrong.append(f'below it a window hides: the focus for the window that has it draws {pixels} pixels')
+        for window in 'f1', 'f2', 'f3', 'w0':
+            client('close', window)
+        # A subsurface goes below its parent, which is one too. The window cuts the left half of the parent, so shale has it at another place
+        # than wlroots.
+        wire = Wire(session)
+        for step in ('window v 1320 760', 'v.xdg.set_window_geometry 20 20 1280 720', 'v.commit', 'bind c wl_subcompositor',
+                     'surface red', 'c.get_subsurface u red v', 'u.set_position -80 120', 'u.set_desync', 'buffer r 200 200 ffff0000', 'red.attach r 0 0',
+                     'surface green', 'c.get_subsurface w green red', 'w.set_position 110 0', 'buffer g 100 100 ff00ff00', 'green.attach g 0 0',
+                     'compositor.create_region all', 'all.add 0 0 100 100', 'green.set_opaque_region all', 'green.commit',
+                     'red.commit', 'v.commit', 'red.commit'):  # at the last one shale has its form from the one before
+            wire(*step.split())
+        drawn()
+        pictures = [pixel(session.capture(), 60, 150)]
+        wire('w.place_below', 'red')
+        wire('red.commit')
+        drawn()
+        pictures.append(pixel(session.capture(), 60, 150))
+        if pictures != [(0, 255, 0), (255, 0, 0)]:
+            wrong.append(f'a subsurface goes below its parent: the monitor shows {pictures}')
+        wire.close()
+
+    for check in share([lambda: check_cases('normal'), lambda: check_cases('flipped-270'), check_others]):
+        check()
     client.kill()
     assert not wrong, '\n'.join(wrong)

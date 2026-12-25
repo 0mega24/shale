@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import HANG, Failed, Session  # noqa: E402
+from session import HANG, Failed, Session, share  # noqa: E402
 
 # As fake_edid.so reads them: port, make, model, serial. Two are of one model.
 MONITORS = {'laptop': 'eDP-1 Acme Panel 1', 'desk': 'DP-1 Acme Desk 2', 'side': 'DP-2 Acme Desk 3', 'tv': 'HDMI-A-1 Acme Wall 4',
@@ -394,7 +394,7 @@ def start(real, reference):
 
 def table(real, reference):
     failures = []
-    for what, steps in ROWS + ALONE:
+    for what, steps in share(ROWS + ALONE):
         both = (what, steps) in ROWS
         try:
             for session in (real, reference) if both else [real]:

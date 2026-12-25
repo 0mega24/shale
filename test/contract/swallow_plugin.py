@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
 """contrib/plugins/swallow: a program that is started from a terminal takes its place, and the terminal comes back. The
-terminal here is a test client with a real shell on a pty, and the programs are typed into it. The argument is the half of
-the rows: 0 or 1."""
+terminal here is a test client with a real shell on a pty, and the programs are typed into it."""
 import os
 import pty
 import shlex
@@ -15,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import share  # noqa: E402
 from stage import Stage  # noqa: E402
 
 CONFIG = '''workspace("one", {"HEADLESS-1"}, {"HEADLESS-2"}) workspace("two", {"HEADLESS-1"})
@@ -183,7 +183,7 @@ class Desk(Stage):
 
 def main():
     wrong = []
-    for what, steps in ROWS[int(sys.argv[1])::2]:
+    for what, steps in share(ROWS):
         try:
             with Desk() as stage:
                 stage.do(steps)

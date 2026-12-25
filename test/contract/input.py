@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import HANG, Failed, changed  # noqa: E402
+from session import HANG, Failed, changed, share  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
@@ -1929,7 +1929,7 @@ def follow(rows, change='none'):
             stage.open(name, 'pointer', fixed=True)
         stage.start('f')
         wrong = []
-        for what, workspaces, steps, shown in rows:
+        for what, workspaces, steps, shown in share(rows):
             stage.at_workspaces(*workspaces.split())
             try:
                 stage.do(('begin; ' if 'fingers' in steps else '') + steps)
@@ -2031,7 +2031,7 @@ class Snap(Stage):
 
 def snap():
     wrong = []
-    for what, steps in SNAPS:
+    for what, steps in share(SNAPS):
         with Snap('workspace("one", {"HEADLESS-1"}) workspace("side", {"HEADLESS-2"})\nconfig{outer_gap = 8, inner_gap = 16, '
                   '["floating.snap"] = true, ["drop_preview.fill_alpha"] = 1, ["drop_preview.fade_duration_ms"] = 0}') as stage:
             try:

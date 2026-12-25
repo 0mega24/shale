@@ -341,7 +341,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'opaque_alpha', 'prog': 'contract/opaque_alpha.py', 'bins': ['WAYLAND_CLIENT_BIN']}
-    contract_tests += {'name': 'small_damage', 'prog': 'contract/small_damage.py', 'bins': ['WAYLAND_CLIENT_BIN'],
+    contract_tests += {'name': 'small_damage', 'parts': 3, 'prog': 'contract/small_damage.py', 'bins': ['WAYLAND_CLIENT_BIN'],
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
     if not bundled # a shim that calls wlroots cannot be linked there
@@ -376,7 +376,7 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     foreach part : ['places', 'tabs', 'starts', 'files', 'ends', 'early']
       contract_tests += {'name': 'restore_plugin_' + part, 'prog': 'contract/restore_plugin.py', 'args': [part],
-                         'bins': ['WAYLAND_CLIENT_BIN'], 'timeout': 120}
+                         'bins': ['WAYLAND_CLIENT_BIN']}
     endforeach
     contract_tests += {'name': 'dark_monitors', 'prog': 'contract/dark_monitors.py',
                        'bins': ['WAYLAND_CLIENT_BIN'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
@@ -390,10 +390,12 @@ if wayland_client.found() and wlr_protocols.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['matrix 0', 'matrix 1', 'matrix 2', 'rules hide', 'rules black', 'copies hide', 'copies black', 'appears hide',
+    contract_tests += {'name': 'private_matrix', 'parts': 6, 'prog': 'contract/private.py', 'args': ['matrix'],
+                       'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
+    foreach part : ['rules hide', 'rules black', 'copies hide', 'copies black', 'appears hide',
                     'appears black', 'moves hide', 'moves black', 'changes hide', 'changes black', 'border hide', 'border black',
                     'ends hide', 'ends black', 'covered hide', 'covered black', 'recorded hide', 'recorded black']
-      contract_tests += {'name': 'private_' + part.underscorify(), 'prog': 'contract/private.py', 'args': part.split(), 'timeout': 120,
+      contract_tests += {'name': 'private_' + part.underscorify(), 'prog': 'contract/private.py', 'args': part.split(),
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
     if not bundled
@@ -402,12 +404,12 @@ if wayland_client.found() and wlr_protocols.found()
                            'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO', 'FAKE_HDR_SO', 'GPU_RESET_SO'],
                            'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach
-      contract_tests += {'name': 'private_edge', 'prog': 'contract/private.py', 'args': ['edge'], 'timeout': 120,
+      contract_tests += {'name': 'private_edge', 'prog': 'contract/private.py', 'args': ['edge'],
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN', 'MONITOR_MEMORY_SO']}
     endif
     if not bundled
       foreach scales : ['0.75', '1', '1.1', '1.25', '1.333', '1.5', '1.75', '2']
-        contract_tests += {'name': 'old_pixels_' + scales.underscorify(), 'prog': 'contract/old_pixels.py', 'args': [scales],
+        contract_tests += {'name': 'old_pixels_' + scales.underscorify(), 'parts': 4, 'prog': 'contract/old_pixels.py', 'args': [scales],
                            'timeout': 180, 'bins': devices + ['MONITOR_MEMORY_SO']}
       endforeach
     endif
@@ -415,10 +417,10 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'x11_stack_' + part, 'prog': 'contract/x11_stack.py', 'args': [part], 'bins': devices}
     endforeach
     foreach part : ['ends', 'full', 'idle', 'late', 'asleep']
-      contract_tests += {'name': 'x11_hang_' + part, 'prog': 'contract/x11_hang.py', 'args': [part], 'bins': devices, 'timeout': 120}
+      contract_tests += {'name': 'x11_hang_' + part, 'prog': 'contract/x11_hang.py', 'args': [part], 'bins': devices}
     endforeach
-    foreach file : ['border_corner.py', 'open_fade.py', 'overview_cards.py', 'x11_tool.py']
-      contract_tests += {'name': file.replace('.py', ''), 'prog': 'contract' / file, 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
+    foreach file, parts : {'border_corner.py': 2, 'open_fade.py': 1, 'overview_cards.py': 1, 'x11_tool.py': 1}
+      contract_tests += {'name': file.replace('.py', ''), 'parts': parts, 'prog': 'contract' / file, 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
     endforeach
     foreach part : bundled ? ['places'] : ['places', 'moves']
       contract_tests += {'name': 'zoom_' + part, 'prog': 'contract/zoom.py', 'args': [part], 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
@@ -427,9 +429,7 @@ if wayland_client.found() and wlr_protocols.found()
       contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}
     endforeach
-    foreach part : ['0', '1']
-      contract_tests += {'name': 'swallow_plugin_' + part, 'prog': 'contract/swallow_plugin.py', 'args': [part], 'bins': devices, 'timeout': 120}
-    endforeach
+    contract_tests += {'name': 'swallow_plugin', 'parts': 4, 'prog': 'contract/swallow_plugin.py', 'bins': devices}
     foreach part : ['commands', 'pointer', 'errors', 'reload']
       contract_tests += {'name': 'lua_layouts_' + part, 'prog': 'contract/lua_layouts.py', 'args': [part], 'bins': devices}
     endforeach
@@ -460,15 +460,15 @@ if wayland_client.found() and wlr_protocols.found()
     contract_tests += {'name': 'corner_position', 'prog': 'contract/corner_position.py', 'bins': ['WAYLAND_CLIENT_BIN', 'HALF_POSITION_SO']}
     contract_tests += {'name': 'window_traits', 'prog': 'contract/window_traits.py', 'bins': devices}
     if not bundled
-      foreach part : ['together', 'limit', 'drag', 'ends', 'fills', 'again']
-        contract_tests += {'name': 'resize_frames_' + part, 'prog': 'contract/resize_frames.py', 'args': [part],
-                           'bins': devices + ['MONITOR_MEMORY_SO'], 'timeout': 120}
+      foreach part, parts : {'together': 5, 'limit': 4, 'drag': 1, 'ends': 4, 'fills': 4, 'again': 2}
+        contract_tests += {'name': 'resize_frames_' + part, 'parts': parts, 'prog': 'contract/resize_frames.py', 'args': [part],
+                           'bins': devices + ['MONITOR_MEMORY_SO']}
       endforeach
     endif
     contract_tests += {'name': 'slow_client', 'prog': 'contract/slow_client.py', 'bins': devices + ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
-    contract_tests += {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'timeout': 120, 'bins': ['WAYLAND_CLIENT_BIN']}
-    contract_tests += {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'timeout': 120, 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'dock_walk', 'prog': 'contract/dock_walk.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'tiled_place', 'prog': 'contract/tiled_place.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'tile_edge', 'prog': 'contract/tile_edge.py', 'bins': devices}
     contract_tests += {'name': 'stream_connection', 'prog': 'contract/stream_connection.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_CLIENT_BIN', 'SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']}
@@ -493,7 +493,9 @@ if wayland_client.found() and wlr_protocols.found()
     foreach part : ['ways', 'ends']
       contract_tests += {'name': 'urgent_' + part, 'prog': 'contract/urgent.py', 'args': [part], 'bins': devices, 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endforeach
-    contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}
+    foreach part, parts : {'places': 1, 'looks': 3}
+      contract_tests += {'name': 'rule_options_' + part, 'parts': parts, 'prog': 'contract/rule_options.py', 'args': [part], 'bins': devices}
+    endforeach
     foreach part : ['life', 'wake', 'display']
       contract_tests += {'name': 'xwayland_' + part, 'prog': 'contract/xwayland.py', 'args': [part],
                          'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO'],
@@ -506,36 +508,37 @@ if wayland_client.found() and wlr_protocols.found()
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
-    contract_tests += {'name': 'commands', 'prog': 'contract/commands.py', 'bins': devices, 'timeout': 120}
-    contract_tests += {'name': 'monitors', 'prog': 'contract/monitors.py', 'bins': devices, 'timeout': 120}
-    contract_tests += {'name': 'places', 'prog': 'contract/places.py', 'bins': devices, 'timeout': 120}
+    contract_tests += {'name': 'commands', 'parts': 3, 'prog': 'contract/commands.py', 'bins': devices}
+    contract_tests += {'name': 'monitors', 'parts': 2, 'prog': 'contract/monitors.py', 'bins': devices}
+    contract_tests += {'name': 'places', 'parts': 2, 'prog': 'contract/places.py', 'bins': devices}
     foreach part : ['lines', 'files', 'random']
-      contract_tests += {'name': 'config_' + part, 'prog': 'contract/config_file.py', 'args': [part], 'bins': devices, 'timeout': 120}
+      contract_tests += {'name': 'config_' + part, 'prog': 'contract/config_file.py', 'args': [part], 'bins': devices}
     endforeach
     contract_tests += {'name': 'repeat', 'prog': 'contract/repeat.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
-    contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120,
+    contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     if not bundled
       foreach part : ['edge', 'dims', 'fade', 'pen']
-        contract_tests += {'name': 'lock_' + part, 'prog': 'contract/lock.py', 'args': [part], 'timeout': 120,
+        contract_tests += {'name': 'lock_' + part, 'prog': 'contract/lock.py', 'args': [part],
                            'bins': devices + ['MONITOR_MEMORY_SO'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
       endforeach
     endif
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'covers', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11', 'snap']
     if not bundled # they need named monitors. Without a seed it is the table, with one the random walk.
       foreach seed : ['', '1', '2']
-        contract_tests += {'name': 'replug' + (seed == '' ? '' : '_' + seed), 'prog': 'contract/replug.py',
-                           'args': seed == '' ? [] : [seed], 'bins': devices, 'timeout': 120}
+        contract_tests += {'name': 'replug' + (seed == '' ? '' : '_walk_' + seed), 'parts': seed == '' ? 3 : 1, 'prog': 'contract/replug.py',
+                           'args': seed == '' ? [] : [seed], 'bins': devices}
       endforeach
       contract_tests += {'name': 'explicit_sync', 'prog': 'contract/explicit_sync.py', 'bins': devices + ['FAKE_SYNC_SO'], 'suite': 'render',
-                         'env': {'PROTOCOL_XML': ':'.join(wire_xml)}, 'timeout': 120}
+                         'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     endif
     if not bundled # these need a touch panel, a pen, a touchpad or a named monitor
       input_tables += ['touch', 'panels', 'games', 'travels', 'drags', 'settings', 'triggers', 'gestures', 'follow_1', 'follow_2', 'follow_3', 'follow_4', 'change_1', 'change_2', 'change_3']
     endif
+    input_parts = {'snap': 2, 'follow_1': 2, 'follow_2': 2, 'follow_4': 2, 'change_1': 2, 'change_2': 2, 'change_3': 3}
     foreach table : input_tables
-      contract_tests += {'name': 'input_' + table, 'prog': 'contract/input.py', 'args': [table], 'bins': devices, 'timeout': 120}
+      contract_tests += {'name': 'input_' + table, 'parts': input_parts.get(table, 1), 'prog': 'contract/input.py', 'args': [table], 'bins': devices}
     endforeach
     # One test per seed, so they run at once. These six caught every bug that was planted to try the
     # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
@@ -558,16 +561,19 @@ if wayland_client.found() and wlr_protocols.found()
     env += t.get('env', {})
     prog = find_program(t['prog'])
     args = t.get('args', [])
-    timeout = t.get('timeout', 60)
-    test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout,
-      suite: t.get('suite', 'contract'))
+    # A long table is cut in `parts` that run beside each other (share() of session.py).
+    parts = t.get('parts', 1)
+    foreach i : range(parts)
+      test(t['name'] + (parts > 1 ? '_part_@0@'.format(i) : ''), prog, args: args, depends: deps, env: env + {'PART': '@0@/@1@'.format(i, parts)},
+        timeout: t.get('timeout', 120), suite: t.get('suite', 'contract'))
+    endforeach
   endforeach
 endif
 
 session_environment_probe = executable('session_environment_probe',
   files('clients/session_environment_probe.c'), link_with: shale_base,
   include_directories: include_directories('../src'))
-test('session_packaging', find_program('tools/session_packaging.py'), suite: 'contract', timeout: 60,
+test('session_packaging', find_program('tools/session_packaging.py'), suite: 'contract', timeout: 120,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(),
         'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path(),
         'BUNDLED=' + (bundled ? '1' : '')],
