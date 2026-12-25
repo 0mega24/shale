@@ -123,6 +123,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 ### Fixed
 
 - A program that draws its content in a surface of its own inside its shadow redraws only what changed. Before, its whole window was drawn for a blinking cursor.
+- While a panel has the keyboard, the focused monitor goes along when a row takes the focused window to the next monitor.
+- A tile that you drop on another canvas lies over no window when two canvases become one at that moment.
 - A floating window whose monitor is away is seen when it goes to fullscreen in a workspace over several monitors. It had the focus and
   was not drawn.
 - A pseudo-tiled window in columns or on a canvas is out of view when nothing of the window itself is in view, not only when its cell is not.

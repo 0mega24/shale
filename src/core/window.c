@@ -68,12 +68,17 @@ static void end_scroll_rest(struct shale_model *model, const struct shale_window
  * one does. */
 static void end_maximized(struct shale_model *model, shale_id subspace) {
 	const struct shale_subspace *own = shale_subspace_find(model, subspace);
+	bool ended = false;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (own != NULL && shale_window_has_space(window) && !window->minimized &&
 		    !place_of(model, window->id)->maximized &&
 		    shale_subspace_find(model, window->subspace)->workspace == own->workspace) {
+			ended |= window->maximized != 0;
 			window->maximized = 0;
 		}
+	}
+	if (ended) { /* a minimized one can be the newest one now */
+		shale_model_resolve(model);
 	}
 }
 

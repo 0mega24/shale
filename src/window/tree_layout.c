@@ -579,12 +579,13 @@ static void relayout_tree(struct shale_server *server, shale_id d) {
 	}
 }
 
-/* A row that moves can take the window with the focus to the next monitor. */
+/* A row that moves can take the window with the focus to the next monitor, also while a panel has
+ * the keyboard. */
 static void follow_focus(struct shale_server *server) {
 	const struct shale_model *model = &server->model;
 	const struct shale_toplevel *focused = server->focused_toplevel;
 	shale_id m = shale_placement_focused(server);
-	if (m != server->focused_monitor && focused != NULL && focused->id == model->now.focus &&
+	if (m != server->focused_monitor && (focused == NULL || focused->id == model->now.focus) &&
 	    shale_subspace_shares_row(model, shale_monitor_subspace(server, m),
 				      shale_monitor_subspace(server, server->focused_monitor))) {
 		shale_focus_update_monitor(server);

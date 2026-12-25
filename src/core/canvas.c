@@ -1013,6 +1013,7 @@ bool shale_window_drop(struct shale_model *model, shale_id id, shale_id subspace
 	if (!shale_window_find_drop(model, id, subspace_id, box, &drop)) {
 		return false;
 	}
+	shale_model_store_focus(model); /* it can join two canvases, and that moves the others */
 	/* Before it goes there: then the view can follow it. */
 	const struct shale_spot spot =
 	    find_drop(model, shale_subspace_find(model, subspace_id), window, box);
