@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Failed  # noqa: E402
+from session import Failed, share  # noqa: E402
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
@@ -611,7 +611,7 @@ def check(tables):
         if not any(word in row[0] for _, _, rows in tables for row in rows):
             sys.exit(f'no row has the name {word}')
     for lines, monitors, rows in tables:
-        rows = [row for row in rows if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
+        rows = [row for row in share(rows) if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
         while rows:
             with Commands(lines, WLR_HEADLESS_OUTPUTS=monitors) as stage:
                 stage.first = stage.lists()

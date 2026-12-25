@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import share  # noqa: E402
 from stage import Stage  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
@@ -103,20 +104,22 @@ def main(scales):
         # Without the second monitor both subspaces are side by side: y is over the edge between them, and z is small.
         stage.do(f'ipc workspace -a row; ipc monitor -f {RIGHT}; open z fixed; node z -t pseudo_tiled; ipc monitor -f {LEFT}; open x; open y; '
                  'node y -r 0.7; node x -f; monitors SIGHUP 1')
-        for scale, turn in itertools.product(scales, ('normal', '90')):
-            stage.ipc('monitor', LEFT, '--scale', scale, '--transform', turn)
-            wrong += compare(stage, 'small', 's', f'scale {scale}, {turn}, black around a small window')
-            for corner, (border, gap) in itertools.product((0, 5, 13), ((0, 1), (1, 1), (2, 0))):
-                stage.border = border
-                for key, value in ('corner.radius', corner), ('border_width', border), ('outer_gap', gap):
-                    stage.ipc('config', key, str(value))
-                what = f'scale {scale}, {turn}, corner {corner}, border {border}, gap {gap}'
-                wrong += compare(stage, 'new', 'a', what)
-                # Only a buffer that fills its window gets the round corners, and the client draws widths in steps of 8.
-                stage.ipc('workspace', '-a', 'row')
-                stage.rest()
-                stage.node('y', '-z', 'right', -((stage.windows()['y']['box']['width'] - 2 * border) % 8), 0)
-                wrong += compare(stage, 'row', 'y', f'{what}, a column over the edge')
+        shows = None
+        for scale, turn, corner, (border, gap) in share(itertools.product(scales, ('normal', '90'), (0, 5, 13), ((0, 1), (1, 1), (2, 0)))):
+            if shows != (scale, turn):
+                shows = scale, turn
+                stage.ipc('monitor', LEFT, '--scale', scale, '--transform', turn)
+                wrong += compare(stage, 'small', 's', f'scale {scale}, {turn}, black around a small window')
+            stage.border = border
+            for key, value in ('corner.radius', corner), ('border_width', border), ('outer_gap', gap):
+                stage.ipc('config', key, str(value))
+            what = f'scale {scale}, {turn}, corner {corner}, border {border}, gap {gap}'
+            wrong += compare(stage, 'new', 'a', what)
+            # Only a buffer that fills its window gets the round corners, and the client draws widths in steps of 8.
+            stage.ipc('workspace', '-a', 'row')
+            stage.rest()
+            stage.node('y', '-z', 'right', -((stage.windows()['y']['box']['width'] - 2 * border) % 8), 0)
+            wrong += compare(stage, 'row', 'y', f'{what}, a column over the edge')
     assert not wrong, '\n'.join(['old pixels stay:', *wrong])
 
 

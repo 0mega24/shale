@@ -4,6 +4,7 @@
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
 
 resize_frames.py together|limit|drag|ends|fills|again"""
+import itertools
 import os
 import signal
 import sys
@@ -11,6 +12,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import share  # noqa: E402
 from stage import RIGHT, Stage  # noqa: E402
 
 LIMIT, LATE = 150, 40  # ms
@@ -179,32 +181,31 @@ def faults(frames, is_open):
 def together(stage):
     wrong = []
     (stage.path/'slow').write_text(f'{LIMIT} {AT_ONCE}')  # all answers come before the limit
-    for profile in 'glide', 'none':
-        for what, (before, step, late, *is_open) in CHANGES.items():
-            stage.prepare(before, profile)
-            frames = stage.change(step, *late)
-            print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
-            found = faults(frames, is_open)
-            end = frames[-1][1]
-            changes = {name for name in end if name in stage.at_rest and stage.at_rest[name] != end[name]}
-            for name in changes:
-                places = [windows[name][0] for _, windows, _, _ in frames if name in windows]
-                if places[0] != end[name][0] in places and set(places[places.index(end[name][0]):]) != {end[name][0]}:
-                    found.append(f'{name} leaves its new place again: {places}')
-                (x0, wide0, _), (x1, wide1, _) = stage.at_rest[name], end[name]
-                if x0 < x1 and wide1 < wide0:  # nothing hides its left edge, and that tells how large its box is
-                    beside = [(ms, *windows[name][:2]) for ms, windows, _, _ in frames if name in windows
-                              and windows[name][1] > wide0 + (wide1 - wide0) * (windows[name][0] - x0) / (x1 - x0) + 4]
-                    if beside:
-                        found.append(f'{name} is drawn beside its box: (ms, x, width) {beside[0]}')
-            if profile == 'none':  # all of it is old, or all of it is new
-                for ms, windows, _, _ in frames:
-                    now = {name: windows.get(name) for name in changes}
-                    if now not in ({name: stage.at_rest[name] for name in changes}, {name: end[name] for name in changes}) and what != 'a neighbour opens':
-                        found.append(f'at {ms} ms some are old and some are new: {now}')
-                        break
-            if found:
-                wrong.append(f'{profile}, {what}: ' + '; '.join(found))
+    for profile, (what, (before, step, late, *is_open)) in share(itertools.product(('glide', 'none'), CHANGES.items())):
+        stage.prepare(before, profile)
+        frames = stage.change(step, *late)
+        print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
+        found = faults(frames, is_open)
+        end = frames[-1][1]
+        changes = {name for name in end if name in stage.at_rest and stage.at_rest[name] != end[name]}
+        for name in changes:
+            places = [windows[name][0] for _, windows, _, _ in frames if name in windows]
+            if places[0] != end[name][0] in places and set(places[places.index(end[name][0]):]) != {end[name][0]}:
+                found.append(f'{name} leaves its new place again: {places}')
+            (x0, wide0, _), (x1, wide1, _) = stage.at_rest[name], end[name]
+            if x0 < x1 and wide1 < wide0:  # nothing hides its left edge, and that tells how large its box is
+                beside = [(ms, *windows[name][:2]) for ms, windows, _, _ in frames if name in windows
+                          and windows[name][1] > wide0 + (wide1 - wide0) * (windows[name][0] - x0) / (x1 - x0) + 4]
+                if beside:
+                    found.append(f'{name} is drawn beside its box: (ms, x, width) {beside[0]}')
+        if profile == 'none':  # all of it is old, or all of it is new
+            for ms, windows, _, _ in frames:
+                now = {name: windows.get(name) for name in changes}
+                if now not in ({name: stage.at_rest[name] for name in changes}, {name: end[name] for name in changes}) and what != 'a neighbour opens':
+                    found.append(f'at {ms} ms some are old and some are new: {now}')
+                    break
+        if found:
+            wrong.append(f'{profile}, {what}: ' + '; '.join(found))
     return wrong
 
 
@@ -229,22 +230,21 @@ def limit(stage):
         ('a floating window moves', 'open a; open b; node b -t floating', 'node b -v 100 0', (0, 60)),
         ('a row of columns moves', 'ipc subspace -l columns; open a; open b; open c; open d', 'node a -f', (0, 60)),
     ]
-    for profile in 'glide', 'none':
-        for what, before, step, (first, last) in rows:
-            tries, times = [], WAITS if first > 0 else AT_ONCE
-            for _ in range(4):  # a busy machine is late too
-                stage.prepare(before, profile)
-                slow.write_text(f'{LIMIT} {times}')
-                frames = stage.change(step, 'b', after=None, until=start, most=2 * LIMIT * times)
-                slow.unlink()
-                stage.do('ipc subspace -l tree')
-                tries.append(start())
-                if tries[-1] is None or tries[-1] <= last or last < LIMIT <= tries[-1]:
-                    break  # after the limit: that is no busy machine
-            stretched = [fault for fault in faults(frames, True) if 'stretched' in fault]
-            print(f'{profile}, {what}: starts after {tries} ms', flush=True)
-            if tries[-1] is None or not first <= tries[-1] <= last or stretched:
-                wrong.append(f'{profile}, {what}: starts after {tries} ms, not in {first} to {last}; {stretched}')
+    for profile, (what, before, step, (first, last)) in share(itertools.product(('glide', 'none'), rows)):
+        tries, times = [], WAITS if first > 0 else AT_ONCE
+        for _ in range(4):  # a busy machine is late too
+            stage.prepare(before, profile)
+            slow.write_text(f'{LIMIT} {times}')
+            frames = stage.change(step, 'b', after=None, until=start, most=2 * LIMIT * times)
+            slow.unlink()
+            stage.do('ipc subspace -l tree')
+            tries.append(start())
+            if tries[-1] is None or tries[-1] <= last or last < LIMIT <= tries[-1]:
+                break  # after the limit: that is no busy machine
+        stretched = [fault for fault in faults(frames, True) if 'stretched' in fault]
+        print(f'{profile}, {what}: starts after {tries} ms', flush=True)
+        if tries[-1] is None or not first <= tries[-1] <= last or stretched:
+            wrong.append(f'{profile}, {what}: starts after {tries} ms, not in {first} to {last}; {stretched}')
     return wrong
 
 
@@ -300,21 +300,20 @@ def ends(stage, changes=(('', 'node a -r 0.3'), ('', 'node a -r 0.7'))):  # it s
         ('somebody records it', 'hand capture a'),
         ('it unmaps', 'unmap a; open a'),
     ]
-    for profile in 'glide', 'none':
-        for what, steps in rows:
-            for before, step in changes:
-                stage.prepare('open a; open b' + before, profile)
-                stage.freeze('b')
-                stage.do(f'{step}; a: sync; {steps}; a: sync')
-                a = stage.named['a']
-                a.events.clear()
-                a('draw', 'a')
-                try:
-                    stage.wait(lambda: a.take('frame a'), f'a frame of a')
-                except AssertionError as error:
-                    wrong.append(f'{profile}, {before} {step}, {what}: {error}')
-                    return wrong
-                print(f'{profile}, {before} {step}, {what}: goes on', flush=True)
+    for profile, (what, steps) in share(itertools.product(('glide', 'none'), rows)):
+        for before, step in changes:
+            stage.prepare('open a; open b' + before, profile)
+            stage.freeze('b')
+            stage.do(f'{step}; a: sync; {steps}; a: sync')
+            a = stage.named['a']
+            a.events.clear()
+            a('draw', 'a')
+            try:
+                stage.wait(lambda: a.take('frame a'), f'a frame of a')
+            except AssertionError as error:
+                wrong.append(f'{profile}, {before} {step}, {what}: {error}')
+                return wrong
+            print(f'{profile}, {before} {step}, {what}: goes on', flush=True)
     return wrong
 
 
@@ -342,7 +341,7 @@ def again(stage):
         ('the session is locked', 'hand lock; locked; hand unlock'),
         ('the animation is turned off', 'ipc config animation.profile none; node a -r 0.4'),
     ]
-    for what, steps in rows:
+    for what, steps in share(rows):
         stage.prepare('open a; open b; node a -r 0.8', 'glide')
         since = stage.now()
         stage.do('node a -r 0.5')

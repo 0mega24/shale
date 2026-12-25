@@ -51,10 +51,13 @@ with a test that fails without it, and a row in a table that exists is better th
 ## Contracts
 
 A contract is Python on `test/support/session.py`: one shale on the headless backend of wlroots with our own renderer, and its
-clients. It never sleeps for a fixed time: `wait` looks again after each event, and only a hang has a limit. At the end the session
+clients. It never sleeps for a fixed time: `wait` looks again after each event, `until` asks again for what no event tells, such
+as a file, and only a hang has a limit. At the end the session
 sends `wm -q`. A crash or another exit status than 0 fails the test and prints the end of the log.
 
 Most files are tables. A row has a name, the steps, and what must be true after them, so a new case is a new row.
+A table that takes more than 20 s is cut in `parts` in `test/meson.build`, which run beside each other as `NAME_part_0` and on;
+`share()` gives each its rows. The file run by hand does all of them.
 
 | Files | The promise |
 |---|---|

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import HANG  # noqa: E402
+from session import HANG, share  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 
 BLACK, GREY, WHITE = '000000', '808080', 'ffffff'  # nothing, a Wayland client, an X11 client
@@ -232,8 +232,8 @@ def copies(stage, x):
 
 def matrix(stage, x):
     """Whole pictures, with a second private window of the other kind. What is in x and k changes nothing in them, without x they
-    are the same, and k is as a black window. A recording runs all the time, so each picture has only what changed. A run takes
-    one THIRD of the looks, 0 to 2."""
+    are the same, and k is as a black window. A recording runs all the time, so each picture has only what changed. A run can
+    take a part of the looks."""
     for key, value in ('border_width', '3'), ('focused_border_color', '#4080c0'), ('unfocused_border_color', '#4080c0'):
         stage.ipc('config', key, value)
     k, n = (stage.start(name, program='X11_TEST_CLIENT_BIN') for name in 'kn')
@@ -256,6 +256,11 @@ def matrix(stage, x):
     def picture():
         stage.settle()
         return stage.capture(LEFT)
+
+    def there_and_back():
+        for dx, dy in (30, 20), (-30, -20):
+            stage.pointer_by(str(dx), str(dy))
+            stage.settle()
 
     def recolor(client, name, color):
         """The same, and the monitor shows it."""
@@ -316,8 +321,9 @@ def matrix(stage, x):
         stage.node('x', '-t', 'floating')
 
     orders = 'nkxc', 'xnck', 'kcxn'  # from the bottom
-    for number, (look, (blur, before, after)) in enumerate(looks.items()):
-        if number * 3 // len(looks) != int(KIND):  # another third of the looks: only what it leaves behind
+    mine = share(looks)
+    for look, (blur, before, after) in looks.items():
+        if look not in mine:  # another part does it: only what it leaves behind
             for command in *before, *after:
                 stage.ipc(*command)
             continue
@@ -344,11 +350,12 @@ def matrix(stage, x):
                 stage.do('; '.join(f'node {name} -f' for name in order))
                 stage.move(box['x'] + 206, 106)  # the zoom shows the edges here
             rules(blur)
+            walks = order == orders[0] and look not in ('the Overview', 'tiled')
+            if walks:  # the zoom follows a pointer at the edge of its view, so only the second way back ends where it began
+                there_and_back()
             first = picture()
-            if order == orders[0] and look not in ('the Overview', 'tiled'):
-                for dx, dy in (30, 20), (-30, -20):
-                    stage.pointer_by(str(dx), str(dy))
-                    stage.settle()
+            if walks:
+                there_and_back()
                 same(f'{what}: the pointer went and came back', first, picture())
             recolor(x, 'x', 'ff0000')
             recolor(k, 'k', '00ff00')

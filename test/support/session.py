@@ -75,6 +75,13 @@ def changed(before, after):
     return (min(columns), rows[0][0], len(columns), len(rows)) if rows else (0, 0, 0, 0)
 
 
+def share(rows):
+    """The rows for this process. Meson cuts a long table into `parts`; by hand it is all of it."""
+    part, parts = map(int, os.environ.get('PART', '0/1').split('/'))
+    rows = list(rows)
+    return rows[len(rows) * part // parts:len(rows) * (part + 1) // parts]
+
+
 class Client:
     """A program of test/clients: `client('open', 'a')` returns when shale has handled the command."""
 

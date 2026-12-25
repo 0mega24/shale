@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import share  # noqa: E402
 from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
@@ -224,7 +225,7 @@ def looks(stage):
     assert options == LOOKS.keys() | OTHERS, f'an option without a row, or a row without one: {options ^ (LOOKS.keys() | OTHERS)}'
     without = {}
     wrong = []
-    for option, (values, rest, steps) in ((option, (*row, '', '')[:3]) for option, row in LOOKS.items()):
+    for option, (values, rest, steps) in ((option, (*row, '', '')[:3]) for option, row in share(LOOKS.items())):
         words = rest.split()
         if (rest, steps) not in without:
             without[rest, steps] = look(words, steps)
@@ -235,22 +236,24 @@ def looks(stage):
     assert not wrong, '\n'.join(wrong)
 
 LINES = 'workspace("home", {"HEADLESS-1"}) workspace("away", {"HEADLESS-1"}) workspace("other", {"HEADLESS-2"})\n'
-with Stage(LINES, args=['-d']) as stage:  # the debug log says when the session is held
-    stage.x11_display()
-    stage.start('w', 'pointer')('open', 'main')
-    stage.start('x', program='X11_TEST_CLIENT_BIN')
-    stage.start('bar')('layer', 'bar', 'top', '40')
-    places(stage)
-    idles(stage)
-    asks(stage)
+if sys.argv[1:] != ['looks']:
+    with Stage(LINES, args=['-d']) as stage:  # the debug log says when the session is held
+        stage.x11_display()
+        stage.start('w', 'pointer')('open', 'main')
+        stage.start('x', program='X11_TEST_CLIENT_BIN')
+        stage.start('bar')('layer', 'bar', 'top', '40')
+        places(stage)
+        idles(stage)
+        asks(stage)
 
-with Bordered(LINES + '''config{["animation.profile"] = "appear", ["blur.enabled"] = true, ["blur.xray"] = true, ["blur.noise"] = 0}
-animation("appear", {open = {duration_ms = 1}, geometry = {duration_ms = 1}, show = {duration_ms = 1}, hide = {duration_ms = 1}})
-''', args=['-d'], WLR_HEADLESS_OUTPUTS='2') as stage:
-    stage.x11_display()
-    stage.start('main')('layer', 'wall', 'background', '0', 'wall')
-    stage.named['main']('open', 'main')
-    stage.start('w')
-    stage.start('bar')
-    stage.start('x', program='X11_TEST_CLIENT_BIN')
-    looks(stage)
+if sys.argv[1:] != ['places']:
+    with Bordered(LINES + '''config{["animation.profile"] = "appear", ["blur.enabled"] = true, ["blur.xray"] = true, ["blur.noise"] = 0}
+    animation("appear", {open = {duration_ms = 1}, geometry = {duration_ms = 1}, show = {duration_ms = 1}, hide = {duration_ms = 1}})
+    ''', args=['-d'], WLR_HEADLESS_OUTPUTS='2') as stage:
+        stage.x11_display()
+        stage.start('main')('layer', 'wall', 'background', '0', 'wall')
+        stage.named['main']('open', 'main')
+        stage.start('w')
+        stage.start('bar')
+        stage.start('x', program='X11_TEST_CLIENT_BIN')
+        looks(stage)
