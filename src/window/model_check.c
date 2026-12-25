@@ -50,6 +50,16 @@ static bool check_drawn(struct shale_server *server) {
 			return false;
 		}
 	}
+	struct shale_toplevel *waits;
+	wl_list_for_each(waits, &server->capture_toplevels, capture_link) {
+		/* Its animation ends the wait, so that it cannot hold its client for ever. */
+		if (waits->resize.waits &&
+		    (!waits->scene_tree->node.enabled || !waits->anim.active)) {
+			shale_log_error("model: window %u waits and is %s", waits->id,
+					waits->scene_tree->node.enabled ? "at rest" : "hidden");
+			return false;
+		}
+	}
 	struct shale_toplevel *scratch;
 	wl_list_for_each(scratch, &server->scratchpad.windows, scratchpad_link) {
 		if (is_drawn(scratch) != shale_placement_is_visible(scratch)) {

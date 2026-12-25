@@ -117,6 +117,11 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - A picture of the monitor shows no window that is gone from below a private one (`capture = false`): hidden, closed or on another workspace.
 - An urgent window that gets the focus only because its workspace shows keeps its mark until the first key, click or pointer move in it.
 - What a program calls opaque but has not drawn is black. Before, pixels of the frame before stayed there.
+- When shale itself gives the focus to a window of a row or a canvas over several monitors, as after `node -t floating`, all its windows
+  and the focused monitor go along. Before, the windows stayed where they were and the event stream had other monitors for them.
+- A window of such a row or canvas that leaves fullscreen comes back on its monitor, with the focus. Before, it could come back on the
+  next monitor, below a fullscreen window there.
+- A window that is hidden while it changes its size does not keep its program waiting.
 - A bar or a panel gets its size once, and again when it changes. Each other one that opened sent it again, a Qt shell drew all of its
   windows for that, and it could stand still for a second when the Overview opened.
 - A menu in a row of columns no longer shows on the next monitor for a moment when its row stops and its program answers late.
