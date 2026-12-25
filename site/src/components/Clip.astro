@@ -1,69 +1,67 @@
 ---
 // SPDX-License-Identifier: BSD-2-Clause
-// One clip from the media folder: NAME.mp4 with its still NAME.jpg, or an animated NAME.webp with NAME-still.jpg. The box
-// has the clip's shape before anything loads, so the page never jumps. A clip loads and plays only while it is near the
-// view, and shows its still otherwise; with reduced motion it waits for a click. A click or Enter stops it and starts it.
+// One clip from the media folder: NAME-web.av1.mp4, or NAME-web.mp4 (H.264) where AV1 does not play, with NAME-still.jpg
+// as its poster. The box has the clip's shape before anything loads, so the page never jumps. A clip loads and plays
+// only while it is near the view and pauses when it leaves; with reduced motion it waits for a click. A click or Enter
+// stops it and starts it. Below it, the items it shows.
 import { media } from '../media';
+import Shows from './Shows.astro';
 
 interface Props {
-	src: string;
+	name: string;
 	alt: string;
+	shows?: string[];
 	ratio?: string;
-	// shortcut: the README clips have no still yet; they then play without one. Drop this when the media branch has them.
+	// A picture, not a clip: only NAME-still.jpg.
 	still?: boolean;
 }
-const { src, alt, ratio = '16 / 9', still = true } = Astro.props;
-if (!/\.(webp|mp4)$/.test(src)) throw new Error(`clip ${src}: not .webp or .mp4`);
-const video = src.endsWith('.mp4');
-const poster = still ? media + src.replace(/\.mp4$/, '.jpg').replace(/\.webp$/, '-still.jpg') : undefined;
+const { name, alt, shows = [], ratio = '16 / 9', still = false } = Astro.props;
 ---
 
-<div class="clip" style={`aspect-ratio: ${ratio}`}>
-	{
-		video ? (
-			<video data-src={media + src} poster={poster} muted loop playsinline preload="none" aria-label={alt} tabindex="0" />
-		) : (
-			<img src={poster} data-src={media + src} alt={alt} loading="lazy" decoding="async" tabindex="0" />
-		)
-	}
-</div>
+<figure class="clip">
+	<div class="frame" style={`aspect-ratio: ${ratio}`}>
+		{
+			still ? (
+				<img src={`${media}${name}-still.jpg`} alt={alt} loading="lazy" decoding="async" />
+			) : (
+				<video poster={`${media}${name}-still.jpg`} muted loop playsinline preload="none" aria-label={alt} tabindex="0">
+					<source data-src={`${media}${name}-web.av1.mp4`} type='video/mp4; codecs="av01.0.08M.10"' />
+					<source data-src={`${media}${name}-web.mp4`} type="video/mp4" />
+				</video>
+			)
+		}
+	</div>
+	<Shows shows={shows} />
+</figure>
 
 <script>
-	type Clip = HTMLVideoElement | HTMLImageElement;
 	const calm = matchMedia('(prefers-reduced-motion: reduce)');
-	const start = (el: Clip) => {
-		if (el instanceof HTMLVideoElement) {
-			if (!el.getAttribute('src')) el.src = el.dataset.src!;
-			el.play().catch(() => {});
-		} else if (el.getAttribute('src') !== el.dataset.src) el.src = el.dataset.src!;
-	};
-	// An animated image cannot pause: its still takes its place.
-	const stop = (el: Clip) => {
-		if (el instanceof HTMLVideoElement) el.pause();
-		else if (el.dataset.still) el.src = el.dataset.still;
-		else el.removeAttribute('src');
+	const start = (v: HTMLVideoElement) => {
+		if (!v.dataset.loaded) {
+			v.querySelectorAll('source').forEach((s) => (s.src = s.dataset.src!));
+			v.dataset.loaded = '1';
+			v.load();
+		}
+		v.play().catch(() => {});
 	};
 	const seen = new IntersectionObserver(
 		(entries) => {
 			for (const { target, isIntersecting } of entries) {
-				const el = target as Clip;
-				const wanted = el.dataset.on === '1' || (el.dataset.on !== '0' && !(calm.matches && el.dataset.still));
-				isIntersecting && wanted ? start(el) : stop(el);
+				const v = target as HTMLVideoElement;
+				const wanted = v.dataset.on === '1' || (v.dataset.on !== '0' && !calm.matches);
+				isIntersecting && wanted ? start(v) : v.pause();
 			}
 		},
 		{ rootMargin: '200px 0px' },
 	);
-	for (const el of document.querySelectorAll<Clip>('.clip video, .clip img')) {
-		if (el instanceof HTMLImageElement && el.getAttribute('src')) el.dataset.still = el.getAttribute('src')!;
-		if (el instanceof HTMLVideoElement && el.poster) el.dataset.still = el.poster;
-		seen.observe(el);
+	for (const v of document.querySelectorAll<HTMLVideoElement>('.clip video')) {
+		seen.observe(v);
 		const toggle = () => {
-			const playing = el instanceof HTMLVideoElement ? !el.paused : el.getAttribute('src') === el.dataset.src;
-			el.dataset.on = playing ? '0' : '1';
-			playing ? stop(el) : start(el);
+			v.dataset.on = v.paused ? '1' : '0';
+			v.paused ? start(v) : v.pause();
 		};
-		el.addEventListener('click', toggle);
-		el.addEventListener('keydown', (e) => {
+		v.addEventListener('click', toggle);
+		v.addEventListener('keydown', (e) => {
 			if (e.key === 'Enter' || e.key === ' ') {
 				e.preventDefault();
 				toggle();
@@ -74,7 +72,9 @@ const poster = still ? media + src.replace(/\.mp4$/, '.jpg').replace(/\.webp$/, 
 
 <style>
 	.clip {
-		margin-block: 1rem;
+		margin: 1rem 0;
+	}
+	.frame {
 		width: 100%;
 		background: var(--sl-color-gray-6);
 		border: 1px solid var(--sl-color-hairline);
@@ -88,6 +88,8 @@ const poster = still ? media + src.replace(/\.mp4$/, '.jpg').replace(/\.webp$/, 
 		height: 100%;
 		max-width: none;
 		object-fit: contain;
+	}
+	.clip video {
 		cursor: pointer;
 	}
 	.clip :focus-visible {

@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: BSD-2-Clause
+// Everything a user can use, read from the sources, and where the site shows it. A page names what it shows with
+// shows={['setting:blur.*', 'shalec:node --swap']} on a component; * matches any rest. `node coverage.mjs` fails and
+// prints each item that no page shows; `--list` prints the inventory. sync.mjs uses the same data for its links.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Astro bundles this file when a page imports it; then the build runs in the site folder.
+const site = existsSync(join(import.meta.dirname, 'coverage.mjs')) ? import.meta.dirname : process.cwd();
+const root = join(site, '..');
+const read = (path) => readFileSync(join(root, path), 'utf8');
+// Heading ids as GitHub makes them, the same rule as scripts/check-docs.py (sync.mjs adds -1, -2 for repeats).
+export const slugOf = (heading) =>
+	heading
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+		.toLowerCase()
+		.replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, '')
+		.replace(/ /g, '-');
+const codes = (cell) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+// The rows of the first table after a heading that starts with `heading`.
+const tableAfter = (text, heading, skip = 2) => {
+	const start = text.indexOf(heading);
+	if (start < 0) throw new Error(`no heading ${heading}`);
+	const rows = [];
+	for (const line of text.slice(start).split('\n').slice(1)) {
+		if (line.startsWith('|')) rows.push(line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim()));
+		else if (rows.length || /^#/.test(line)) break;
+	}
+	return rows.slice(skip);
+};
+
+export function inventory() {
+	const items = [];
+	// what: one line from the source; href: where the reference has it, from the root of the site.
+	const add = (kind, name, what = '', href = '') => items.push({ id: `${kind}:${name}`, kind, name, what, href });
+	const config = JSON.parse(read('nix/config.json'));
+
+	for (const s of config.settings) add('setting', s.key, s.help, `docs/settings/#setting-${s.key}`);
+	for (const prefix of config.dynamic) add('setting', `${prefix}<name>`, '', 'docs/settings/');
+	for (const r of config.rules) add('rule', r.key, r.help, 'docs/windows/#rules');
+	for (const [state, what] of tableAfter(read('docs/windows.md'), '## Window states')) {
+		add('state', state.toLowerCase(), what, 'docs/windows/#window-states');
+	}
+	for (const [field, , what] of tableAfter(read('docs/monitors.md'), '## Monitor settings')) {
+		add('monitor', codes(field)[0], what, 'docs/monitors/#monitor-settings');
+	}
+
+	// shalec: each flag in the tables of a command, each usage line, and the styles of the Overview.
+	const ipc = read('docs/ipc.md');
+	const subjects = [...ipc.matchAll(/^### (`(\w+)` —.*)$/gm)];
+	subjects.forEach((m, i) => {
+		const section = ipc.slice(m.index, subjects[i + 1]?.index ?? ipc.indexOf('\n## ', m.index));
+		const href = `docs/ipc/#${slugOf(m[1])}`;
+		for (const [first, , what] of tableAfter(section, m[0])) {
+			const names = codes(first);
+			if (names[0]?.startsWith('-')) add('shalec', `${m[2]} ${names.at(-1)}`, what, href);
+		}
+		for (const [, rest, what] of section.matchAll(/^shalec \w+ ([^#\n]*?)\s*(?:#\s*(.*))?$/gm)) add('shalec', `${m[2]} ${rest}`, what, href);
+		if (m[2] === 'overview') {
+			for (const [style, what] of tableAfter(section, '| Style', 1)) add('shalec', `overview --style ${codes(style)[0]}`, what, href);
+		}
+	});
+	add('shalec', 'watch', 'The full state, then each change, as JSON lines', 'docs/stream/#messages');
+	add('shalec', 'watch --once', 'Only the full state', 'docs/stream/#messages');
+
+	const calls = tableAfter(read('docs/configuration.md'), '## The calls');
+	for (const [call, , what] of calls) add('lua', codes(call)[0], what, 'docs/configuration/#the-calls');
+	const on = calls.find(([call]) => call === '`on`');
+	for (const kind of codes(on[2]).filter((k) => /^[a-z_]+$/.test(k))) add('hook', kind, '', 'docs/lua/#hooks');
+
+	for (const m of new Set([...read('docs/stream.md').matchAll(/"type":"(\w+)"/g)].map((m) => m[1]))) {
+		add('stream', m, '', 'docs/stream/#messages');
+	}
+	const plugins = new Map(tableAfter(read('docs/lua.md'), '### Included plugins').map(([p, what]) => [codes(p)[0], what]));
+	for (const p of readdirSync(join(root, 'contrib/plugins')).sort()) add('plugin', p, plugins.get(p), 'docs/lua/#included-plugins');
+	for (const f of readdirSync(join(root, 'contrib/examples')).sort()) {
+		const head = read(`contrib/examples/${f}`).match(/^-- (?!SPDX)(.+)$/m)?.[1] ?? '';
+		add('example', f, head, `demos/examples/#${slugOf(f)}`);
+	}
+
+	// The programs, and the flags of shale from its help text.
+	for (const m of read('src/main.c').matchAll(/^\s+"\s+(-\w)?,?\s*(--[\w-]+)?(?: <[^>]+>)?\s+(.+?)\\n"/gm)) {
+		if (m[1] || m[2]) add('program', `shale ${m[2] ?? m[1]}`, m[3], 'demos/utilities/');
+	}
+	const programs = {
+		shale: 'The compositor',
+		shalec: 'The command line client: commands, queries and the event stream',
+		'shale-session': 'Starts shale as a login session, with its environment and a log',
+		'shale-doctor': 'Checks the parts of the session that shale does not start itself',
+		'shale-keys': 'Prints the first keys, and how to create a config of your own',
+	};
+	for (const [p, what] of Object.entries(programs)) add('program', p, what, 'demos/utilities/');
+
+	// The options of the Nix modules: the names one level below programs.shale.
+	for (const file of ['nix/options.nix', 'nix/module.nix', 'nix/home-module.nix', 'nix/package-option.nix']) {
+		const text = read(file);
+		const start = text.indexOf('options.programs.shale = {');
+		const block = start < 0 ? '' : text.slice(start, text.indexOf('\n  };', start) + 1);
+		const names = [...block.matchAll(/^ {4}(\w+) =/gm), ...text.matchAll(/^\s*options\.programs\.shale\.(\w+) =/gm)];
+		for (const [, name] of names) add('nix', `programs.shale.${name}`, '', 'docs/building/#the-configuration-in-nix');
+	}
+
+	// The key bindings of the default config.
+	for (const m of read('contrib/init.lua').matchAll(/^\s*bind\("([^"]+)"(?:\s*\.\.\s*(\w+))?.*?label = "([^"]+)"/gm)) {
+		add('key', m[2] ? `${m[1]}<${m[2]}>` : m[1], m[2] ? `${m[3].trim()} (${m[2]})` : m[3], 'docs/keys/');
+	}
+
+	const seen = new Set();
+	return items.filter((i) => !seen.has(i.id) && seen.add(i.id));
+}
+
+// item id -> pages that show it.
+export function shown() {
+	const dir = join(site, 'src/content/docs');
+	const patterns = [];
+	for (const f of readdirSync(dir, { recursive: true })) {
+		if (!f.endsWith('.mdx')) continue;
+		const page = f.replace(/(index)?\.mdx$/, '');
+		for (const [, list] of readFileSync(join(dir, f), 'utf8').matchAll(/shows=\{\[(.*?)\]\}/g)) {
+			for (const [, p] of list.matchAll(/'([^']+)'/g)) patterns.push({ p, page });
+		}
+	}
+	const result = new Map();
+	for (const item of inventory()) {
+		const pages = patterns.filter(({ p }) => matches(p, item.id));
+		result.set(item.id, [...new Set(pages.map((x) => x.page))]);
+	}
+	return result;
+}
+
+// A pattern: an item id, where * stands for any text.
+const matches = (pattern, id) =>
+	new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(id);
+
+// The items of a list of patterns, in inventory order; a pattern that matches nothing is an error.
+export function resolve(patterns) {
+	const all = inventory();
+	for (const p of patterns) if (!all.some((i) => matches(p, i.id))) throw new Error(`shows: ${p} matches nothing`);
+	return all.filter((i) => patterns.some((p) => matches(p, i.id)));
+}
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+	if (process.argv.includes('--list')) {
+		for (const i of inventory()) console.log(i.id);
+	} else {
+		const missing = [...shown()].filter(([, pages]) => !pages.length).map(([id]) => id);
+		console.log(missing.length ? `shown nowhere:\n${missing.join('\n')}` : 'every item is shown');
+		process.exitCode = missing.length ? 1 : 0;
+	}
+}

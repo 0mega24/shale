@@ -1,0 +1,10 @@
+$ shale --help
+usage: shale [options]
+       shale --check-config [<directory or init.lua>]
+  -d                 enable debug logging
+  -s <command>       run a command once the session starts
+  -l <file>          also log to <file> (rotated at 5 MiB)
+      --check-config print the errors in a config and exit (status 1 if any)
+      --no-hooks     do not run the on() and shale.after() functions of the config
+  -h, --help         show this help
+  -v, --version      show the version

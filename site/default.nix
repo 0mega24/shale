@@ -29,7 +29,7 @@ buildNpmPackage {
     ASTRO_TELEMETRY_DISABLED = "1";
   }
   // lib.optionalAttrs (media != null) { SITE_MEDIA = "1"; };
-  preBuild = "node sync.mjs";
+  preBuild = "node coverage.mjs && node sync.mjs";
   installPhase = ''
     cp -r dist $out
   ''

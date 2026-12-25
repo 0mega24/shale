@@ -1,0 +1,79 @@
+---
+title: "Plugins"
+description: "The seven Lua plugins that come with shale, and how to turn each on."
+sidebar:
+  order: 13
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+
+A Lua plugin is a folder of Lua; seven come with shale, all off until your config names one. Copy the folders next to your config once:
+
+```sh
+mkdir -p ~/.config/shale
+cp -r /usr/local/share/shale/plugins ~/.config/shale/
+```
+
+## `swallow`
+
+<Clip name="swallow" alt="A video started from a terminal takes the terminal's tile, and the terminal returns when the video closes." shows={['plugin:swallow', 'lua:plugin']} />
+
+Options: `terminals` replaces the list of terminals, `skip` names applications that never swallow.
+
+```lua
+plugin("swallow", {skip = {"wev"}})
+```
+
+## `smart_gaps`
+
+<Clip name="smart_gaps" alt="A window alone on its workspace loses its gaps, and gets them back when a second window opens." shows={['plugin:smart_gaps', 'lua:plugin']} />
+
+```lua
+plugin("smart_gaps")
+```
+
+## `quiet`
+
+<Clip name="quiet" alt="During a focus timer, all windows but the focused one dim, and new windows wait on another workspace." shows={['plugin:quiet', 'lua:plugin']} />
+
+Start it with `shalec lua quiet MINUTES`; options `minutes`, `dim`, `workspace`, `done`.
+
+```lua
+plugin("quiet", {minutes = 25})
+```
+
+## `restore`
+
+<Clip name="restore" alt="After a new login the applications of the last session start again and each window returns to its workspace and state." shows={['plugin:restore', 'lua:plugin']} />
+
+Options: `programs`, `skip`, `wait`, `give_up`. The splits do not come back.
+
+```lua
+plugin("restore")
+```
+
+## Layouts: `even_columns`, `master_stack`, `centered_master`
+
+<Clip name="layouts" alt="The same windows in the even_columns, master_stack and centered_master layouts." shows={['plugin:even_columns', 'plugin:master_stack', 'plugin:centered_master']} />
+
+Each adds a layout of its name; `master_stack` and `centered_master` take `ratio`.
+
+```lua
+plugin("master_stack", {ratio = 0.6})
+config("layout.default", "master_stack")
+```
+
+## In Nix
+
+With the NixOS or home-manager module, one line copies the folder and enables it:
+
+<Example shows={['nix:programs.shale.plugins']}>
+
+```nix
+programs.shale.plugins.smart_gaps.src = "${config.programs.shale.package}/share/shale/plugins/smart_gaps";
+```
+
+</Example>
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

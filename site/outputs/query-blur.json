@@ -1,0 +1,1 @@
+{"version":6,"type":"blur","kernel":{"folded_strength":1.000,"passes":3,"radius":5.000,"reach_px":80,"noise":0.0200,"brightness":0.9000,"contrast":0.9000,"saturation":1.1000},"outputs":[{"name":"HEADLESS-1","background_cache":false,"background_dirty":false,"frames":5,"background_rebuilds":0}],"nodes":[]}

@@ -1,0 +1,8 @@
+$ shale-keys
+Shale is running. Keys to get started:
+
+    Terminal                Super+Enter
+    Launcher                Super+D
+    Close the window        Super+Q
+    Reload the config       Super+Shift+R
+    Quit                    Super+Shift+E, twice within a second

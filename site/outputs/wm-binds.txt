@@ -1,0 +1,5 @@
+$ shalec wm --bind super+m --label Mail -- thunderbird
+$ shalec wm --bind super+v --repeat-delay 250 --repeat-interval 30 -- wpctl set-volume @DEFAULT_SINK@ 5%+
+$ shalec wm --unbind super+m
+$ shalec wm --binds
+[{"keys":"super+Tab","command":"shalec overview toggle"},{"keys":"super+Return","command":"/bin/sh -c foot","label":"Terminal"},{"keys":"XF86AudioPlay","command":"/bin/sh -c playerctl play-pause","label":"Play or pause","while_locked":true},{"keys":"super+Right","command":"/bin/sh -c shalec node -f east","repeat_delay_ms":300,"repeat_interval_ms":40},{"keys":"super+v","command":"wpctl set-volume @DEFAULT_SINK@ 5%+","repeat_delay_ms":250,"repeat_interval_ms":30}]

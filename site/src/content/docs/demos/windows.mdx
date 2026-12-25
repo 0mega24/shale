@@ -1,46 +1,70 @@
 ---
 title: "Windows"
-description: "Clips of window states, snapping, sticky windows and the scratchpad."
+description: "Window states, flags, snapping, the scratchpad, rules and focus."
 sidebar:
   order: 3
 ---
 
 import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 States, flags and rules for single windows. [Windows and layouts](../../docs/windows/) has the details.
 
-## Maximized
+## Window states
 
-<Clip src="maximize.mp4" alt="A window grows to fill the monitor below the bar and returns to its tile with the same key." />
+<Clip name="modes" alt="An editor floats, moves by steps, is placed at an exact box, becomes pseudo-tiled, maximized and fullscreen, and returns to its tile." shows={['state:*', 'setting:move_step', 'setting:floating.width_ratio', 'setting:floating.height_ratio', 'shalec:node --state', 'shalec:node --move', 'shalec:node --level', 'key:super+f', 'key:super+m', 'key:super+space', 'key:super+t']} />
 
-A maximized window fills the monitor below the bar and keeps its tile. The same key returns it.
+A window is tiled, floating or pseudo-tiled; maximized and fullscreen apply on top and keep that state. Floating windows have levels among themselves.
 
 ## Snap to half of the monitor
 
-<Clip src="snap.mp4" alt="A floating window dragged to an edge fills that half of the monitor, and gets its old size back when dragged away." />
+<Clip name="snap" alt="A floating window dragged to each edge fills that half of the monitor, and gets its old size back when dragged away." shows={['setting:floating.snap']} />
 
-Drag a floating window to an edge, and it fills that half of the monitor. Drag it away, and it gets its old size back. A setting turns this on.
+A setting turns this on.
 
-## Floating, fullscreen and monocle
+## Flags and their borders
 
-<Clip src="modes.mp4" alt="A window leaves its tile to float, goes fullscreen, and returns to its old place." />
+<Clip name="border_states" alt="Windows get the marked, protected, urgent, sticky and minimized flags in turn, each with its own border color. A protected window refuses to close." shows={['shalec:node --flag', 'shalec:node --close', 'shalec:node --kill', 'setting:floating_border_color', 'setting:marked_border_color', 'setting:protected_border_color', 'setting:sticky_border_color', 'setting:urgent_border_color', 'setting:unfocused_border_color', 'rule:sticky', 'rule:protected', 'rule:marked', 'rule:*_border_color', 'key:super+q', 'key:super+ctrl+q']} />
 
-A window leaves the tiles and later returns to its old place.
-
-## A sticky window
-
-<Clip src="sticky.mp4" alt="A sticky window stays in view while the workspaces change behind it." />
-
-A sticky window is on every workspace.
+A protected window refuses `node -c` and Super+Q; `node -k` still ends it. A sticky window stays on every workspace.
 
 ## The scratchpad
 
-<Clip src="scratch.mp4" alt="One key shows a terminal above all other windows, and the same key hides it." />
+<Clip name="scratch" alt="One key shows a notes window above all others and hides it; a second scratchpad cycles in; a window moves in and out of the scratchpad." shows={['shalec:scratchpad *', 'setting:scratchpad.*', 'rule:state']} />
 
-One key shows a window above all others, and the same key hides it again.
+The first press starts the application of `scratchpad.command.NAME`.
 
-#### Rules: where a window opens, how it looks, and what a capture shows
+## Rules
+
+<Clip name="rules" alt="Rules typed in a terminal: the film opens floating at the bottom right, the terminal gets its own opacity, corners and border, and a browser opens on workspace 3." shows={['shalec:rule --add', 'shalec:rule --list', 'shalec:rule --remove', 'shalec:node --override', 'shalec:node --clear-override', 'rule:workspace', 'rule:monitor', 'rule:go_to_window', 'rule:size', 'rule:position', 'rule:level', 'rule:border', 'lua:rule', 'nix:programs.shale.rules']} />
+
+A rule matches the app ID, instance and title, and sets where a window opens, its state and its look. `--override` sets an option for one open window.
+
+## When an application asks for focus
+
+<Clip name="activation" alt="A terminal on another workspace asks for focus three times: once it gets it, once it turns urgent, once nothing happens." shows={['rule:activation', 'rule:urgent']} />
+
+The `activation` rule option decides.
+
+## Focus and the pointer
+
+<Clip name="focus" alt="On two monitors the focus follows the pointer, the pointer jumps to a focused window, and focus moves across the monitor edge." shows={['setting:focus_follows_pointer', 'setting:pointer_follows_focus', 'setting:pointer_follows_monitor', 'setting:navigation.cross_monitor', 'key:super+<key>', 'key:super+shift+<key>']} />
+
+## X11 popups and the rule list
+
+Some X11 applications open popups that should not take the focus. A rule turns that off; `rule -l` lists the rules in their order.
+
+<Example shows={['rule:x11_popup_focus']}>
+
+<FileCode path="site/outputs/rules.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+### Rules: where a window opens, how it looks, and what a capture shows
+
+<Example shows={['lua:rule']}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -73,7 +97,7 @@ programs.shale = {
 ```
 
 </TabItem>
-<TabItem label="Live">
+<TabItem label="shalec">
 
 ```sh
 shalec rule -a mpv state=floating size=640x50%
@@ -82,7 +106,11 @@ shalec rule -a mpv state=floating size=640x50%
 </TabItem>
 </Tabs>
 
-#### A notes scratchpad on one key
+</Example>
+
+### A notes scratchpad on one key
+
+<Example shows={['nix:programs.shale.scratchpads', 'setting:scratchpad.command.<name>']}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -103,7 +131,7 @@ programs.shale = {
 ```
 
 </TabItem>
-<TabItem label="Live">
+<TabItem label="shalec">
 
 ```sh
 shalec scratchpad toggle notes
@@ -112,13 +140,6 @@ shalec scratchpad toggle notes
 </TabItem>
 </Tabs>
 
-## Also
-
-- Flags: sticky, protected (no command closes it), marked, urgent and minimized.
-- Three levels: below, normal and above the other windows.
-- Rules match the app ID, the instance and the title, and set where a window opens, in which state, and how it looks.
-- A setting decides what an application gets when it asks for focus: the focus, the urgent flag, or nothing.
-- X11 applications run through Xwayland, and shale ends an Xwayland that hangs.
-- When a window closes, the focus returns to the window used before it.
+</Example>
 
 The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

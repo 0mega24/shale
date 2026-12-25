@@ -1,40 +1,126 @@
 ---
-title: "Session and mistakes"
-description: "Clips of staying awake, key bindings under the lock, config mistakes and labeled bindings."
+title: "Keys and session"
+description: "Key bindings, staying awake, keys under the lock, config mistakes and labeled bindings."
 sidebar:
   order: 8
 ---
 
 import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-What happens while you are away, and when the config has a mistake.
+The default key bindings, what you bind yourself, and what happens when the config has a mistake.
+
+## The default keys
+
+<Clip name="keys" alt="The default config: a terminal, the launcher, focus and move by direction, workspaces, the Overview, reload and quit." shows={['key:*', 'shalec:wm --quit']} />
+
+Without a config of your own these keys apply; [Keys](../../docs/keys/) lists them all.
 
 ## Keep the computer awake
 
-<Clip src="n_awake.mp4" alt="One command holds off every idle step until it is turned off, and another one puts one monitor to sleep." />
-
-One command holds off every idle step until you turn it off, for a long build or a talk. Another one puts a single monitor to sleep.
+<Clip name="n_awake" alt="One command holds off every idle step until it is turned off, and another one puts one monitor to sleep." shows={['shalec:wm --stay-awake', 'rule:idle_inhibit']} />
 
 ## A key that works under the lock
 
-<Clip src="n_lock.webp" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." />
+<Clip name="n_lock" alt="A video pauses with the Play key while the lock screen is shown, and continues afterwards." shows={['shalec:wm --while-locked', 'hook:session']} />
 
 Play and pause while the session is locked. All other keys wait for the unlock.
 
 ## A mistake in the config
 
-<Clip src="n_error.mp4" alt="A config with a typo reloads. The rest of the config applies, and the error names the line." />
-
-The rest of the config keeps working, and a desktop shell can show what is wrong and on which line.
+<Clip name="n_error" alt="A config with a typo reloads. The rest of the config applies, and the error names the line." shows={['program:shale --check-config', 'lua:config']} />
 
 ## Key bindings that say what they do
 
-<Clip src="n_labels.webp" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." />
+<Clip name="n_labels" alt="A list of key bindings with their labels over the windows, then a video in fullscreen." shows={['shalec:wm --label']} />
 
 Each binding can have a label, for a panel that shows what a key does.
 
-#### Volume and media keys under the lock
+## Bind keys at runtime
+
+Bindings from `shalec wm` last until the next reload. `--binds` lists all of them as JSON:
+
+<Example shows={['shalec:wm --bind', 'shalec:wm --unbind', 'shalec:wm --binds', 'shalec:wm --repeat-delay', 'shalec:wm --repeat-interval', 'lua:bind', 'nix:programs.shale.binds']}>
+
+<FileCode path="site/outputs/wm-binds.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## Chains, tables and repeat
+
+A chain is two keys in a row, `super+w;s`; a key table stays active until Escape, `super+w:h`. They and held keys use these settings:
+
+<Example shows={['setting:bindings.*']}>
+
+```lua
+config{["bindings.chain_timeout_ms"] = 1000, ["bindings.repeat_delay_ms"] = 300, ["bindings.repeat_interval_ms"] = 40}
+bind("super+w;s", "shalec subspace -l columns")
+bind("super+w:h", "shalec node -z west -40 0")
+```
+
+</Example>
+
+## Session settings
+
+These have no picture. `shalec config` reads a setting back:
+
+<Example shows={['setting:session.vt_switching', 'setting:xwayland.enabled', 'shalec:config <KEY> [VALUE]', 'shalec:config -m <SEL> <KEY> [VALUE]', 'nix:programs.shale.settings']}>
+
+```lua
+config{["session.vt_switching"] = true, ["xwayland.enabled"] = true}
+```
+
+<FileCode path="site/outputs/config.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+### Key bindings: a program, a chain of two keys, and a key that repeats while held
+
+<Example shows={[]}>
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+bind("super+Return", "foot")
+bind("super+w;s", "shalec subspace -l columns")
+bind("super+Right", "shalec node -f east",
+     {repeat_delay_ms = 300})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  binds = {
+    "super+Return" = "foot";
+    "super+w;s" = "shalec subspace -l columns";
+    "super+Right" = {
+      command = "shalec node -f east";
+      repeat_delay_ms = 300;
+    };
+  };
+};
+```
+
+</TabItem>
+<TabItem label="shalec">
+
+```sh
+shalec wm --bind super+Return -- foot
+```
+
+</TabItem>
+</Tabs>
+
+</Example>
+
+### Volume and media keys under the lock
+
+<Example shows={[]}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -59,5 +145,7 @@ programs.shale = {
 
 </TabItem>
 </Tabs>
+
+</Example>
 
 The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

@@ -1,0 +1,78 @@
+---
+title: "Programs"
+description: "What each installed program does: shale, shalec, shale-session, shale-doctor and shale-keys, with real output."
+sidebar:
+  order: 15
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
+
+Shale installs five programs. The outputs on this page come from a headless shale (`make site-capture`).
+
+## shale
+
+The compositor. Its options:
+
+<Example shows={['program:shale', 'program:shale --help', 'program:shale --version', 'program:shale -s', 'program:shale --no-hooks']}>
+
+<FileCode path="site/outputs/shale-help.txt" lang="sh" title="Terminal" />
+
+<FileCode path="site/outputs/shale-version.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## shale --check-config
+
+Reads a config the way shale does and prints each mistake with its line, without starting a session:
+
+<Example shows={['program:shale --check-config']}>
+
+<FileCode path="site/outputs/check-config.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## shale-session
+
+<Clip name="session" alt="shale-session starts from a text console, and a debug log fills next to it." shows={['program:shale-session', 'program:shale -d', 'program:shale -l', 'nix:programs.shale.extraSessionCommands', 'nix:programs.shale.extraPackages', 'nix:programs.shale.enable', 'nix:programs.shale.package']} />
+
+The launcher of a login: it sets the session environment, starts shale with a log in `$XDG_STATE_HOME`, and ends the session services afterwards. `shale -d -l FILE` writes a debug log.
+
+## shale-doctor
+
+<Clip name="doctor" alt="shale-doctor prints its report on a working session, then again with the portal stopped." shows={['program:shale-doctor']} />
+
+Checks the parts of a session that shale does not start itself: portals, the keyring, the session bus.
+
+## shale-keys
+
+Prints the first keys and how to create a config. The terminal that opens in a session without a config runs it:
+
+<Example shows={['program:shale-keys']}>
+
+<FileCode path="site/outputs/shale-keys.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## shalec query
+
+`shalec` sends one command and prints the answer. `query` returns what the event stream does not have. These are real answers with two windows open:
+
+<Example shows={['program:shalec', 'shalec:query *']}>
+
+<FileCode path="site/outputs/query-tree.json" lang="json" title="shalec query -T" />
+
+<FileCode path="site/outputs/query-node.json" lang="json" title="shalec query -T -n ID" />
+
+<FileCode path="site/outputs/query-effects.json" lang="json" title="shalec query --effects" />
+
+<FileCode path="site/outputs/query-blur.json" lang="json" title="shalec query --blur" />
+
+<FileCode path="site/outputs/query-perf.json" lang="json" title="shalec query --perf" />
+
+<FileCode path="site/outputs/query-layer-surfaces.json" lang="json" title="shalec query --layer-surfaces (no bar in this session)" />
+
+</Example>
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

@@ -1,151 +1,60 @@
 ---
 title: "Lua and scripts"
-description: "Clips of the included Lua plugins, hooks, commands and the event stream."
+description: "Hooks, commands, layouts, timers and the event stream."
 sidebar:
   order: 12
 ---
 
 import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-A Lua plugin is a folder of Lua. Seven come with shale, all off until your config names one. The same calls work in your config and in a plugin. [Lua](../../docs/lua/) has the details.
-
-## swallow
-
-<Clip src="swallow.mp4" alt="An application started from a terminal takes the terminal's place, and the terminal returns when the application closes." />
-
-An application started from a terminal takes the terminal's place until it closes. Options: `terminals`, `skip`.
-
-## smart_gaps
-
-<Clip src="smart_gaps.mp4" alt="A window alone on its workspace loses its gaps, and gets them back when a second window opens." />
-
-A window alone on its subspace gets no gaps.
-
-## quiet
-
-<Clip src="focus_time.mp4" alt="During a focus timer, all windows but the focused one dim, and new windows wait on another workspace." />
-
-A focus timer: every window but the focused one dims, and new windows wait on another workspace until it ends.
+The same Lua calls work in your config and in a Lua plugin. [Lua](../../docs/lua/) has the details.
 
 ## React to a window
 
-<Clip src="hook.mp4" alt="A hook in the config reacts each time a window changes." />
+<Clip name="hook" alt="A hook makes the video fullscreen when it opens, and another pauses it when the session locks." shows={['lua:on', 'hook:window', 'lua:shale.run', 'lua:shale.spawn', 'nix:programs.shale.hooks']} />
 
 A hook receives each change, with the state before and after.
 
 ## Your own commands
 
-<Clip src="command_lua.mp4" alt="A command written in Lua runs from a key and from a terminal." />
-
-Written in Lua, and called from a key, a script or a button of a bar.
+<Clip name="command_lua" alt="A command written in Lua runs from a key and from a terminal, and prints its answer." shows={['lua:command', 'shalec:lua NAME [ARGS...]', 'nix:programs.shale.commands']} />
 
 ## A mistake costs one line
 
-<Clip src="reload.mp4" alt="A config with a typo reloads. The typo is reported and skipped, and the next line applies." />
-
-The mistake is reported and skipped, and the line after it still works.
+<Clip name="reload" alt="A config with a typo reloads. The typo is reported and skipped, and the next line applies." shows={['key:super+shift+r']} />
 
 ## The event stream
 
-<Clip src="stream.mp4" alt="A terminal prints the full state once, then one line for each change." />
+<Clip name="stream" alt="A terminal prints the full state once, then one line for each change while windows open, move and close." shows={['shalec:watch', 'stream:full', 'stream:patch']} />
 
-The full state once, then each change as one line.
+## Read the state from Lua
 
-#### Enable a plugin
+These commands of the capture config use `shale.get`, `shale.monitors`, `shale.query` and `shale.after`; the answers are real:
 
-<Tabs syncKey="config">
-<TabItem label="Lua">
+<Example shows={['lua:shale.get', 'lua:shale.query', 'lua:shale.monitors', 'lua:shale.after', 'hook:focus', 'hook:stack']}>
 
-```lua
--- the folder is ~/.config/shale/plugins/swallow
-plugin("swallow", {skip = {"wev"}})
-```
+<FileCode path="site/capture.py" lang="python" title="site/capture.py (the config is CONFIG)" />
 
-</TabItem>
-<TabItem label="Nix">
+<FileCode path="site/outputs/lua.txt" lang="sh" title="Terminal" />
 
-```nix
-programs.shale = {
-  plugins.swallow = {
-    src = "${config.programs.shale.package}/share/shale/plugins/swallow";
-    options.skip = [ "wev" ];
-  };
-};
-```
+</Example>
 
-</TabItem>
-</Tabs>
+## The event stream, message by message
 
-#### A hook: pause the music when the session locks
+One connection to the socket: `hello`, then `watch`, the full state, a `do` command, its `patch` and its `done`:
 
-<Tabs syncKey="config">
-<TabItem label="Lua">
+<Example shows={['stream:*', 'shalec:watch --once']}>
 
-```lua
-on("session", function(new, old)
-    if new.locked and not old.locked then
-        shale.spawn("playerctl pause")
-    end
-end)
-```
+<FileCode path="site/outputs/stream.txt" lang="text" title="The socket" />
 
-</TabItem>
-<TabItem label="Nix">
+</Example>
 
-```nix
-programs.shale = {
-  hooks = [
-    {
-      on = "session";
-      lua = ''
-        if new.locked and not old.locked then
-          shale.spawn("playerctl pause")
-        end
-      '';
-    }
-  ];
-};
-```
+### A layout of your own
 
-</TabItem>
-</Tabs>
-
-#### A command for shalec lua
-
-<Tabs syncKey="config">
-<TabItem label="Lua">
-
-```lua
-command("gap", function(args)
-    shale.run("config", "outer_gap", args[1])
-    return "the gap is " .. args[1]
-end)
-```
-
-</TabItem>
-<TabItem label="Nix">
-
-```nix
-programs.shale = {
-  commands.gap = ''
-    shale.run("config", "outer_gap", args[1])
-    return "the gap is " .. args[1]
-  '';
-};
-```
-
-</TabItem>
-<TabItem label="Live">
-
-```sh
-shalec lua gap 12
-```
-
-</TabItem>
-</Tabs>
-
-#### A layout of your own
+<Example shows={['nix:programs.shale.layouts']}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -180,7 +89,7 @@ programs.shale = {
 ```
 
 </TabItem>
-<TabItem label="Live">
+<TabItem label="shalec">
 
 ```sh
 shalec subspace -l rows
@@ -189,7 +98,11 @@ shalec subspace -l rows
 </TabItem>
 </Tabs>
 
-#### A key that runs a Lua function
+</Example>
+
+### A key that runs a Lua function
+
+<Example shows={[]}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -216,9 +129,19 @@ programs.shale = {
 </TabItem>
 </Tabs>
 
-## Also
+</Example>
 
-- `restore` starts the applications of the last session again and puts their windows back.
-- `even_columns`, `master_stack` and `centered_master` are layouts.
+## Your own Lua files
+
+A file next to `init.lua` can hold part of the config, and `extraLua` adds lines at the end in Nix:
+
+<Example shows={['nix:programs.shale.luaModules', 'nix:programs.shale.extraLua']}>
+
+```nix
+programs.shale.luaModules.keys = ''bind("super+b", "firefox")'';
+programs.shale.extraLua = ''require("keys")'';
+```
+
+</Example>
 
 The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

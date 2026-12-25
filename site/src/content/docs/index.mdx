@@ -20,8 +20,7 @@ hero:
 import Clip from '../../components/Clip.astro';
 
 <Clip
-	src="readme-work-1080p.webp"
-	still={false}
+	name="readme-work-1080p"
 	alt="A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2."
 />
 
@@ -35,7 +34,7 @@ Each workspace has its own layout, on each monitor it covers, and you can switch
 <div class="layouts">
 <div>
 
-<Clip src="tiles.mp4" alt="New windows split the focused tile in two. When a window closes, its neighbor takes back the space." />
+<Clip name="tiles" alt="New windows split the focused tile in two. When a window closes, its neighbor takes back the space." />
 
 **Tree layout**, the default. Each new window splits a tile in two, by default the focused tile along its longer side. You
 can choose the side and resize the tiles by hand.
@@ -43,7 +42,7 @@ can choose the side and resize the tiles by hand.
 </div>
 <div>
 
-<Clip src="columns.mp4" alt="Windows open as columns in a strip wider than the monitor. The strip scrolls to show the focused column." />
+<Clip name="columns" alt="Windows open as columns in a strip wider than the monitor. The strip scrolls to show the focused column." />
 
 **Columns layout** (scrolling columns). Each window gets a column in a strip that can extend past the edges of the monitor.
 A new column does not shrink the others.
@@ -51,7 +50,7 @@ A new column does not shrink the others.
 </div>
 <div>
 
-<Clip src="canvas.mp4" alt="Windows sit on a surface larger than the monitor, and the view pans across it in every direction." />
+<Clip name="canvas" alt="Windows sit on a surface larger than the monitor, and the view pans across it in every direction." />
 
 **Canvas.** Windows sit on a surface larger than the monitor. The monitor shows one part of it, the view, which you pan in
 any direction.
@@ -59,7 +58,7 @@ any direction.
 </div>
 <div>
 
-<Clip src="layouts.mp4" alt="The windows of one workspace change between layouts from Lua plugins and a layout written in the config." />
+<Clip name="layouts" alt="The windows of one workspace change between layouts from Lua plugins and a layout written in the config." />
 
 **Monocle** shows one window at a time, and a **Lua layout** is a function you write that places the windows.
 

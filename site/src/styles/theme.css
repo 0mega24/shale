@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: BSD-2-Clause */
-/* The shale colors for Starlight: a cool gray like the stone, and one teal accent. Dark is the main mode; light uses the
-   same hues on a pale ground. System fonts only. */
+/* The shale colors for Starlight: a cool gray like the stone, and the sky blue of the clips' palette (#7DD3FC, the
+   focused border). Dark is the main mode; light uses a darker blue of the same hue, for contrast. System fonts only. */
 
 /* Dark. Starlight's gray-1 is the brightest text and gray-6 the dimmest surface. */
 :root,
@@ -15,10 +15,10 @@
 	--sl-color-gray-7: #1f2327;
 	--sl-color-black: #171a1d;
 
-	--sl-color-accent-low: #1e3834;
-	--sl-color-accent: #5fb3a5;
-	--sl-color-accent-high: #a6dcd2;
-	--sl-color-text-accent: #8fd0c4;
+	--sl-color-accent-low: #0c3448;
+	--sl-color-accent: #7dd3fc;
+	--sl-color-accent-high: #bae6fd;
+	--sl-color-text-accent: #7dd3fc;
 	--sl-color-text-invert: #171a1d;
 
 	--sl-color-bg-nav: #1c2023;
@@ -28,7 +28,7 @@
 	--sl-color-hairline-shade: #2a2f34;
 }
 
-/* Light: dark text on a pale gray. Links #23675c on #f6f7f8 are about 6:1. */
+/* Light: dark text on a pale gray. Links #0369a1 on #f6f7f8 are about 5.6:1. */
 :root[data-theme='light'] {
 	--sl-color-white: #15181b;
 	--sl-color-gray-1: #22272b;
@@ -40,10 +40,10 @@
 	--sl-color-gray-7: #eef0f2;
 	--sl-color-black: #f6f7f8;
 
-	--sl-color-accent-low: #d3ebe6;
-	--sl-color-accent: #2f8576;
-	--sl-color-accent-high: #1d5149;
-	--sl-color-text-accent: #23675c;
+	--sl-color-accent-low: #e0f2fe;
+	--sl-color-accent: #0369a1;
+	--sl-color-accent-high: #075985;
+	--sl-color-text-accent: #0369a1;
 	--sl-color-text-invert: #f6f7f8;
 
 	--sl-color-bg-nav: #eef0f2;

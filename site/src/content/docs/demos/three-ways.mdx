@@ -1,0 +1,64 @@
+---
+title: "Lua, Nix and shalec"
+description: "How one setting is set in Lua, in Nix and at runtime, and a Nix config with every option."
+sidebar:
+  order: 16
+---
+
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Every setting exists in Lua, in the Nix modules and over IPC. `init.lua` and Nix last; `shalec` changes the running session until the next reload.
+
+## One setting, three ways
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config("corner.radius", 10)
+config_for("desk", "outer_gap", 16)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale.settings.corner.radius = 10;
+programs.shale.scopes.desk.outer_gap = 16;
+```
+
+</TabItem>
+<TabItem label="shalec">
+
+```sh
+shalec config corner.radius 10
+shalec config -m desk outer_gap 16
+```
+
+</TabItem>
+</Tabs>
+
+## Every Nix option
+
+This home-manager config uses every option of `programs.shale`. Below it is the `init.lua` that the module writes from it, built when the outputs were recorded. On NixOS, `extraSessionCommands` and `extraPackages` add to the session.
+
+<Example shows={['nix:*']}>
+
+<FileCode path="site/nix/example.nix" lang="nix" title="site/nix/example.nix" />
+
+<FileCode path="site/outputs/nix-init.txt" lang="lua" title="init.lua, as the module writes it" />
+
+```nix
+# NixOS
+programs.shale = {
+  enable = true;
+  extraSessionCommands = "export WLR_DRM_DEVICES=/dev/dri/card1";
+  extraPackages = [ pkgs.foot pkgs.fuzzel ];
+};
+```
+
+</Example>
+
+The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

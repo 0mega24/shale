@@ -1,19 +1,32 @@
 // SPDX-License-Identifier: BSD-2-Clause
-// Lists the clips and stills that the pages name and that are missing: in a folder, or by default on the branch media.
-// Usage: node site/clips.mjs [dir]. Exits 1 when one is missing.
+// Lists the clips and stills that the pages name and that are missing: in a folder, or by default on the branch media. A
+// clip NAME needs NAME-web.av1.mp4, NAME-web.mp4 and NAME-still.jpg; a picture (still) only NAME-still.jpg.
+// Usage: node site/clips.mjs [dir]. Exits 1 when one is missing. With --sizes DIR: the MB of the media of each page.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const pages = join(import.meta.dirname, 'src/content/docs');
 const named = new Set();
+const pageFiles = new Map();
 for (const f of readdirSync(pages, { recursive: true })) {
 	if (!f.endsWith('.mdx')) continue;
 	for (const [tag] of readFileSync(join(pages, f), 'utf8').matchAll(/<Clip\b[^>]*>/g)) {
-		const src = tag.match(/src="([^"]+)"/)[1];
-		named.add(src);
-		if (!/still=\{false\}/.test(tag)) named.add(src.replace(/\.mp4$/, '.jpg').replace(/\.webp$/, '-still.jpg'));
+		const name = tag.match(/name="([^"]+)"/)[1];
+		const files = [`${name}-still.jpg`, ...(/\bstill\b/.test(tag) ? [] : [`${name}-web.av1.mp4`, `${name}-web.mp4`])];
+		for (const file of files) named.add(file);
+		pageFiles.set(f, [...(pageFiles.get(f) ?? []), ...files]);
 	}
+}
+if (process.argv[2] === '--sizes') {
+	const mb = (files) =>
+		(files.reduce((sum, f) => sum + (existsSync(join(process.argv[3], f)) ? statSync(join(process.argv[3], f)).size : 0), 0) / 1e6).toFixed(1);
+	console.log('page | stills MB | AV1 MB | H.264 MB | files missing');
+	for (const [page, files] of [...pageFiles].sort()) {
+		const missing = files.filter((f) => !existsSync(join(process.argv[3], f))).length;
+		console.log(`${page} | ${mb(files.filter((f) => f.endsWith('.jpg')))} | ${mb(files.filter((f) => f.endsWith('.av1.mp4')))} | ${mb(files.filter((f) => /-web\.mp4$/.test(f)))} | ${missing}`);
+	}
+	process.exit(0);
 }
 const dir = process.argv[2];
 const there = dir

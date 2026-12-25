@@ -1,52 +1,29 @@
 ---
 title: "Workspaces and touchpad"
-description: "Clips of workspace changes and touchpad swipes."
+description: "Workspace changes, their animation, and touchpad swipes."
 sidebar:
   order: 6
 ---
 
 import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 Switch workspaces by key, by command, or with three fingers.
 
 ## Switch, and take a window along
 
-<Clip src="works.mp4" alt="The workspace changes with the default animation, and a window moves along to the next one." />
+<Clip name="works" alt="The workspace changes, a window moves along to the next one, then the change slides and fades. One workspace shows on the other monitor while the focus stays." shows={['setting:animation.workspace_change', 'shalec:workspace --focus', 'shalec:workspace --show', 'shalec:workspace --close', 'shalec:subspace --focus', 'shalec:subspace --swap', 'example:workspaces.lua', 'key:super+<i>', 'key:super+shift+<i>', 'hook:workspace', 'hook:subspace']} />
 
-The default animation fades and scales the windows.
+`animation.workspace_change` is `none`, `slide` or `fade`.
 
-## Slide
+## Swipes that follow the fingers
 
-<Clip src="work_slide.mp4" alt="Both workspaces slide as one image." />
+<Clip name="f_works" alt="A three-finger swipe moves the workspaces with the fingers and a short one springs back; on columns the strip scrolls, on a canvas the view pans; four fingers up open the Overview." shows={['setting:gestures.follow_fingers', 'lua:gesture', 'nix:programs.shale.gestures', 'example:laptop.lua']} />
 
-Both workspaces move as one image. Quick key presses do not wait for the slide.
+### Touchpad settings, swipes that follow the fingers, and a gesture of your own
 
-## Fade
-
-<Clip src="work_fade.mp4" alt="One workspace fades into the next." />
-
-One workspace fades into the other.
-
-## Three fingers switch the workspace
-
-<Clip src="f_works.mp4" alt="A three-finger swipe moves the workspaces with the fingers, and a short swipe springs back." />
-
-The workspace follows the fingers. Let go too early, and it springs back.
-
-## Three fingers scroll the columns
-
-<Clip src="f_row.mp4" alt="A three-finger swipe scrolls the strip of columns, which stops at a column and focuses it." />
-
-The strip stops at a column and focuses it.
-
-## Three fingers pan the canvas
-
-<Clip src="f_canvas.mp4" alt="A three-finger swipe pans the canvas in every direction." />
-
-In every direction. The view stays where you let go.
-
-#### Touchpad settings, swipes that follow the fingers, and a gesture of your own
+<Example shows={['nix:programs.shale.inputs']}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -75,7 +52,7 @@ programs.shale = {
 ```
 
 </TabItem>
-<TabItem label="Live">
+<TabItem label="shalec">
 
 ```sh
 shalec config -i type:touchpad input.natural_scroll true
@@ -84,9 +61,6 @@ shalec config -i type:touchpad input.natural_scroll true
 </TabItem>
 </Tabs>
 
-## Also
-
-- Any swipe with 3 to 5 fingers and any pinch with 2 to 5 can run a command.
-- Speed, tap, scroll method, natural scrolling and more, for each touchpad.
+</Example>
 
 The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

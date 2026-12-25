@@ -1,78 +1,61 @@
 ---
 title: "Keyboards, touchpad and pen"
-description: "Clips of per-device keyboard layouts, a laptop pen on another monitor, and laptop switches."
+description: "Keyboard layouts, touchpad and pointer settings, a laptop pen, the cursor, and laptop switches."
 sidebar:
   order: 7
 ---
 
 import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 Each input device can have its own settings. Shale recognizes a device by its vendor, product, name and serial number.
 
-## A layout for one keyboard
+## A layout for each keyboard
 
-<Clip src="n_layout.mp4" alt="One keyboard types Russian while the other one stays English." />
-
-One keyboard types Russian while the other one stays English. This also works with QMK and ZMK keyboards.
+<Clip name="n_layout" alt="One keyboard types Russian while the other one stays English, and a command switches the layout." shows={['setting:keyboard.layout', 'setting:keyboard.variant', 'setting:keyboard.options', 'shalec:wm --keyboard-layout', 'lua:input']} />
 
 ## A laptop's pen on another monitor
 
-<Clip src="n_pen.webp" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." />
+<Clip name="n_pen" alt="A circle drawn with a pen is first too wide, then round, then small at its actual size." shows={['setting:input.monitor', 'setting:input.tablet_monitor', 'setting:input.map_*', 'shalec:wm --map-position', 'shalec:wm -i']} />
 
-A circle stays a circle, also on a monitor of another shape. Or the pen covers one part of the monitor at its actual size, and a key moves that part to where you draw.
+A circle stays a circle on a monitor of another shape. Or the pen covers one part of the monitor at its actual size, and a key moves that part.
 
 ## The touchpad pauses while a mouse is connected
 
-<Clip src="n_touchpad.mp4" alt="The touchpad stops working when a mouse is plugged in, and works again when the mouse is unplugged." />
-
-It works again when you unplug the mouse. A key can turn it off too.
+<Clip name="n_touchpad" alt="The touchpad stops working when a mouse is plugged in, and works again when the mouse is unplugged." shows={['setting:input.disable_with_mouse', 'setting:input.enabled', 'setting:input.tap_to_click', 'setting:input.natural_scroll', 'setting:input.scroll_speed', 'shalec:config -i <DEVICE> <KEY> [VALUE]', 'hook:device']} />
 
 ## Lid, tablet mode and battery
 
-<Clip src="n_power.webp" alt="A translucent window over a video loses its blur on battery, and a laptop window moves to the desk monitor when the lid closes." />
+<Clip name="n_power" alt="A translucent window over a video loses its blur on battery, and a laptop window moves to the desk monitor when the lid closes." />
 
 The event stream tells a bar about them, and idle steps can differ on battery.
 
-#### Key bindings: a program, a chain of two keys, and a key that repeats while held
+## The cursor
 
-<Tabs syncKey="config">
-<TabItem label="Lua">
+<Clip name="cursor" alt="The cursor grows, changes theme and returns." shows={['setting:cursor.*']} />
+
+## Pointer feel and keymap details
+
+These settings change how the pointer and the keys feel, which a clip cannot show. `shalec query --devices` lists each device and the settings that apply to it:
+
+<Example shows={['setting:input.*', 'setting:keyboard.*', 'shalec:query --devices']}>
 
 ```lua
-bind("super+Return", "foot")
-bind("super+w;s", "shalec subspace -l columns")
-bind("super+Right", "shalec node -f east",
-     {repeat_delay_ms = 300})
+input("type:pointer", {accel_profile = "flat", accel_speed = 0.2, left_handed = false, middle_emulation = true})
+input("type:touchpad", {click_method = "clickfinger", scroll_method = "two_finger", drag_lock = true, disable_while_typing = true})
+config{["keyboard.repeat_delay_ms"] = 300, ["keyboard.repeat_rate"] = 30, ["keyboard.numlock"] = true,
+       ["keyboard.model"] = "pc105", ["keyboard.rules"] = "evdev"}
 ```
 
-</TabItem>
-<TabItem label="Nix">
+<FileCode path="site/outputs/query-devices.json" lang="json" title="shalec query --devices" />
 
-```nix
-programs.shale = {
-  binds = {
-    "super+Return" = "foot";
-    "super+w;s" = "shalec subspace -l columns";
-    "super+Right" = {
-      command = "shalec node -f east";
-      repeat_delay_ms = 300;
-    };
-  };
-};
-```
+</Example>
 
-</TabItem>
-<TabItem label="Live">
+### A second keyboard with its own layout
 
-```sh
-shalec wm --bind super+Return -- foot
-```
-
-</TabItem>
-</Tabs>
-
-#### A second keyboard with its own layout
+<Example shows={[]}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -93,7 +76,7 @@ programs.shale = {
 ```
 
 </TabItem>
-<TabItem label="Live">
+<TabItem label="shalec">
 
 ```sh
 shalec wm --keyboard-layout next
@@ -102,7 +85,11 @@ shalec wm --keyboard-layout next
 </TabItem>
 </Tabs>
 
-#### A laptop pen on the monitor next to it
+</Example>
+
+### A laptop pen on the monitor next to it
+
+<Example shows={[]}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -133,7 +120,7 @@ programs.shale = {
 ```
 
 </TabItem>
-<TabItem label="Live">
+<TabItem label="shalec">
 
 ```sh
 shalec config -i type:tablet input.map_keep_shape true
@@ -142,10 +129,6 @@ shalec config -i type:tablet input.map_keep_shape true
 </TabItem>
 </Tabs>
 
-## Also
-
-- One command switches to the next keyboard layout, and the event stream reports its name and caps lock to a bar.
-- A touchscreen belongs to its own monitor.
-- A device that is not plugged in can already have its settings.
+</Example>
 
 The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

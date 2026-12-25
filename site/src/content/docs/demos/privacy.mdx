@@ -1,28 +1,35 @@
 ---
 title: "Private windows and idle"
-description: "Clips of a private window in a recording, and the idle steps."
+description: "A private window in a recording, and what happens when nobody is there."
 sidebar:
   order: 11
 ---
 
 import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 What your monitor shows, what a capture shows, and what happens when nobody is there.
 
 ## What you see, and what a recording sees
 
-<Clip src="private.mp4" alt="On the left, the monitor with a private window. On the right, a recording of the same moments, where the window is missing or black." />
+<Clip name="private" alt="On the left, the monitor with a private window. On the right, a recording of the same moments, where the window is missing or black." shows={['rule:private']} />
 
-Left is your monitor, right is a recording of it at the same moments. A capture shows what is behind a private window, or black. See the [limits](../../docs/windows/#limits-of-private-windows).
+See the [limits](../../docs/windows/#limits-of-private-windows).
+
+## The private example
+
+<Clip name="private_ex" alt="With private.lua, the password manager is black in a recording and a private browser window is hidden." shows={['example:private.lua']} />
 
 ## Dim when nobody is there
 
-<Clip src="idle.mp4" alt="After a time without input, the monitors dim and then turn off." />
+<Clip name="idle" alt="After a time without input the monitors dim, then turn off; a key wakes them." shows={['lua:idle', 'setting:idle.*', 'nix:programs.shale.idle']} />
 
-Then the monitors turn off, the session locks, or a command of your own runs.
+Then the session can lock, or a command of your own runs.
 
-#### What starts after login, and what happens while you are away
+### What starts after login, and what happens while you are away
+
+<Example shows={['lua:autostart', 'nix:programs.shale.autostart']}>
 
 <Tabs syncKey="config">
 <TabItem label="Lua">
@@ -53,9 +60,6 @@ programs.shale = {
 </TabItem>
 </Tabs>
 
-## Also
-
-- The lock covers every monitor, and the session stays locked when the lock program crashes.
-- A window can hold off the idle steps while you watch a video.
+</Example>
 
 The video and wallpapers in the clips are from NASA; see [credits](../../#credits).

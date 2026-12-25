@@ -1,0 +1,11 @@
+$ cat init.lua
+config("outer_gap", 8)
+config("outer_gapp", 8)
+config("corner.radius", "round")
+rule("firefox", {opacity = 2})
+bind("super+Return", "foot")
+$ shale --check-config init.lua
+init.lua:2: config: unknown config key 'outer_gapp'
+init.lua:3: config: invalid value 'round' for corner.radius
+$ echo $?
+1

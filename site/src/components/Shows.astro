@@ -1,0 +1,61 @@
+---
+// SPDX-License-Identifier: BSD-2-Clause
+// The items that a clip or an example shows, each with its one line from the sources and a link to its reference row.
+// site/coverage.mjs reads the same shows={[...]} lists, so an item that no page names fails the build.
+import { resolve } from '../../coverage.mjs';
+
+interface Props {
+	shows: string[];
+}
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const html = (text: string) =>
+	text
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+		.replace(/`([^`]+)`/g, '<code>$1</code>');
+const items = resolve(Astro.props.shows);
+---
+
+{
+	items.length > 0 && (
+		<dl class="shows">
+			{items.map((i) => (
+				<>
+					<dt>
+						<a href={base + i.href}>
+							<code>{i.name}</code>
+						</a>
+					</dt>
+					<dd set:html={html(i.what)} />
+				</>
+			))}
+		</dl>
+	)
+}
+
+<style>
+	.shows {
+		display: grid;
+		grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+		gap: 0.25rem 1rem;
+		margin: 0.75rem 0 0;
+		font-size: var(--sl-text-sm);
+	}
+	.shows dt,
+	.shows dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	.shows dd {
+		color: var(--sl-color-gray-2);
+	}
+	@media (max-width: 40rem) {
+		.shows {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.shows dd {
+			margin-bottom: 0.4rem;
+		}
+	}
+</style>

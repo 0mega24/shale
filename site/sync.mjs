@@ -5,6 +5,7 @@
 // build. Usage: node sync.mjs, from the site folder.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
+import { shown, slugOf } from './coverage.mjs';
 
 const root = join(import.meta.dirname, '..');
 const out = join(import.meta.dirname, 'src/content/docs/docs');
@@ -32,14 +33,7 @@ const outsideCode = (text, edit) => {
 	return result + edit(text.slice(last));
 };
 
-// Heading ids as GitHub makes them, the same rule as scripts/check-docs.py, with -1, -2 for repeats (github-slugger,
-// which Starlight uses too).
-const slugOf = (heading) =>
-	heading
-		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-		.toLowerCase()
-		.replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, '')
-		.replace(/ /g, '-');
+// Heading ids: slugOf, with -1, -2 for repeats (github-slugger, which Starlight uses too).
 const parse = (src) => {
 	const text = readFileSync(join(root, src), 'utf8');
 	const title = text.match(/^# (.+)\n/m);
@@ -78,12 +72,24 @@ const link = (from, target) => {
 	return `${github}/${kind}/main/${file}${hash ? `#${hash}` : ''}`;
 };
 
+// Each row of a setting on the Settings page gets an id, and a link to each demo that shows it. The demos link back
+// to that id (src/components/Clip.astro).
+const demos = shown();
+const settingRows = (text) =>
+	text.replace(/^\| `([^`]+)` \|(.*)\|$/gm, (row, key, rest) => {
+		const pages = demos.get(`setting:${key}`);
+		if (!pages) return row;
+		const links = pages.map((p) => `[${p.split('/').at(-1) || 'start'}](../../${p ? `${p}/` : ''})`).join(', ');
+		return `| <span id="setting-${key}"></span>\`${key}\` |${rest}${links ? ` Demo: ${links}.` : ''} |`;
+	});
+
 rmSync(out, { recursive: true, force: true });
 for (const [src, slug] of pages) {
 	const { title, body } = parsed.get(src);
-	const text = outsideCode(body, (part) =>
+	let text = outsideCode(body, (part) =>
 		part.replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${link(src, target)})`),
 	);
+	if (src === 'docs/settings.md') text = outsideCode(text, settingRows);
 	const file = join(out, `${slug.replace(/^docs\/?/, '') || 'index'}.md`);
 	mkdirSync(dirname(file), { recursive: true });
 	writeFileSync(file, `---\ntitle: ${JSON.stringify(title)}\n---\n\n${text.trimStart()}`);

@@ -1,0 +1,8 @@
+$ shalec rule -a mpv state=floating size=640x50%
+$ shalec rule -l
+1: editor corner=16 opacity=0.95
+2: film position=-20,100% size=640x50% state=floating
+3: term:*:* x11_popup_focus=false
+4: mpv state=floating size=640x50%
+$ shalec rule -r all
+$ shalec rule -l
