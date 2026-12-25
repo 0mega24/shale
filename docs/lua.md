@@ -119,6 +119,16 @@ on("window", function(new, old)
 end)
 ```
 
+A lock program that dies leaves the session locked, and nothing on the monitors takes the password. This starts it again:
+
+```lua
+on("session", function(new, old)
+    if new.lock_program == "gone" and old.lock_program ~= "gone" then
+        shale.after(500, function() shale.spawn("swaylock") end) -- a pause, if it dies at once each time
+    end
+end)
+```
+
 `new` and `old` are the object after and before the change, with the fields of the [event stream](stream.md#objects).
 `old` is `nil` for a new object and `new` is `nil` for one that is gone, such as the Overview when it closes. A
 field that is `null` in the stream is `nil`, and a text ends after 200 bytes. All hooks of a kind get the same tables, so do not change them.

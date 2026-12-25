@@ -3,6 +3,8 @@
 """on() calls a Lua function after a change. The function gets the objects of the event stream. One that loops, fails
 or would block costs only itself, and what a hook changes calls no hook. shale.after() calls one later."""
 import json
+import os
+import re
 import signal
 import sys
 import time
@@ -196,9 +198,33 @@ def exits():
             session.__exit__(True, None, None)  # it ended already
 
 
+def lock_starts_again():
+    """The example of docs/lua.md, with another program that locks."""
+    text = (Path(__file__).resolve().parents[2]/'docs/lua.md').read_text()
+    example = next(code for code in re.findall(r'```lua\n(.*?)```', text, re.S) if 'lock_program' in code)
+    assert example.count('"swaylock"') == 1, example
+    with Session() as session:
+        hooks = Hooks(session)
+        hooks.save('local spawn = shale.spawn shale.spawn = function(command) log("again") spawn(command) end',
+                   'command("later", function() shale.after(600, function() shale.run("monitor", "-n", "unlocked") end) end)',
+                   example.replace('swaylock', f'{os.environ["SHALEC_BIN"]} monitor -n died'))
+        for end, want in ('unlocked', []), ('died', ['again']):
+            locker = session.client()
+            locker('lock')
+            session.wait(lambda locker=locker: locker.take('locked'), 'the lock')
+            if end == 'died':
+                locker.kill()
+            else:
+                locker('unlock')
+                session.ipc('lua', 'later')  # after the half second of the example
+            session.wait(lambda end=end: end in [m['name'] for m in session.state().monitors.values()], end)
+            assert hooks.lines() == want, end
+
+
 def main():
     timers()
     exits()
+    lock_starts_again()
     with Session() as session:
         hooks = Hooks(session)
         client = session.client()
