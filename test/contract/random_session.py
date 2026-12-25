@@ -908,7 +908,9 @@ class Walk:
     def covered(self, name):
         """Whether the windows in front of a focused one leave nothing of it: such a window gets no frame."""
         def rank(w):
-            return w['kind'] == 'fullscreen', ('below', 'normal', 'above').index(w['level']), w['kind'] == 'floating'
+            # Each floating window is in front of all tiles. The level counts among those of its kind, and not when they are fullscreen.
+            full = w['kind'] == 'fullscreen'
+            return full, w['kind'] == 'floating', full or ('below', 'normal', 'above').index(w['level'])
 
         def edges(box):
             return box['x'], box['y'], box['x'] + box['width'], box['y'] + box['height']
