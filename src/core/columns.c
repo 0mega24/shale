@@ -55,6 +55,7 @@ const struct shale_window *shale_columns_newest(const struct shale_model *model,
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == subspace->id && window->node != 0 &&
 		    shale_window_has_space(window) && !window->minimized &&
+		    shale_window_is_front(model, window) &&
 		    (newest == NULL || is_newer_in_row(window, newest))) {
 			newest = window;
 		}

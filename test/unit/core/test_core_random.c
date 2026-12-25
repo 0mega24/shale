@@ -28,6 +28,7 @@ static long round_trips, shared_monitors, parked_windows, empty_cells, preselect
 static long unlisted_only, guests, wide_rows, cut_columns, arranged, refused, edges_moved;
 static long spanned_columns, bezel_columns, parts_away, covers_away, maximized_windows,
     maximized_and_back, snapped_windows;
+static long tabs_joined, hidden_tabs;
 static long canvas_windows, resting_views, empty_views, canvas_joined, reached;
 static int most_children;
 static const char *const functions[] = {"columns", "stack"};
@@ -362,7 +363,9 @@ static bool has_spot(const struct shale_model *model, const struct shale_window 
 		     shale_id lead) {
 	return window->subspace != 0 &&
 	       model->now.subspaces[shale_id_row(window->subspace)].span.lead == lead &&
-	       (window->state == SHALE_WINDOW_TILED || window->state == SHALE_WINDOW_PSEUDO_TILED);
+	       (window->state == SHALE_WINDOW_TILED ||
+		window->state == SHALE_WINDOW_PSEUDO_TILED) &&
+	       shale_node_find(model, window->node)->window == window->id;
 }
 
 /* A canvas can have a part on each of several monitors. No two windows overlap, also those that are
@@ -423,6 +426,42 @@ static void check_canvas(const struct shale_model *model, const struct shale_sub
 	empty_views += any && !seen;
 	resting_views += newest != NULL && rests;
 	shale_span_finish(&span);
+}
+
+/* Each cell shows a window that is there, when one is. The others are in one order. */
+static void check_tabs(const struct shale_model *model) {
+	shale_for_each(struct shale_window, window, &model->windows) {
+		const struct shale_node *cell = shale_node_find(model, window->node);
+		if (cell == NULL) {
+			continue;
+		}
+		const struct shale_window *front = shale_window_find(model, cell->window);
+		const bool tile = window->state == SHALE_WINDOW_TILED ||
+				  window->state == SHALE_WINDOW_PSEUDO_TILED;
+		CHECK(front != NULL && front->node == cell->id);
+		CHECK(front->subspace == window->subspace);
+		CHECK(!tile || window->minimized || window->focused <= front->focused ||
+		      front->maximized > window->focused || front->fullscreen > window->focused);
+		CHECK(window == front || !tile || window->fullscreen != 0 ||
+		      !model->now.windows[shale_id_row(window->id)].visible);
+		CHECK(!tile || window->minimized ||
+		      (!front->minimized && front->state != SHALE_WINDOW_FLOATING));
+		shale_for_each(struct shale_window, other, &model->windows) {
+			CHECK(other == window || other->node != window->node ||
+			      other->rank != window->rank);
+		}
+		hidden_tabs += window != front && tile;
+		if (tile && !window->minimized) {
+			const shale_id next =
+			    shale_node_next_tab(model, cell->id, window->id, true);
+			CHECK(next != window->id);
+			CHECK(next == 0 ||
+			      shale_node_next_tab(model, cell->id, next, false) == window->id);
+			CHECK((next != 0 ||
+			       shale_node_next_tab(model, cell->id, window->id, false) != 0) ==
+			      shale_node_has_tabs(model, cell->id));
+		}
+	}
 }
 
 /* Its line starts with "any", so it has no monitor of its own. */
@@ -489,8 +528,15 @@ static shale_id check_parts(const struct shale_model *model, shale_id subspace,
 	CHECK(shale_node_ref_find(model, part.id).kind == part.kind);
 	CHECK(shale_node_ref_find_subspace(model, part) == subspace);
 	if (part.kind != SHALE_NODE_REF_SPLIT) {
-		CHECK(shale_subspace_next_part(model, subspace, last).id == part.id);
-		return part.id;
+		bool found = false;
+		struct shale_node_ref next = shale_subspace_next_part(model, subspace, last);
+		while (next.node == part.node && next.kind == part.kind) { /* all its tabs */
+			found |= next.id == part.id;
+			last = next.id;
+			next = shale_subspace_next_part(model, subspace, last);
+		}
+		CHECK(found);
+		return last;
 	}
 	struct shale_node_ref child;
 	double share = 0, shares = 0;
@@ -536,7 +582,8 @@ static void check_subspaces(const struct shale_model *model) {
 		}
 	}
 	shale_for_each(struct shale_window, window, &model->windows) {
-		windows_with_cell += window->node != 0;
+		const struct shale_node *cell = shale_node_find(model, window->node);
+		windows_with_cell += cell != NULL && cell->window == window->id;
 	}
 	shale_for_each(struct shale_node, node, &model->nodes) {
 		nodes++;
@@ -608,6 +655,7 @@ static void check_model(const struct shale_model *model) {
 	check_is_settled(model);
 	check_windows(model);
 	check_places(model);
+	check_tabs(model);
 	check_subspaces(model);
 	check_focus(model);
 }
@@ -786,11 +834,12 @@ static void setup(struct shale_model *model, bool laptop) {
 			shale_subspace_set_layout(model, subspace->id, SHALE_LAYOUT_CUSTOM,
 						  functions[seed % 4 - 2]);
 		}
+		struct shale_subspace_settings settings = {.tabs = seed % 2 == 0};
 		if (is_span_seed()) {
-			shale_subspace_set_settings(model, subspace->id,
-						    (struct shale_subspace_settings){
-							.layout = span_layout(), .spans = true});
+			settings.layout = span_layout();
+			settings.spans = true;
 		}
+		shale_subspace_set_settings(model, subspace->id, settings);
 	}
 	shale_model_update(model);
 }
@@ -852,7 +901,8 @@ static void check_next_box(struct shale_model *model, shale_id subspace) {
 	CHECK(shale_window_close(model, id));
 }
 
-/* As a reload, which gives them to all subspaces of the workspace. */
+/* As a reload, which gives them to all subspaces of the workspace. Then no cell of a subspace
+ * without tabs has two windows, also when it came from another one. */
 static void set_settings(struct shale_model *model, shale_id id,
 			 struct shale_subspace_settings settings) {
 	shale_id workspace = shale_subspace_find(model, id)->workspace;
@@ -862,6 +912,11 @@ static void set_settings(struct shale_model *model, shale_id id,
 		}
 	}
 	shale_model_update(model);
+	shale_for_each(struct shale_window, window, &model->windows) {
+		const struct shale_node *cell = shale_node_find(model, window->node);
+		CHECK(cell == NULL || cell->window == window->id ||
+		      shale_subspace_find(model, window->subspace)->settings.tabs);
+	}
 }
 
 static void change_cell(struct shale_model *model) {
@@ -888,7 +943,9 @@ static void change_cell(struct shale_model *model) {
 						     .row_inset = below(30) - 10,
 						     .layout = random_layout(),
 						     .custom_layout = "stack",
-						     .spans = is_span_seed() || below(2) == 0});
+						     .spans = is_span_seed() || below(2) == 0,
+						     .tabs = below(4) > 0,
+						     .opens_beside_tabs = below(2) == 0});
 		break;
 	case 11:
 		check_next_box(model, subspace);
@@ -1448,9 +1505,38 @@ static void change_subspace(struct shale_model *model, shale_id window) {
 	}
 }
 
+/* Into the cell of another window, or to another place in its own row. */
+static void change_tabs(struct shale_model *model, shale_id id) {
+	static struct picture before, after;
+	const shale_id target = pick(&model->windows);
+	const int place = below(5) - 1;
+	take_picture(model, &before);
+	if (!shale_window_move_to_tabs(model, id, target, place)) {
+		take_picture(model, &after);
+		CHECK(same_picture(&before, &after));
+		return;
+	}
+	const struct shale_window *window = shale_window_find(model, id);
+	CHECK(window->node == shale_window_find(model, target)->node);
+	tabs_joined++;
+	int at = 0;
+	shale_id tab = shale_node_next_tab(model, window->node, 0, true);
+	for (; !window->minimized && tab != id; at++) {
+		CHECK(tab != 0);
+		tab = shale_node_next_tab(model, window->node, tab, true);
+	}
+	CHECK(window->minimized || place < 0 || at == place ||
+	      (at < place && shale_node_next_tab(model, window->node, id, true) == 0));
+}
+
 static void change_window(struct shale_model *model, shale_id window) {
 	enum shale_direction direction = (enum shale_direction)below(4);
-	switch (below(16)) {
+	switch (below(19)) {
+	case 16:
+	case 17:
+	case 18:
+		change_tabs(model, window);
+		break;
 	case 13:
 		shale_window_set_parent(model, window, below(2) ? pick(&model->windows) : 0);
 		break;
@@ -1655,11 +1741,12 @@ int main(int argc, char **argv) {
 	       "the edge of one, %ld times one of them went, %ld with a fullscreen window, %ld "
 	       "windows on a canvas over several monitors, "
 	       "%ld that the view went to, %ld maximized windows, %ld of them went back at once, "
-	       "%ld snapped windows\n",
+	       "%ld snapped windows, %ld windows went to tabs, %ld times one was hidden\n",
 	       done, round_trips, shared_monitors, parked_windows, empty_cells,
 	       preselected_empty_cells, unlisted_only, guests, most_children, wide_rows,
 	       cut_columns, arranged, refused, edges_moved, canvas_windows, resting_views,
 	       empty_views, spanned_columns, bezel_columns, parts_away, covers_away, canvas_joined,
-	       reached, maximized_windows, maximized_and_back, snapped_windows);
+	       reached, maximized_windows, maximized_and_back, snapped_windows, tabs_joined,
+	       hidden_tabs);
 	return 0;
 }

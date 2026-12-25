@@ -940,6 +940,111 @@ static const struct test_case CASES[] = {
      "primary 1; secondary -; hidden b"},
     {"subspaces of each can go", "laptop", "open a; plug primary; open b 1/primary; reload no-each",
      "laptop 1: *a -1000,0 500x600, b -500,0 500x600; primary -"},
+    /* Tabs: several windows in one cell. */
+    {"tabs: one cell shows one window", "one", "tabs on; open a; open b; tab a b; row a b|a",
+     "primary 1: *b 0,0 1000x600; hidden a"},
+    {"the one with the focus", "one", "tabs on; open a; open b; tab a b; focus a; row a b|a",
+     "primary 1: *a 0,0 1000x600; hidden b"},
+    {"not without the setting", "one", "open a; open b; refused tab a b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"in front of another one", "one", "tabs on; open a; open b; tab a b 0; row a a|b",
+     "primary 1: *b 0,0 1000x600; hidden a"},
+    {"another place in the row", "one",
+     "tabs on; open a; open b; tab a b; open c; row a b|c|a; tab b b 9; row a c|a|b; refused tab b "
+     "b 2; tab b c 0; row a b|c|a; refused tab b b 0",
+     "primary 1: *c 0,0 1000x600; hidden a b"},
+    {"after another one of the row", "one",
+     "tabs on; open a; open b; tab a b; open c; tab b a; row a c|a|b; refused tab b a",
+     "primary 1: *c 0,0 1000x600; hidden a b"},
+    {"a new window joins them", "one", "tabs on; open a; open b; tab a b; open c; row c b|c|a",
+     "primary 1: *c 0,0 1000x600; hidden a b"},
+    {"beside them with the other setting", "one", "tabs beside; open a; open b; tab a b; open c",
+     "primary 1: b 0,0 500x600, *c 500,0 500x600; hidden a"},
+    {"one window is no tabs", "one", "tabs on; open a; open b; row b b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"a preselected space goes first", "one",
+     "tabs on; open a; open b; tab a b; preselect b west 0.3; open c",
+     "primary 1: b 300,0 700x600, *c 0,0 300x600; hidden a"},
+    {"the next one shows when one closes", "one",
+     "tabs on; open a; open b; open c; tab a b; tab c b; focus a; focus c; close c; row a b|a",
+     "primary 1: *a 0,0 1000x600; hidden b"},
+    {"the last one has the cell", "one", "tabs on; open a; open b; tab a b; close b",
+     "primary 1: *a 0,0 1000x600"},
+    {"a tab moves out", "one", "tabs on; open a; open b; tab a b; move-toward b west",
+     "primary 1: a 500,0 500x600, *b 0,0 500x600"},
+    {"also a hidden one, down", "one", "tabs on; open a; open b; tab a b; move-toward a south",
+     "primary 1: a 0,300 1000x300, *b 0,0 1000x300"},
+    {"beside its own cell", "one", "tabs on; open a; open b; tab a b; next-to b a",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"beside another window", "one", "tabs on; open a; open b; open c; tab a b; beside a c north",
+     "primary 1: a 0,300 1000x150, b 0,0 1000x300, *c 0,450 1000x150"},
+    {"to another desktop", "one", "tabs on; open a; open b; tab a b; send b 2; row b b",
+     "primary 1: *a 0,0 1000x600; hidden b"},
+    {"two tabs change places", "one", "tabs on; open a; open b; tab a b; swap a b; row a a|b",
+     "primary 1: *b 0,0 1000x600; hidden a"},
+    {"a tab and a window change places", "one",
+     "tabs on; open a; open b; open c; tab a b; swap b c; row a c|a; row b b",
+     "primary 1: b 0,300 1000x300, *c 0,0 1000x300; hidden a"},
+    {"a hidden tab and a window", "one",
+     "tabs on; open a; open b; open c; tab a b; swap a c; row c b|c",
+     "primary 1: a 0,300 1000x300, *c 0,0 1000x300; hidden b"},
+    {"a tab goes to an empty cell", "one",
+     "tabs on; open a; open b; tab a b; empty void a; swap b e1; row b b",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"all of them go round", "one",
+     "tabs on; open a; open b; open c; tab a b; circulate forward; row a b|a",
+     "primary 1: b 0,300 1000x300, *c 0,0 1000x300; hidden a"},
+    {"one that floats comes back to its place", "one",
+     "tabs on; open a; open b; open c; tab a b; tab c b 1; row a b|c|a; float c; row a b|a; tile "
+     "c; row a b|c|a",
+     "primary 1: *c 0,0 1000x600; hidden a b"},
+    {"all of them float", "one",
+     "tabs on; open a; open b; tab a b; float a; float b; tile a; row a a",
+     "primary 1: a 0,0 1000x600, *b 250,120 500x360"},
+    {"a minimized one is not there", "one",
+     "tabs on; open a; open b; open c; tab a b; tab c b; conceal c; row a b|a; conceal c off; row "
+     "a b|c|a",
+     "primary 1: *b 0,0 1000x600; hidden a c"},
+    {"the leaves have all of them", "one",
+     "tabs on; open a; open b; open c; tab a b; conceal a; parts b|a|c",
+     "primary 1: b 0,0 1000x300, *c 0,300 1000x300; hidden a"},
+    {"without the setting each gets a cell", "one",
+     "tabs on; open a; open b; open c; tab a c; tab b c; tabs off; parts c|b|a",
+     "primary 1: a 500,0 500x600, b 0,300 500x300, *c 0,0 500x300"},
+    {"fullscreen", "one",
+     "tabs on; open a; open b; tab a b; fullscreen b; row a b|a; fullscreen b off",
+     "primary 1: *b 0,0 1000x600; hidden a"},
+    {"another one ends maximized", "one",
+     "tabs on; open a; open b; open c; tab a b; maximize b; focus a",
+     "primary 1: *a 0,0 1000x300, c 0,300 1000x300; hidden b"},
+    {"a maximized one shows", "one",
+     "tabs on; open a; open b; open c; tab a b; focus c; maximize a",
+     "primary 1: *a 0,0 1000x600; hidden b c"},
+    {"monocle has the newest of all", "one",
+     "tabs on; open a; open b; open c; tab a b; monocle; focus a",
+     "primary 1: *a 0,0 1000x600; hidden b c"},
+    {"a column of tabs", "one",
+     "tabs on; columns; open a; open b; open c; tab a b; move-toward c west; width a 0.8",
+     "primary 1: b 500,0 800x600, *c 0,0 500x600; hidden a"},
+    {"out of a column", "one", "tabs on; columns; open a; open b; tab a b; move-toward a south",
+     "primary 1: a 0,300 500x300, *b 0,0 500x300"},
+    {"on a canvas all have one spot", "one",
+     "tabs on; canvas; open a; open b; tab a b; focus a; open c",
+     "primary 1: *c 500,0 500x600; hidden a b"},
+    {"a tab leaves on a canvas", "one",
+     "tabs on; canvas; open a; open b; open c; tab a b; move-toward a south; focus a",
+     "primary 1: *a 0,0 500x600; hidden b c"},
+    {"and a drop", "one", "tabs on; canvas; open a; open b; tab a b; drop a 100,100 300x300",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"a hidden tab and a window there", "one",
+     "tabs on; canvas; open a; open b; open c; tab a b; move-toward c south; swap a c; row c b|c",
+     "primary 1: *c 0,0 500x600; hidden a b"},
+    {"a new size for all", "one",
+     "tabs on; canvas; open a; open b; tab a b; side a east 100; focus a",
+     "primary 1: *a 400,0 600x600; hidden b"},
+    {"a cell goes past another one with all its tabs", "one",
+     "tabs on; open a; open b; open c; tab a b; focus a; move-toward c north; row a b|a",
+     "primary 1: *a 0,300 1000x300, c 0,0 1000x300; hidden b"},
 };
 
 /* What happens when monitors leave and return: each group is one rule. */
@@ -1389,7 +1494,8 @@ static void append_part(const struct world *world, struct shale_node_ref part, c
 	const struct shale_node *cell = shale_node_find(&world->model, part.node);
 	const char *name = "e";
 	for (int i = 0; i < world->window_count; i++) {
-		if (cell != NULL && world->windows[i] == cell->window) {
+		if (cell != NULL &&
+		    world->windows[i] == (part.window != 0 ? part.window : cell->window)) {
 			name = world->names[i];
 		}
 	}
@@ -1654,6 +1760,29 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "circulate") == 0) {
 		return shale_subspace_rotate_windows(model, focused, words[1][0] == 'f');
+	}
+	if (subspace != NULL && strcmp(verb, "tabs") == 0) { /* "beside": of a new window */
+		struct shale_subspace_settings settings = subspace->settings;
+		settings.tabs = strcmp(words[1], "off") != 0;
+		settings.opens_beside_tabs = strcmp(words[1], "beside") == 0;
+		return give_settings(model, focused, settings);
+	}
+	if (strcmp(verb, "tab") == 0) {
+		return shale_window_move_to_tabs(
+		    model, window, other,
+		    words[3][0] != '\0' ? (int)strtol(words[3], NULL, 10) : -1);
+	}
+	if (strcmp(verb, "row") == 0) { /* the tabs in the cell of that window */
+		char text[64] = "";
+		owner = shale_window_find(model, window);
+		shale_id tab = shale_node_next_tab(model, owner->node, 0, true);
+		for (; tab != 0; tab = shale_node_next_tab(model, owner->node, tab, true)) {
+			append_part(
+			    world,
+			    (struct shale_node_ref){tab, owner->node, tab, SHALE_NODE_REF_WINDOW},
+			    text, sizeof(text));
+		}
+		return strcmp(text, words[2]) == 0;
 	}
 	if (strcmp(verb, "swap") == 0) {
 		return shale_node_swap(model, part_named(world, root, words[1]),

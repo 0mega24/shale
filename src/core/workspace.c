@@ -404,7 +404,8 @@ bool shale_subspace_set_settings(struct shale_model *model, shale_id id,
 	    now->canvas_width == settings.canvas_width &&
 	    now->canvas_height == settings.canvas_height && now->layout == settings.layout &&
 	    strcmp(now->custom_layout, settings.custom_layout) == 0 &&
-	    now->spans == settings.spans) {
+	    now->spans == settings.spans && now->tabs == settings.tabs &&
+	    now->opens_beside_tabs == settings.opens_beside_tabs) {
 		return false;
 	}
 	if (now->layout != settings.layout ||

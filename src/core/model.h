@@ -112,6 +112,8 @@ struct shale_subspace_settings {
 	enum shale_subspace_layout layout;   /* when it changes, the subspace takes it */
 	char custom_layout[SHALE_NAME_SIZE]; /* the name of that layout, else empty */
 	bool spans; /* the monitors of its workspace are one for the user */
+	bool tabs;  /* windows can share a cell. When it ends, each one gets a cell of its own */
+	bool opens_beside_tabs; /* a new window does not join the tabs that have the focus */
 };
 
 /* What a subspace knows of its place in a row: nothing that is still true, or what its monitor
@@ -175,6 +177,7 @@ struct shale_window {
 	shale_id id;
 	shale_id subspace; /* 0 = scratchpad */
 	shale_id node; /* its cell. A window that floats keeps the cell as its place in the tree */
+	int rank;      /* tabs: the windows of one cell are in this order. No two have the same */
 	enum shale_window_state state;
 	shale_id parent; /* the window that it is a dialog of */
 	bool minimized;	 /* not visible until the user focuses it. It keeps its cell */
@@ -192,7 +195,8 @@ struct shale_window {
 	struct shale_spot spot;	  /* canvas; width 0 = none. It keeps it in the other layouts */
 };
 
-/* A split with two or more children, a cell with one window, or an empty cell. */
+/* A split with two or more children, a cell with windows, or an empty cell. The windows of one cell
+ * are tabs: `window` is the one that shows, the newest focused one of them. */
 struct shale_node {
 	shale_id id, parent, window;
 	shale_id first;	 /* child: the left one, or the one at the top. 0 = not a split */
@@ -566,8 +570,17 @@ bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id t
 /* False also when it is there already, or when the target has no room for two. */
 bool shale_window_can_move_beside(const struct shale_model *model, shale_id id, shale_id target,
 				  enum shale_direction side);
-/* Next to a cell: in its preselected space, or on its longer side. */
+/* Next to a cell: in its preselected space, or on its longer side. A tab leaves its own cell so. */
 bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id cell);
+/* Into the cell of the target, or to another place in its own row of tabs. The place counts from 0;
+ * -1 = after the target. False also when it is there already, or without tabs in that subspace. */
+bool shale_window_move_to_tabs(struct shale_model *model, shale_id id, shale_id target, int place);
+/* The tabs of a cell from left to right, without the minimized ones. After 0 comes the first one,
+ * or the last one on the way back. 0 = there is none. */
+shale_id shale_node_next_tab(const struct shale_model *model, shale_id cell, shale_id after,
+			     bool forward);
+/* Two or more. */
+bool shale_node_has_tabs(const struct shale_model *model, shale_id cell);
 bool shale_window_move_toward(struct shale_model *model, shale_id id,
 			      enum shale_direction direction);
 /* The middle of the box is on that side of the other one. */
@@ -584,6 +597,7 @@ struct shale_target shale_window_find_target(const struct shale_model *model, sh
 					     enum shale_direction direction);
 
 /* The leaves of the tree as the user sees it: tiled windows, empty cells and preselected spaces.
+ * Those of one cell come in the order of their tabs.
  * After 0 comes the first one, and after the last one a part with the id 0. */
 struct shale_node_ref shale_subspace_next_part(const struct shale_model *model, shale_id subspace,
 					       shale_id after);
@@ -623,7 +637,8 @@ bool shale_node_preselect(struct shale_model *model, shale_id id, enum shale_dir
 			  double ratio);
 bool shale_node_cancel_preselect(struct shale_model *model, shale_id id);
 /* The contents of two cells change places: two windows, or a window and nothing. A window takes a
- * preselected space, and in the one of its own cell that ends. */
+ * preselected space, and in the one of its own cell that ends. The id of a tab is that tab alone.
+ */
 bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second);
 
 /* The node before the edge that borders the cell on that side: the edge is the right or lower side
