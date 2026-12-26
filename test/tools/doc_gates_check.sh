@@ -94,11 +94,12 @@ for want in 'PLANTED: a value' 'shale_subspace_sync: not "sync"' 'shale_listen: 
 	finds "src/new/words.c: $want" make DEV= names
 done
 # The lint, on a tree with this one file: the whole tree needs a build and minutes.
-# Outside the dev shell clang-tidy may be missing, or be one of the system that is too old for .clang-tidy.
-if ! command -v clang-tidy >/dev/null || [[ $(clang-tidy --dump-config 2>&1) == *"Error parsing"* ]]; then
-	echo "no clang-tidy that reads .clang-tidy: the lint is not checked"
+# Outside the dev shell clang-tidy may be missing, or be one of the system that is too old for a key of .clang-tidy.
+if ! clang-tidy --config='{ExcludeHeaderFilterRegex: a}' --dump-config >/dev/null 2>&1; then
+	echo "no clang-tidy that knows the keys of .clang-tidy: the lint is not checked"
 	exit 0
 fi
+[[ $(clang-tidy --dump-config 2>&1) != *"Error parsing"* ]] || { echo "clang-tidy cannot read .clang-tidy"; exit 1; }
 git rm -rqf --cached .
 git add src/new/planted.[ch]
 echo "[{\"directory\": \"$tmp\", \"file\": \"src/new/planted.c\", \"command\": \"cc -c src/new/planted.c\"}]" >compile_commands.json
