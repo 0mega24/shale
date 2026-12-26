@@ -11,6 +11,7 @@ trap 'rm -rf "$tmp" "$copies"' EXIT
 git -C "$ROOT" ls-files -z | tar -C "$ROOT" --null -T - -c | tar -C "$tmp" -x
 cd "$tmp"
 unset MAKEFLAGS MAKELEVEL MFLAGS
+unset SLICE # the nightly runs this in a part of the tests, and clang-tidy.sh would take that part of its files
 export GIT_CONFIG_GLOBAL=/dev/null GIT_DIR=$tmp/.git GIT_WORK_TREE=$tmp
 git init -q
 git add -A
@@ -70,7 +71,7 @@ finds() { # the text that the tool must print, the tool
 	want=$1
 	shift
 	! "$@" >out 2>&1 || { echo "passed with a fault in a new folder: $*"; exit 1; }
-	grep -qF -- "$want" out || { cat out; echo "no '$want' from: $*"; exit 1; }
+	grep -qF -- "$want" out || { head -n 40 out; echo "no '$want' from: $*, $(command -v clang-tidy)"; exit 1; }
 }
 echo '#include <wayland-server-core.h>' >src/core/new/planted.c
 echo '#include <wlr/util/box.h>' >src/base/planted.h
