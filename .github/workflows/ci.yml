@@ -106,11 +106,12 @@ jobs:
       - run: scripts/ci-phase.sh test make test-touched BASE=HEAD^1 SLICE=${{ matrix.part }}/6
       - run: "! test -e build-nix/meson-logs/touched.json || python3 scripts/ci-skip-gate.py build-nix/meson-logs/touched.json"
 
-  # The one name that the rule of the branch asks for. A job that was skipped or cancelled is not green.
+  # The one name that the rule of main asks for. GitHub takes a skipped job for a green one, so on a draft it runs and is red, and
+  # outside a pull request, where it is skipped, it has another name.
   ci-passed:
-    name: ci-passed
+    name: ${{ github.event_name == 'pull_request' && 'ci-passed' || 'no-merge-gate' }}
     needs: [check, lint, nix-config, touched]
-    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: always() && github.event_name == 'pull_request'
     runs-on: *runner
     timeout-minutes: 5
     steps:

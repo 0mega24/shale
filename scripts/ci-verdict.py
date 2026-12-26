@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -18,7 +19,7 @@ WORKFLOW = ENV['GITHUB_WORKFLOW_REF'].split('@')[0].split('/')[-1]
 RUN = f'{ENV["GITHUB_SERVER_URL"]}/{REPO}/actions/runs/{ENV["GITHUB_RUN_ID"]}'
 MARK = 'Taken-back-by: ci'  # in the message of our commits, which are never taken back
 BOT = 'github-actions[bot]'
-TRIES = 3  # of a push, when somebody else pushes at the same time
+TRIES, PAUSE = 3, float(ENV.get('VERDICT_PAUSE', 5))  # of a push, when somebody else pushes at the same time; seconds between two
 GATE, PARK = 'ci-passed', 'ci-revert'  # the check that the rule of main asks for; a branch that holds the revert until it has it
 
 
@@ -79,15 +80,22 @@ def take_back(title, red):
         ours = git('rev-parse', 'HEAD').stdout.strip()
         # The rule of main takes only a commit with this check, and GitHub gives a check only to a commit that it has.
         pushed = remote('push', '--force', 'origin', f'HEAD:refs/heads/{PARK}', check=False)
+        why = pushed.stderr
         if pushed.returncode == 0:
-            api('POST', 'check-runs', name=GATE, head_sha=ours, status='completed', conclusion='success',
-                output={'title': 'A revert, not tested', 'summary': f'It takes {SHA[:8]} back. All tests run on {BRANCH} after it.'})
-            pushed = remote('push', 'origin', f'HEAD:refs/heads/{BRANCH}', check=False)
+            try:
+                api('POST', 'check-runs', name=GATE, head_sha=ours, status='completed', conclusion='success',
+                    output={'title': 'A revert, not tested', 'summary': f'It takes {SHA[:8]} back. All tests run on {BRANCH} after it.'})
+                pushed = remote('push', 'origin', f'HEAD:refs/heads/{BRANCH}', check=False)
+                why = pushed.stderr
+                done = pushed.returncode == 0
+            except OSError as error:  # no network, or GitHub says no
+                why, done = f'{GATE}: {error}', False
             remote('push', '--quiet', 'origin', f':refs/heads/{PARK}', check=False)
-        if pushed.returncode == 0:
-            return ours, None
+            if done:
+                return ours, None
+        time.sleep(PAUSE)
     # GitHub lets no workflow push a change of .github/workflows.
-    return None, f'the push of the revert was refused {TRIES} times: {" ".join(pushed.stderr.split())[-300:]}'
+    return None, f'the push of the revert was refused {TRIES} times: {" ".join(why.split())[-300:]}'
 
 
 def pull_request(title):

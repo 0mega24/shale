@@ -25,6 +25,7 @@ class GitHub:
     """It takes the place of urlopen(). runs: {sha: conclusion}. It keeps the issues, the comments and the runs that somebody starts."""
     def __init__(self):
         self.runs, self.started, self.issues, self.comments, self.away, self.no_issues = {}, [], [], {}, False, False
+        self.no_checks = 0  # how many times GitHub gives no check
         self.checked = None  # the file of the hook of the bare repo, which plays the rule of main
 
     def __call__(self, request, timeout):
@@ -39,6 +40,9 @@ class GitHub:
         elif path == 'actions/workflows/ci.yml/dispatches':
             self.started.append(body['ref'])
         elif path == 'check-runs':
+            if self.no_checks:
+                self.no_checks -= 1
+                raise urllib.error.URLError('no check now')
             assert (body['name'], body['conclusion']) == ('ci-passed', 'success'), body
             self.checked.write_text(body['head_sha'])
         elif path.startswith('issues?'):
@@ -93,7 +97,7 @@ class Main:
                  for name, (result, lists) in jobs.items()}
         env = {'GITHUB_API_URL': 'https://api', 'GITHUB_REPOSITORY': 'me/shale', 'GITHUB_SHA': sha, 'GITHUB_REF_NAME': 'main',
                             'GITHUB_WORKFLOW_REF': 'me/shale/.github/workflows/ci.yml@refs/heads/main', 'GITHUB_SERVER_URL': 'https://github.com', 'GITHUB_RUN_ID': '9',
-                            'NEEDS': json.dumps(needs), 'BEFORE': before if before is not None else self.git('rev-parse', f'{sha}^1'), 'GH_TOKEN': 's3cret', 'GITHUB_STEP_SUMMARY': ''}
+                            'NEEDS': json.dumps(needs), 'BEFORE': before if before is not None else self.git('rev-parse', f'{sha}^1'), 'GH_TOKEN': 's3cret', 'VERDICT_PAUSE': '0', 'GITHUB_STEP_SUMMARY': ''}
         self.hub.started.clear(), self.hub.comments.clear()
         self.git('checkout', '-q', '--detach', sha)
         text = io.StringIO()
@@ -149,6 +153,7 @@ def verdicts(main):
 
     for number, branch in (2, True), (3, False):  # a merge, and a commit of its own
         bad = main.merge(f'feat(core): bad (#{number})', 'three\n', branch)
+        main.hub.no_checks = 1  # the second try gets it
         expect(bad, {'contract-1': RED, 'nix': BROKEN}, 1, 'VERDICT: a test broke', 'taken back by', 'a row of test/touches is too short', 'the runner broke in: nix')
         assert (main.head(), main.text()) == (f'revert(core): bad (#{number})', 'two'), main.head()
         assert 'zoom_places' in main.hub.comments[str(number)] and main.hub.started == ['main'], (main.hub.comments, main.hub.started)
@@ -165,6 +170,12 @@ def verdicts(main):
     assert (main.head(), main.text(), main.hub.started) == ('revert: bad and flaky (#8)', 'two', ['main']), (main.head(), main.hub.started)
     assert 'taken back by' in main.hub.comments['8'], main.hub.comments
     main.hub.runs[main.git('rev-parse', 'origin/main')] = 'success'
+
+    bad = main.merge('fix: no check (#9)', 'nine\n')
+    main.hub.no_checks = 9
+    expect(bad, {'contract-1': RED}, 1, 'NOT taken back: the push of the revert was refused 3 times: ci-passed', 'no check now')
+    assert '9' in main.hub.comments, main.hub.comments
+    main.hub.no_checks, main.hub.runs[bad] = 0, 'success'
 
     bad = main.merge('fix: bad (#4)', 'four\n')
     later = main.merge('fix: later (#5)', 'five\n')
