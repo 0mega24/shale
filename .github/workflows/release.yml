@@ -15,7 +15,7 @@ concurrency:
 jobs:
   ready:
     name: ready
-    runs-on: [self-hosted, nixmox]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - &checkout
@@ -32,7 +32,7 @@ jobs:
   page:
     name: page
     needs: everything
-    runs-on: [self-hosted, nixmox]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write # the release page

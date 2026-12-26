@@ -1,12 +1,70 @@
 name: machine
-description: What a job needs of its machine before a make target runs. The only place, beside the two labels in ci.yml, that knows which machine it is.
+description: What a job needs of its machine before a make target runs. The only place, beside the label in the workflows, that knows which machine it is.
+
+inputs:
+  parts:
+    description: build (compile and test), lint (also clang-tidy and clang-format), or nix (Nix itself)
+    default: build
+  ccache:
+    description: The kind of build whose compiler cache is used (debug, asan, release, cov)
+    default: ''
+outputs:
+  ccache-key:
+    description: To save the compiler cache with, at the end of the job. Empty when that one is there already.
+    value: ${{ steps.ccache.outputs.cache-hit != 'true' && steps.ccache.outputs.cache-primary-key || '' }}
 
 runs:
   using: composite
   steps:
-    # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
-    # A missing device fails this step, not a test.
-    - run: test -c /dev/udmabuf
+    # Each test makes its own namespaces (test/support/isolate.sh), which Ubuntu denies to programs from the Nix store.
+    # wlroots puts the pictures of the software renderer into /dev/udmabuf.
+    - run: |
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        sudo chmod 666 /dev/udmabuf
       shell: bash
-    - run: scripts/ci-phase.sh setup nix develop -c true
+
+    # The dev shell as images that are mounted (scripts/ci-shell.sh). Nix makes them only when flake.lock or the shell changes.
+    - id: build
+      if: inputs.parts != 'nix'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/ci-shell/build
+        key: shell-build-${{ hashFiles('flake.nix', 'flake.lock', 'nix/*.patch', 'scripts/ci-shell.sh') }}
+    - id: lint
+      if: inputs.parts == 'lint'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/ci-shell/lint
+        key: shell-lint-${{ hashFiles('flake.nix', 'flake.lock', 'nix/*.patch', 'scripts/ci-shell.sh') }}
+    # Packages come from cache.nixos.org. It also opens /dev/kvm for the login test.
+    - if: inputs.parts == 'nix' || steps.build.outputs.cache-hit != 'true' || (inputs.parts == 'lint' && steps.lint.outputs.cache-hit != 'true')
+      uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+    - if: inputs.parts != 'nix' && steps.build.outputs.cache-hit != 'true'
+      run: scripts/ci-phase.sh pack scripts/ci-shell.sh pack ~/ci-shell
       shell: bash
+    - if: inputs.parts == 'lint' && steps.lint.outputs.cache-hit != 'true'
+      run: scripts/ci-phase.sh pack scripts/ci-shell.sh pack ~/ci-shell lint
+      shell: bash
+    # Only main saves. The first job that has it wins, and the others go on.
+    - if: github.event_name == 'push' && inputs.parts != 'nix' && steps.build.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/ci-shell/build
+        key: ${{ steps.build.outputs.cache-primary-key }}
+    - if: github.event_name == 'push' && inputs.parts == 'lint' && steps.lint.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/ci-shell/lint
+        key: ${{ steps.lint.outputs.cache-primary-key }}
+    - if: inputs.parts != 'nix'
+      run: scripts/ci-phase.sh setup scripts/ci-shell.sh enter ~/ci-shell
+      shell: bash
+
+    # The key has the shell too: ccache does not see what the Nix wrapper of gcc adds.
+    - id: ccache
+      if: inputs.ccache != ''
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ccache
+        key: ccache-${{ inputs.ccache }}-${{ hashFiles('flake.nix', 'flake.lock', 'nix/*.patch') }}-${{ hashFiles('src/**', 'shalec/**', 'test/**', 'meson.build') }}
+        restore-keys: ccache-${{ inputs.ccache }}-${{ hashFiles('flake.nix', 'flake.lock', 'nix/*.patch') }}-

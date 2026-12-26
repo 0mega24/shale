@@ -112,7 +112,9 @@ A test on the headless backend says nothing about the kernel driver, a real pane
 ## CI
 
 CI runs the make targets in the Nix shell, so a green local run means a green CI run. The contracts need `/dev/udmabuf`, where
-wlroots puts the images when there is no GPU.
+wlroots puts the images when there is no GPU. The jobs run on GitHub's hosted runners, which have 4 CPUs, so the long suites are
+split: one job runs `make test-contract SLICE=1/6 TEST_TIME=3` with `MESON_TESTTHREADS=8`. The runners have no Nix. They mount the
+development shell as an image from the cache ([ci-shell.sh](../scripts/ci-shell.sh)). Only main writes a cache that other runs read.
 
 **Merge gate** (`ci-passed`), on each pull request: `make check`. clang-tidy reads the changed files, and only the contracts that the
 change touches run. [`test/touches`](../test/touches) decides which: a row has a path and its tests, and the first row that matches a
@@ -125,7 +127,7 @@ sanitizers, the analyzer on all files, the release build and `make nix-check`. A
 | Second run | Result |
 |---|---|
 | Green | The test is flaky. The merge stays on main, and the issue `flaky: NAME` counts the failure. |
-| Red | CI reverts the merge with `revert(scope): title (#N)` and says so in the pull request. Its branch stays: the work continues in a new pull request. |
+| Red | CI reverts the merge with `revert(scope): title (#N)` and says so in the pull request. The revert gets the check `ci-passed` without a test, because `main` takes no commit without it. The branch of the pull request stays: the work continues in a new pull request. |
 
 CI reverts nothing when main was already red before the merge, when a later merge changed the same lines, when the red commit is
 itself such a revert, or when a runner broke. The first line of the `verdict` job says which case applied: `green`, `flaky`,
