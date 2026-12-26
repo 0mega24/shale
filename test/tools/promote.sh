@@ -56,6 +56,16 @@ grep -q no_such_key "$tmp/out" || fail "the refusal does not name the key"
 links two one
 [ "$(find "$tmp/opt" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 2 ] || fail "the refused build left a folder"
 
+# A build that does not start: this env stands for a shale that exits with an error.
+echo 'config("border_width", 3)' >"$XDG_CONFIG_HOME/shale/init.lua"
+mkdir "$tmp/fake"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/fake/env"
+chmod +x "$tmp/fake/env"
+! PATH=$tmp/fake:$PATH promote broken || fail "a build that does not start passed"
+grep -q "does not start" "$tmp/out" || fail "the refusal does not say why: $(cat "$tmp/out")"
+links two one
+[ "$(find "$tmp/opt" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 2 ] || fail "the build that does not start left a folder"
+
 # No config: the session has the built-in one. Old versions go, but not one that runs.
 rm "$XDG_CONFIG_HOME/shale/init.lua"
 one=$(readlink -f "$tmp/opt/previous")

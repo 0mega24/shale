@@ -31,6 +31,22 @@ Workspace, subspace, monitor and node: the [style guide](STYLE_GUIDE.md#words) d
 Bugs do not interrupt a stage, except for a crash, a lock that can be bypassed, lost data, a lost window or a click that reaches the
 wrong window.
 
+## What is left before 0.1.0
+
+This is the only plan. It replaces two drafts from 22 December 2026, one that began with the event stream and one that began with
+the workspace model. Everything in both is built, in this repository.
+
+| Step | Check | bd |
+|---|---|---|
+| 1. Daily use runs an installed build, not the build folder. `make promote` starts the new build once without a screen, and keeps the last good one | Log in to a promoted build, run `make rollback`, log in again | shale-yubw |
+| 2. Both of the owner's machines run the same release | `shale --version` and `shale-doctor` on each | shale-v13g |
+| 3. Real hardware: dock, pen, touch, HDR, VRR, lid, screen sharing with a private window | The [release checklist](release-checklist.md), by hand | shale-162m |
+| 4. The owner's key bindings, a few at a time | A day of use after each group | shale-v13g.1 |
+| 5. Bugs from daily use, first the failed frames on the laptop screen | The log of one day has no `EBUSY` | shale-bz1, shale-abk6 |
+| 6. Release 0.1.0 | The checklist passes on the exact commit | shale-nj1 |
+
+Steps 3 to 5 can run at the same time.
+
 ## Requested features
 
 Each request of the owner has a row here, so that none gets lost between plans.
@@ -68,7 +84,7 @@ Each request of the owner has a row here, so that none gets lost between plans.
 | Close small gaps between Lua, `shalec`, the stream and the rules | In progress | shale-t26a.26 |
 | Remote desktop with Sunshine and Moonlight | Waiting for the owner | shale-azbh |
 | No gap around a lone window | Done as a Lua plugin. No border there: on hold (owner) | shale-t26a.6 |
-| Public release | In preparation, now at 0.1.0-rc.3 | shale-nj1 |
+| Public release | The repository is public, now at 0.1.0-rc.3 | shale-nj1 |
 
 ## Decision record
 
