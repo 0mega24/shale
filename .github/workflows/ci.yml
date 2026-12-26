@@ -19,138 +19,294 @@ env:
   # A checkout that gets less than 1000 bytes/s for 15 s ends, and the action tries again.
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 15
+  # A hosted runner has 4 CPUs. The tests wait more than they compute, so 8 run at once, and each may take longer.
+  MESON_TESTTHREADS: 8
+  TEST_TIME: 3
 
 # Two gates (docs/testing.md). Each job runs make targets in the Nix dev shell, so a green local run of the same target means a green
-# job. Phase times (setup, build, test) go to the job summary. The labels &big and &any, and .github/actions/machine, say which
-# machines run it all.
+# job. Phase times (setup, build, test) go to the job summary. The label &runner, and .github/actions/machine, say which machine
+# runs it all. No job stores a file for another one: each builds for itself with ccache, which takes less time than to wait.
 jobs:
-  # The merge gate: what the pull request touches. Its token can only read, and no secret is there.
-  ci-passed:
-    name: ci-passed
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
-    # Code from a fork never runs on our machines.
-    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted", "nixmox", "big"]') || 'ubuntu-latest' }}
-    timeout-minutes: 10
+  # The merge gate: what the pull request touches. Its token can only read, no secret is there, and what it caches main does not read.
+  check:
+    name: check
+    if: &pr github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: &runner ubuntu-24.04
+    timeout-minutes: &limit 15
     concurrency:
-      group: gate-${{ github.event.pull_request.number }}
+      group: gate-${{ github.event.pull_request.number }}-check
       cancel-in-progress: true
     steps:
-      - if: github.event.pull_request.head.repo.full_name != github.repository
-        run: |
-          echo "::error::A pull request from a fork gets no run. A maintainer reads it and pushes its branch to this repository."
-          exit 1
       - &checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 2 # the merge, and main before it
           persist-credentials: false
       - &machine
+        id: machine
         uses: ./.github/actions/machine # zizmor: ignore[self-repository] actionlint 1.7.12 does not know $/
+        with:
+          ccache: debug
       - &build
         run: scripts/ci-phase.sh build make build
-      - run: scripts/ci-phase.sh check make check BASE=HEAD^1
+      - run: scripts/ci-phase.sh check make -j2 --output-sync=target test-unit dupes-check
+
+  lint:
+    name: lint
+    if: *pr
+    runs-on: *runner
+    timeout-minutes: *limit
+    concurrency:
+      group: gate-${{ github.event.pull_request.number }}-lint
+      cancel-in-progress: true
+    steps:
+      - *checkout
+      - &machine-lint
+        id: machine
+        uses: ./.github/actions/machine # zizmor: ignore[self-repository]
+        with:
+          parts: lint
+          ccache: debug
+      - run: scripts/ci-phase.sh quick make quick
+      - *build
+      - run: scripts/ci-phase.sh lint make lint BASE=HEAD^1
+
+  nix-config:
+    name: nix-config
+    if: *pr
+    runs-on: *runner
+    timeout-minutes: *limit
+    concurrency:
+      group: gate-${{ github.event.pull_request.number }}-nix-config
+      cancel-in-progress: true
+    steps:
+      - *checkout
+      - &machine-nix
+        uses: ./.github/actions/machine # zizmor: ignore[self-repository]
+        with:
+          parts: nix
+      - run: scripts/ci-phase.sh nix-config make nix-config BASE=HEAD^1
+
+  touched:
+    name: touched-${{ matrix.part }}
+    if: *pr
+    runs-on: *runner
+    timeout-minutes: *limit
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    concurrency:
+      group: gate-${{ github.event.pull_request.number }}-touched-${{ matrix.part }}
+      cancel-in-progress: true
+    steps:
+      - *checkout
+      - *machine
+      - *build
+      - run: scripts/ci-phase.sh test make test-touched BASE=HEAD^1 SLICE=${{ matrix.part }}/6
       - run: "! test -e build-nix/meson-logs/touched.json || python3 scripts/ci-skip-gate.py build-nix/meson-logs/touched.json"
+
+  # The one name that the rule of the branch asks for. A job that was skipped or cancelled is not green.
+  ci-passed:
+    name: ci-passed
+    needs: [check, lint, nix-config, touched]
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: *runner
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' >/dev/null
+        env:
+          NEEDS: ${{ toJSON(needs) }}
 
   # The revert gate: everything, on each commit of main.
   contract-1:
     name: contract-1
     if: &main github.event_name != 'pull_request'
-    runs-on: &big [self-hosted, nixmox, big]
-    timeout-minutes: &limit 10
+    runs-on: *runner
+    timeout-minutes: *limit
     env:
-      HALF: 1
-      SLICE: 1/2
+      SLICE: 1/6
     outputs: &found
       red: ${{ steps.twice.outputs.red }}
       flaky: ${{ steps.twice.outputs.flaky }}
       unpicked: ${{ steps.twice.outputs.unpicked }}
+    steps:
+      - *checkout
+      - *machine
+      - *build
+      - &keep
+        if: steps.machine.outputs.ccache-key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.machine.outputs.ccache-key }}
+      - id: twice
+        run: scripts/ci-phase.sh test python3 scripts/ci-twice.py HEAD^1 test-contract
+      - &no-skip
+        run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
+
+  contract-2:
+    name: contract-2
+    if: *main
+    runs-on: *runner
+    timeout-minutes: *limit
+    env:
+      SLICE: 2/6
+    outputs: *found
     steps: &contract
       - *checkout
       - *machine
       - *build
       - id: twice
         run: scripts/ci-phase.sh test python3 scripts/ci-twice.py HEAD^1 test-contract
-      - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
+      - *no-skip
 
-  contract-2:
-    name: contract-2
+  contract-3:
+    name: contract-3
     if: *main
-    runs-on: *big
+    runs-on: *runner
     timeout-minutes: *limit
     env:
-      HALF: 1
-      SLICE: 2/2
+      SLICE: 3/6
+    outputs: *found
+    steps: *contract
+
+  contract-4:
+    name: contract-4
+    if: *main
+    runs-on: *runner
+    timeout-minutes: *limit
+    env:
+      SLICE: 4/6
+    outputs: *found
+    steps: *contract
+
+  contract-5:
+    name: contract-5
+    if: *main
+    runs-on: *runner
+    timeout-minutes: *limit
+    env:
+      SLICE: 5/6
+    outputs: *found
+    steps: *contract
+
+  contract-6:
+    name: contract-6
+    if: *main
+    runs-on: *runner
+    timeout-minutes: *limit
+    env:
+      SLICE: 6/6
     outputs: *found
     steps: *contract
 
   # The seeds of the random walks that are not among the contracts.
-  stress:
-    name: stress
+  stress-1:
+    name: stress-1
     if: *main
-    runs-on: *big
+    runs-on: *runner
     timeout-minutes: *limit
-    env: &half
-      HALF: 1
+    env:
+      SLICE: 1/2
     outputs: *found
-    steps:
+    steps: &stress
       - *checkout
       - *machine
       - *build
       - id: twice
         run: scripts/ci-phase.sh test python3 scripts/ci-twice.py HEAD^1 test-stress
-      - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
+      - *no-skip
+
+  stress-2:
+    name: stress-2
+    if: *main
+    runs-on: *runner
+    timeout-minutes: *limit
+    env:
+      SLICE: 2/2
+    outputs: *found
+    steps: *stress
 
   sanitize:
     name: sanitize
     if: *main
-    runs-on: *big
+    runs-on: *runner
     timeout-minutes: *limit
-    env: *half
     outputs: *found
     steps:
       - *checkout
-      - *machine
+      - id: machine
+        uses: ./.github/actions/machine # zizmor: ignore[self-repository]
+        with:
+          ccache: asan
       - id: twice
         run: scripts/ci-phase.sh sanitize python3 scripts/ci-twice.py HEAD^1 sanitize
+      - *keep
 
-  analyze:
-    name: analyze
+  analyze-1:
+    name: analyze-1
     if: *main
-    runs-on: *big
+    runs-on: *runner
     timeout-minutes: *limit
-    env: *half
+    env:
+      SLICE: 1/3
     outputs: *found
-    steps:
+    steps: &analyze
       - *checkout
-      - *machine
+      - *machine-lint
       - *build
       - id: twice
         run: scripts/ci-phase.sh analyze python3 scripts/ci-twice.py HEAD^1 analyze
+
+  analyze-2:
+    name: analyze-2
+    if: *main
+    runs-on: *runner
+    timeout-minutes: *limit
+    env:
+      SLICE: 2/3
+    outputs: *found
+    steps: *analyze
+
+  analyze-3:
+    name: analyze-3
+    if: *main
+    runs-on: *runner
+    timeout-minutes: *limit
+    env:
+      SLICE: 3/3
+    outputs: *found
+    steps: *analyze
 
   # -O3 finds warnings that the debug build does not, and make promote needs this build.
   release:
     name: release
     if: *main
-    runs-on: &any [self-hosted, nixmox] # the small runner is mostly idle
+    runs-on: *runner
     timeout-minutes: *limit
-    env: *half
     outputs: *found
     steps:
       - *checkout
-      - *machine
+      - id: machine
+        uses: ./.github/actions/machine # zizmor: ignore[self-repository]
+        with:
+          ccache: release
       - id: twice
-        run: scripts/ci-phase.sh build python3 scripts/ci-twice.py HEAD^1 build-release
+        run: scripts/ci-phase.sh build-release python3 scripts/ci-twice.py HEAD^1 build-release
+      - *keep
 
   nix:
     name: nix
     if: *main
-    runs-on: *any
+    runs-on: *runner
     timeout-minutes: *limit
-    env: *half
     outputs: *found
     steps:
       - *checkout
-      - *machine
+      - *machine-nix
       - id: twice
         run: scripts/ci-phase.sh nix python3 scripts/ci-twice.py HEAD^1 nix-check
 
@@ -158,9 +314,9 @@ jobs:
   # no code from a pull request before the merge. It runs no code but its own script, which gives no title to a shell.
   verdict:
     name: verdict
-    needs: [contract-1, contract-2, stress, sanitize, analyze, release, nix]
+    needs: [contract-1, contract-2, contract-3, contract-4, contract-5, contract-6, stress-1, stress-2, sanitize, analyze-1, analyze-2, analyze-3, release, nix]
     if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
-    runs-on: *any
+    runs-on: *runner
     timeout-minutes: 5
     permissions:
       contents: write # the revert

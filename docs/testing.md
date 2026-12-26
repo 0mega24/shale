@@ -112,7 +112,9 @@ A test on the headless backend says nothing about the kernel driver, a real pane
 ## CI
 
 CI runs the make targets in the Nix shell, so a green local run means a green CI run. The contracts need `/dev/udmabuf`, where
-wlroots puts the images when there is no GPU.
+wlroots puts the images when there is no GPU. The jobs run on GitHub's hosted runners, which have 4 CPUs, so the long suites are
+split: one job runs `make test-contract SLICE=1/6 TEST_TIME=3` with `MESON_TESTTHREADS=8`. The runners have no Nix. They mount the
+development shell as an image from the cache ([ci-shell.sh](../scripts/ci-shell.sh)). Only main writes a cache that other runs read.
 
 **Merge gate** (`ci-passed`), on each pull request: `make check`. clang-tidy reads the changed files, and only the contracts that the
 change touches run. [`test/touches`](../test/touches) decides which: a row has a path and its tests, and the first row that matches a
