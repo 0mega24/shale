@@ -11,6 +11,7 @@ trap 'rm -rf "$tmp" "$copies"' EXIT
 git -C "$ROOT" ls-files -z | tar -C "$ROOT" --null -T - -c | tar -C "$tmp" -x
 cd "$tmp"
 unset MAKEFLAGS MAKELEVEL MFLAGS
+unset SLICE # the nightly runs this in a part of the tests, and clang-tidy.sh would take that part of its files
 export GIT_CONFIG_GLOBAL=/dev/null GIT_DIR=$tmp/.git GIT_WORK_TREE=$tmp
 git init -q
 git add -A
@@ -70,7 +71,7 @@ finds() { # the text that the tool must print, the tool
 	want=$1
 	shift
 	! "$@" >out 2>&1 || { echo "passed with a fault in a new folder: $*"; exit 1; }
-	grep -qF -- "$want" out || { cat out; echo "no '$want' from: $*"; exit 1; }
+	grep -qF -- "$want" out || { head -n 40 out; echo "no '$want' from: $*, $(command -v clang-tidy)"; exit 1; }
 }
 echo '#include <wayland-server-core.h>' >src/core/new/planted.c
 echo '#include <wlr/util/box.h>' >src/base/planted.h
@@ -93,7 +94,12 @@ for want in 'PLANTED: a value' 'shale_subspace_sync: not "sync"' 'shale_listen: 
 	finds "src/new/words.c: $want" make DEV= names
 done
 # The lint, on a tree with this one file: the whole tree needs a build and minutes.
-command -v clang-tidy >/dev/null || { echo "no clang-tidy here: the lint is not checked"; exit 0; }
+# Outside the dev shell clang-tidy may be missing, or be one of the system that is too old for a key of .clang-tidy.
+if ! clang-tidy --config='{ExcludeHeaderFilterRegex: a}' --dump-config >/dev/null 2>&1; then
+	echo "no clang-tidy that knows the keys of .clang-tidy: the lint is not checked"
+	exit 0
+fi
+[[ $(clang-tidy --dump-config 2>&1) != *"Error parsing"* ]] || { echo "clang-tidy cannot read .clang-tidy"; exit 1; }
 git rm -rqf --cached .
 git add src/new/planted.[ch]
 echo "[{\"directory\": \"$tmp\", \"file\": \"src/new/planted.c\", \"command\": \"cc -c src/new/planted.c\"}]" >compile_commands.json
