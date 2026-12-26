@@ -154,8 +154,10 @@ class Session:
         self.args = args
         self.directory = tempfile.TemporaryDirectory(prefix='shale-')
         self.path = Path(self.directory.name)
+        # XCURSOR_PATH: only a theme of the test. The pointer is in the pictures, and the shadow of a theme of the machine changes them.
         self.env = {**os.environ, 'XDG_RUNTIME_DIR': str(self.path), 'XDG_CONFIG_HOME': str(self.path/'config'),
                     'XDG_CACHE_HOME': str(self.path/'cache'), 'XDG_DATA_HOME': str(self.path/'data'),
+                    'XCURSOR_PATH': str(self.path/'data/icons'),
                     'XDG_STATE_HOME': str(self.path/'state'), 'WAYLAND_DISPLAY': 'wayland-0',
                     'WLR_BACKENDS': 'headless', 'WLR_RENDERER': 'gles2', 'WLR_LIBINPUT_NO_DEVICES': '1',
                     'SHALE_CHECK_MODEL': '1', **env}
