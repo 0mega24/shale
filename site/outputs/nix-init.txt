@@ -1,5 +1,5 @@
 -- Written by Nix (programs.shale).
-dofile("/nix/store/q8a62jdfk5ry681axp51bpjy9bsy5n9x-shale-0.1.0-rc.2/share/shale/init.lua")
+dofile("/nix/store/q8a62jdfk5ry681axp51bpjy9bsy5n9x-shale-0.1.0-rc.3/share/shale/init.lua")
 rule("mpv", {
   ["size"] = "640x50%",
   ["state"] = "floating"

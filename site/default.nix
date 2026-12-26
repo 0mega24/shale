@@ -13,7 +13,7 @@
 }:
 buildNpmPackage {
   pname = "shale-site";
-  version = "0.1.0-rc.2";
+  version = "0.1.0-rc.3";
   # The whole repo: sync.mjs checks that each link of the docs to a file of the repo has a target.
   src = lib.fileset.toSource {
     root = ./..;

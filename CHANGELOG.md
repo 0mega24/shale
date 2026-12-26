@@ -10,6 +10,18 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 
 ## [Unreleased]
 
+## [0.1.0-rc.3] - 2026-12-26
+
+The third release candidate, and the first release since the repository became public on 25 December 2026. It is mostly bug
+fixes for monitors, the canvas and scratchpads, and shale now has a [documentation site](https://docs.omega24.dev/shale/)
+with demo videos. The [README](https://github.com/0mega24/shale/blob/v0.1.0-rc.3/README.md#install) explains how to install
+it, and the list for 0.1.0-rc.1 below shows what shale can do.
+
+### Added
+
+- There is now a [documentation site](https://docs.omega24.dev/shale/) that covers every setting and command, with short
+  demo clips.
+
 ### Changed
 
 - Many log and error messages are reworded, and the documentation uses one name for each feature. No command, setting or event
@@ -28,6 +40,36 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
   still decides.
 - `shalec node -z` also accepts `west`, `east`, `north` and `south`, like every other command with a direction.
 - `activation = "off"` in a rule also stops the terminal bell from marking a window as urgent.
+- `make` works again when the build folder was set up by another version of Meson. It now sets the folder up again instead
+  of stopping with an error.
+
+### Known bugs
+
+- Something dragged out of an X11 application does not arrive in a Wayland window. Copy and paste works.
+- A hung Xwayland freezes shale for 10 to 12 seconds. Then the X11 applications end, and the rest of the session continues.
+- After a GPU reset, a window can be missing or outdated until its application draws again.
+- On Intel graphics a frame can come one refresh late, several times an hour. On NVIDIA, the login screen once took 10 seconds to
+  appear after a logout. Both were seen with an older version.
+- Without a GPU, recording a window can crash shale when the window's width or height is not a multiple of 4. Shale can also
+  crash, roughly once in several thousand starts, when it exits or a monitor is removed.
+
+[Known issues](https://github.com/0mega24/shale/blob/v0.1.0-rc.3/docs/known-issues.md) has the details, the workarounds, and
+the problems of individual applications.
+
+### Untested on real hardware
+
+The tests run on the software renderer, and selected features were also tested on one RTX 5060 with the NVIDIA driver. Since
+25 December 2026 the maintainer uses shale on a laptop with Intel Iris Xe graphics and on a desktop with an NVIDIA GPU. When
+this release was made, nobody had yet tested:
+
+- Any run on AMD graphics.
+- A fresh install with a login manager on Arch. The build is tested there and on Debian testing, in containers.
+- A physical touchpad, pen or touchscreen, or an HDR monitor. The tests simulate them.
+- Suspend, switching to a text console (TTY), and unplugging and reconnecting physical monitors.
+- Screen sharing with OBS, a browser and a video call.
+- A full day of work, and a session with three monitors on NVIDIA.
+
+Please open an issue with your results, even if everything works.
 
 ## [0.1.0-rc.2] - 2026-12-25
 

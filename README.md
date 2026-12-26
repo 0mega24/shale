@@ -54,7 +54,7 @@ Shale works with other shells and bars too. Image and video sources are listed u
 
 ## Status
 
-The current release is 0.1.0-rc.2, a release candidate. Expect breaking changes before 1.0. The [changelog](CHANGELOG.md)
+The current release is 0.1.0-rc.3, a release candidate. Expect breaking changes before 1.0. The [changelog](CHANGELOG.md)
 lists them, along with known bugs.
 
 Testing on real hardware has only begun. Since 25 December 2026 the maintainer has used shale on two machines: a laptop with
@@ -73,7 +73,7 @@ curl -O https://raw.githubusercontent.com/0mega24/shale/main/contrib/arch/PKGBUI
 makepkg -si
 ```
 
-**NixOS:** add the flake `github:0mega24/shale/v0.1.0-rc.2` to your inputs, then enable the module:
+**NixOS:** add the flake `github:0mega24/shale/v0.1.0-rc.3` to your inputs, then enable the module:
 
 ```nix
 {
@@ -88,7 +88,7 @@ config in Nix.
 **From source** on Arch and Debian testing:
 
 ```sh
-git clone --branch v0.1.0-rc.2 https://github.com/0mega24/shale
+git clone --branch v0.1.0-rc.3 https://github.com/0mega24/shale
 cd shale
 scripts/install-deps.sh
 meson setup build --buildtype=release --force-fallback-for=wlroots-0.20
