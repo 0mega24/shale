@@ -10,7 +10,7 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 
 ## [Unreleased]
 
-## [0.1.0-rc.3] - 2026-12-26
+## [0.1.0-rc.3] - 2026-12-25
 
 The third release candidate, and the first release since the repository became public on 25 December 2026. It is mostly bug
 fixes for monitors, the canvas and scratchpads, and shale now has a [documentation site](https://docs.omega24.dev/shale/)
@@ -31,6 +31,8 @@ it, and the list for 0.1.0-rc.1 below shows what shale can do.
 
 - A monitor that was a mirror or disabled now returns to its previous position, or to the one it was given since. Previously it
   was placed beside the other monitors, and moved aside when another monitor was placed over it.
+- A disabled monitor that wlr-randr or kanshi turns on without a position is placed beside the other monitors, and a monitor that
+  returns never stays on top of another one.
 - Tools such as wlr-randr and kanshi now see a mirror's previous position instead of 0,0.
 - A refused `shalec node` command leaves a maximized window on its monitor, also in a workspace that spans two monitors.
 - `shalec subspace -v 1 0` moves the view of a canvas by exactly one view. Previously it went too far by the gap, so the next

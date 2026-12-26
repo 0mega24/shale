@@ -25,7 +25,7 @@ Severity is the effect on the user, not the cost of the fix.
 
 ## Automated checks
 
-- [ ] In a fresh clone on Arch: the targets of `make check-full`, one by one with `DEV=`, the only run with the tools of a
+- [ ] In a fresh clone on Arch: the targets of `make check-full`, one by one with `DEV=` (make stops at the first failure), the only run with the tools of a
       distribution. In a container, use `docker run --init --shm-size=4g --device /dev/udmabuf --security-opt seccomp=unconfined
       --security-opt systempaths=unconfined`, make `/dev/udmabuf` writable, and run as a normal user. These are not failures,
       anything else is:
