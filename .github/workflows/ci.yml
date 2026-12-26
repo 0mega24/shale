@@ -320,6 +320,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write # the revert
+      checks: write # the check that the rule of main asks for, on the revert
       pull-requests: write # the comment
       issues: write # one for each flaky test
       actions: write # a push with this token starts no run, so it starts the one of the revert

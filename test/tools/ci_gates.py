@@ -25,6 +25,7 @@ class GitHub:
     """It takes the place of urlopen(). runs: {sha: conclusion}. It keeps the issues, the comments and the runs that somebody starts."""
     def __init__(self):
         self.runs, self.started, self.issues, self.comments, self.away, self.no_issues = {}, [], [], {}, False, False
+        self.checked = None  # the file of the hook of the bare repo, which plays the rule of main
 
     def __call__(self, request, timeout):
         if self.away or self.no_issues and '/issues?' in request.full_url:
@@ -37,6 +38,9 @@ class GitHub:
             out = {'workflow_runs': [{'id': 1, 'event': 'push', 'head_branch': 'main', 'status': 'completed', 'conclusion': self.runs[sha]}] if sha in self.runs else []}
         elif path == 'actions/workflows/ci.yml/dispatches':
             self.started.append(body['ref'])
+        elif path == 'check-runs':
+            assert (body['name'], body['conclusion']) == ('ci-passed', 'success'), body
+            self.checked.write_text(body['head_sha'])
         elif path.startswith('issues?'):
             out = self.issues if path.endswith('page=1') else []
         elif path == 'issues':
@@ -58,7 +62,12 @@ class Main:
         self.hub = GitHub()
         subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', self.bare], check=True)
         subprocess.run(['git', 'clone', '-q', self.bare, self.clone], check=True, stderr=subprocess.DEVNULL)
+        self.hub.checked = folder/'checked'
         self.hub.runs[self.merge('start', 'one\n')] = 'success'
+        # As the rule of main: a push of the bot needs the check on its commit.
+        hook = self.bare/'hooks/update'
+        hook.write_text(f'#!/bin/sh\n[ "$1" != refs/heads/main ] || [ -z "$GH_TOKEN" ] || [ "$3" = "$(cat {folder}/checked)" ]\n')
+        hook.chmod(0o755)
 
     def git(self, *args):
         return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], cwd=self.clone, check=True, capture_output=True, text=True).stdout.strip()
@@ -98,6 +107,7 @@ class Main:
         text = text.getvalue()
         assert 's3cret' not in text, 'the token is in the log'
         self.git('fetch', '-q')
+        assert not (self.bare/'refs/heads/ci-revert').exists(), 'the branch of the revert is still there'
         return int(status), text
 
     def head(self):

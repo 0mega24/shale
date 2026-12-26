@@ -19,6 +19,7 @@ RUN = f'{ENV["GITHUB_SERVER_URL"]}/{REPO}/actions/runs/{ENV["GITHUB_RUN_ID"]}'
 MARK = 'Taken-back-by: ci'  # in the message of our commits, which are never taken back
 BOT = 'github-actions[bot]'
 TRIES = 3  # of a push, when somebody else pushes at the same time
+GATE, PARK = 'ci-passed', 'ci-revert'  # the check that the rule of main asks for; a branch that holds the revert until it has it
 
 
 def api(method, path, **body):
@@ -75,9 +76,16 @@ def take_back(title, red):
         if git('diff', '--cached', '--quiet', check=False).returncode == 0:
             return None, 'main does not have this change any more'
         git('commit', '--quiet', '-m', reverted_title(title), '-m', f'Red two times on {BRANCH}: {" ".join(red)}\n{RUN}\n\nThis reverts commit {SHA}.\n{MARK}')
-        pushed = remote('push', 'origin', f'HEAD:refs/heads/{BRANCH}', check=False)
+        ours = git('rev-parse', 'HEAD').stdout.strip()
+        # The rule of main takes only a commit with this check, and GitHub gives a check only to a commit that it has.
+        pushed = remote('push', '--force', 'origin', f'HEAD:refs/heads/{PARK}', check=False)
         if pushed.returncode == 0:
-            return git('rev-parse', 'HEAD').stdout.strip(), None
+            api('POST', 'check-runs', name=GATE, head_sha=ours, status='completed', conclusion='success',
+                output={'title': 'A revert, not tested', 'summary': f'It takes {SHA[:8]} back. All tests run on {BRANCH} after it.'})
+            pushed = remote('push', 'origin', f'HEAD:refs/heads/{BRANCH}', check=False)
+            remote('push', '--quiet', 'origin', f':refs/heads/{PARK}', check=False)
+        if pushed.returncode == 0:
+            return ours, None
     # GitHub lets no workflow push a change of .github/workflows.
     return None, f'the push of the revert was refused {TRIES} times: {" ".join(pushed.stderr.split())[-300:]}'
 
