@@ -42,13 +42,14 @@ if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/shale/init.lua" ] || [ -e /etc/xdg/sh
 	"$prefix/bin/shale" --check-config || die "the new build rejects your config; nothing changed"
 fi
 # Start it once without a screen, and let it quit through its own socket. The empty config keeps autostart() away.
-try=$(mktemp -d)
+# In /tmp, because the path of a socket has a limit of about 100 characters. pixman needs no device.
+try=$(mktemp -d /tmp/shale-promote.XXXXXX)
 trap 'rm -rf "$stage" "$try"' EXIT
 mkdir "$try/shale"
 : >"$try/shale/init.lua"
-env -u WAYLAND_DISPLAY -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u SHALE_SESSION PATH="$prefix/bin:$PATH" \
+env -u WAYLAND_DISPLAY -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u SHALE_SESSION -u SHALE_LOG_FILE PATH="$prefix/bin:$PATH" \
 	XDG_RUNTIME_DIR="$try" XDG_CONFIG_HOME="$try" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-	WLR_RENDERER_FORCE_SOFTWARE=1 timeout -k 5 30 "$prefix/bin/shale" -s 'shalec wm -q' >"$try/log" 2>&1 ||
+	WLR_RENDERER=pixman timeout -k 5 30 "$prefix/bin/shale" -s 'shalec wm -q' >"$try/log" 2>&1 ||
 	{ tail -n 20 "$try/log" >&2; die "the new build does not start; nothing changed"; }
 mv "$prefix" "$new"
 [ -z "$current" ] || point previous "$current"

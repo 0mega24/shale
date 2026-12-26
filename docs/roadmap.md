@@ -40,12 +40,12 @@ the workspace model. Everything in both is built, in this repository.
 |---|---|---|
 | 1. Daily use runs an installed build, not the build folder. `make promote` starts the new build once without a screen, and keeps the last good one | Log in to a promoted build, run `make rollback`, log in again | shale-yubw |
 | 2. Both of the owner's machines run the same release | `shale --version` and `shale-doctor` on each | shale-v13g |
-| 3. Real hardware: dock, pen, touch, HDR, VRR, lid, screen sharing with a private window | The [release checklist](release-checklist.md), by hand | shale-162m |
-| 4. The owner's key bindings, a few at a time | A day of use after each group | shale-v13g.1 |
-| 5. Bugs from daily use, first the failed frames on the laptop screen | The log of one day has no `EBUSY` | shale-bz1, shale-abk6 |
+| 3. The owner's key bindings, a few at a time | A day of use after each group | shale-v13g.1 |
+| 4. Bugs from daily use, first the failed frames on the laptop screen | The log of one day has no `the kernel is busy` | shale-bz1, shale-abk6 |
+| 5. Real hardware, once, on the final code | By hand: dock, lid, pen, touch, HDR, VRR, and screen sharing with a private window. Then the [release checklist](release-checklist.md) | shale-162m |
 | 6. Release 0.1.0 | The checklist passes on the exact commit | shale-nj1 |
 
-Steps 3 to 5 can run at the same time.
+Steps 3 and 4 can run at the same time.
 
 ## Requested features
 
