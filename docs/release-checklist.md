@@ -25,8 +25,14 @@ Severity is the effect on the user, not the cost of the fix.
 
 ## Automated checks
 
-- [ ] In a fresh clone on Arch: `make check-full DEV=`, the only run with the tools of a distribution. Its newer clang-format and
-      shellcheck complain about code that is correct for the pinned versions: that is not a failure, anything else is.
+- [ ] In a fresh clone on Arch: the targets of `make check-full`, one by one with `DEV=` (make stops at the first failure), the only run with the tools of a
+      distribution. In a container, use `docker run --init --shm-size=4g --device /dev/udmabuf --security-opt seccomp=unconfined
+      --security-opt systempaths=unconfined`, make `/dev/udmabuf` writable, and run as a normal user. These are not failures,
+      anything else is:
+  - The newer clang-format, clang-tidy and shellcheck complain about code that is correct for the pinned versions.
+  - `shale:protocols` in `make test-contract` fails on `a buffer scale of 2 with an odd size`: the debug build uses the wlroots
+    of Arch, without our patch. It must pass in `make test-release`.
+  - `sanitize-contract` and `test-core` cannot link, because Arch has no static libubsan. The nightly runs them.
 - [ ] The [revert gate](testing.md#ci) is green on the commit: see its `verdict` job.
 
 ## Manual checks on real hardware

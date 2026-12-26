@@ -6,7 +6,10 @@ move, resize and switch between them mostly from the keyboard. Shale is built on
 
 **Documentation and demos: [docs.omega24.dev/shale](https://docs.omega24.dev/shale/)**
 
-![A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2.](https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true)
+<picture>
+  <source type="image/avif" srcset="https://github.com/0mega24/shale/blob/media/readme-work-1080p.avif?raw=true">
+  <img alt="A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2." src="https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true">
+</picture>
 
 ## Layouts
 
@@ -23,7 +26,10 @@ Each workspace has its own layout, on each monitor it covers, and you can switch
 In every layout, several windows can share one tile as tabs, and a floating window can snap to the left, right, top or bottom
 half of the monitor. Both are settings that you turn on.
 
-![The same three windows shown as scrolling columns, then on a canvas, then in the tree layout. One window is dragged below another, made floating, and snapped to half of the monitor.](https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.webp?raw=true)
+<picture>
+  <source type="image/avif" srcset="https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.avif?raw=true">
+  <img alt="The same three windows shown as scrolling columns, then on a canvas, then in the tree layout. One window is dragged below another, made floating, and snapped to half of the monitor." src="https://github.com/0mega24/shale/blob/media/readme-tiling-1080p.webp?raw=true">
+</picture>
 
 ## Coming from another compositor
 
@@ -54,7 +60,7 @@ Shale works with other shells and bars too. Image and video sources are listed u
 
 ## Status
 
-The current release is 0.1.0-rc.2, a release candidate. Expect breaking changes before 1.0. The [changelog](CHANGELOG.md)
+The current release is 0.1.0-rc.3, a release candidate. Expect breaking changes before 1.0. The [changelog](CHANGELOG.md)
 lists them, along with known bugs.
 
 Testing on real hardware has only begun. Since 25 December 2026 the maintainer has used shale on two machines: a laptop with
@@ -73,7 +79,7 @@ curl -O https://raw.githubusercontent.com/0mega24/shale/main/contrib/arch/PKGBUI
 makepkg -si
 ```
 
-**NixOS:** add the flake `github:0mega24/shale/v0.1.0-rc.2` to your inputs, then enable the module:
+**NixOS:** add the flake `github:0mega24/shale/v0.1.0-rc.3` to your inputs, then enable the module:
 
 ```nix
 {
@@ -88,7 +94,7 @@ config in Nix.
 **From source** on Arch and Debian testing:
 
 ```sh
-git clone --branch v0.1.0-rc.2 https://github.com/0mega24/shale
+git clone --branch v0.1.0-rc.3 https://github.com/0mega24/shale
 cd shale
 scripts/install-deps.sh
 meson setup build --buildtype=release --force-fallback-for=wlroots-0.20
@@ -135,7 +141,10 @@ If you installed with Nix, the default config is elsewhere: see [First steps](do
 
 In this clip, an editor saves `init.lua` and shale reloads the config each time:
 
-![An editor changes init.lua. On each save, the gaps, rounded corners, borders and layout change in the running session.](https://github.com/0mega24/shale/blob/media/readme-config-1080p.webp?raw=true)
+<picture>
+  <source type="image/avif" srcset="https://github.com/0mega24/shale/blob/media/readme-config-1080p.avif?raw=true">
+  <img alt="An editor changes init.lua. On each save, the gaps, rounded corners, borders and layout change in the running session." src="https://github.com/0mega24/shale/blob/media/readme-config-1080p.webp?raw=true">
+</picture>
 
 [Configuration](docs/configuration.md) documents every setting, rule and hook. It also explains what a mistake does: most
 mistakes skip only the item they are in, and a syntax error on reload keeps the running config.
