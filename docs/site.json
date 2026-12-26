@@ -1,0 +1,67 @@
+{
+  "title": "shale",
+  "description": "A tiling Wayland compositor for Linux, with a Lua config and its own effects.",
+  "headline": "Your windows in tiles, columns or on a canvas",
+  "intro": "Shale is a tiling Wayland compositor for Linux. It arranges your windows, draws its own effects, and reads its config from a Lua file.",
+  "demo": "A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2.",
+  "moved": { "docs/*": "*" },
+  "chapters": [
+    {
+      "title": "Start here",
+      "pages": [
+        { "page": "install", "about": "Arch, NixOS, or from source" },
+        { "page": "first-steps", "about": "Your config, a bar, a lock" },
+        { "page": "keys", "about": "Every default key" },
+        { "page": "compare", "about": "Next to sway, Hyprland and niri" }
+      ]
+    },
+    {
+      "title": "See it",
+      "pages": [
+        { "page": "demos/index", "title": "All demos", "about": "A picture of each page" },
+        { "page": "demos/use", "about": "Whole tasks" },
+        { "page": "demos/layouts", "about": "Tree, columns, canvas, tabs" },
+        { "page": "demos/windows", "title": "Window demos", "about": "States, snapping, rules" },
+        { "page": "demos/monitors", "title": "Monitor demos", "about": "Unplug, span, mirror, zoom" },
+        { "page": "demos/overview", "about": "Find and move windows" },
+        { "page": "demos/workspaces", "about": "Changes and swipes" },
+        { "page": "demos/input", "title": "Keyboards and pen", "about": "A layout for each keyboard" },
+        { "page": "demos/session", "about": "Bindings and mistakes" },
+        { "page": "demos/look", "about": "Gaps, corners, blur" },
+        { "page": "demos/motion", "about": "Named animations" },
+        { "page": "demos/privacy", "about": "What a recording sees" },
+        { "page": "demos/lua", "about": "Hooks and commands" },
+        { "page": "demos/plugins", "about": "The seven that come along" },
+        { "page": "demos/examples", "about": "A feature in each file" },
+        { "page": "demos/utilities", "about": "What each one prints" },
+        { "page": "demos/three-ways", "about": "One setting, three ways" }
+      ]
+    },
+    {
+      "title": "Configure",
+      "pages": [
+        { "page": "configuration", "about": "How init.lua works" },
+        { "page": "settings", "about": "Every setting" },
+        { "page": "monitors", "about": "Which workspace goes where" },
+        { "page": "windows", "about": "Rules, tabs and layouts" },
+        { "page": "lua", "title": "Lua", "about": "Functions, hooks, plugins" },
+        { "page": "session-integration", "about": "Login, portals, sharing" }
+      ]
+    },
+    {
+      "title": "Script it",
+      "pages": [
+        { "page": "ipc", "title": "IPC", "about": "The commands of shalec" },
+        { "page": "stream", "title": "Event stream", "about": "State and changes" },
+        { "page": "wayland-protocols", "about": "What applications can use" }
+      ]
+    },
+    {
+      "title": "Help",
+      "pages": [
+        { "page": "known-issues", "about": "Problems and workarounds" },
+        { "page": "../CHANGELOG.md", "title": "Changelog" }
+      ]
+    }
+  ]
+}

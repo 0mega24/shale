@@ -80,13 +80,9 @@
       packages = forAllSystems (pkgs: rec {
         shale = shaleFor pkgs;
         default = shale;
-        # The docs and demos site: make site. `docs` as in the other repos, whose docs host builds <flake>#docs.
-        docs = pkgs.callPackage ./site { };
       });
 
       nixosModules.default = import ./nix/module.nix self;
-      # A web server for the docs site, apart from the compositor.
-      nixosModules.site = import ./nix/site-module.nix self;
       homeManagerModules.default = import ./nix/home-module.nix self;
 
       apps = forAllSystems (pkgs: {
@@ -123,16 +119,10 @@
           config = import ./nix/config-test.nix { inherit pkgs self; };
 
           nixos = pkgs.testers.runNixOSTest (import ./nix/login-test.nix self.nixosModules.default);
-          site = pkgs.testers.runNixOSTest (import ./nix/site-test.nix self.nixosModules.site);
-          # The site as published, under /shale: its coverage, link and media path checks run in the build.
-          docs = self.packages.${pkgs.stdenv.hostPlatform.system}.docs;
         }
       );
 
       devShells = forAllSystems (pkgs: {
-        # Node for the site (make site-dev), apart from the C tools.
-        site = pkgs.mkShell { packages = [ pkgs.nodejs ]; };
-
         default = pkgs.mkShell {
           # The package's build inputs, so the shell and the package cannot drift. Those of wlroots
           # are for the release build, which compiles it from the wrap.

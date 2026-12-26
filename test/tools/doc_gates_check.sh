@@ -49,6 +49,7 @@ docs/README.md@s/(testing.md)/(review.md)/@docs/testing.md: not in docs/README.m
 docs/architecture.md@s/^## Focus rules/## Focus/@docs/roadmap.md: no heading for architecture.md#focus-rules
 Makefile@s/$script.py/planted.py/@scripts/$script.py: nothing calls it
 docs/ipc.md@s/^| \`-f\`, \`--focus\`/| \`-f\`, \`--planted\`/@stale: IPC word node --planted
+docs/demos/look.md@s/\[\`corner.radius\`\]/[\`planted\`]/@corner.radius (docs/settings.md): no demo page shows it
 CASES
 for job in "${jobs[@]}"; do wait "$job"; done
 # Another repo may use the words of `Names here`, and no others.

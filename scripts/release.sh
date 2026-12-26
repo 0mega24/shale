@@ -25,7 +25,7 @@ grep -q '^## \[Unreleased\]$' CHANGELOG.md || bad 'CHANGELOG.md has no [Unreleas
 # What a user copies takes this release.
 while IFS=: read -r file line tag; do
 	[ "$tag" = "v$version" ] || bad "$file:$line names $tag"
-done < <(git grep -noE '\bv[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?\b' -- README.md docs/first-steps.md docs/install.md)
+done < <(git grep -noE '\bv[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?\b' -- README.md docs/first-steps.md docs/index.md docs/install.md)
 
 if [ "$mode" = tag ]; then
 	[ -z "$(git status --porcelain)" ] || bad 'the work tree has changes'
