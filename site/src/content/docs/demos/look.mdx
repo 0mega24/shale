@@ -1,0 +1,265 @@
+---
+title: "Look"
+description: "Gaps, borders, rounded corners, shadows, blur, opacity, dimming and the example looks."
+tableOfContents: false
+sidebar:
+  order: 9
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Each effect can be tuned or turned off.
+
+## Gaps and borders
+
+The gaps around and between the windows grow and shrink, then the border width. Good to find the spacing that suits your monitor.
+
+<Clip name="look_gaps" alt="The gaps around and between the windows grow and shrink, then the border width." shows={['setting:outer_gap', 'setting:inner_gap', 'setting:border_width']}>
+
+```lua
+config({outer_gap = 12, inner_gap = 8, border_width = 2})
+```
+
+</Clip>
+
+## Rounded corners
+
+The corners grow rounder, and the border keeps its width all the way around at any radius. A rule gives one application its own radius.
+
+<Clip name="look_corners" alt="The corners of the windows grow rounder." shows={['setting:corner.radius', 'rule:corner']}>
+
+```lua
+config("corner.radius", 10)
+rule("mpv", {corner = 0})
+```
+
+</Clip>
+
+## Shadows
+
+A shadow appears under each window and changes its size, offset and color. Good to tell floating windows from the tiles below.
+
+<Clip name="look_shadow" alt="The shadows of the windows appear and change size, offset and color." shows={['setting:shadow.blur_sigma', 'setting:shadow.color', 'setting:shadow.enabled', 'setting:shadow.offset_x', 'setting:shadow.offset_y']}>
+
+```lua
+config({["shadow.enabled"] = true, ["shadow.blur_sigma"] = 14, ["shadow.offset_y"] = 4, ["shadow.color"] = "#0A101899"})
+```
+
+</Clip>
+
+## Blur
+
+A translucent terminal blurs the video behind it, and the blur follows what moves. A window needs the `blur` rule option too.
+
+<Clip name="look_blur" alt="A translucent terminal over the video: the blur turns on, each blur setting changes in turn, and xray shows the wallpaper in place of the video." shows={['setting:blur.enabled', 'setting:blur.radius', 'setting:blur.passes', 'setting:blur.saturation', 'setting:blur.brightness', 'setting:blur.contrast', 'setting:blur.noise', 'setting:blur.strength', 'setting:blur.xray', 'rule:blur']}>
+
+```lua
+config({["blur.enabled"] = true, ["blur.passes"] = 3, ["blur.radius"] = 6})
+rule("foot", {opacity = 0.85, blur = true})
+```
+
+</Clip>
+
+## Blur, and an animation for the launcher
+
+Blur turns on behind the windows, and the launcher slides up with an animation of its own. `animation.layer.<namespace>` sets the animation of anything a desktop shell draws; `shalec query --layer-surfaces` lists the namespaces.
+
+<Clip name="glass" alt="Blur turns on behind the windows, and the launcher slides up from the bottom with an animation of its own." shows={['setting:animation.layer.<name>', 'example:look-glass.lua']}>
+
+```lua
+config({["blur.enabled"] = true, ["animation.layer.quickshell-launcher"] = "slide-up"})
+rule("foot", {opacity = 0.85, blur = true})
+```
+
+</Clip>
+
+## Translucent windows
+
+All windows become translucent, except the video, which a rule keeps solid. Good to see the wallpaper or a window behind.
+
+<Clip name="look_opacity" alt="All windows become translucent, except the video, which a rule excludes." shows={['setting:opacity.default', 'setting:opacity.enabled', 'rule:opacity']}>
+
+```lua
+config({["opacity.enabled"] = true, ["opacity.default"] = 0.92})
+rule("mpv", {opacity = 1})
+```
+
+</Clip>
+
+## Dim unfocused windows
+
+The windows without focus turn darker, and the dimming follows the focus. Good to find the focused window at a glance.
+
+<Clip name="look_dim" alt="The windows without focus turn darker, the dimming follows the focus and takes a color, and an urgent window dims in yellow." shows={['setting:dim_unfocused.color', 'setting:dim_unfocused.fade_ms', 'setting:dim_unfocused.strength', 'setting:dim_unfocused.urgent_color']}>
+
+```lua
+config({["dim_unfocused.strength"] = 0.25, ["dim_unfocused.fade_ms"] = 150})
+```
+
+</Clip>
+
+## Gradient borders
+
+The focused border shows a gradient of up to eight colors that turns around the window and fades when the focus moves.
+
+<Clip name="borders" alt="The focused border shows a teal to coral gradient that turns around the window, and fades when the focus moves." shows={['setting:border.fade_ms', 'setting:border.turn_ms', 'setting:focused_border_color', 'example:borders.lua']}>
+
+```lua
+config({focused_border_color = "#74B9D3,#F89F7D,45deg", ["border.turn_ms"] = 4000, ["border.fade_ms"] = 200})
+```
+
+</Clip>
+
+## The flat look
+
+The example `look-flat.lua`: no gaps, square corners, a thin border and no animations. It is the cheapest look to draw.
+
+<Clip name="look-flat" alt="The example look-flat.lua: no gaps, square corners, a thin border and no animations." shows={['example:look-flat.lua']} />
+
+## The soft look
+
+The example `look-soft.lua`: gaps, rounded corners, a shadow and short animations.
+
+<Clip name="look-soft" alt="The example look-soft.lua: gaps, rounded corners, a shadow and short animations." shows={['example:look-soft.lua']} />
+
+## The sunset look
+
+The example `look-sunset.lua` puts light blue and coral on dark blue: on borders, gaps, corners, the shadow, tabs, the preselection, the drop preview and the Overview.
+
+<Clip name="look-sunset" alt="The sunset look: light blue and coral borders on dark blue while windows open, take the focus and close." shows={['example:look-sunset.lua']} />
+
+Load it next to your config, or copy what you need:
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config({
+    focused_border_color = "#74B9D3,#F89F7D,45deg",
+    unfocused_border_color = "#33445A",
+    urgent_border_color = "#FACC15",
+    ["tabs.focused_color"] = "#F89F7D",
+    ["preselect.color"] = "#F89F7D",
+    ["overview.selection_color"] = "#F89F7D",
+})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale.settings = {
+  focused_border_color = "#74B9D3,#F89F7D,45deg";
+  unfocused_border_color = "#33445A";
+  urgent_border_color = "#FACC15";
+  tabs.focused_color = "#F89F7D";
+  preselect.color = "#F89F7D";
+  overview.selection_color = "#F89F7D";
+};
+```
+
+</TabItem>
+</Tabs>
+
+### Terminal colors to match
+
+The 16 colors of a terminal in the same palette, with `#e7eaef` text on a `#0e151e` background:
+
+| Color | Normal | Bright |
+|---|---|---|
+| Black | <span class="swatch" style="background:#0a1018"></span>`#0a1018` | <span class="swatch" style="background:#2a394c"></span>`#2a394c` |
+| Red | <span class="swatch" style="background:#e06c5a"></span>`#e06c5a` | <span class="swatch" style="background:#f89f7d"></span>`#f89f7d` |
+| Green | <span class="swatch" style="background:#8fb07c"></span>`#8fb07c` | <span class="swatch" style="background:#b4c6a7"></span>`#b4c6a7` |
+| Yellow | <span class="swatch" style="background:#e0a86a"></span>`#e0a86a` | <span class="swatch" style="background:#fac08c"></span>`#fac08c` |
+| Blue | <span class="swatch" style="background:#4f9cbd"></span>`#4f9cbd` | <span class="swatch" style="background:#74b9d3"></span>`#74b9d3` |
+| Magenta | <span class="swatch" style="background:#a78bfa"></span>`#a78bfa` | <span class="swatch" style="background:#c4b1fc"></span>`#c4b1fc` |
+| Cyan | <span class="swatch" style="background:#6fb8b8"></span>`#6fb8b8` | <span class="swatch" style="background:#9fd0e2"></span>`#9fd0e2` |
+| White | <span class="swatch" style="background:#9eb0c7"></span>`#9eb0c7` | <span class="swatch" style="background:#e7eaef"></span>`#e7eaef` |
+
+For foot, in `~/.config/foot/foot.ini`:
+
+```ini
+[colors]
+foreground=e7eaef
+background=0e151e
+regular0=0a1018
+regular1=e06c5a
+regular2=8fb07c
+regular3=e0a86a
+regular4=4f9cbd
+regular5=a78bfa
+regular6=6fb8b8
+regular7=9eb0c7
+bright0=2a394c
+bright1=f89f7d
+bright2=b4c6a7
+bright3=fac08c
+bright4=74b9d3
+bright5=c4b1fc
+bright6=9fd0e2
+bright7=e7eaef
+```
+
+## Without a clip
+
+The rest of the blur settings, and rule options for blur and dimming:
+
+<Example shows={['setting:blur.tiled_backdrop', 'setting:blur.ignore_transparent', 'rule:blur_strength', 'rule:blur_xray', 'rule:blur_ignore_transparent', 'rule:dim_unfocused']}>
+
+```lua
+config({["blur.tiled_backdrop"] = "exact", ["blur.ignore_transparent"] = true})
+rule("waybar", {blur = true, blur_strength = 3, blur_xray = true})
+rule("foot", {blur_ignore_transparent = false, dim_unfocused = 0.4})
+```
+
+</Example>
+
+### Gaps, a gradient border, rounded corners and shadows
+
+<Example shows={[]}>
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+config({
+    outer_gap = 8,
+    inner_gap = 8,
+    border_width = 2,
+    focused_border_color = "#74B9D3,#F89F7D,45deg",
+    ["corner.radius"] = 10,
+    ["shadow.enabled"] = true,
+})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  settings = {
+    outer_gap = 8;
+    inner_gap = 8;
+    border_width = 2;
+    focused_border_color = "#74B9D3,#F89F7D,45deg";
+    corner.radius = 10;
+    shadow.enabled = true;
+  };
+};
+```
+
+</TabItem>
+<TabItem label="shalec">
+
+```sh
+shalec config corner.radius 10
+```
+
+</TabItem>
+</Tabs>
+
+</Example>
+
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

@@ -1,0 +1,296 @@
+{
+ "type": "full",
+ "revision": 3,
+ "monitors": {
+  "65536": {
+   "id": 65536,
+   "identity": "unknown:unknown:HEADLESS-1",
+   "connector": "HEADLESS-1",
+   "name": "HEADLESS-1",
+   "stack": [
+    65537,
+    65536
+   ],
+   "in_use": true,
+   "mirror_of": null,
+   "awake": true,
+   "primary": true,
+   "box": {
+    "x": 0,
+    "y": 0,
+    "width": 1280,
+    "height": 720
+   },
+   "area": {
+    "x": 0,
+    "y": 0,
+    "width": 1280,
+    "height": 720
+   },
+   "window_area": {
+    "x": 0,
+    "y": 0,
+    "width": 1280,
+    "height": 720
+   },
+   "mode": {
+    "width": 1280,
+    "height": 720,
+    "refresh_rate": null
+   },
+   "scale": 1.0,
+   "transform": "normal",
+   "vrr": {
+    "supported": false,
+    "setting": "off",
+    "active": false
+   },
+   "zoom": 1.0
+  }
+ },
+ "workspaces": {
+  "65536": {
+   "id": 65536,
+   "name": "1",
+   "order": 0
+  },
+  "65537": {
+   "id": 65537,
+   "name": "2",
+   "order": 1
+  },
+  "65538": {
+   "id": 65538,
+   "name": "3",
+   "order": 2
+  },
+  "65539": {
+   "id": 65539,
+   "name": "4",
+   "order": 3
+  },
+  "65540": {
+   "id": 65540,
+   "name": "5",
+   "order": 4
+  },
+  "65541": {
+   "id": 65541,
+   "name": "6",
+   "order": 5
+  },
+  "65542": {
+   "id": 65542,
+   "name": "7",
+   "order": 6
+  },
+  "65543": {
+   "id": 65543,
+   "name": "8",
+   "order": 7
+  },
+  "65544": {
+   "id": 65544,
+   "name": "9",
+   "order": 8
+  },
+  "65545": {
+   "id": 65545,
+   "name": "0",
+   "order": 9
+  }
+ },
+ "subspaces": {
+  "65536": {
+   "id": 65536,
+   "name": "1",
+   "layout": "columns",
+   "workspace": 65536,
+   "monitor": 65536,
+   "order": 0,
+   "shown": true
+  },
+  "65537": {
+   "id": 65537,
+   "name": "2",
+   "layout": "tree",
+   "workspace": 65537,
+   "monitor": null,
+   "order": 0,
+   "shown": false
+  },
+  "65538": {
+   "id": 65538,
+   "name": "3",
+   "layout": "tree",
+   "workspace": 65538,
+   "monitor": null,
+   "order": 1,
+   "shown": false
+  },
+  "65539": {
+   "id": 65539,
+   "name": "4",
+   "layout": "tree",
+   "workspace": 65539,
+   "monitor": null,
+   "order": 2,
+   "shown": false
+  },
+  "65540": {
+   "id": 65540,
+   "name": "5",
+   "layout": "tree",
+   "workspace": 65540,
+   "monitor": null,
+   "order": 3,
+   "shown": false
+  },
+  "65541": {
+   "id": 65541,
+   "name": "6",
+   "layout": "tree",
+   "workspace": 65541,
+   "monitor": null,
+   "order": 4,
+   "shown": false
+  },
+  "65542": {
+   "id": 65542,
+   "name": "7",
+   "layout": "tree",
+   "workspace": 65542,
+   "monitor": null,
+   "order": 5,
+   "shown": false
+  },
+  "65543": {
+   "id": 65543,
+   "name": "8",
+   "layout": "tree",
+   "workspace": 65543,
+   "monitor": null,
+   "order": 6,
+   "shown": false
+  },
+  "65544": {
+   "id": 65544,
+   "name": "9",
+   "layout": "tree",
+   "workspace": 65544,
+   "monitor": null,
+   "order": 7,
+   "shown": false
+  },
+  "65545": {
+   "id": 65545,
+   "name": "0",
+   "layout": "tree",
+   "workspace": 65545,
+   "monitor": null,
+   "order": 8,
+   "shown": false
+  }
+ },
+ "windows": {
+  "65536": {
+   "id": 65536,
+   "title": "",
+   "app_id": "editor",
+   "identifier": "79e39a7d60c72852366a63455de81230",
+   "instance": "",
+   "scratchpad": null,
+   "overrides": {},
+   "scratchpad_monitor": null,
+   "subspace": 65536,
+   "monitor": 65536,
+   "parent": null,
+   "state": "tiled",
+   "fullscreen": false,
+   "maximized": false,
+   "visible": true,
+   "box": {
+    "x": 8,
+    "y": 8,
+    "width": 628,
+    "height": 704
+   },
+   "level": "normal",
+   "flags": [],
+   "private": false,
+   "recording": false,
+   "keyboard_grabbed": false,
+   "keeps_awake": false,
+   "monitor_focused": false,
+   "unresponsive": false,
+   "pid": 916957
+  },
+  "65537": {
+   "id": 65537,
+   "title": "",
+   "app_id": "term",
+   "identifier": "8214d44b8a5126483fdb385536f344b1",
+   "instance": "",
+   "scratchpad": null,
+   "overrides": {},
+   "scratchpad_monitor": null,
+   "subspace": 65536,
+   "monitor": 65536,
+   "parent": null,
+   "state": "tiled",
+   "fullscreen": false,
+   "maximized": false,
+   "visible": true,
+   "box": {
+    "x": 644,
+    "y": 8,
+    "width": 628,
+    "height": 704
+   },
+   "level": "normal",
+   "flags": [],
+   "private": false,
+   "recording": false,
+   "keyboard_grabbed": false,
+   "keeps_awake": false,
+   "monitor_focused": false,
+   "unresponsive": false,
+   "pid": 916958
+  }
+ },
+ "tabs": {},
+ "cards": {},
+ "focus": {
+  "window": 65537,
+  "monitor": 65536,
+  "subspace": 65536
+ },
+ "thumbnails": {},
+ "stack": {
+  "windows": [
+   65537,
+   65536
+  ]
+ },
+ "overview": null,
+ "pick_place": null,
+ "session": {
+  "locked": false,
+  "lock_program": "none",
+  "xwayland_hangs": 0,
+  "idle": null,
+  "held_awake": false,
+  "stay_awake": false,
+  "keyboard": null,
+  "lid_closed": false,
+  "tablet_mode": false,
+  "on_battery": false,
+  "chain": null,
+  "config": {
+   "loads": 1,
+   "errors": [],
+   "error_count": 0
+  }
+ },
+ "devices": {}
+}

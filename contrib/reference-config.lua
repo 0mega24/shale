@@ -32,7 +32,7 @@ config({
     ["maximized_border_color"] = "",
     -- color or none: Replaces `unfocused_border_color` for the window that gets the focus when you switch to its monitor
     ["monitor_focused_border_color"] = "",
-    -- integer px: How far `node -v DIR` moves a floating window, clamped to 0–10000
+    -- integer px: How far `node -v DIR` moves a floating window, clamped to 0 to 10000
     ["move_step"] = 20,
     -- integer px: Gap between the windows and the edge of the monitor. At the first and last column of the columns layout it is at least half of `inner_gap`. Gaps shrink where a window has no room
     ["outer_gap"] = 0,
@@ -76,21 +76,21 @@ config({
     ["bindings.repeat_interval_ms"] = 40,
 
     -- blur
-    -- number: Brightness of the blur, clamped to 0–2
+    -- number: Brightness of the blur, clamped to 0 to 2
     ["blur.brightness"] = 0.9,
-    -- number: Contrast of the blur, clamped to 0–2
+    -- number: Contrast of the blur, clamped to 0 to 2
     ["blur.contrast"] = 0.9,
     -- boolean: Turns on blur behind windows. A window also needs a rule, such as `rule("*", {blur = true})` for all windows
     ["blur.enabled"] = false,
     -- boolean: No blur where a window is fully transparent
     ["blur.ignore_transparent"] = false,
-    -- number: Noise added to the blur, clamped to 0–1
+    -- number: Noise added to the blur, clamped to 0 to 1
     ["blur.noise"] = 0.02,
-    -- integer: Number of blur passes, for all windows; more is softer, clamped to 0–10
+    -- integer: Number of blur passes, for all windows; more is softer, clamped to 0 to 10
     ["blur.passes"] = 3,
-    -- integer: Blur radius, for all windows, clamped to 0–10
+    -- integer: Blur radius, for all windows, clamped to 0 to 10
     ["blur.radius"] = 5,
-    -- number: Saturation of the blur, clamped to 0–2
+    -- number: Saturation of the blur, clamped to 0 to 2
     ["blur.saturation"] = 1.1,
     -- number: Blur strength, 0 to 10; `-1` is full strength
     ["blur.strength"] = -1,
@@ -134,7 +134,7 @@ config({
     ["dim_unfocused.color"] = "#000000FF",
     -- integer ms: Duration of a change in dimming, such as when the focus moves, 0 to 10000; `0`: immediate
     ["dim_unfocused.fade_ms"] = "0",
-    -- number: How much windows without focus are dimmed, clamped to 0–1
+    -- number: How much windows without focus are dimmed, clamped to 0 to 1
     ["dim_unfocused.strength"] = 0.0,
     -- color: Color used to dim an urgent window without focus
     ["dim_unfocused.urgent_color"] = "#900000FF",
@@ -142,15 +142,15 @@ config({
     -- drop_preview
     -- color: Color of the preview that shows where a dragged window will land
     ["drop_preview.color"] = "#5CC4C4",
-    -- integer ms: How long the drop preview takes to move to its next position, clamped to 0–500
+    -- integer ms: How long the drop preview takes to move to its next position, clamped to 0 to 500
     ["drop_preview.duration_ms"] = 120,
-    -- number: Opacity of the drop preview on an empty subspace, clamped to 0–1
+    -- number: Opacity of the drop preview on an empty subspace, clamped to 0 to 1
     ["drop_preview.empty_fill_alpha"] = 0.14,
-    -- number: Size of the drop preview on an empty subspace, as a share of the subspace, clamped to 0.1–1
+    -- number: Size of the drop preview on an empty subspace, as a share of the subspace, clamped to 0.1 to 1
     ["drop_preview.empty_scale"] = 0.72,
-    -- integer ms: How long the drop preview takes to appear, clamped to 0–500
+    -- integer ms: How long the drop preview takes to appear, clamped to 0 to 500
     ["drop_preview.fade_duration_ms"] = 100,
-    -- number: Opacity of the drop preview over a window, clamped to 0–1
+    -- number: Opacity of the drop preview over a window, clamped to 0 to 1
     ["drop_preview.fill_alpha"] = 0.35,
 
     -- floating
@@ -232,11 +232,11 @@ config({
     -- layout
     -- `tree`, `monocle`, `columns`, `canvas` or a name: Layout of a subspace: `tree` (tiles in a split tree), `monocle` (one window at a time), `columns` (scrolling columns), `canvas` (windows on an area larger than the monitor), or the name of a Lua layout
     ["layout.default"] = "tree",
-    -- integer px: Minimum tile height, clamped to 0–10000
+    -- integer px: Minimum tile height, clamped to 0 to 10000
     ["layout.min_window_height"] = 60,
     -- number: Minimum tile height as a share of the monitor. The larger of this and `layout.min_window_height` applies
     ["layout.min_window_height_ratio"] = 0.10,
-    -- integer px: Minimum tile width, clamped to 0–10000. A split that would make a narrower tile is rejected, and a new window without room floats
+    -- integer px: Minimum tile width, clamped to 0 to 10000. A split that would make a narrower tile is rejected, and a new window without room floats
     ["layout.min_window_width"] = 80,
     -- number: Minimum tile width as a share of the monitor. The larger of this and `layout.min_window_width` applies
     ["layout.min_window_width_ratio"] = 0.10,
@@ -252,7 +252,7 @@ config({
     ["navigation.cross_monitor"] = false,
 
     -- opacity
-    -- number: Opacity of windows, clamped to 0–1
+    -- number: Opacity of windows, clamped to 0 to 1
     ["opacity.default"] = 1.0,
     -- boolean: Whether windows can be translucent at all
     ["opacity.enabled"] = true,
@@ -284,7 +284,7 @@ config({
     ["overview.select_on_hover"] = true,
     -- color: Color of the outline around the selected window card in the Overview
     ["overview.selection_color"] = "#5CC4C4FF",
-    -- integer px: Width of the outline around the selected window card in the Overview, clamped to 1–32
+    -- integer px: Width of the outline around the selected window card in the Overview, clamped to 1 to 32
     ["overview.selection_width"] = 4,
     -- enum: Layout of the Overview. `workspaces`: each workspace as a thumbnail of its monitor; `windows`: all windows in lines, grouped by workspace; `switcher`: one line in the middle, for use with a held key. Each window appears as a card, a live preview of the window (images of each)
     ["overview.style"] = "workspaces",

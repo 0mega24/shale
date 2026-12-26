@@ -4,6 +4,8 @@ Shale is a tiling Wayland compositor for Linux: it draws your windows and arrang
 move, resize and switch between them mostly from the keyboard. Shale is built on wlroots 0.20, draws its own effects
 (blur, rounded corners and shadows), and reads its config from a Lua file.
 
+**Documentation and demos: [docs.omega24.dev/shale](https://docs.omega24.dev/shale/)**
+
 ![A work session in shale. Applications open as tiles side by side, and two of them are grouped as tabs. A build runs in a scratchpad terminal that one key shows above the other windows. In the Overview, a video window is dragged from workspace 1 to workspace 2.](https://github.com/0mega24/shale/blob/media/readme-work-1080p.webp?raw=true)
 
 ## Layouts
@@ -80,7 +82,7 @@ makepkg -si
 }
 ```
 
-The [NixOS section](docs/building.md#nixos) explains where `inputs` comes from, how to add a terminal, and how to write the
+The [NixOS section](docs/install.md#nixos) explains where `inputs` comes from, how to add a terminal, and how to write the
 config in Nix.
 
 **From source** on Arch and Debian testing:
@@ -94,7 +96,7 @@ meson compile -C build
 sudo meson install -C build --skip-subprojects
 ```
 
-[Build and install](docs/building.md) covers the other options, including a per-user install that you can roll back.
+[Install](docs/install.md) covers the other options, including a per-user install that you can roll back.
 
 ## First run
 

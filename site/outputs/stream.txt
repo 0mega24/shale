@@ -1,0 +1,6 @@
+shale:  {"type":"hello","protocol":3,"version":"0.1.0-rc.2"}
+client: {"type":"watch"}
+shale:  {"type":"full","revision":4,"monitors":{"65536":{"id":65536,"identity":"unknown:unknown:HEADLESS-1","connector":"HEADLESS-1","name":"HEADLESS-1","stack":[65537,65536],"in_use":true,"mirror_of":null,"awake":true,"primary":true,"box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0, ... (3478 bytes in all)
+client: {"type":"do","id":1,"args":["config","outer_gap","20"]}
+shale:  {"type":"patch","revision":5,"windows":{"65536":{"id":65536,"title":"","app_id":"editor","identifier":"79e39a7d60c72852366a63455de81230","instance":"","scratchpad":null,"overrides":{},"scratchpad_monitor":null,"subspace":65536,"monitor":65536,"parent":null,"state":"tiled","fullscreen":false, ... (1044 bytes in all)
+shale:  {"type":"done","id":1,"ok":true,"output":"","revision":5}

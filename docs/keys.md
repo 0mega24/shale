@@ -8,10 +8,10 @@ labels, for a desktop shell that shows them.
 
 - **Change a key:** [copy the default config](first-steps.md#your-own-config) and edit its line, for example
   `bind("super+w", "shalec node -c", {label = "Close the window"})`. Key names are those of XKB, and the mouse buttons, the wheel,
-  the lid and gestures have [names](ipc.md#wm--shale-itself) too.
+  the lid and gestures have [names](ipc.md#wm-for-shale-itself) too.
 - **Mouse:** Super and the left button move a window, and Super and the right button resize it
   ([`pointer.*`](settings.md#tree-layout-navigation-and-pointer)).
-- **Overview:** it has [keys of its own](ipc.md#overview--all-windows-at-a-glance). Super+Tab opens it in every config that does
+- **Overview:** it has [keys of its own](ipc.md#overview-for-all-windows-at-a-glance). Super+Tab opens it in every config that does
   not bind that key itself.
 
 ## More keys and features
@@ -40,7 +40,7 @@ programs.shale = {
 ```
 
 `extendFirstConfig` keeps the key bindings of the default config. Without it they disappear
-[as soon as another file calls `bind()`](building.md#the-configuration-in-nix), and only Super+Tab stays. Leave it out when your
+[as soon as another file calls `bind()`](install.md#the-configuration-in-nix), and only Super+Tab stays. Leave it out when your
 config binds every key you need.
 
 ## Default keys: init.lua
@@ -129,6 +129,10 @@ The glass look: the wallpaper shows blurred through the windows, and the border 
 ## [look-soft.lua](../contrib/examples/look-soft.lua)
 
 The soft look: gaps between the windows, rounded corners, a shadow and short animations.
+
+## [look-sunset.lua](../contrib/examples/look-sunset.lua)
+
+The sunset look: light blue and coral on dark blue, on borders, tabs, the preselection, the drop preview and the Overview.
 
 ## [media.lua](../contrib/examples/media.lua)
 

@@ -1,0 +1,92 @@
+---
+title: "Animation"
+description: "Named animations for windows, applications and bars."
+tableOfContents: false
+sidebar:
+  order: 10
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Give an animation a name, then use it for all windows, for one application, or for a bar.
+
+## An animation of your own
+
+Windows rise from below with a small bounce, then the same steps with a calm animation; the video has its own. Opening, showing, hiding, closing and moving each have a duration, curve, scale and offset.
+
+<Clip name="bouncy" alt="Windows rise from below with a small bounce, then the same steps with a calm animation, and the video with its own." shows={['lua:animation', 'setting:animation.profile', 'rule:animation']}>
+
+```lua
+animation("rise", {open = {duration_ms = 260, offset_dy = 60, curve = "cubic-bezier(0.2,1.3,0.4,1)"}})
+config("animation.profile", "rise")
+rule("mpv", {animation = "rise"})
+```
+
+</Clip>
+
+## Every part of an animation
+
+A definition has a table for each kind of change, and each table the same fields. What a table leaves out comes from `default`:
+
+<Example shows={['lua:animation open', 'lua:animation show', 'lua:animation hide', 'lua:animation close', 'lua:animation geometry', 'lua:animation duration_ms', 'lua:animation opacity_from', 'lua:animation opacity_to', 'lua:animation scale_from', 'lua:animation offset_dx', 'lua:animation offset_dy', 'lua:animation curve', 'lua:animation tracks']}>
+
+```lua
+animation("all", {
+    open = {duration_ms = 200, opacity_from = 0, opacity_to = 1, scale_from = 0.9, curve = "ease-out"},
+    show = {duration_ms = 150, tracks = {"opacity"}},
+    hide = {duration_ms = 120, tracks = {"opacity", "offset"}, offset_dx = 0, offset_dy = 40},
+    close = {duration_ms = 120, opacity_to = 0, curve = "linear"},
+    geometry = {duration_ms = 180, curve = "cubic-bezier(0.2,0.9,0.3,1)"},
+})
+```
+
+</Example>
+
+### A named animation, used for all windows
+
+<Example shows={[]}>
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+animation("rise", {
+    open = {duration_ms = 260, offset_dy = 60,
+            curve = "cubic-bezier(0.2,1.3,0.4,1)"},
+    close = {duration_ms = 120},
+})
+config("animation.profile", "rise")
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  animations.rise = {
+    open = {
+      duration_ms = 260;
+      offset_dy = 60;
+      curve = "cubic-bezier(0.2,1.3,0.4,1)";
+    };
+    close.duration_ms = 120;
+  };
+  settings.animation.profile = "rise";
+};
+```
+
+</TabItem>
+<TabItem label="shalec">
+
+```sh
+shalec config animation.profile rise
+```
+
+</TabItem>
+</Tabs>
+
+</Example>
+
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

@@ -1,0 +1,18 @@
+$ shalec config outer_gap
+8
+$ shalec config outer_gap 16
+$ shalec config outer_gap
+16
+$ shalec config -w 1 layout.default
+columns
+$ shalec config -m HEADLESS-1 tilt 1.5
+$ shalec config -m HEADLESS-1 tilt
+1.5
+$ shalec config keyboard.repeat_rate
+25
+$ shalec config session.vt_switching
+true
+$ shalec config xwayland.enabled
+true
+$ shalec config render.allow_tearing
+false

@@ -4,9 +4,6 @@ This page specifies the `shalec` commands, their selectors and their output, for
 or a desktop shell. The syntax and the selectors are modeled on bspwm's `bspc`. The socket, its messages and the full state
 are in [the event stream](stream.md); a program can send the same arguments there in a `do` message, without `shalec`.
 
-A change to a verb, a flag or a JSON shape updates this page in the same pull request. `make docs-check` compares the names
-here with the code.
-
 ## 1. shalec
 
 Each `shalec` call, such as `shalec node -f west`, sends one command over the event stream. The socket is the one in
@@ -88,7 +85,7 @@ serial number `<MAKE>:<MODEL>:<connector>`; on another connector, these count as
 
 ## 5. Commands
 
-### `node` — windows and the cells of the tree
+### `node` for windows and the cells of the tree
 
 | Flag | Args | Description |
 |---|---|---|
@@ -196,7 +193,7 @@ and no other window moves. Meanwhile the other tiles on that monitor are hidden,
 A slot (`-i`, `--split`) is an empty cell that the next window fills. A spacer (`subspace --add-spacer`) stays empty until it
 is focused or removed.
 
-### `subspace` — the subspaces of a monitor
+### `subspace` for the subspaces of a monitor
 
 A subspace is the part of a workspace on one monitor. A command applies to the subspace named before the flags, or to the
 focused one; after `-f`, it applies to the subspace that `-f` shows.
@@ -209,7 +206,7 @@ focused one; after `-f`, it applies to the subspace that `-f` shows.
 | `-v`, `--pan` | `DX DY` | Show another part of a [`canvas`](windows.md#canvas-layout): `DX` view widths to the right and `DY` view heights down, each from -1000 to 1000. Refused in the other layouts, under a fullscreen or a maximized window, and when the view is at its end |
 | `--add-spacer` | `[NODE_SEL]` | Put a spacer beside the selected node, or beside the subspace's focused node. Refused without room for two |
 
-### `monitor` — the monitors
+### `monitor` for the monitors
 
 | Flag | Args | Description |
 |---|---|---|
@@ -250,7 +247,7 @@ focused one; after `-f`, it applies to the subspace that `-f` shows.
   was never placed goes beside the others. The position in the config wins when the monitor is enabled again, and it is the
   only position kept after an unplug.
 
-### `workspace` — a workspace on all its monitors
+### `workspace` for a workspace on all its monitors
 
 | Flag | Args | Description |
 |---|---|---|
@@ -263,7 +260,7 @@ focused one; after `-f`, it applies to the subspace that `-f` shows.
 `workspace()` in the [configuration](monitors.md#workspaces-and-monitors) defines which workspaces exist and on which
 monitors. No command changes that.
 
-### `query` — what the event stream does not have
+### `query` for what the event stream does not have
 
 Windows, monitors, subspaces, workspaces and the focus are in the [event stream](stream.md). A script that needs them once
 runs `shalec watch --once`.
@@ -312,7 +309,7 @@ in the tree shows in no query. `query -T -n <ID>` includes it.
 
 Changes of `path` are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`.
 
-### `rule` — window rules
+### `rule` for window rules
 
 | Flag | Args | Description |
 |---|---|---|
@@ -323,7 +320,7 @@ Changes of `path` are also logged at debug level (`shale -d`) as `blur: window 0
 The pattern and the options are those of [`rule()`](windows.md#rules), written as `key=value`. Effects and the border also
 change windows that are already open.
 
-### `config` — settings
+### `config` for settings
 
 ```
 shalec config <KEY> [VALUE]           # get or set, at once
@@ -337,7 +334,7 @@ and `-w`; any other setting is refused with these flags. A value for a workspace
 the global one. For an [input device](settings.md#keyboard-and-input-devices), a value for its identity wins over one for its
 name, then its type, then the global one. The device does not have to be connected.
 
-### `wm` — shale itself
+### `wm` for shale itself
 
 | Flag | Args | Description |
 |---|---|---|
@@ -445,7 +442,7 @@ bind("XF86AudioPlay", "playerctl play-pause", {while_locked = true})
 - Anyone at the locked machine can run the command. Never set this on a command that unlocks, shows something private or opens
   an application.
 
-### `scratchpad` — windows shown on demand
+### `scratchpad` for windows shown on demand
 
 A scratchpad is a window that one key shows above all others and hides again, such as a drop-down terminal.
 
@@ -475,7 +472,7 @@ shalec scratchpad move [NAME]
   work as on any window. The other flags return an error that explains why they do nothing.
 - Without a selector, `-p`, `-o`, `-r`, `-F`, `-E`, `-B`, `-C`, `-i` and `--split` apply to the tile behind it.
 
-### `overview` — all windows at a glance
+### `overview` for all windows at a glance
 
 The Overview shows the windows of all workspaces at once, with live previews. A thumbnail is a workspace in it, and a card is a
 window in it.
@@ -535,7 +532,7 @@ place, dimmed, and no key selects them. Search ignores case in every script (`Ό
 ends the search, and so does closing the Overview: the next one opens without it. A desktop shell draws labels and a search
 field from the [cards in the event stream](stream.md#objects).
 
-### `lua` — functions of the config
+### `lua` for functions of the config
 
 ```
 shalec lua NAME [ARGS...]

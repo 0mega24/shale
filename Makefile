@@ -103,7 +103,7 @@ clean: ## Remove every build dir (host and Nix sets)
 .PHONY: fmt fmt-check comments licenses names includes lint lint-nix lint-actions lint-scripts typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
-	$(DEV) nixfmt flake.nix nix/*.nix
+	$(DEV) nixfmt flake.nix nix/*.nix site/*.nix site/nix/*.nix
 
 fmt-check: ## Fail if a C file needs formatting (lint-nix checks the Nix format)
 	$(call need,clang-format)
@@ -145,7 +145,7 @@ analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: c
 # The CI container has no Nix tools; flake.nix changes are checked where Nix is.
 lint-nix: ## nixfmt, statix (anti-patterns) and deadnix (unused code)
 	@$(DEV) bash -euc 'command -v statix >/dev/null || { echo "skip lint-nix: no Nix tools here"; exit 0; }; \
-	  nixfmt --check flake.nix nix/*.nix; statix check .; deadnix --fail flake.nix'
+	  nixfmt --check flake.nix nix/*.nix site/*.nix site/nix/*.nix; statix check .; deadnix --fail flake.nix'
 
 lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
 	$(DEV) actionlint
@@ -326,7 +326,7 @@ nix-build: ## Build the Nix package (result/bin/shale)
 	nix build .#default -L
 
 # What the login in the virtual machine depends on. It takes over a minute, the rest some 15 s.
-nix-check: ## nix flake check, with a NixOS login in a virtual machine
+nix-check: ## nix flake check: the package, the modules, the docs site, a NixOS login in a virtual machine
 	nix flake check -L
 
 nix-config: ## The modules and their example config, if a file of theirs differs from BASE
@@ -336,6 +336,26 @@ nix-config: ## The modules and their example config, if a file of theirs differs
 
 nix-update: ## Update flake.lock (then run make check)
 	nix flake update
+
+##@ Site
+.PHONY: site site-dev site-clips site-capture
+# A folder of clips for the site, such as a checkout of the branch media. Without it the pages load them from GitHub.
+MEDIA ?=
+MEDIA_DIR = $(abspath $(patsubst ~/%,$(HOME)/%,$(MEDIA)))
+site: ## The docs and demos site into result-site/, for docs.omega24.dev/shale/ (MEDIA=<dir>: these clips at /shale/media/)
+	$(if $(MEDIA),nix build --impure -L -o result-site --expr \
+	  '((builtins.getFlake "git+file://$(CURDIR)").packages.$${builtins.currentSystem}.docs.override { media = /. + "$(MEDIA_DIR)"; })', \
+	  nix build .#docs -L -o result-site)
+
+site-dev: ## Live preview of the site at localhost:4321 (MEDIA=<dir> as for site)
+	nix develop .#site -c bash -euc 'cd site; [ -d node_modules ] || npm ci --no-audit --no-fund; node coverage.mjs; node sync.mjs; \
+	  $(if $(MEDIA),ln -sfn $(MEDIA_DIR) public/media; export SITE_MEDIA=1;) npx astro dev'
+
+site-capture: build ## Record the real outputs that the site shows (site/outputs/) from a headless shale
+	$(DEV) python3 site/capture.py $(B)
+
+site-clips: ## The clips that the site names and that are missing in MEDIA=<dir> (default: the branch media)
+	nix develop .#site -c node site/clips.mjs $(MEDIA_DIR)
 
 ##@ Housekeeping
 .PHONY: hooks prune

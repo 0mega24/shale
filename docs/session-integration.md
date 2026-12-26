@@ -3,7 +3,7 @@
 This page covers what a shale session needs besides shale itself: D-Bus, portals, PipeWire and the login, and how to check
 them with `shale-doctor`.
 
-Install shale ([build and install](building.md)), then choose **Shale** in your login manager, or run `shale-session` on a
+Install shale ([install](install.md)), then choose **Shale** in your login manager, or run `shale-session` on a
 text console (TTY). A [terminal](first-steps.md#default-keys) opens by itself, or with Super+Enter once you have a config. Run
 this in it:
 
@@ -29,7 +29,7 @@ A session needs:
 - PipeWire with WirePlumber;
 - Xwayland and polkit.
 
-`scripts/install-deps.sh` installs these on Arch, Artix and Debian, and the [NixOS module](building.md#nixos) enables them.
+`scripts/install-deps.sh` installs these on Arch, Artix and Debian, and the [NixOS module](install.md#nixos) enables them.
 
 Two more packages are optional. `gnome-keyring` stores passwords for applications such as browsers, mail and git. `slurp`, or
 another chooser for xdg-desktop-portal-wlr, lets you choose the monitor to share. `scripts/install-deps.sh` lists both at the

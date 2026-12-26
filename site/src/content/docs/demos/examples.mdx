@@ -1,0 +1,134 @@
+---
+title: "Example configs"
+description: "Each file of contrib/examples, with its clip and its full code."
+tableOfContents: false
+sidebar:
+  order: 14
+---
+
+import Clip from '../../../components/Clip.astro';
+import FileCode from '../../../components/FileCode.astro';
+
+Each example adds one feature and its keys. Copy one next to your `init.lua` and add one line, such as `require("zoom")`.
+
+## borders.lua
+
+Border colors that show a window's state: recorded, private, protected, sticky and more.
+
+<Clip name="border_states" alt="Windows get the marked, protected, urgent and sticky flags in turn, each with its own border color. A protected window refuses to close." shows={['example:borders.lua']} />
+
+<FileCode path="contrib/examples/borders.lua" lang="lua" title="contrib/examples/borders.lua" />
+
+## floating.lua
+
+Places for a floating window: Super+W, then a direction for that half of the monitor.
+
+<Clip name="floating" alt="A floating video goes to each half of the monitor and back to its size." shows={['example:floating.lua']} />
+
+<FileCode path="contrib/examples/floating.lua" lang="lua" title="contrib/examples/floating.lua" />
+
+## laptop.lua
+
+A laptop: the touchpad, gestures, the lid, the battery, and a keyboard layout for each keyboard.
+
+<Clip name="f_works" alt="A three-finger swipe moves the workspaces with the fingers and a short one springs back; on columns the strip scrolls, on a canvas the view pans; four fingers up open the Overview." shows={['example:laptop.lua']} />
+
+<FileCode path="contrib/examples/laptop.lua" lang="lua" title="contrib/examples/laptop.lua" />
+
+## layouts.lua
+
+The columns and canvas layouts, keys to switch between them and the tree layout, and keys to resize and pan.
+
+<Clip name="canvas" alt="New windows open on a canvas, each at a set share of the view. Keys pan the view, and one window is placed at an exact box." shows={['example:layouts.lua']} />
+
+<FileCode path="contrib/examples/layouts.lua" lang="lua" title="contrib/examples/layouts.lua" />
+
+## look-flat.lua
+
+The flat look: no gaps, square corners, a thin border and no animations.
+
+<Clip name="look-flat" alt="The example look-flat.lua: no gaps, square corners, a thin border and no animations." shows={['example:look-flat.lua']} />
+
+<FileCode path="contrib/examples/look-flat.lua" lang="lua" title="contrib/examples/look-flat.lua" />
+
+## look-glass.lua
+
+The glass look: the wallpaper shows blurred through the windows, and the border has a two-color gradient.
+
+<Clip name="glass" alt="Blur turns on behind the windows, and the launcher slides up from the bottom with an animation of its own." shows={['example:look-glass.lua']} />
+
+<FileCode path="contrib/examples/look-glass.lua" lang="lua" title="contrib/examples/look-glass.lua" />
+
+## look-soft.lua
+
+The soft look: gaps between the windows, rounded corners, a shadow and short animations.
+
+<Clip name="look-soft" alt="The example look-soft.lua: gaps, rounded corners, a shadow and short animations." shows={['example:look-soft.lua']} />
+
+<FileCode path="contrib/examples/look-soft.lua" lang="lua" title="contrib/examples/look-soft.lua" />
+
+## look-sunset.lua
+
+The sunset look: light blue and coral on dark blue, on borders, tabs, the preselection, the drop preview and the Overview.
+
+<Clip name="look-sunset" alt="The sunset look: light blue and coral borders on dark blue while windows open, take the focus and close." shows={['example:look-sunset.lua']} />
+
+<FileCode path="contrib/examples/look-sunset.lua" lang="lua" title="contrib/examples/look-sunset.lua" />
+
+## media.lua
+
+Media keys for volume, playback and screen brightness.
+
+<Clip name="media" alt="Media keys change the volume and pause the video, also while the screen is locked." shows={['example:media.lua']} />
+
+<FileCode path="contrib/examples/media.lua" lang="lua" title="contrib/examples/media.lua" />
+
+## monitors.lua
+
+Several monitors: names, positions, which workspace goes where, and keys to move between monitors.
+
+<Clip name="m_settings" alt="Commands change the scale, rotation and name of the right monitor, and turn it off and on again." shows={['example:monitors.lua']} />
+
+<FileCode path="contrib/examples/monitors.lua" lang="lua" title="contrib/examples/monitors.lua" />
+
+## plugins.lua
+
+The Lua plugins that come with shale, and keys for two more layouts.
+
+<Clip name="restore" alt="After a new login the applications of the last session start again and each window returns to its workspace and state." shows={['example:plugins.lua']} />
+
+<FileCode path="contrib/examples/plugins.lua" lang="lua" title="contrib/examples/plugins.lua" />
+
+## private.lua
+
+Private windows: hidden in supported screenshots, recordings and screen sharing, but shown as usual on your monitor.
+
+<Clip name="private_ex" alt="With private.lua, the password manager is black in a recording and a private browser window is hidden." shows={['example:private.lua']} />
+
+<FileCode path="contrib/examples/private.lua" lang="lua" title="contrib/examples/private.lua" />
+
+## scratchpads.lua
+
+Scratchpads: one key shows a window above all others, and the same key hides it again.
+
+<Clip name="scratch" alt="One key shows a notes window above all others and hides it; a second scratchpad cycles in; a window moves in and out of the scratchpad." shows={['example:scratchpads.lua']} />
+
+<FileCode path="contrib/examples/scratchpads.lua" lang="lua" title="contrib/examples/scratchpads.lua" />
+
+## workspaces.lua
+
+Workspaces: next, previous and last used, and keys that minimize or close all windows of a workspace.
+
+<Clip name="works" alt="Super and a number change the workspace; the change is instant, fades or slides, as a command sets it." shows={['example:workspaces.lua']} />
+
+<FileCode path="contrib/examples/workspaces.lua" lang="lua" title="contrib/examples/workspaces.lua" />
+
+## zoom.lua
+
+Zoom: magnify the part of the monitor around the pointer.
+
+<Clip name="zoom" alt="The monitor zooms in steps and the view follows the pointer." shows={['example:zoom.lua']} />
+
+<FileCode path="contrib/examples/zoom.lua" lang="lua" title="contrib/examples/zoom.lua" />
+
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

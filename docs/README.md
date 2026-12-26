@@ -5,7 +5,7 @@ This index lists every page of shale's documentation: first for people who use s
 
 ## For users
 
-- [Build and install](building.md): packages, the NixOS module, and installs from source
+- [Install](install.md): packages, the NixOS module, and installs from source
 - [First steps](first-steps.md): your own config, a bar, a screen locker
 - [Keys](keys.md): every default key binding, and the examples that add more
 - [Session setup](session-integration.md): login, portals, screen sharing, `shale-doctor`
@@ -23,6 +23,8 @@ This index lists every page of shale's documentation: first for people who use s
 ## For contributors
 
 - [Contributing](../CONTRIBUTING.md), [style guide](STYLE_GUIDE.md) and [code review](review.md)
+- [Build and develop](building.md): the development setup, wlroots, and the docs site
+- [Colors](colors.md): the palette of the site and the clips
 - [Architecture](architecture.md): how shale works, and why
 - [Testing](testing.md) and [performance](performance.md)
 - [Roadmap and decision record](roadmap.md)

@@ -1,0 +1,139 @@
+---
+title: "Overview"
+description: "The Overview: workspaces, search, dragging, the window list and the switcher."
+tableOfContents: false
+sidebar:
+  order: 5
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+
+The Overview shows all workspaces and windows at once, as live previews. Window titles come from a desktop shell.
+
+## Workspaces, keys and search
+
+Each workspace shows as a thumbnail; arrows and the pointer move the selection, and typing darkens the windows that do not match. Good for finding one window among many.
+
+<Clip name="ov_keys" alt="Each workspace shows as a thumbnail of its monitor. The selection moves with the arrows and the pointer, and while a name is typed, the windows that do not match turn dark." shows={['shalec:overview [toggle|open|close]', 'setting:overview.style', 'setting:overview.select_on_hover', 'setting:overview.selection_color', 'setting:overview.selection_width', 'setting:overview.dim_color', 'key:super+o']}>
+
+```lua
+config({["overview.select_on_hover"] = true, ["overview.selection_width"] = 3})
+bind("super+o", "shalec overview toggle")
+```
+
+</Clip>
+
+## Drag, scroll and click
+
+Drag a window to another workspace; the wheel scrolls the row, and a middle click closes a card. Good for sorting windows after a long day.
+
+<Clip name="ov_drag" alt="A window is dragged from one thumbnail to the next workspace, and the row scrolls on to the empty workspaces, which have thumbnails too." shows={['setting:overview.empty_workspaces', 'setting:overview.workspace_gap']}>
+
+```lua
+config({["overview.empty_workspaces"] = true, ["overview.workspace_gap"] = 24})
+```
+
+</Clip>
+
+## All windows in rows
+
+The windows of all workspaces in rows, or only those of one application. Good for finding every terminal at once.
+
+<Clip name="ov_rows" alt="The windows of all workspaces in rows, first only those of one application, then all." shows={['shalec:overview --style windows', 'shalec:overview --filter']}>
+
+```lua
+bind("super+a", "shalec overview --style windows")  -- all windows
+bind("super+shift+a", "shalec overview --style windows --filter current-app")  -- those of this application
+```
+
+</Clip>
+
+## The switcher
+
+One row of windows in the order of last use while the key is held; a quick press returns to the previous window. Good for going back and forth between two windows.
+
+<Clip name="ov_switch" alt="One row of windows in the order of last use, while the key is held. A quick press returns to the previous window." shows={['shalec:overview --style', 'shalec:overview --style switcher', 'shalec:overview --reverse', 'setting:overview.switcher_release_key']}>
+
+```lua
+bind("super+Tab", "shalec overview open --style switcher")
+bind("super+shift+Tab", "shalec overview open --style switcher --reverse")
+config("overview.switcher_release_key", "Super_L")
+```
+
+</Clip>
+
+## Across two monitors
+
+Drag a window from a workspace on one monitor to a workspace on the other. Good for moving work between a laptop and its desk monitor.
+
+<Clip name="m_overview" alt="A window is dragged from a workspace on one monitor to a workspace on the other." />
+
+## From top to bottom
+
+The thumbnails stack from top to bottom. Good on an upright monitor.
+
+<Clip name="ov_vertical" alt="The workspace thumbnails stacked from top to bottom." shows={['setting:overview.direction', 'setting:overview.workspace_label_height']}>
+
+```lua
+config({["overview.direction"] = "vertical", ["overview.workspace_label_height"] = 24})
+```
+
+</Clip>
+
+## With columns
+
+The thumbnail of a columns workspace shows its whole strip, also the part outside the monitor.
+
+<Clip name="ov_scroll" alt="A thumbnail of a columns workspace shows its whole strip, including the part outside the monitor." />
+
+## Minimized windows
+
+All windows of a workspace are minimized, and the Overview finds one by its name and brings it back. Good for clearing the desk without closing anything.
+
+<Clip name="ov_hidden" alt="All windows of a workspace are minimized. One is found by its name in the Overview and comes back." shows={['shalec:workspace --minimize']}>
+
+```lua
+bind("super+shift+m", "shalec workspace --minimize")
+```
+
+</Clip>
+
+## The look of the Overview
+
+The Overview opens over a blur, and the previews update at a lower rate to save power.
+
+<Clip name="ov_look" alt="The Overview opens with blur behind it, and the previews update at a lower rate." shows={['setting:overview.blur', 'setting:overview.card_fps']}>
+
+```lua
+config({["overview.blur"] = true, ["overview.card_fps"] = 15})
+```
+
+</Clip>
+
+## Without a clip
+
+The Overview by script, the rest of its settings, and its hooks:
+
+<Example shows={['shalec:overview --style workspaces', 'shalec:overview search TEXT', 'shalec:overview select NODE', 'setting:overview.filter', 'setting:overview.animation', 'setting:overview.inner_gap', 'setting:overview.outer_gap', 'setting:overview.min_scale', 'setting:overview.max_card_scale', 'hook:overview', 'hook:card', 'hook:thumbnail']}>
+
+```sh
+shalec overview open --style workspaces
+shalec overview search term   # as if term were typed
+shalec overview select 12     # select the card of window 12
+```
+
+```lua
+config({["overview.filter"] = "current-workspace", ["overview.animation"] = "quick", ["overview.inner_gap"] = 16,
+        ["overview.outer_gap"] = 24, ["overview.min_scale"] = 0.3, ["overview.max_card_scale"] = 0.8})
+on("overview", function(new, old)
+    if new and not old then shale.spawn("playerctl pause") end  -- the Overview opens
+end)
+-- A card is a window in the Overview, a thumbnail a workspace, with the fields of the event stream.
+on("card", function(new, old) if new and not old then shale.spawn("logger -t shale card") end end)
+on("thumbnail", function(new, old) if new and not old then shale.spawn("logger -t shale thumbnail") end end)
+```
+
+</Example>
+
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

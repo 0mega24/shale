@@ -1,0 +1,213 @@
+---
+title: "Lua and scripts"
+description: "Hooks, commands, layouts, timers and the event stream."
+tableOfContents: false
+sidebar:
+  order: 12
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The same Lua calls work in your config and in a Lua plugin. [Lua](../../docs/lua/) has the details.
+
+## React to a window
+
+A hook makes the video fullscreen when it opens, and another pauses it when the session locks. Each hook gets the state before and after the change.
+
+<Clip name="hook" alt="A hook makes the video fullscreen when it opens, and another pauses it when the session locks." shows={['lua:on', 'hook:window', 'hook:session', 'lua:shale.run', 'lua:shale.spawn']}>
+
+```lua
+on("window", function(new, old)
+    if new and not old and new.app_id == "mpv" then
+        shale.run("node", new.id, "-t", "fullscreen")
+    end
+end)
+on("session", function(new, old)
+    if new.locked and not (old and old.locked) then
+        shale.spawn("playerctl pause")
+    end
+end)
+```
+
+</Clip>
+
+## Your own commands
+
+A command written in Lua runs from a terminal or a key, and prints its answer. Good for a small tool that knows the session.
+
+<Clip name="command_lua" alt="A command written in Lua sets the gap from a terminal and prints its answer." shows={['lua:command', 'shalec:lua NAME [ARGS...]']}>
+
+```lua
+command("gap", function(args)
+    shale.run("config", "outer_gap", args[1])
+    shale.run("config", "inner_gap", args[1])
+    return "the gap is " .. args[1]
+end)
+bind("super+g", "shalec lua gap 0")
+```
+
+</Clip>
+
+## Change the config while it runs
+
+Edit the config, save it and reload: each change applies to the running session, and the windows stay. Only what changed is applied.
+
+<Clip name="reload" alt="A config file is edited, saved and reloaded: the gap, the corners and the border color change, and the windows stay." shows={['key:super+shift+r']} />
+
+## The event stream
+
+The event stream sends the full state once, then one message for each change; here `jq` keeps the windows of each change. Good for a bar or a script that reacts to the session.
+
+<Clip name="stream" alt="A terminal prints one line for each change of a window while a video opens, floats, moves and closes." shows={['shalec:watch', 'stream:patch']}>
+
+```sh
+shalec watch | jq -c --unbuffered 'select(.type == "patch") | .windows // empty | .[] | {title, state, box}'
+```
+
+</Clip>
+
+## Read the state from Lua
+
+Four commands that use `shale.get`, `shale.monitors`, `shale.query` and `shale.after`, and what they answer:
+
+<Example shows={['lua:shale.get', 'lua:shale.query', 'lua:shale.monitors', 'lua:shale.after', 'hook:focus', 'hook:stack']}>
+
+```lua
+command("names", function()
+    local names = {}
+    for _, w in pairs(shale.get("window")) do names[#names + 1] = w.app_id end
+    table.sort(names)
+    return table.concat(names, ", ")
+end)
+command("monitors", function() return table.concat(shale.monitors(), "\n") end)
+command("tiles", function() return #shale.query("-T").root.children .. " tiles at the top of the tree" end)
+command("later", function()
+    shale.after(100, function() shale.run("config", "outer_gap", 12) end)
+    return "outer_gap becomes 12 in 100 ms"
+end)
+```
+
+<FileCode path="site/outputs/lua.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## The event stream, message by message
+
+One connection to the socket: `hello`, then `watch`, the full state, a `do` command, its `patch` and its `done`:
+
+<Example shows={['stream:hello', 'stream:watch', 'stream:full', 'stream:patch', 'stream:do', 'stream:done', 'shalec:watch --once']}>
+
+<FileCode path="site/outputs/stream.txt" lang="text" title="The socket" />
+
+</Example>
+
+### A layout of your own
+
+<Example shows={['nix:programs.shale.layouts']}>
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+layout("rows", function(area, windows)
+    local boxes = {}
+    local h = area.height / #windows
+    for i in ipairs(windows) do
+        boxes[i] = {x = 0, y = (i - 1) * h,
+                    width = area.width, height = h}
+    end
+    return boxes
+end)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  layouts.rows = ''
+    local boxes = {}
+    local h = area.height / #windows
+    for i in ipairs(windows) do
+      boxes[i] = {x = 0, y = (i - 1) * h,
+                  width = area.width, height = h}
+    end
+    return boxes
+  '';
+};
+```
+
+</TabItem>
+<TabItem label="shalec">
+
+```sh
+shalec subspace -l rows
+```
+
+</TabItem>
+</Tabs>
+
+</Example>
+
+### A key that runs a Lua function
+
+<Example shows={[]}>
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+bind("super+g", function()
+    local gap = tonumber(shale.run("config", "outer_gap"))
+    shale.run("config", "outer_gap", gap == 0 and 8 or 0)
+end)
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  binds."super+g".lua = ''
+    local gap = tonumber(shale.run("config", "outer_gap"))
+    shale.run("config", "outer_gap", gap == 0 and 8 or 0)
+  '';
+};
+```
+
+</TabItem>
+</Tabs>
+
+</Example>
+
+## When shale exits
+
+`on("exit")` runs once, when shale ends, for what a session started and should stop with it:
+
+<Example shows={['hook:exit']}>
+
+```lua
+on("exit", function()
+    shale.spawn("pkill -x waybar")
+end)
+```
+
+</Example>
+
+## Your own Lua files
+
+A file next to `init.lua` can hold part of the config, and `extraLua` adds lines at the end in Nix:
+
+<Example shows={['nix:programs.shale.luaModules', 'nix:programs.shale.extraLua']}>
+
+```nix
+programs.shale.luaModules.keys = ''bind("super+b", "firefox")'';
+programs.shale.extraLua = ''require("keys")'';
+```
+
+</Example>
+
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

@@ -1,0 +1,279 @@
+---
+title: "Monitors"
+description: "Unplugging, spanning workspaces, mirrors, monitor settings, underscan, tilt, zoom and HDR."
+tableOfContents: false
+sidebar:
+  order: 4
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+[Monitors and workspaces](../../docs/monitors/) has the details.
+
+## Unplug a monitor and reconnect it
+
+Unplug a monitor and its workspace moves to the next monitor in its list; reconnect it and the workspace returns. Good for a laptop that you dock and undock.
+
+<Clip name="m_unplug" alt="The right monitor is unplugged and its workspace moves to the left one. When it is reconnected, the workspace returns." shows={['lua:workspace']}>
+
+```lua
+monitor("DEL:U2720Q:ABC123", {name = "desk"})
+-- With a workspace() line, only the workspaces that the config names exist: name them all.
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("web", {"desk", "eDP-1"})  -- on desk, and on the laptop while desk is away
+```
+
+</Clip>
+
+## One workspace across two monitors
+
+A spanning workspace covers two monitors as one area: a new window fills the empty monitor first. Good for one task that needs both monitors.
+
+<Clip name="m_span" alt="A spanning workspace covers two monitors. A new window fills the empty monitor first, and the focus crosses the edge between them." shows={['setting:layout.span']}>
+
+```lua
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("code", {"eDP-1"}, {"DP-1"})  -- a subspace on each monitor
+config_for("code", "layout.span", true)
+```
+
+</Clip>
+
+## Columns across two monitors
+
+With the columns layout, one strip continues across the edge between two monitors. Good for a long row of windows over a desk of monitors.
+
+<Clip name="m_row" alt="One strip of columns continues across the edge between two monitors." shows={['setting:layout.span']}>
+
+```lua
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("row", {"eDP-1"}, {"DP-1"})
+config_for("row", "layout.span", true)
+config_for("row", "layout.default", "columns")
+```
+
+</Clip>
+
+## One canvas across two monitors
+
+Two monitors show parts of the same canvas and pan together. Good for a large canvas that both monitors look into.
+
+<Clip name="m_canvas" alt="Two monitors show parts of the same canvas and pan together." shows={['setting:layout.span']}>
+
+```lua
+for i = 1, 9 do workspace(tostring(i), {"any"}) end
+workspace("board", {"eDP-1"}, {"DP-1"})
+config_for("board", "layout.span", true)
+config_for("board", "layout.default", "canvas")
+```
+
+</Clip>
+
+## Move a window to another monitor
+
+A window moves to the other monitor, by direction or by name. A workspace can show on another monitor without taking the focus, and two monitors can swap what they show. Good to send a video to the second monitor in one key.
+
+<Clip name="m_move" alt="A window moves to the other monitor, by direction and by name. Then workspace 3 shows on the other monitor while the focus stays, and the two monitors swap what they show." shows={['shalec:node --to-monitor', 'shalec:node --to-workspace', 'shalec:monitor --focus', 'shalec:workspace --show', 'shalec:subspace --swap']}>
+
+```lua
+bind("super+shift+period", "shalec node -m east")
+bind("super+ctrl+3", "shalec node -w 3")
+bind("super+alt+3", "shalec workspace -a 3")
+bind("super+alt+s", "shalec subspace -s east")
+```
+
+</Clip>
+
+## Mirror
+
+One monitor shows the image of another. Good for a projector in a meeting room.
+
+<Clip name="m_mirror" alt="The right monitor shows the same image as the left one." shows={['shalec:monitor --mirror']}>
+
+```sh
+shalec monitor HDMI-A-1 --mirror eDP-1
+shalec monitor HDMI-A-1 --mirror off
+```
+
+</Clip>
+
+## Monitor settings
+
+Commands change the scale, rotation and name of a monitor while it runs, and turn it off and on; `monitor()` sets the same at login. Good to try a setting before you write it down.
+
+<Clip name="m_settings" alt="Commands change the scale, rotation and name of the right monitor, and turn it off and on again." shows={['monitor:position', 'monitor:mode', 'monitor:scale', 'monitor:vrr', 'monitor:transform', 'monitor:enabled', 'monitor:name', 'lua:monitor', 'lua:each', 'nix:programs.shale.monitors', 'shalec:monitor --scale', 'shalec:monitor --transform', 'shalec:monitor --rename', 'shalec:monitor --enabled', 'example:monitors.lua']}>
+
+```lua
+monitor("DEL:U2720Q:ABC123", {name = "desk", mode = "2560x1440@144", scale = 1.25, position = {0, 0}})
+for i = 1, 8 do workspace(tostring(i), {"any"}) end
+workspace("9", each("external"))  -- a subspace on each external monitor
+```
+
+</Clip>
+
+### Mode, position and the primary monitor
+
+The same command sets the mode and the place of a monitor in the layout, and makes it the primary monitor, the one that shows the lock prompt.
+
+<Example shows={['shalec:monitor --mode', 'shalec:monitor --position', 'shalec:monitor --primary', 'setting:monitor.primary']}>
+
+```sh
+shalec monitor desk --mode 2560x1440@144
+shalec monitor desk --position 1920,0
+shalec monitor desk --primary
+```
+
+</Example>
+
+## Keep the edges free
+
+Windows keep away from each edge of the monitor by an amount of their own. Good for a screen that hides the edges of its image, such as a CRT or a television.
+
+<Clip name="m_edges" alt="The windows move inward from each edge of the monitor by a different amount." shows={['setting:underscan.bottom', 'setting:underscan.left', 'setting:underscan.right', 'setting:underscan.top']}>
+
+```lua
+config_for("DEL:U2720Q:ABC123", "underscan.left", 24)
+config_for("DEL:U2720Q:ABC123", "underscan.bottom", 32)
+```
+
+</Clip>
+
+## Straighten a crooked image
+
+The image of a monitor turns by a few degrees, from -5 to 5 in steps as small as 0.1, and clicks reach what the pointer shows. Good for a projector that does not stand straight.
+
+<Clip name="tilt" alt="The image of a monitor rotates by a few degrees, and the pointer follows." shows={['setting:tilt']}>
+
+```lua
+config_for("DEL:U2720Q:ABC123", "tilt", -1.5)
+```
+
+</Clip>
+
+A screen recording shows the image without the tilt.
+
+## Zoom
+
+The monitor zooms in steps and the view follows the pointer. Good for reading small text, or showing a detail to others.
+
+<Clip name="zoom" alt="The monitor zooms in steps and the view follows the pointer." shows={['setting:zoom.max', 'setting:zoom.follow', 'shalec:monitor --zoom', 'example:zoom.lua']}>
+
+```lua
+config({["zoom.max"] = 8, ["zoom.follow"] = "center"})
+bind("super+equal", "shalec monitor --zoom +")
+bind("super+minus", "shalec monitor --zoom -")
+```
+
+</Clip>
+
+## HDR
+
+Shale can send HDR to a monitor that supports it, and SDR windows keep their brightness. Screenshots and recordings show the desktop without HDR, so there is no clip. HDR has not yet been tested on a real HDR monitor.
+
+<Example shows={['setting:hdr', 'setting:sdr_brightness']}>
+
+```lua
+config_for("DEL:U2720Q:ABC123", "hdr", true)
+config_for("DEL:U2720Q:ABC123", "sdr_brightness", 203)
+```
+
+</Example>
+
+## Border states of the monitors
+
+A window that is recorded, private, maximized or keeping the computer awake gets a border color of its own. Each is unset until you set it.
+
+<Clip name="m_states" alt="Border colors for a window that is recorded, private, maximized, or keeping the computer awake." shows={['setting:recording_border_color', 'setting:private_border_color', 'setting:maximized_border_color', 'setting:keeps_awake_border_color']}>
+
+```lua
+config({recording_border_color = "#F43F5E", private_border_color = "#A78BFA"})
+```
+
+</Clip>
+
+## Tearing and variable refresh rate
+
+`render.allow_tearing` lets a fullscreen game that asks for it show frames at once. `vrr` is a monitor option, also at runtime with `shalec monitor desk --vrr fullscreen`. The event stream reports `vrr` for each monitor:
+
+<Example shows={['setting:render.allow_tearing', 'shalec:monitor --vrr']}>
+
+```lua
+config("render.allow_tearing", true)
+monitor("DEL:U2720Q:ABC123", {vrr = "fullscreen"})
+```
+
+<FileCode path="site/outputs/watch-once.json" lang="json" title="shalec watch --once" />
+
+</Example>
+
+## Without a clip
+
+Settings of the clips above that do not show in them:
+
+<Example shows={['setting:monitor_focused_border_color', 'setting:keyboard_grabbed_border_color', 'setting:unresponsive_border_color', 'setting:mirror.<name>', 'setting:zoom.duration_ms', 'setting:zoom.curve', 'setting:zoom.smoothing', 'hook:monitor']}>
+
+```lua
+config({monitor_focused_border_color = "#9FD0E2", keyboard_grabbed_border_color = "#F43F5E", unresponsive_border_color = "#FACC15"})
+config("mirror.HDMI-A-1", "primary")  -- a projector shows what the primary monitor shows
+config({["zoom.duration_ms"] = 150, ["zoom.curve"] = "ease-out", ["zoom.smoothing"] = 80})
+on("monitor", function(new, old)
+    if new and not old then shale.spawn("notify-send 'A monitor is connected'") end
+end)
+```
+
+</Example>
+
+### Name each monitor once, and say where each workspace goes
+
+<Example shows={[]}>
+
+<Tabs syncKey="config">
+<TabItem label="Lua">
+
+```lua
+monitor("DEL:U2720Q:ABC123", {
+    name = "desk", mode = "2560x1440@144",
+    scale = 1.25, position = {0, 0},
+})
+monitor("BOE:0x0BCA:eDP-1", {name = "laptop"})
+-- Only the workspaces that a workspace() line names exist.
+workspace("web", {"desk", "laptop"})
+workspace("code", {"laptop"}, {"desk", "laptop"})
+```
+
+</TabItem>
+<TabItem label="Nix">
+
+```nix
+programs.shale = {
+  monitors."DEL:U2720Q:ABC123" = {
+    name = "desk";
+    mode = "2560x1440@144";
+    scale = 1.25;
+    position = [ 0 0 ];
+  };
+  monitors."BOE:0x0BCA:eDP-1".name = "laptop";
+  # Only the workspaces in this list exist.
+  workspaces = [
+    { name = "web"; subspaces = [ [ "desk" "laptop" ] ]; }
+    { name = "code"; subspaces = [ [ "laptop" ] [ "desk" "laptop" ] ]; }
+  ];
+};
+```
+
+</TabItem>
+<TabItem label="shalec">
+
+```sh
+shalec monitor desk --scale 1.25
+```
+
+</TabItem>
+</Tabs>
+
+</Example>
+
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.

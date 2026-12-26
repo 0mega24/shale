@@ -1,0 +1,2 @@
+$ shale --version
+shale 0.1.0-rc.2 (wlroots 0.20.3)

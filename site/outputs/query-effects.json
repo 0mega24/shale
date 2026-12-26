@@ -1,0 +1,1 @@
+{"version":6,"type":"effects","renderer":"gles2","opacity":{"enabled":true,"default":1.0000},"blur":{"enabled":true,"strength":10},"corner":{"configured_radius":10},"animation":{"enabled":false,"profile":"none"}}

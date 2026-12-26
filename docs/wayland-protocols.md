@@ -27,8 +27,7 @@ These protocols depend on the hardware or are only partly supported:
 ## Hidden from a sandbox
 
 A client that connects through `security-context-v1`, as Flatpak applications do, does not see these globals and cannot bind
-them. It captures the screen through the portal instead. `test/contract/protocols.py` reads this list and compares it with what
-such a client receives.
+them. It captures the screen through the portal instead.
 
 - `zwlr_screencopy_manager_v1`
 - `ext_image_copy_capture_manager_v1`
@@ -50,4 +49,4 @@ such a client receives.
 - `zwlr_gamma_control_manager_v1`
 - `wp_security_context_manager_v1`
 
-`wp_drm_lease_device_v1` is hidden as well. No test checks it, because it exists only on the DRM backend.
+`wp_drm_lease_device_v1` is hidden as well.

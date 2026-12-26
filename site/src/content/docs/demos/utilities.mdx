@@ -1,0 +1,109 @@
+---
+title: "Programs"
+description: "What each installed program does: shale, shalec, shale-session, shale-doctor and shale-keys, with real output."
+tableOfContents: false
+sidebar:
+  order: 15
+---
+
+import Clip from '../../../components/Clip.astro';
+import Example from '../../../components/Example.astro';
+import FileCode from '../../../components/FileCode.astro';
+
+Shale installs five programs.
+
+## shale
+
+The compositor. Its options:
+
+<Example shows={['program:shale', 'program:shale --help', 'program:shale --version', 'program:shale -s', 'program:shale --no-hooks']}>
+
+<FileCode path="site/outputs/shale-help.txt" lang="sh" title="Terminal" />
+
+<FileCode path="site/outputs/shale-version.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## shale --check-config
+
+Reads a config the way shale does and prints each error with its line, without starting a session. It checks names, types and the text of values, not every range: below, `opacity = 2` passes.
+
+<Example shows={['program:shale --check-config']}>
+
+<FileCode path="site/outputs/check-config.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## shale-session
+
+The launcher of a login: it sets the session environment, starts shale with a log in `$XDG_STATE_HOME`, and ends the session services afterwards. Run it from a text console, or choose Shale at the login screen:
+
+<Example shows={['program:shale-session']}>
+
+```sh
+shale-session
+```
+
+</Example>
+
+## A debug log
+
+`shale -d -l FILE` writes a debug log, here of a nested session that starts `foot`. Good to attach to a bug report.
+
+<Clip name="session" alt="A nested shale starts with a debug log, and its last lines are printed." shows={['program:shale -d', 'program:shale -l', 'program:shale -s']}>
+
+```sh
+shale -d -l shale.log -s foot &
+tail -n 5 shale.log
+```
+
+</Clip>
+
+## shale-doctor
+
+Checks the parts of a session that shale does not start itself: portals, the keyring, the session bus. Good when screen sharing or a file dialog does not work.
+
+<Clip name="doctor" alt="shale-doctor prints its report, PipeWire starts, and the next report has audio and screen share." shows={['program:shale-doctor']}>
+
+```sh
+shale-doctor
+```
+
+</Clip>
+
+## shale-keys
+
+Prints the first keys and how to create a config. The terminal that opens in a session without a config runs it:
+
+<Example shows={['program:shale-keys']}>
+
+<FileCode path="site/outputs/shale-keys.txt" lang="sh" title="Terminal" />
+
+</Example>
+
+## shalec query
+
+`shalec` sends one command and prints the answer. `query` returns what the event stream does not have. These are real answers with two windows open:
+
+<Example shows={['program:shalec', 'shalec:query --tree', 'shalec:query --devices', 'shalec:query --layer-surfaces', 'shalec:query -m', 'shalec:query -w', 'shalec:query -n', 'shalec:query --effects', 'shalec:query --perf', 'shalec:query --blur']}>
+
+<FileCode path="site/outputs/query-tree.json" lang="json" title="shalec query -T" />
+
+<FileCode path="site/outputs/query-node.json" lang="json" title="shalec query -T -n ID" />
+
+<FileCode path="site/outputs/query-effects.json" lang="json" title="shalec query --effects" />
+
+<FileCode path="site/outputs/query-blur.json" lang="json" title="shalec query --blur" />
+
+<FileCode path="site/outputs/query-perf.json" lang="json" title="shalec query --perf" />
+
+<FileCode path="site/outputs/query-layer-surfaces.json" lang="json" title="shalec query --layer-surfaces (no bar in this session)" />
+
+```sh
+shalec query -T -m HEADLESS-1   # only what is on this monitor
+shalec query -T -w 2            # only workspace 2
+```
+
+</Example>
+
+The video and wallpapers in the clips are from NASA. [The credits](https://github.com/0mega24/shale/blob/main/docs/colors.md#wallpapers-and-video) name each one.
