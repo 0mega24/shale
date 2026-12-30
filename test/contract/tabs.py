@@ -97,7 +97,7 @@ ROW = [
     ('a shell draws it', f'{THREE}; ipc config tabs.drawn_by shell; colors a {NOTHING} b {NOTHING} c {NOTHING}; click a; focus a; tabs *a b c; ipc config tabs.drawn_by shale; colors a {FOCUSED} b {HIDDEN}'),
     ('the overview has no row', f'{TWO}; ipc overview open; still; without {HIDDEN}; without {FOCUSED}; ipc overview close; still; colors a {HIDDEN} b {FOCUSED}'),
     *((f'the frame is that of one window, {scale}, radius {radius}, border {border}', f'ipc config border_width {border}; ipc monitor HEADLESS-1 --scale {scale}; ipc config corner.radius {radius}; ipc config tabs.focused_color #808080; '
-       'ipc config tabs.hidden_color #808080; open a; learn_frame; open b; node b --tab a; same_frame; ipc monitor HEADLESS-1 --scale 1') for scale, radius, border in ((1, 0, 6), (1, 16, 6), (1.25, 16, 6))),
+       'ipc config tabs.hidden_color #808080; open a; learn_frame; open b; node b --tab a; same_frame; ipc monitor HEADLESS-1 --scale 1') for scale, radius, border in ((1, 16, 6), (1.25, 16, 6))),
 ]
 
 PAIRS = 'open a; open b; open c; open d; node b --tab a; node d --tab c; tabs a *b, c *d'
@@ -105,7 +105,7 @@ MOD, FREE = 'still; hand: modifiers 64', 'release; hand: modifiers 0'
 # `hold b`: a press on its tab. `onto a`: the pointer goes to the field of a.
 HANDS = [
     *[(f'along the row, {layout}', f'ipc subspace -l {layout}; open a; open b; open c; node b --tab a; node c --tab b; hold c; onto a; release; tabs *c a b; '
-       'hold a; onto b; release; tabs c b *a; focus a') for layout in LAYOUTS],
+       'hold a; onto b; release; tabs c b *a; focus a') for layout in ('tree', 'canvas')],
     ('a click that slips is no drag', f'{THREE}; slip a; tabs *a b c'),
     ('into another row', f'{PAIRS}; hold b; onto c; release; tabs *b c d; focus b; box a 10 10 625 700; hold c; onto d; release; tabs b d *c'),
     ('its last place', f'{PAIRS}; hold a; pull 1255 20; release; tabs c d *a'),

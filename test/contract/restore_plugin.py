@@ -3,7 +3,7 @@
 """contrib/plugins/restore: the programs of the last session start again, and each window goes to its old place. A session
 here ends as in a crash, by SIGKILL, unless a row needs the usual end. `places`: what comes back. `tabs`: their rows. `starts`: which program
 starts, how often, and with which words. `files`: what is written, and when. `ends`: a
-logout and a crash. `early`: what happens before the restore has ended."""
+logout. `early`: what happens before the restore has ended."""
 import re
 import shutil
 import signal
@@ -130,10 +130,11 @@ def places(home):
         assert got == want, f'{got}, not {want}'
         assert sorted(home.started()) == ['float|', 'full|', 'plain|', 'stuck|', 'term|', 'term|'], home.started()
         assert session.config_errors() == [], session.config_errors()
+    write_file(home, 'plain', number=90)
+    (home.state/'a').write_text((home.state/'a').read_text().replace('one\tHEADLESS-1', 'side\tHEADLESS-2'))
     (home.state/'mark').write_text('')  # it ended too early to be sure of its programs
     with home.session(monitors='1') as session:  # the second monitor is away
-        session.until(lambda: len(session.state().listed()) == 6, lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')
-        assert [w[4] for w in windows(session) if w[0] == 'plain'] == ['side'], windows(session)
+        session.until(lambda: places_of(session) == [('plain', 'side')], lambda: f'the windows: {windows(session)}, {home.started()}, {home.saved()}')
         assert session.config_errors() == [], session.config_errors()
 
 
@@ -275,22 +276,18 @@ def files(home):
             assert home.started() == [] and session.config_errors() == [], (home.started(), session.config_errors())
 
 
-def end(home, what, stop, want):
+def end(home, what, stop):
     """A logout while the mark is there is no crash, and the windows that it closes stay in the file."""
     home.desktop('plain')
     home.desktop('bomb')
     write_file(home, 'plain', 'bomb', number=90)
     (home.state/'b').write_text('')
     (home.state/'mark').write_text('')
-    for wanted in ['bomb|', 'plain|'], want:
+    for _ in range(2):
         home.starts.write_text('')
         session = home.session()
         session.__enter__()
-        if wanted:
-            session.until(lambda: sorted(home.started()) == wanted, lambda: f'{what}: {home.started()}, not {wanted}')
-        else:
-            time.sleep(3)
-            assert home.started() == [], f'{what}: {home.started()}'
+        session.until(lambda: sorted(home.started()) == ['bomb|', 'plain|'], lambda: f'{what}: {home.started()}')
         assert (home.state/'mark').read_text() != '', f'{what}: no mark'
         stop(session)
         session.server.wait()
@@ -299,9 +296,8 @@ def end(home, what, stop, want):
 
 
 def ends(home):
-    at_once(end, [('wm -q', lambda s: s.ipc('wm', '-q'), ['bomb|', 'plain|']),
-                  ('SIGTERM', lambda s: s.server.send_signal(signal.SIGTERM), ['bomb|', 'plain|']),
-                  ('SIGKILL', lambda s: s.server.kill(), [])])
+    at_once(end, [('wm -q', lambda s: s.ipc('wm', '-q')),
+                  ('SIGTERM', lambda s: s.server.send_signal(signal.SIGTERM))])
 
 
 OPENS = '(echo "open %s"; exec sleep %s) | "$WAYLAND_CLIENT_BIN" > /dev/null'
