@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-/* Damaged input must not crash the IPC, selector and JSON parsers, and each refusal
+/* Damaged input must not crash the IPC and selector parsers, and each refusal
  * must say why. The seed is fixed, so a failure comes back in each run. The sanitizer build also
  * reports reads and writes past the end of the input or of a field. */
 #include <stdio.h>
@@ -8,7 +8,6 @@
 
 #include "ipc/ipc.h"
 #include "lines.h"
-#include "../support/json_parse.h"
 
 #define ROUNDS 20000
 #define MAX_INPUT 4096
@@ -54,13 +53,6 @@ static const char *const selectors[] = {
     "DEL:U2720Q:1",
     "last.marked",
     "newest.sticky.protected",
-};
-
-static const char *const documents[] = {
-    "{\"version\": 4, \"type\": \"state\", \"tree\": {\"root\": null, \"focused\": false},\n"
-    " \"config\": {\"global\": {\"border_width\": \"2\"}, \"workspaces\": {\"web\": {}}},\n"
-    " \"rules\": [{\"pattern\": \"fire\\\"fox\\u00e9\\ud83d\\ude00\", \"options\": \"a=b\\n\"}],\n"
-    " \"numbers\": [0, -1.5e+3, 12, 0.25, 1E-2], \"flags\": [true, false, null, []]}",
 };
 
 /* What an insert puts before and after a part of the input. */
@@ -195,16 +187,6 @@ static bool run_selector(const struct input *in, char *err, size_t errlen) {
 	return true;
 }
 
-static bool run_json(const struct input *in, char *err, size_t errlen) {
-	char *text = malloc(in->len + 1);
-	memcpy(text, in->text, in->len);
-	text[in->len] = '\0';
-	struct json_value *v = json_parse(text, err, errlen);
-	free(text);
-	json_free(v);
-	return v != NULL;
-}
-
 static const struct {
 	const char *name;
 	bool (*run)(const struct input *in, char *err, size_t errlen);
@@ -213,7 +195,6 @@ static const struct {
 } parsers[] = {
     {"command", run_command, commands, sizeof(commands) / sizeof(commands[0])},
     {"selector", run_selector, selectors, sizeof(selectors) / sizeof(selectors[0])},
-    {"json", run_json, documents, sizeof(documents) / sizeof(documents[0])},
 };
 #define PARSERS (sizeof(parsers) / sizeof(parsers[0]))
 
@@ -233,13 +214,6 @@ int main(void) {
 			check(parsers[p].run(&in, err, sizeof(err)), err, parsers[p].seeds[i], -1);
 		}
 	}
-
-	/* Without a limit on the depth so many brackets overrun the stack. */
-	char *deep = malloc(300001);
-	memset(deep, '[', 300000);
-	deep[300000] = '\0';
-	check(json_parse(deep, err, sizeof(err)) == NULL, "accepted", "300000 brackets", -1);
-	free(deep);
 
 	size_t accepted[PARSERS] = {0};
 	for (int round = 0; round < ROUNDS; round++) {

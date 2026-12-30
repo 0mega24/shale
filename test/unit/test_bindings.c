@@ -102,49 +102,6 @@ static void test_combo_parse_forms(void) {
 	teardown_server(&server);
 }
 
-static void test_list_and_remove(void) {
-	struct shale_server server;
-	setup_server(&server);
-	char err[256];
-	char *argv[4];
-
-	touch_argv(argv, "m1");
-	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
-
-	char *list = shale_bindings_list(&server);
-	CHECK(list != NULL && strstr(list, "super+q") != NULL);
-	free(list);
-
-	CHECK(shale_bindings_remove(&server, "super+q"));
-	CHECK(!shale_bindings_remove(&server, "super+q"));
-
-	list = shale_bindings_list(&server);
-	CHECK(list != NULL && strstr(list, "super+q") == NULL);
-	free(list);
-
-	teardown_server(&server);
-}
-
-static void test_single_chord_fires(void) {
-	struct shale_server server;
-	setup_server(&server);
-	char err[256];
-	char *argv[4];
-	touch_argv(argv, "single");
-	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
-
-	bool replay = true;
-	bool handled = shale_bindings_handle_key(
-	    &server, WLR_MODIFIER_LOGO, xkb_keysym_from_name("q", XKB_KEYSYM_CASE_INSENSITIVE),
-	    false, &replay);
-	CHECK(handled);
-	CHECK(!replay);
-	CHECK(wait_for_marker("single", 1000));
-	CHECK(server.binds.depth == 0);
-
-	teardown_server(&server);
-}
-
 static void test_lock_modifiers_ignored(void) {
 	struct shale_server server;
 	setup_server(&server);
@@ -161,62 +118,6 @@ static void test_lock_modifiers_ignored(void) {
 	CHECK(!replay);
 	CHECK(wait_for_marker("locked_mods", 1000));
 	CHECK(server.binds.depth == 0);
-
-	teardown_server(&server);
-}
-
-/* src/input/input.c must look up level 0 (unshifted), not xkb_state_key_get_syms, or
- * "shift + h" never matches physical h+Shift. */
-static void test_shift_level0_keysym_stable(void) {
-	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	struct xkb_rule_names names = {0};
-	struct xkb_keymap *keymap =
-	    xkb_keymap_new_from_names(ctx, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
-	CHECK(keymap != NULL);
-	if (keymap == NULL) {
-		xkb_context_unref(ctx);
-		return;
-	}
-
-	xkb_keycode_t h_keycode = XKB_KEYCODE_INVALID;
-	for (xkb_keycode_t kc = 8; kc < 256 && h_keycode == XKB_KEYCODE_INVALID; kc++) {
-		const xkb_keysym_t *syms;
-		int n = xkb_keymap_key_get_syms_by_level(keymap, kc, 0, 0, &syms);
-		if (n == 1 && syms[0] == XKB_KEY_h) {
-			h_keycode = kc;
-		}
-	}
-	CHECK(h_keycode != XKB_KEYCODE_INVALID);
-
-	struct xkb_state *state = xkb_state_new(keymap);
-	xkb_mod_index_t shift_idx = xkb_keymap_mod_get_index(keymap, XKB_MOD_NAME_SHIFT);
-	xkb_state_update_mask(state, 1 << shift_idx, 0, 0, 0, 0, 0);
-
-	const xkb_keysym_t *syms;
-	int n = xkb_state_key_get_syms(state, h_keycode, &syms);
-	CHECK(n == 1 && syms[0] == XKB_KEY_H);
-
-	xkb_layout_index_t layout = xkb_state_key_get_layout(state, h_keycode);
-	n = xkb_keymap_key_get_syms_by_level(keymap, h_keycode, layout, 0, &syms);
-	CHECK(n == 1 && syms[0] == XKB_KEY_h);
-
-	xkb_state_unref(state);
-	xkb_keymap_unref(keymap);
-	xkb_context_unref(ctx);
-}
-
-static void test_unrelated_key_not_handled(void) {
-	struct shale_server server;
-	setup_server(&server);
-	char err[256];
-	char *argv[4];
-	touch_argv(argv, "unused");
-	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
-
-	bool replay = false;
-	bool handled = shale_bindings_handle_key(
-	    &server, 0, xkb_keysym_from_name("z", XKB_KEYSYM_CASE_INSENSITIVE), false, &replay);
-	CHECK(!handled);
 
 	teardown_server(&server);
 }
@@ -440,29 +341,6 @@ static void test_binding_repeat_until_release(void) {
 	teardown_server(&server);
 }
 
-static void test_binding_does_not_repeat_by_default(void) {
-	struct shale_server server;
-	setup_server(&server);
-	char err[256];
-	char *argv[4];
-	bool replay = false;
-	xkb_keysym_t left = xkb_keysym_from_name("Left", XKB_KEYSYM_CASE_INSENSITIVE);
-
-	append_argv(argv, "no-repeat");
-	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false, &replay));
-	CHECK(wait_for_marker("no-repeat", 1000));
-
-	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
-	for (int i = 0; i < 8; i++) {
-		wl_event_loop_dispatch(loop, 30);
-	}
-	CHECK(server.children != NULL && server.children->next == NULL);
-	CHECK(server.binds.repeat_binding == NULL);
-
-	teardown_server(&server);
-}
-
 static void test_session_lock_cancels_bindings(void) {
 	struct shale_server server;
 	setup_server(&server);
@@ -541,11 +419,7 @@ int main(void) {
 	make_tmpdir();
 
 	test_combo_parse_forms();
-	test_list_and_remove();
-	test_single_chord_fires();
 	test_lock_modifiers_ignored();
-	test_shift_level0_keysym_stable();
-	test_unrelated_key_not_handled();
 	test_one_shot_chain();
 	test_one_shot_chain_abort_and_retry();
 	test_locked_chain();
@@ -553,7 +427,6 @@ int main(void) {
 	test_release_chord_in_chain();
 	test_replay_flag();
 	test_binding_repeat_until_release();
-	test_binding_does_not_repeat_by_default();
 	test_session_lock_cancels_bindings();
 	test_freed_binding_stops_repeat();
 

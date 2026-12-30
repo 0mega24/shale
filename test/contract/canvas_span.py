@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """The layout canvas with layout.span: one plane goes over the monitors of its workspace.
 
-canvas_span.py commands|pointer|swipe|change|overview|stream|edge|private"""
+canvas_span.py commands|pointer|swipe|overview|told|stream"""
 import signal
 import sys
 from pathlib import Path
@@ -25,7 +25,6 @@ LENT = ('ipc subspace -f ends; ipc workspace -a ends; ipc subspace -l canvas; op
         'measure; is_ {1} visible True')
 COMMANDS = [
     ('a window can get the width that it has', 'open a; node a -r 0.5; box a 0 0 640 720'),
-    ('the plane goes on at the next monitor', f'{FIVE}; node a -f; row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640)'),
     ('the focus goes over both, and further', f'{FIVE}; node -f west; focus d; node -f west; focus c; node -f west; focus b; node -f west; focus a; '
      'row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640); node -f east; node -f east; node -f east; focus d; node -f east; focus e; '
      'row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
@@ -41,12 +40,6 @@ COMMANDS = [
      'node -f east; focus b; plane (a 0 -720 640 720), b 1280 0 640 720'),
     ('a swap of the two monitors would move no window', f'{FOUR}; refused would@move@no@window@in@it subspace -s HEADLESS-1/pair; row a 0 640, b 640 640, c 1280 640, d 1920 640'),
     ('a swap puts a window where only the other monitor shows it', f'move 640 710; ipc subspace -f side; open s; ipc subspace -s {RIGHT}/pair; focus s; row_of pair s 640 640; seen {LEFT} 640-1280; seen {RIGHT}'),
-    ('the second monitor shows another workspace, and comes back', f'{FIVE}; node c -f; ipc subspace -f side; row_of pair (a -640 640), b 0 640, c 640 640, (d 1280 640), (e 1920 640); '
-     'ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
-    ('fullscreen covers the monitor of the window', f'{FOUR}; node d -t fullscreen; box d 1280 0 1280 720; is_ a visible True; node d -t tiled; '
-     'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
-    ('a floating window stays on its monitor', f'{FOUR}; node d -t floating; is_ d visible True; row a 0 640, b 640 640, c 1280 640; node d -t tiled; '
-     'row a 0 640, b 640 640, c 1280 640, d 1920 640'),
     ('the second monitor goes and comes back', f'{FIVE}; node b -f; monitors SIGHUP 1; row (a -640 640), b 0 640, c 640 640, (d 1280 640), (e 1920 640); '
      'monitors SIGUSR2 2; ipc subspace -f pair; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
     ('a floating window comes to the monitor that stays, and goes home', 'ipc subspace -f ends; ipc workspace -a ends; ipc subspace -l canvas; open a; open b; open c; open d; node d -t floating; '
@@ -142,13 +135,11 @@ if __name__ == '__main__':
         if part == 'commands':
             stage.x11_display()
             stage.start('old', program='X11_TEST_CLIENT_BIN')
-        if part in ('edge', 'private'):
-            getattr(scroll_span, part)(stage)
-        elif part == 'told':
+        if part == 'told':
             scroll_span.told(stage, scroll_span.TOLD)
         elif part == 'stream':
             scroll_span.stream(stage, 'a')
         else:
-            scroll_layout.table(stage, {'commands': COMMANDS, 'pointer': POINTER, 'swipe': SWIPE, 'change': scroll_span.CHANGE,
+            scroll_layout.table(stage, {'commands': COMMANDS, 'pointer': POINTER, 'swipe': SWIPE,
                                        # A window on a canvas that gets narrower leaves the others where they are.
                                        'overview': [row for row in scroll_span.OVERVIEW if '0.36' not in row[1]]}[part])

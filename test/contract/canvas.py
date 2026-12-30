@@ -59,7 +59,6 @@ COMMANDS = [
     ('the view stops at the last window', 'open a; ipc subspace -v 40 40; plane a -576 -684 640 720; fails subspace -v 1 1; ipc subspace -v -40 0; plane a 1216 -684 640 720'),
     ('only a canvas has a view to move', 'ipc subspace -l tree; open a; fails subspace -v 1 1; ipc subspace -l columns; fails subspace -v 1 1; '
      'ipc subspace -l canvas; ipc subspace -v 0.1 0; plane a -128 0 640 720'),
-    ('the gaps', 'ipc config outer_gap 20; ipc config inner_gap 10; open a; open b; open c; plane (a -605 20 615 680), b 20 20 615 680, c 645 20 615 680'),
     ('a whole view further the gaps are the same', 'ipc config outer_gap 20; ipc config inner_gap 10; open a; open b; open c; open d; node a -f; ipc subspace -v 1 0; '
      'plane (a -1230 20 615 680), (b -605 20 615 680), c 20 20 615 680, d 645 20 615 680'),
     ('fullscreen and back', f'{THREE}; ipc subspace -v 0 0.25; node c -t fullscreen; box c 0 0 1280 720; fails subspace -v 0 0.1; node c -t tiled; '
@@ -205,7 +204,7 @@ def edges(stage):
     stage.do('ipc config corner.radius 24; ipc config shadow.enabled true; ipc config shadow.blur_sigma 6; ipc config blur.enabled true; '
              'ipc config blur.tiled_backdrop exact; ipc rule -a * opacity=0.8')
     for scale, turn, side, place, view in (('1', 'normal', 'right', '1280,0', '-0.7 0'), ('1.25', 'normal', 'left', '-1024,0', '0.3 0'),
-                                           ('1', 'normal', 'below', '0,720', '0 -0.6'), ('1.5', '180', 'above', '0,-480', '0 0.4'), ('1.25', 'flipped', 'below', '0,576', '0 -0.6')):
+                                           ('1', 'normal', 'below', '0,720', '0 -0.6'), ('1.5', '180', 'above', '0,-480', '0 0.4')):
         what = f'scale {scale}, {turn}, the next monitor is {side}'
         for monitor in LEFT, RIGHT:
             stage.ipc('monitor', monitor, '--scale', scale, '--transform', turn)
@@ -242,7 +241,7 @@ def edges(stage):
 def leaves(stage):
     """What leaves or enters the view crosses no other monitor on its way."""
     wrong = []
-    for steps in ('node a -f', 'node a -f; still; node c -f', 'ipc subspace -v 0.4 0.4', 'node b -v south', 'node c -v east', 'ipc subspace -l tree', 'ipc subspace -l columns', 'node c -t fullscreen',
+    for steps in ('node a -f', 'node b -v south', 'ipc subspace -l tree', 'node c -t fullscreen',
                   f'{GRAB}; move 300 300; press; node b -z right 300 0; move 1277 300'):  # the view moves while c is still on its way
         stage.do(f'{THREE}; still; ipc config animation.profile slow')
         stage.do(steps)

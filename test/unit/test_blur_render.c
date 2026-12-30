@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <assert.h>
-#include <dirent.h>
-#include <inttypes.h>
-#include <time.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,8 +13,6 @@
 #include "shale.h"
 
 static int width = 640, height = 480;
-static bool benchmark;
-static struct wlr_scene_timer *sample_timer;
 
 struct terminal_buffer {
 	struct wlr_buffer base;
@@ -94,8 +89,7 @@ static bool pixels_match(const uint32_t *a, const uint32_t *b) {
 static uint64_t render(struct wlr_scene_output *scene_output, uint32_t *pixels) {
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
-	struct wlr_scene_output_state_options options = {.timer = sample_timer};
-	assert(wlr_scene_output_build_state(scene_output, &state, &options));
+	assert(wlr_scene_output_build_state(scene_output, &state, NULL));
 	if (pixels != NULL) {
 		struct wlr_texture *texture =
 		    wlr_texture_from_buffer(scene_output->output->renderer, state.buffer);
@@ -132,42 +126,8 @@ static struct wlr_output *create_output(struct wlr_backend *backend,
 	return output;
 }
 
-/* Read the renderer's accumulated engine time, deduplicating the DRM file
- * descriptors by taking the maximum. This fixture owns one renderer context. */
-static uint64_t gpu_render_time(void) {
-	DIR *directory = opendir("/proc/self/fdinfo");
-	if (directory == NULL) {
-		return 0;
-	}
-	uint64_t maximum = 0;
-	struct dirent *entry;
-	while ((entry = readdir(directory)) != NULL) {
-		if (entry->d_name[0] == '.') {
-			continue;
-		}
-		char path[512], line[256];
-		snprintf(path, sizeof(path), "/proc/self/fdinfo/%s", entry->d_name);
-		FILE *file = fopen(path, "r");
-		if (file == NULL) {
-			continue;
-		}
-		while (fgets(line, sizeof(line), file) != NULL) {
-			uint64_t value;
-			if (sscanf(line, "drm-engine-render: %" SCNu64, &value) == 1 &&
-			    value > maximum) {
-				maximum = value;
-			}
-		}
-		fclose(file);
-	}
-	closedir(directory);
-	return maximum;
-}
-
 int main(int argc, char **argv) {
-	if (argc == 3 || argc == 4) {
-		benchmark = argc == 4 && strcmp(argv[3], "--benchmark") == 0;
-		assert(argc == 3 || benchmark);
+	if (argc == 3) {
 		width = atoi(argv[1]);
 		height = atoi(argv[2]);
 		assert(width >= 640 && width <= 4096);
@@ -508,95 +468,6 @@ int main(int argc, char **argv) {
 		assert(pixels_match(incremental, reference));
 	}
 	printf("full-screen shell updates match full redraw\n");
-	if (benchmark) {
-		/* Isolate one shell blur over a static backdrop. Compare modes
-		 * and damage separately; xray and live blur have different
-		 * visuals. */
-		struct wlr_scene_node *terminal_blur_node =
-		    wl_container_of(terminal_tree->children.next, terminal_blur_node, link);
-		wlr_scene_node_set_enabled(terminal_blur_node, false);
-		const struct {
-			const char *name;
-			bool enabled, xray, local;
-			float strength;
-		} cases[] = {
-		    {"off-full", false, false, false, 1},
-		    {"live-full", true, false, false, 1},
-		    {"xray-full", true, true, false, 1},
-		    {"xray-strength7-full", true, true, false, .7f},
-		    {"off-local", false, false, true, 1},
-		    {"live-local", true, false, true, 1},
-		    {"xray-local", true, true, true, 1},
-		};
-		for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
-			wlr_scene_node_set_enabled(&shell_blur->node, cases[c].enabled);
-			wlr_scene_node_set_enabled(&cache->node, cases[c].xray);
-			fx_blur_set_should_only_blur_bottom_layer(shell_blur, cases[c].xray);
-			fx_blur_set_strength(shell_blur, cases[c].strength);
-			fx_optimized_blur_mark_dirty(cache);
-			/* Prime shaders, cache and swapchain history outside
-			 * measurement. */
-			for (int i = 0; i < 8; i++) {
-				wlr_scene_buffer_set_buffer(shell_buffer, &shell_pixels->base);
-				render(scene_output, i == 7 ? incremental : NULL);
-			}
-			struct wlr_scene_timer timers[120] = {0};
-			uint64_t gpu_start = gpu_render_time(), damaged = 0;
-			struct timespec cpu_start, cpu_end;
-			clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu_start);
-			for (int frame = 0; frame < 120; frame++) {
-				wl_event_loop_dispatch(loop, 0);
-				shell_pixels->pixels[100 * width + 200] =
-				    frame % 2 ? 0xffffffff : 0xff000000;
-				pixman_region32_t damage;
-				pixman_region32_init_rect(&damage, 200, 100, 8, 16);
-				wlr_scene_buffer_set_buffer_with_damage(
-				    shell_buffer, &shell_pixels->base,
-				    cases[c].local ? &damage : NULL);
-				pixman_region32_fini(&damage);
-				sample_timer = &timers[frame];
-				damaged += render(scene_output, frame == 119 ? incremental : NULL);
-			}
-			clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu_end);
-			sample_timer = NULL;
-			uint64_t gpu_end = gpu_render_time(), latency_ns = 0;
-			int valid = 0;
-			for (int frame = 0; frame < 120; frame++) {
-				int64_t duration = wlr_scene_timer_get_duration_ns(&timers[frame]);
-				if (duration >= 0) {
-					latency_ns += duration;
-					valid++;
-				}
-				wlr_scene_timer_finish(&timers[frame]);
-			}
-			double cpu_ms = ((double)(cpu_end.tv_sec - cpu_start.tv_sec) * 1e9 +
-					 (double)(cpu_end.tv_nsec - cpu_start.tv_nsec)) /
-					120e6;
-			printf("benchmark %dx%d %s: cpu=%.3fms/frame "
-			       "damage=%.3f%% ",
-			       width, height, cases[c].name, cpu_ms,
-			       100.0 * (double)damaged / (120.0 * width * height));
-			if (gpu_start && gpu_end >= gpu_start) {
-				printf("gpu_busy=%.3fms/frame ",
-				       (double)(gpu_end - gpu_start) / 120e6);
-			} else {
-				printf("gpu_busy=unavailable ");
-			}
-			if (valid) {
-				printf("scene_latency=%.3fms (%d/120 timers)\n",
-				       (double)latency_ns / (valid * 1e6), valid);
-			} else {
-				printf("scene_latency=unavailable\n");
-			}
-		}
-		/* Restore the original live scene for the correctness cases
-		 * below. */
-		wlr_scene_node_set_enabled(terminal_blur_node, true);
-		wlr_scene_node_set_enabled(&shell_blur->node, true);
-		wlr_scene_node_set_enabled(&cache->node, false);
-		fx_blur_set_should_only_blur_bottom_layer(shell_blur, false);
-		fx_blur_set_strength(shell_blur, .7f);
-	}
 
 	/* Backdrop commits, moving the blur and changing its parameters must
 	 * update the pixels. Compare each with a full redraw. */

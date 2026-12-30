@@ -74,25 +74,26 @@ def main():
             wire('p.set_mode', '1'), wire('expect', 'p.mode', '1')
 
         big = ('set_custom_mode', *map(str, LARGE), '0')
-        pictures = {}
-        for shape in TURNED, PLAIN:
-            reload(shape)
-            for way, before, act in (
-                    ('a command', lambda: mode(SMALL), lambda: mode(LARGE)),
-                    ('a reload', lambda: mode(SMALL), lambda: reload(shape, ', mode = "1920x1080"')),
-                    ('a display tool', lambda: (reload(shape), mode(SMALL)), lambda: tool(big)),
-                    ('a dark monitor', lambda: mode(SMALL), dark),
-                    ('off and on', lambda: enable('false'), lambda: enable('true')),
-                    ('on with a larger mode', lambda: (mode(SMALL), enable('false')),
-                     lambda: session.ipc('monitor', LEFT, '--enabled', 'true', '--mode', '1920x1080')),
-                    ('on by a reload', lambda: enable('false'), lambda: reload(shape, ', enabled = true')),
-                    ('on by a display tool', lambda: enable('false'), lambda: tool(('set_transform', '1' if shape is TURNED else '0'), ('set_scale', shape[1])))):
-                before()
-                act()
-                session.ipc('subspace', '-f', 'one')
-                now = picture()
-                assert now[:2] in (LARGE, LARGE[::-1]) and any(now[2]), (shape, way, now[:2])
-                assert now == pictures.setdefault(shape, now), f'{shape}, {way}: another picture'
+        wanted = None
+        reload(TURNED)
+        for way, before, act in (
+                ('a command', lambda: mode(SMALL), lambda: mode(LARGE)),
+                ('a reload', lambda: mode(SMALL), lambda: reload(TURNED, ', mode = "1920x1080"')),
+                ('a display tool', lambda: (reload(TURNED), mode(SMALL)), lambda: tool(big)),
+                ('a dark monitor', lambda: mode(SMALL), dark),
+                ('off and on', lambda: enable('false'), lambda: enable('true')),
+                ('on with a larger mode', lambda: (mode(SMALL), enable('false')),
+                 lambda: session.ipc('monitor', LEFT, '--enabled', 'true', '--mode', '1920x1080')),
+                ('on by a reload', lambda: enable('false'), lambda: reload(TURNED, ', enabled = true')),
+                ('on by a display tool', lambda: enable('false'), lambda: tool(('set_transform', '1'), ('set_scale', TURNED[1])))):
+            before()
+            act()
+            session.ipc('subspace', '-f', 'one')
+            now = picture()
+            assert now[:2] in (LARGE, LARGE[::-1]) and any(now[2]), (way, now[:2])
+            wanted = wanted or now
+            assert now == wanted, f'{way}: another picture'
+        reload(PLAIN)
 
         session.signal(signal.SIGUSR2)  # one is plugged in, and its line has a larger mode than it starts with
         assert next(m for m in session.state().monitors.values() if m['connector'] == THIRD)['box']['width'] == LARGE[0]

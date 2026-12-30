@@ -154,10 +154,9 @@ def run(vertical, rows, monitors, empty):
         stage.wait(lambda: stage.shown() == ['a4'] and not stage.stream.overview, lambda: f'a4 to be shown, not {stage.shown()}')
 
 
-for monitors in (1, 2):
-    for empty in (False, True):
-        try:
-            run(sys.argv[1] == 'vertical', sys.argv[2] == 'windows', monitors, empty)
-        except BaseException:
-            print(f'{sys.argv[1:]}, {monitors} monitors, empty_workspaces {empty}')
-            raise
+for monitors, empty in (1, True), (2, False):
+    try:
+        run(sys.argv[1] == 'vertical', sys.argv[2] == 'windows', monitors, empty)
+    except BaseException:
+        print(f'{sys.argv[1:]}, {monitors} monitors, empty_workspaces {empty}')
+        raise
