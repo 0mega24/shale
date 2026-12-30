@@ -23,6 +23,7 @@ SWIPE = 'fake swipe begin 3; fake swipe update -400 0 900; fake swipe update -40
 # How b gets the focus: nobody named it.
 WAYS = [
     ('its workspace shows', f'{AWAY}ipc subspace -f two'),
+    ('on all monitors', f'{AWAY}ipc workspace -a two'),
     ('a bar shows its workspace', f'{AWAY}bar two'),
     ('its workspace shows in the Overview', f'{AWAY}ipc overview open; ipc subspace -f two; ipc overview close'),
     ('the window before it closes', 'node b -w one; open d; node b -g urgent=on; node a -w two; close d'),
@@ -112,6 +113,8 @@ def ways(stage):
         start(stage)
         stage.do(steps)
         wrong += stage.marked(True, what)
+        stage.key(30)
+        wrong += stage.marked(False, f'{what}, and a key')
     return wrong
 
 

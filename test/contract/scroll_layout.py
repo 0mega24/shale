@@ -321,8 +321,7 @@ def edges(stage, side):
     stage.do('ipc config corner.radius 24; ipc config inner_gap 80; ipc config shadow.enabled true; '
              'ipc config shadow.blur_sigma 6; ipc config blur.enabled true; ipc config blur.tiled_backdrop exact')
     stage.do('ipc rule -a * opacity=0.8')
-    for scale, turn, tilt in {'left': (('1.25', 'normal', 0), ('1.7', 'flipped-270', 0), ('1', 'normal', 2)),
-                              'right': (('1', 'normal', 0), ('1.5', '90', 0), ('1.3', '180', 0))}[side]:
+    for scale, turn, tilt in (('1', 'normal', 0), ('1.25', 'normal', 0), ('1.5', '90', 0), ('1.7', 'flipped-270', 0), ('1.3', '180', 0), ('1', 'normal', 2)):
         for monitor in LEFT, RIGHT:
             stage.ipc('monitor', monitor, '--scale', scale, '--transform', turn)
             stage.ipc('config', '-m', monitor, 'tilt', tilt)
@@ -465,7 +464,7 @@ def menus(stage):
 def leaves(stage):
     """A column that is no column any more comes to its new place, and does not cross the next monitor for it."""
     wrong = []
-    for steps in ('ipc subspace -l tree', 'node b -r 1; ipc subspace -l tree',
+    for steps in ('ipc subspace -l tree', 'node b -r 1; ipc subspace -l tree', 'ipc subspace -l monocle', 'ipc config layout.default tree',
                   'node c -t floating', 'node c -t fullscreen', 'ipc subspace -l tree; node c -v west'):
         stage.do('open a; open b; open c; node b -r 0.7; node a -f; still; ipc config animation.profile slow')
         stage.do(steps)

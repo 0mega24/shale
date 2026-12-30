@@ -7,15 +7,16 @@ and `make help` lists the targets. It enters `nix develop` when needed; `DEV=` u
 |---|---|---|---|
 | Format, comments, docs, spelling, shell syntax | `make quick` | seconds | pull request |
 | Lint: clang-tidy, Nix, workflows, scripts | `make lint` | 10 s | pull request |
-| Unit, and the tests of the scripts | `make test-unit` | 5 s | pull request |
+| Unit | `make test-unit` | 5 s | pull request |
 | **Merge gate**: the three layers above, the limit on copied code, and the contracts that the change touches | `make check` | 30 s | pull request, and the pre-push hook |
 | Contracts: a real shale without a monitor | `make test-contract` | 1 min | main |
+| Random walks: the seeds that are not among the contracts | `make test-stress` | 2 min | main |
 | Static analyzer | `make analyze` | 1 min | main |
 | Address and undefined-behavior sanitizers: the unit suite, and a session that must free everything it allocated | `make sanitize` | 1 min | main |
 | Release build, whose `-O3` finds warnings that the debug build misses | `make build-release` | 25 s | main |
 | Nix: the modules, the example config, and a login in a virtual machine (needs KVM) | `make nix-check` | 100 s | main, and nightly |
 | Random steps of the window model: a million with sanitizers, and five million without | `make test-core` | 2 min | nightly |
-| Everything above except Nix, plus the suites on the release build, and the contracts with sanitizers | `make check-full` | 6 min | nightly |
+| Everything above except Nix, plus the suites on the release build, and the contracts and random walks with sanitizers | `make check-full` | 6 min | nightly |
 | Pixels of the blur and the effects, and explicit sync with the driver, on the GPU of the machine | `make test-render` | 1 min | never |
 | By hand on real hardware | [release checklist](release-checklist.md) | hours | never |
 
@@ -44,11 +45,11 @@ test that fails without the fix, and a new row in an existing table is better th
 
 | Folder | Contents |
 |---|---|
-| `test/unit/` | Logic without a session: the command parser (also with random bytes), selectors, the tree, key bindings, animations, the JSON writer. `test/unit/core/` tests the window model with named cases and random steps |
+| `test/unit/` | Logic without a session: the command parser (also with random bytes), selectors, the tree, key bindings, animations, the JSON reader and writer. `test/unit/core/` tests the window model with named cases and random steps |
 | `test/contract/` | What shale promises to a user, a script or a client, tested on a real shale |
 | `test/clients/` | The Wayland and X11 programs that the contracts drive |
 | `test/support/` | The session, the test stage with its devices, and small libraries that replace hardware |
-| `test/tools/` | Tests of the scripts, the installed files and the docs checks. Most are in the suite `tools`, which the sanitizers and the release build do not repeat |
+| `test/tools/` | Tests of the scripts, the installed files and the docs checks |
 
 `test/tools/inventory.sh` fails on any file in `test/` that no test uses.
 
@@ -67,7 +68,7 @@ each part its rows. A file run by hand runs all rows.
 |---|---|
 | `commands`, `cli`, `stream_*` | The answer to each command, the tree after it as a diagram (`a\|(b/c)`), and the state and every change in the [event stream](stream.md) |
 | `config_file`, `first_config`, `calm_reload`, `lua_*` | What a config sets, the exact text of each error, what a reload keeps, and the default config |
-| `monitors`, `replug`, `places` | Where windows and the focus are when monitors disconnect and reconnect |
+| `monitors`, `replug`, `places`, `dock_walk` | Where windows and the focus are when monitors disconnect and reconnect |
 | `input`, `keyboard_move`, `repeat`, `zoom`, `tilt` | What each client receives from a pointer, a keyboard, a touchscreen, a pen, a touchpad and a drag |
 | `protocols` | Each Wayland protocol, request by request. A protocol error that the row does not name fails the row |
 | `lock`, `private` | Nothing gets past the lock, and no capture shows a private window |
@@ -79,7 +80,7 @@ each part its rows. A file run by hand runs all rows.
 **Random walks** find what no table covers. `make test-random SEED=N` runs one: random steps on a live shale with Wayland and X11
 windows, and invariants that must hold after each step (`random_session.py`). A failure prints its steps and the command that
 repeats it. `stream_clients.py` does the same with stream clients that connect, stall, break and disconnect. `make test-contract`
-runs 15 walks. Another seed takes another way: try a few after a large change.
+runs a few seeds, `make test-stress` runs 47 more, and `make check-full` runs those with sanitizers.
 
 **Model self-checks.** A test session sets `SHALE_CHECK_MODEL=1`. Shale then checks every link in its state after each command,
 and after each turn of the event loop it looks for a change to a [state record](architecture.md#state-records) that nobody marked.
@@ -120,7 +121,7 @@ change touches run. [`test/touches`](../test/touches) decides which: a row has a
 file applies. A file without a matching row runs all contracts. The run prints each file with its row. After a change to
 `test/touches`, `python3 scripts/pick-tests.py build-nix --check` reports a wrong name in it.
 
-**Revert gate**, on each commit to main and to a `release/*` branch, one commit after another: all contracts, the
+**Revert gate**, on each commit to main and to a `release/*` branch, one commit after another: all contracts, all random walks, the
 sanitizers, the analyzer on all files, the release build and `make nix-check`. A failed test runs once more, alone.
 
 | Second run | Result |

@@ -65,6 +65,10 @@ static struct shale_node_ref leaf(struct shale_server *server, shale_id d, int n
 	return (struct shale_node_ref){0};
 }
 
+static struct wlr_box leaf_box(struct shale_server *server, shale_id d, int number) {
+	return shale_node_ref_rect(server, leaf(server, d, number));
+}
+
 static struct shale_feedback *find_feedback(struct shale_server *server, shale_id id) {
 	struct shale_feedback *feedback;
 	wl_list_for_each(feedback, &server->feedbacks, link) {
@@ -283,6 +287,45 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	setup_no_monitor(server);
 	wl_list_insert(&server->outputs, &output.link);
 	bind_output(server, &output, "A", (struct wlr_box){0, 0, w, h});
+}
+
+/* The border-rect helper skips empty slots and clears the ones it destroys. */
+static void test_border_rects_apply(void) {
+	struct wlr_scene *scene = wlr_scene_create();
+	const float color[4] = {0};
+	struct wlr_scene_rect *edges[4] = {0};
+	struct wlr_scene_rect *corners[4] = {0};
+	edges[0] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+	edges[1] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+	corners[3] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_HIDE);
+	CHECK(!edges[0]->node.enabled && !edges[1]->node.enabled && !corners[3]->node.enabled);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_SHOW);
+	CHECK(edges[0]->node.enabled && edges[1]->node.enabled && corners[3]->node.enabled);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_DESTROY);
+	CHECK(edges[0] == NULL && edges[1] == NULL && corners[3] == NULL);
+	CHECK(wl_list_empty(&scene->tree.children));
+	wlr_scene_node_destroy(&scene->tree.node);
+}
+
+static void test_fx_scene_layer_order(void) {
+	struct shale_server server = {0};
+	server.scene = wlr_scene_create();
+	CHECK(server.scene != NULL);
+	CHECK(shale_fx_scene_init(&server));
+
+	int layer = 0;
+	struct wlr_scene_node *node;
+	wl_list_for_each(node, &server.scene->tree.children, link) {
+		CHECK(layer < SHALE_FX_LAYER_COUNT);
+		if (layer < SHALE_FX_LAYER_COUNT) {
+			CHECK(node == &server.fx_layers[layer]->node);
+		}
+		layer++;
+	}
+	CHECK(layer == SHALE_FX_LAYER_COUNT);
+	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 
 static void test_fx_blur_precedes_window_content(void) {
@@ -797,6 +840,30 @@ static void test_monocle_borderless_suppresses_corner_radius(void) {
 	teardown_server(&server);
 }
 
+static void test_scoped_config_drives_layout(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+
+	shale_tree_insert_slot(&server, shale_focused_subspace(&server), 0);
+	shale_id d = shale_monitor_subspace(&server, server.focused_monitor);
+	CHECK(leaf_box(&server, d, 0).x == 0);
+	CHECK(leaf_box(&server, d, 0).width == 200);
+
+	shale_config_set_for_monitor(&server, server.focused_monitor,
+				     (struct shale_config_kv){"outer_gap", "10"}, false);
+	shale_tree_relayout(&server);
+	CHECK(leaf_box(&server, d, 0).x == 10);
+	CHECK(leaf_box(&server, d, 0).width == 180);
+
+	shale_config_set_for_subspace(&server,
+				      shale_monitor_subspace(&server, server.focused_monitor),
+				      (struct shale_config_kv){"outer_gap", "20"}, false);
+	shale_tree_relayout(&server);
+	CHECK(leaf_box(&server, d, 0).x == 20);
+	CHECK(leaf_box(&server, d, 0).width == 160);
+	teardown_server(&server);
+}
+
 /* A floating window on an unfocused subspace uses that subspace's scoped config. */
 static void test_floating_node_uses_own_subspace_config(void) {
 	struct shale_server server;
@@ -956,6 +1023,25 @@ static void test_session_resume_of_twins(void) {
 	teardown_server(&server);
 }
 
+static void test_new_scratchpad_starts_hidden(void) {
+	struct shale_server server;
+	setup_server(&server, 400, 300);
+	shale_rule_init(&server);
+	server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&server));
+	struct shale_toplevel top = {.server = &server};
+	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+	top.content_tree = wlr_scene_tree_create(top.scene_tree);
+	shale_scratchpad_add(&server, &top);
+	CHECK(shale_placement_is_scratchpad(&top));
+	CHECK(!top.scene_tree->node.enabled);
+	CHECK(!top.anim.active);
+	shale_scratchpad_remove(&top);
+	shale_rule_remove_all(&server);
+	teardown_server(&server);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+}
+
 /* Blur fills the box inside the drawn border, so a window with no border gets the whole box. */
 struct blur_box_fixture {
 	struct shale_server server;
@@ -1020,6 +1106,19 @@ static void test_blur_box_floating_over_monocle(void) {
 	CHECK(blur_box_width(&f) == 94);
 	shale_border_update(&f.top, true);
 	CHECK(f.top.border[0]->node.enabled);
+	blur_box_teardown(&f);
+}
+
+/* A floating window is outside the tree; its blur and border use one subspace's width. */
+static void test_blur_box_floating_scoped_width(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	shale_window_set_state(&f.server.model, f.top.id, SHALE_WINDOW_FLOATING);
+	shale_config_set_for_subspace(&f.server,
+				      shale_monitor_subspace(&f.server, f.server.focused_monitor),
+				      (struct shale_config_kv){"border_width", "5"}, false);
+	CHECK(shale_toplevel_border_width(&f.top) == 5);
+	CHECK(blur_box_width(&f) == 90);
 	blur_box_teardown(&f);
 }
 
@@ -1253,7 +1352,9 @@ int main(void) {
 	test_cut_border_input();
 	test_upstream_buffer_effects();
 	test_borderless_x11_effects();
+	test_new_scratchpad_starts_hidden();
 	test_subsurface_content_transform();
+	test_fx_scene_layer_order();
 	test_fx_blur_precedes_window_content();
 	test_blur_cache_preserves_live_backdrops();
 	test_close_snapshot_uses_relative_buffer_coordinates();
@@ -1263,10 +1364,13 @@ int main(void) {
 	test_edge_drop_animates_to_the_new_side();
 	test_tiled_move_preview_fades_and_moves_independently();
 	test_monocle_borderless_suppresses_corner_radius();
+	test_scoped_config_drives_layout();
 	test_floating_node_uses_own_subspace_config();
 	test_scoped_config_setters_key_and_owner();
+	test_border_rects_apply();
 	test_blur_box_no_border_on_undecorated_x11();
 	test_blur_box_floating_over_monocle();
+	test_blur_box_floating_scoped_width();
 	test_scratchpad_border_on_undecorated_x11();
 	test_scratchpad_zero_border_width();
 	test_subspace_reshow_keeps_window_state();

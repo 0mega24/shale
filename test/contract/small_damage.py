@@ -25,8 +25,6 @@ CASES = {  # the rule of the window beside PLAIN, how the client opens it, setti
     'floating': ({'opacity': '0.9', 'corner': '12', 'border': '"on"', 'state': '"floating"'}, [], {}),
     'with blur': ({'opacity': '0.9', 'corner': '12', 'border': '"on"'}, [], {'blur.enabled': 'true'}),
 }
-# On a turned monitor: one of each way that a change goes to the glass, with a place of its own, cut, and grown by a blur.
-TURNED = 'plain', 'with a shadow around a subsurface, transparent', 'larger than its tile', 'with blur'
 RULES = ''.join('rule("w%d", {%s})\n' % (i, ', '.join(f'{k} = {v}' for k, v in (PLAIN | rule).items()))
                 for i, (rule, _, _) in enumerate(CASES.values()))
 RULES += 'rule("f*", {state = "floating"})\nrule("uneven", {opacity = 0.8, corner = 12, border = "on"})\n'
@@ -48,11 +46,9 @@ with Session(RULES) as session:
         return drawn()
 
     wrong = []
-    def check_cases(turn, cases):
+    def check_cases(turn):
         session.ipc('monitor', 'HEADLESS-1', '--transform', turn)
         for i, (case, (_, how, settings)) in enumerate(CASES.items()):
-            if case not in cases:
-                continue
             window = f'w{i}'
             for key, value in settings.items():
                 session.ipc('config', key, value)
@@ -182,7 +178,7 @@ with Session(RULES) as session:
             wrong.append(f'a subsurface goes below its parent: the monitor shows {pictures}')
         wire.close()
 
-    for check in share([lambda: check_cases('normal', CASES), lambda: check_cases('flipped-270', TURNED), check_others, check_uneven]):
+    for check in share([lambda: check_cases('normal'), lambda: check_cases('flipped-270'), check_others, check_uneven]):
         check()
     client.kill()
     assert not wrong, '\n'.join(wrong)

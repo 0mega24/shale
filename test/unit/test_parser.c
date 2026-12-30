@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -19,7 +20,184 @@ static bool parse(char **argv, int argc, struct ipc_command *out) {
 	return ipc_parse(argc, argv, out, err, sizeof(err));
 }
 
-static void test_monitor_position(void) {
+#define ARGV(...)                                                                                  \
+	(char *[]) { __VA_ARGS__ }
+#define NARGS(...) (sizeof((char *[]){__VA_ARGS__}) / sizeof(char *))
+
+static void test_node_focus(void) {
+	char *argv[] = {"node", "-f", "west"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_NODE);
+	CHECK(cmd.u.node.action_count == 1);
+	CHECK(cmd.u.node.actions[0].kind == NACT_FOCUS);
+	CHECK(cmd.u.node.actions[0].sel.ref == SEL_DIR);
+	CHECK(cmd.u.node.actions[0].sel.dir == SHALE_WEST);
+}
+
+static void test_node_selector_filters(void) {
+	char *argv[] = {"node", "biggest.local.floating", "-t", "tiled"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.node.target.ref == SEL_BIGGEST);
+	CHECK(cmd.u.node.target.local == true);
+	CHECK(cmd.u.node.target.filter_count == 1);
+	CHECK(cmd.u.node.target.filters[0].filt == FILT_FLOATING);
+	CHECK(cmd.u.node.target.filters[0].negate == false);
+	CHECK(cmd.u.node.actions[0].kind == NACT_STATE);
+	CHECK(cmd.u.node.actions[0].ivalue == SHALE_WINDOW_TILED);
+}
+
+static void test_node_negated_filter(void) {
+	char *argv[] = {"node", "~floating", "-c"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.target.ref == SEL_FOCUSED);
+	CHECK(cmd.u.node.target.filter_count == 1);
+	CHECK(cmd.u.node.target.filters[0].filt == FILT_FLOATING);
+	CHECK(cmd.u.node.target.filters[0].negate == true);
+	CHECK(cmd.u.node.actions[0].kind == NACT_CLOSE);
+}
+
+static void test_node_negated_filter_bang(void) {
+	char *argv[] = {"node", "next.local.cell.!minimized.!marked", "-f"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.target.ref == SEL_NEXT);
+	CHECK(cmd.u.node.target.local == true);
+	CHECK(cmd.u.node.target.filter_count == 3);
+	CHECK(cmd.u.node.target.filters[0].filt == FILT_CELL);
+	CHECK(cmd.u.node.target.filters[0].negate == false);
+	CHECK(cmd.u.node.target.filters[1].filt == FILT_MINIMIZED);
+	CHECK(cmd.u.node.target.filters[1].negate == true);
+	CHECK(cmd.u.node.target.filters[2].filt == FILT_MARKED);
+	CHECK(cmd.u.node.target.filters[2].negate == true);
+}
+
+static void test_node_flag_with_value(void) {
+	char *argv[] = {"node", "-g", "sticky=on"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].kind == NACT_FLAG);
+	CHECK(strcmp(cmd.u.node.actions[0].str, "sticky") == 0);
+	CHECK(cmd.u.node.actions[0].ivalue == 1);
+}
+
+static void test_node_flag_default_toggle(void) {
+	char *argv[] = {"node", "-g", "urgent"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].ivalue == 2);
+}
+
+static void test_node_move_resize(void) {
+	char *argv[] = {"node", "-v", "10", "-20"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.node.actions[0].kind == NACT_MOVE);
+	CHECK(cmd.u.node.actions[0].d1 == 10);
+	CHECK(cmd.u.node.actions[0].d2 == -20);
+
+	char *argv2[] = {"node", "-z", "left", "5", "6"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 5, &cmd2));
+	CHECK(cmd2.u.node.actions[0].kind == NACT_RESIZE);
+	CHECK(strcmp(cmd2.u.node.actions[0].str, "left") == 0);
+}
+
+static void test_node_multi_action(void) {
+	char *argv[] = {"node", "-f", "east", "-t", "floating", "-E"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 6, &cmd));
+	CHECK(cmd.u.node.action_count == 3);
+	CHECK(cmd.u.node.actions[0].kind == NACT_FOCUS);
+	CHECK(cmd.u.node.actions[1].kind == NACT_STATE);
+	CHECK(cmd.u.node.actions[2].kind == NACT_EQUALIZE);
+}
+
+static void test_node_preselect_and_insert_slot_flags(void) {
+	char *argv[] = {"node", "-p", "east"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].kind == NACT_PRESEL_DIR);
+	CHECK(cmd.u.node.actions[0].d1 == SHALE_EAST);
+
+	char *argv2[] = {"node", "-i"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 2, &cmd2));
+	CHECK(cmd2.u.node.actions[0].kind == NACT_INSERT_SLOT);
+}
+
+static void test_node_split_even(void) {
+	char *argv[] = {"node", "newest", "--split", "south", "3"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.subject == SUBJ_NODE);
+	CHECK(cmd.u.node.target.ref == SEL_NEWEST);
+	CHECK(cmd.u.node.actions[0].kind == NACT_SPLIT);
+	CHECK(cmd.u.node.actions[0].ivalue == SHALE_SOUTH);
+	CHECK((int)cmd.u.node.actions[0].d1 == 3);
+}
+
+static void test_subspace_layout(void) {
+	char *argv[] = {"subspace", "-l", "monocle"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_SUBSPACE);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_LAYOUT);
+	CHECK(strcmp(cmd.u.subspace.actions[0].str, "monocle") == 0);
+}
+
+static void test_focus_uses_command_target(void) {
+	struct ipc_command cmd;
+	char *subspace[] = {"subspace", "eDP-1/3", "-f"};
+	CHECK(parse(subspace, 3, &cmd));
+	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "eDP-1/3") == 0);
+	char *node[] = {"node", "0x123", "-f"};
+	CHECK(parse(node, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].sel.ref == cmd.u.node.target.ref);
+	CHECK(strcmp(cmd.u.node.actions[0].sel.name, "0x123") == 0);
+	char *override[] = {"subspace", "eDP-1/3", "-f", "eDP-1/2"};
+	CHECK(parse(override, 4, &cmd));
+	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "eDP-1/2") == 0);
+}
+
+static void test_subspace_monitor_qualified_swap(void) {
+	char *argv[] = {"subspace", "^2/2", "-s", "^1/3"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.subject == SUBJ_SUBSPACE);
+	CHECK(cmd.u.subspace.target.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.subspace.target.name, "^2/2") == 0);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_SWAP);
+	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.subspace.actions[0].sel.name, "^1/3") == 0);
+}
+
+static void test_subspace_layout_cycle(void) {
+	char *argv[] = {"subspace", "-l", "next"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_LAYOUT);
+	CHECK(strcmp(cmd.u.subspace.actions[0].str, "next") == 0);
+
+	char *argv2[] = {"subspace", "-l", "prev"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 3, &cmd2));
+	CHECK(strcmp(cmd2.u.subspace.actions[0].str, "prev") == 0);
+}
+
+static void test_subspace_add_void(void) {
+	char *argv[] = {"subspace", "--add-spacer", "focused"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_SUBSPACE);
+	CHECK(cmd.u.subspace.actions[0].kind == SACT_ADD_SPACER);
+	CHECK(cmd.u.subspace.actions[0].sel.ref == SEL_FOCUSED);
+}
+
+static void test_monitor_pos_and_mode(void) {
 	char *argv[] = {"monitor", "--position", "100,200"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
@@ -33,9 +211,14 @@ static void test_monitor_position(void) {
 		argv[2] = (char *)wrong[i];
 		CHECK(!parse(argv, 3, &cmd));
 	}
+
+	char *argv2[] = {"monitor", "--mode", "1920x1080@60"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 3, &cmd2));
+	CHECK(cmd2.u.monitor.actions[0].kind == MACT_MODE);
 }
 
-static void test_monitor_transform_and_scale(void) {
+static void test_monitor_transform_and_enabled(void) {
 	const char *names[] = {"normal",  "0",		"90",	       "180",	     "270",
 			       "flipped", "flipped-90", "flipped-180", "flipped-270"};
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
@@ -45,11 +228,354 @@ static void test_monitor_transform_and_scale(void) {
 		CHECK(cmd.u.monitor.actions[0].kind == MACT_TRANSFORM);
 	}
 
-	const char *wrong[] = {"2junk", "0.25", "nan"};
-	for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
-		char *argv[] = {"monitor", "--scale", (char *)wrong[i]};
+	char *enabled[] = {"monitor", "--enabled", "false"};
+	struct ipc_command enabled_cmd;
+	CHECK(parse(enabled, 3, &enabled_cmd));
+	CHECK(enabled_cmd.u.monitor.actions[0].kind == MACT_ENABLED);
+	CHECK(!enabled_cmd.u.monitor.actions[0].ivalue);
+
+	char *vrr[] = {"monitor", "--vrr", "fullscreen"};
+	struct ipc_command vrr_cmd;
+	CHECK(parse(vrr, 3, &vrr_cmd));
+	CHECK(vrr_cmd.u.monitor.actions[0].kind == MACT_VRR);
+	CHECK(vrr_cmd.u.monitor.actions[0].ivalue == SHALE_VRR_FULLSCREEN);
+	char *bad_vrr[] = {"monitor", "--vrr", "yes"};
+	struct ipc_command bad_vrr_cmd;
+	CHECK(!parse(bad_vrr, 3, &bad_vrr_cmd));
+	CHECK(!parse(bad_vrr, 2, &bad_vrr_cmd));
+
+	char *bad_transform[] = {"monitor", "--transform", "45"};
+	struct ipc_command bad_transform_cmd;
+	CHECK(!parse(bad_transform, 3, &bad_transform_cmd));
+	char *bad_enabled[] = {"monitor", "--enabled", "yes"};
+	struct ipc_command bad_enabled_cmd;
+	CHECK(!parse(bad_enabled, 3, &bad_enabled_cmd));
+	char *bad_scale[] = {"monitor", "--scale", "2junk"};
+	struct ipc_command bad_scale_cmd;
+	CHECK(!parse(bad_scale, 3, &bad_scale_cmd));
+	char *fractional_scale[] = {"monitor", "--scale", "1.25"};
+	struct ipc_command fractional_scale_cmd;
+	CHECK(parse(fractional_scale, 3, &fractional_scale_cmd));
+	CHECK(fractional_scale_cmd.u.monitor.actions[0].kind == MACT_SCALE);
+	CHECK(fractional_scale_cmd.u.monitor.actions[0].d1 == 1.25);
+	char *small_scale[] = {"monitor", "--scale", "0.25"};
+	struct ipc_command small_scale_cmd;
+	CHECK(!parse(small_scale, 3, &small_scale_cmd));
+	char *large_scale[] = {"monitor", "--scale", "9"};
+	struct ipc_command large_scale_cmd;
+	CHECK(!parse(large_scale, 3, &large_scale_cmd));
+	char *nan_scale[] = {"monitor", "--scale", "nan"};
+	struct ipc_command nan_scale_cmd;
+	CHECK(!parse(nan_scale, 3, &nan_scale_cmd));
+}
+
+/* What is gone from the socket, and the names that it had before (docs/removed.md).
+ * What another wrong command answers is in contract/refusals.py. */
+static void test_removed_options(void) {
+	static const struct {
+		const char *argv[5];
+		const char *error;
+	} rows[] = {
+	    {{"desktop", "-f", "1"}, "unknown subject 'desktop'"},
+	    {{"group", "-a", "1"}, "unknown subject 'group'"},
+	    {{"node", "-d", "1"}, "unknown node flag '-d'"},
+	    {{"node", "--to-desktop", "1"}, "unknown node flag '--to-desktop'"},
+	    {{"query", "-D"}, "unknown query flag '-D'"},
+	    {{"query", "--desktops"}, "unknown query flag '--desktops'"},
+	    {{"query", "-G"}, "unknown query flag '-G'"},
+	    {{"query", "--groups"}, "unknown query flag '--groups'"},
+	    {{"query", "-T", "-d", "1"}, "unknown query flag '-d'"},
+	    {{"config", "-d", "1", "outer_gap"}, "unexpected trailing arguments to config"},
+	    {{"workspace", "-r", "laptop", "a:b:c"}, "unknown workspace flag '-r'"},
+	    {{"workspace", "--role", "laptop", "a:b:c"}, "unknown workspace flag '--role'"},
+	    {{"workspace", "--policy", "laptop", "park"}, "unknown workspace flag '--policy'"},
+	    {{"workspace", "--fallback", "laptop", "tv"}, "unknown workspace flag '--fallback'"},
+	    {{"workspace", "-g", "1", "laptop:1"}, "unknown workspace flag '-g'"},
+	    {{"workspace", "--group", "1", "laptop:1"}, "unknown workspace flag '--group'"},
+	    {{"workspace", "-m", "laptop", "next"}, "unknown workspace flag '-m'"},
+	    {{"workspace", "--move", "laptop", "next"}, "unknown workspace flag '--move'"},
+	    {{"monitor", "-a", "web"}, "unknown monitor flag '-a'"},
+	    {{"monitor", "--add-desktops", "web"}, "unknown monitor flag '--add-desktops'"},
+	    {{"monitor", "-d", "web"}, "unknown monitor flag '-d'"},
+	    {{"monitor", "--reset-desktops", "web"}, "unknown monitor flag '--reset-desktops'"},
+	    {{"monitor", "-o", "web"}, "unknown monitor flag '-o'"},
+	    {{"monitor", "--reorder-desktops", "web"}, "unknown monitor flag '--reorder-desktops'"},
+	    {{"monitor", "-s", "next"}, "unknown monitor flag '-s'"},
+	    {{"monitor", "--swap", "next"}, "unknown monitor flag '--swap'"},
+	    {{"subspace", "-m", "next"}, "unknown subspace flag '-m'"},
+	    {{"subspace", "--to-monitor", "next"}, "unknown subspace flag '--to-monitor'"},
+	    {{"subspace", "-n", "web"}, "unknown subspace flag '-n'"},
+	    {{"subspace", "--rename", "web"}, "unknown subspace flag '--rename'"},
+	    {{"subspace", "-r"}, "unknown subspace flag '-r'"},
+	    {{"subspace", "--remove"}, "unknown subspace flag '--remove'"},
+	    {{"subspace", "-R"}, "unknown subspace flag '-R'"},
+	    {{"subspace", "--reset"}, "unknown subspace flag '--reset'"},
+	    {{"query", "-R"}, "unknown query flag '-R'"},
+	    {{"query", "--roles"}, "unknown query flag '--roles'"},
+	    {{"config", "-r", "laptop", "outer_gap"}, "unexpected trailing arguments to config"},
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		struct ipc_command cmd;
-		CHECK(!parse(argv, 3, &cmd));
+		char err[256] = "";
+		int argc = 0;
+		while (argc < 5 && rows[i].argv[argc] != NULL) {
+			argc++;
+		}
+		bool parsed = ipc_parse(argc, (char **)rows[i].argv, &cmd, err, sizeof(err));
+		if (parsed || strcmp(err, rows[i].error) != 0) {
+			fprintf(stderr, "FAIL %s %s: %s\n", rows[i].argv[0], rows[i].argv[1],
+				parsed ? "is accepted" : err);
+			failures++;
+		}
+	}
+}
+
+static void test_workspace_show_and_focus(void) {
+	char *argv[] = {"workspace", "-a", "1", "-f", "2"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.subject == SUBJ_WORKSPACE);
+	CHECK(cmd.u.workspace.action_count == 2);
+	CHECK(cmd.u.workspace.actions[0].kind == WACT_SHOW);
+	CHECK(strcmp(cmd.u.workspace.actions[0].str, "1") == 0);
+	CHECK(cmd.u.workspace.actions[1].kind == WACT_FOCUS);
+	CHECK(strcmp(cmd.u.workspace.actions[1].str, "2") == 0);
+}
+
+static void test_query_tree_with_scope(void) {
+	char *argv[] = {"query", "-T", "-n", "focused"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.query.tree == true);
+	CHECK(cmd.u.query.has_n_sel == true);
+	CHECK(cmd.u.query.n_sel.ref == SEL_FOCUSED);
+}
+
+static void test_rule_add(void) {
+	char *argv[] = {"rule", "-a", "Firefox", "workspace=web", "state=tiled"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.u.rule.verb == RULE_ADD);
+	CHECK(strcmp(cmd.u.rule.pattern, "Firefox") == 0);
+	CHECK(strcmp(cmd.u.rule.options_raw, "workspace=web state=tiled") == 0);
+}
+
+static void test_rule_remove_all(void) {
+	char *argv[] = {"rule", "-r", "all"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.rule.verb == RULE_REMOVE);
+	CHECK(strcmp(cmd.u.rule.remove_arg, "all") == 0);
+}
+
+static void test_config_get_set(void) {
+	char *argv[] = {"config", "border_width"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 2, &cmd));
+	CHECK(!cmd.u.config.has_value);
+	CHECK(strcmp(cmd.u.config.key, "border_width") == 0);
+
+	char *argv2[] = {"config", "border_width", "4"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 3, &cmd2));
+	CHECK(cmd2.u.config.has_value);
+	CHECK(strcmp(cmd2.u.config.value, "4") == 0);
+}
+
+static void test_config_scoped(void) {
+	char *argv[] = {"config", "-m", "focused", "outer_gap", "10"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.u.config.has_scope);
+	CHECK(cmd.u.config.scope_is_monitor);
+	CHECK(strcmp(cmd.u.config.key, "outer_gap") == 0);
+	CHECK(strcmp(cmd.u.config.value, "10") == 0);
+
+	char *argv2[] = {"config", "-w", "focused", "outer_gap", "11"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 5, &cmd2));
+	CHECK(cmd2.u.config.has_scope);
+	CHECK(!cmd2.u.config.scope_is_monitor);
+	CHECK(strcmp(cmd2.u.config.key, "outer_gap") == 0);
+	CHECK(strcmp(cmd2.u.config.value, "11") == 0);
+}
+
+static void test_wm_verbs(void) {
+	char *argv[] = {"wm", "-q"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 2, &cmd));
+	CHECK(cmd.u.wm.verb == WM_QUIT);
+
+	char *argv2[] = {"wm", "--binds"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 2, &cmd2));
+	CHECK(cmd2.u.wm.verb == WM_BINDS);
+
+	char *plain[] = {"wm", "--bind", "F9", "--", "true"};
+	CHECK(parse(plain, 5, &cmd));
+	CHECK(cmd.u.wm.options.repeat_delay_ms == -1 && cmd.u.wm.options.repeat_interval_ms == -1);
+	char *partial[] = {"wm", "--bind", "F9", "--repeat-interval", "50", "--", "true"};
+	CHECK(parse(partial, 7, &cmd));
+	CHECK(cmd.u.wm.options.repeat_delay_ms == -1 && cmd.u.wm.options.repeat_interval_ms == 50);
+	CHECK(cmd.u.wm.command_argc == 1 && strcmp(cmd.u.wm.command_argv[0], "true") == 0);
+	char *both[] = {"wm", "--bind", "F9", "--repeat-delay", "0", "--repeat-interval",
+			"9",  "--",	"a"};
+	CHECK(parse(both, 9, &cmd));
+	CHECK(cmd.u.wm.options.repeat_delay_ms == 0 && cmd.u.wm.options.repeat_interval_ms == 9);
+	const char *bad_values[] = {"-1", "", "5x", "99999999999"};
+	for (size_t i = 0; i < sizeof(bad_values) / sizeof(bad_values[0]); i++) {
+		char *bad[] = {"wm", "--bind", "F9", "--repeat-delay", (char *)bad_values[i],
+			       "--", "a"};
+		CHECK(!parse(bad, 7, &cmd));
+	}
+	char *label[] = {"wm", "--bind", "F9", "--label", "A \"b\"", "--", "a"};
+	CHECK(parse(label, 7, &cmd) && strcmp(cmd.u.wm.options.label, "A \"b\"") == 0);
+	char long_label[129];
+	memset(long_label, 'x', 128);
+	long_label[128] = '\0';
+	label[4] = long_label;
+	CHECK(!parse(label, 7, &cmd));
+	label[4] = "";
+	CHECK(!parse(label, 7, &cmd));
+	char *unknown[] = {"wm", "--bind", "F9", "--repeat", "5", "--", "a"};
+	CHECK(!parse(unknown, 7, &cmd));
+	char *no_cmd[] = {"wm", "--bind", "F9", "--repeat-delay", "5", "--"};
+	CHECK(!parse(no_cmd, 6, &cmd));
+}
+
+static void test_scratchpad_toggle_last(void) {
+	char *argv[] = {"scratchpad", "toggle", "last"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.scratchpad.verb == SCRATCH_TOGGLE);
+	CHECK(cmd.u.scratchpad.last == true);
+}
+
+static void test_scratchpad_toggle_profile(void) {
+	char *argv[] = {"scratchpad", "toggle", "music"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.scratchpad.has_profile == true);
+	CHECK(strcmp(cmd.u.scratchpad.profile, "music") == 0);
+}
+
+static void test_node_move_dir_and_drop(void) {
+	char *argv[] = {"node", "-v", "west"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.action_count == 1);
+	CHECK(cmd.u.node.actions[0].kind == NACT_MOVE_DIR);
+	CHECK(cmd.u.node.actions[0].ivalue == SHALE_WEST);
+
+	char *argv2[] = {"node", "-v", "-20", "5"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 4, &cmd2));
+	CHECK(cmd2.u.node.actions[0].kind == NACT_MOVE);
+	CHECK(cmd2.u.node.actions[0].d1 == -20 && cmd2.u.node.actions[0].d2 == 5);
+
+	char *argv3[] = {"node", "--drop", "east", "north", "-f"};
+	struct ipc_command cmd3;
+	CHECK(parse(argv3, 5, &cmd3));
+	CHECK(cmd3.u.node.action_count == 2);
+	CHECK(cmd3.u.node.actions[0].kind == NACT_DROP);
+	CHECK(cmd3.u.node.actions[0].ivalue == SHALE_DROP_NORTH);
+	CHECK(cmd3.u.node.actions[0].sel.ref == SEL_DIR);
+
+	char *argv4[] = {"node", "-D", "0x2"};
+	struct ipc_command cmd4;
+	CHECK(!parse(argv4, 3, &cmd4));
+
+	char *argv5[] = {"node", "-D", "0x2", "diagonal"};
+	struct ipc_command cmd5;
+	CHECK(!parse(argv5, 4, &cmd5));
+}
+
+static void test_scratchpad_move(void) {
+	char *argv[] = {"scratchpad", "move", "music"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.scratchpad.verb == SCRATCH_MOVE);
+	CHECK(cmd.u.scratchpad.has_profile == true);
+	CHECK(strcmp(cmd.u.scratchpad.profile, "music") == 0);
+
+	char *argv2[] = {"scratchpad", "move"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 2, &cmd2));
+	CHECK(cmd2.u.scratchpad.verb == SCRATCH_MOVE);
+	CHECK(cmd2.u.scratchpad.has_profile == false);
+}
+
+static void test_overview_verbs(void) {
+	char *toggle[] = {"overview"};
+	struct ipc_command cmd;
+	CHECK(parse(toggle, 1, &cmd));
+	CHECK(cmd.subject == SUBJ_OVERVIEW);
+	CHECK(cmd.u.overview.verb == OVERVIEW_TOGGLE);
+
+	char *open[] = {"overview", "open"};
+	CHECK(parse(open, 2, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_OPEN);
+
+	char *close[] = {"overview", "close"};
+	CHECK(parse(close, 2, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
+
+	char *options[] = {"overview",		"open",	    "--style", "switcher", "--filter",
+			   "current-workspace", "--reverse"};
+	CHECK(parse(options, 7, &cmd));
+	CHECK(strcmp(cmd.u.overview.style, "switcher") == 0);
+	CHECK(strcmp(cmd.u.overview.filter, "current-workspace") == 0);
+	CHECK(cmd.u.overview.reverse);
+
+	char *search[] = {"overview", "search", ""};
+	CHECK(parse(search, 3, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_SEARCH && cmd.u.overview.search[0] == '\0');
+	CHECK(!parse(search, 2, &cmd));
+
+	char *select[] = {"overview", "select", "focused", "extra"};
+	CHECK(parse(select, 3, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_SELECT);
+	CHECK(!parse(select, 4, &cmd));
+
+	char *bad[] = {"overview", "explode"};
+	CHECK(!parse(bad, 2, &cmd));
+	char *extra[] = {"overview", "open", "extra"};
+	CHECK(!parse(extra, 3, &cmd));
+}
+
+/* Number arguments are checked; atof() takes 'banana' as 0. */
+static void test_node_number_arguments(void) {
+	static const struct {
+		char *argv[5];
+		int argc;
+		bool ok;
+		const char *flag;
+	} cases[] = {
+	    {{"node", "-r", "0.3"}, 3, true, NULL},
+	    {{"node", "-r", "banana"}, 3, false, "-r"},
+	    {{"node", "-r", "5"}, 3, false, "-r"},
+	    {{"node", "-r", "nan"}, 3, false, "-r"},
+	    {{"node", "-r", "-0.1"}, 3, false, "-r"},
+	    {{"node", "-o", "0.7"}, 3, true, NULL},
+	    {{"node", "-o", "1.5"}, 3, false, "-o"},
+	    {{"node", "-o", "0.5x"}, 3, false, "-o"},
+	    {{"node", "-v", "10", "-20"}, 4, true, NULL},
+	    {{"node", "-v", "10", "y"}, 4, false, "-v"},
+	    {{"node", "-v", "1e30", "0"}, 4, false, "-v"},
+	    {{"node", "-z", "left", "5", "6"}, 5, true, NULL},
+	    {{"node", "-z", "left", "", "6"}, 5, false, "-z"},
+	    {{"node", "-z", "top", "5", "inf"}, 5, false, "-z"},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		struct ipc_command cmd;
+		char err[256] = "";
+		bool ok = ipc_parse(cases[i].argc, (char **)cases[i].argv, &cmd, err, sizeof(err));
+		CHECK(ok == cases[i].ok);
+		if (!ok && cases[i].flag != NULL && strstr(err, cases[i].flag) == NULL) {
+			fprintf(stderr, "FAIL case %zu: error '%s' does not name %s\n", i, err,
+				cases[i].flag);
+			failures++;
+		}
 	}
 }
 
@@ -79,7 +605,6 @@ static void test_input_limits(void) {
 	    {{"wm", "--unbind", "@"}, 3, 255, NULL},
 	    {{"wm", "--bind", "@", "--", "x"}, 5, 255, NULL},
 	    {{"wm", "--bind", "c", "--", "@"}, 5, 255, NULL},
-	    {{"wm", "--bind", "c", "--label", "@", "--", "x"}, 7, 127, NULL},
 	    {{"wm", "--bind", "c", "--", "@"}, 5, SHALE_MAX_BIND_ARGS, "x"},
 	    {{"overview", "--style", "@"}, 3, 15, NULL},
 	    {{"overview", "--filter", "@"}, 3, 31, NULL},
@@ -122,10 +647,59 @@ static void test_input_limits(void) {
 	}
 }
 
+/* A selector with more parts than the parser holds is refused, not cut (a dropped ~floating
+ * filter would make node -c close a floating window). */
+static void test_selector_parts_limit(void) {
+	char sel[256] = "focused";
+	for (int parts = 2; parts <= 12; parts++) {
+		size_t len = strlen(sel);
+		snprintf(sel + len, sizeof(sel) - len, ".local");
+		char *argv[] = {"node", sel, "-f"};
+		struct ipc_command cmd;
+		char err[256] = "";
+		bool ok = ipc_parse(3, argv, &cmd, err, sizeof(err));
+		if (ok != (parts <= 11)) {
+			fprintf(stderr, "FAIL selector with %d parts: ok=%d err='%s'\n", parts, ok,
+				err);
+			failures++;
+		}
+	}
+}
+
 int main(void) {
 	test_input_limits();
-	test_monitor_position();
-	test_monitor_transform_and_scale();
+	test_selector_parts_limit();
+	test_node_number_arguments();
+	test_focus_uses_command_target();
+	test_node_focus();
+	test_node_selector_filters();
+	test_node_negated_filter();
+	test_node_negated_filter_bang();
+	test_node_flag_with_value();
+	test_node_flag_default_toggle();
+	test_node_move_resize();
+	test_node_multi_action();
+	test_node_preselect_and_insert_slot_flags();
+	test_node_split_even();
+	test_subspace_layout();
+	test_subspace_monitor_qualified_swap();
+	test_subspace_layout_cycle();
+	test_subspace_add_void();
+	test_monitor_pos_and_mode();
+	test_monitor_transform_and_enabled();
+	test_removed_options();
+	test_workspace_show_and_focus();
+	test_query_tree_with_scope();
+	test_rule_add();
+	test_rule_remove_all();
+	test_config_get_set();
+	test_config_scoped();
+	test_wm_verbs();
+	test_scratchpad_toggle_last();
+	test_scratchpad_toggle_profile();
+	test_scratchpad_move();
+	test_node_move_dir_and_drop();
+	test_overview_verbs();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

@@ -49,9 +49,10 @@ PLACES = [
 
 FOCUS = [
     # The window that closes was the last of the second list; the first one floats.
-    *[(f'{order[-1]} closes, {floats} floats', f'{ABC}; ' + ''.join(f'node {name} -t floating; ' for name in floats) +
+    *[(f'{order[-1]} closes, {floats or "none"} floats', f'{ABC}; ' + ''.join(f'node {name} -t floating; ' for name in floats) +
        ''.join(f'node {name} -f; ' for name in order) + f'node {order[-1]} -c; gone {order[-1]}; focus {want}')
-      for floats, order, want in (('b', 'ab', 'a'), ('b', 'cb', 'c'), ('b', 'ba', 'b'), ('b', 'ca', 'c'), ('bc', 'abc', 'b'))],
+      for floats, order, want in (('', 'ca', 'c'), ('b', 'ab', 'a'), ('b', 'cb', 'c'), ('b', 'ba', 'b'), ('b', 'ca', 'c'),
+                                  ('b', 'bca', 'c'), ('bc', 'abc', 'b'))],
     ('the last tiled one closes', f'{AB}; node b -t floating; node a -f; node a -c; gone a; focus b'),
     ('a floating, a tiled and a fullscreen one close', f'{ABC}; node b -t floating; node c -t fullscreen; node b -f; focus b; node b -c; gone b; '
      'focus c; node a -c; gone a; node c -c; gone c; tree -'),

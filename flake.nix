@@ -116,8 +116,6 @@
             mesonCheckFlags = [
               "--suite"
               "shale:unit"
-              "--suite"
-              "shale:tools"
               "--print-errorlogs"
             ];
           };

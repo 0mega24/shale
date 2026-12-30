@@ -4,7 +4,7 @@
 its new size, and after LIMIT without it. Content has its own size, cut by the box, and no frame shows a gap in a window.
 What is one picture, as a film, covers its box while that gets smaller, and no frame shows it twice, or larger than it has to be.
 
-resize_frames.py together|limit|drag|ends|again"""
+resize_frames.py together|limit|drag|ends|fills|again"""
 import itertools
 import os
 import signal
@@ -172,6 +172,7 @@ CHANGES = {
     'and leaves that': ('open a; open b; node b -t maximized', 'node b -t maximized', 'b', COVERS),
     'another tile gets the focus': ('open a; open b; node b -t maximized', 'node a -f', 'b', COVERS),
     'one beside it is maximized, while it waits': ('open a; open b', 'node a -r 0.3; node a -t maximized', 'b'),
+    'one of three is maximized': ('open a; open b; node b -p east; open c', 'node b -t maximized', 'b'),
     'a program is wider than its tile': ('open a; open m; node a -r 0.3', 'node a -r 0.7', 'm'),
     'two unequal tiles swap': ('open a; open b; node a -r 0.7; node a -f; node a -p south; node a -o 0.3; open c', 'node c -s b', 'b', OPEN),
     'another tab': ('open a; open b; node b --tab a', 'node a -f', ''),
@@ -184,21 +185,18 @@ CHANGES = {
     'a film gets smaller': ('open a; open b; b: film b; b: draw b', 'node a -r 0.7', '', COVERS),
 }
 
-# Without an animation all of it changes in one frame: each row has another reason to wait, or not to. The others differ only on the way.
-NOT_ANIMATED = ('a split moves', 'both are late', 'a split moves two times', 'it moves and comes back', 'a neighbour closes', 'a neighbour opens',
-               'a float becomes a tile', 'a tile becomes fullscreen', 'and comes back', 'one beside it is maximized, while it waits',
-               'two unequal tiles swap', 'another tab, and the row changes its size', 'its content is a surface of its own')
-
 # As browsers do, it has a new geometry and still the picture of the last size, or a part of it. Nobody sees that drawn larger.
 BROWSERS = {
-    f'it leaves fullscreen, {name}': (f'open a; open b{kind}; b: late b {how}; node b -t fullscreen', 'node b -t tiled', '', COVERS)
+    f'{what}, {name}': (f'open a; open b{kind}; b: late b {how}; node b -t {state}', 'node b -t tiled', '', COVERS)
+    for what, state in (('it leaves fullscreen', 'fullscreen'), ('it leaves maximized', 'maximized'))
     for name, kind, how in (('its geometry is first', '', 'first'), ('its geometry comes with an old picture', '', 'with'),
                             ('its page has no new layout', '', 'page'), ('nor in a subsurface', ' gtk', 'page'),
                             ('its picture in a subsurface is late', ' gtk', 'first'), ('only its shadow has the new size', ' gtk', 'with'),
                             ('a viewport is late', '', 'with view'), ('a viewport in a subsurface is late', ' gtk', 'with view'),
                             ('a dark surface is below its picture', ' dark', 'page'))}
 BROWSERS |= {
-    f'it leaves fullscreen, {name}': (f'open a; open b{kind}; node b -t fullscreen', step, late, COVERS)
+    f'{what}, {name}': (f'open a; open b{kind}; node b -t {state}', step, late, COVERS)
+    for what, state in (('it leaves fullscreen', 'fullscreen'), ('it leaves maximized', 'maximized'))
     for name, kind, step, late in (('its shadow is wider at the right', ' uneven', 'node b -t tiled', ''),
                                    ('it answers in the middle of the way', '', 'node b -t tiled', 'b'),
                                    ('it gets smaller again, and does not answer', '', 'node b -t tiled; sleep 450; stop b; node a -r 0.7; sleep 1100; go b', ''))}
@@ -225,8 +223,7 @@ def faults(frames, is_open=False, covers=False):
 def together(stage):
     wrong = []
     (stage.path/'slow').write_text(f'{LIMIT} {AT_ONCE}')  # all answers come before the limit
-    for profile, (what, (before, step, late, *how)) in share([*itertools.product(('glide',), CHANGES.items()), *(('none', (what, CHANGES[what])) for what in NOT_ANIMATED),
-                                                        *itertools.product(('slow',), BROWSERS.items())]):
+    for profile, (what, (before, step, late, *how)) in share([*itertools.product(('glide', 'none'), CHANGES.items()), *itertools.product(('slow',), BROWSERS.items())]):
         stage.prepare(before, profile)
         frames = stage.change(step, *late, after=LIMIT + 480 if late and what in BROWSERS else LATE)
         print(f'{profile}, {what}: {[(ms, w, g) for ms, w, g, _ in frames]}'[:1500], flush=True)
@@ -283,13 +280,13 @@ def limit(stage):
         ('after an answer', 'open a; open b; freeze b; node a -r 0.4; still; thaw b; rest', 'node a -r 0.3', (LIMIT - 5, LIMIT + 60)),
         ('the other one draws on and on', 'open a; open b', 'node a -r 0.3' + '; a: draw a' * 10, (0, LIMIT - 30)),
         ('a window opens', 'open a; open b; node b -p east', 'open c', (0, 60)),
+        ('it is maximized', 'open a; open b', 'node b -t maximized', (LIMIT - 5, LIMIT + 60)),
         ('one beside it is maximized', 'open a; open b', 'node a -t maximized', (0, 60)),
         ('one beside it is maximized, while it waits', 'open a; open b', 'node a -r 0.3; node a -t maximized', (0, 60)),
         ('a floating window moves', 'open a; open b; node b -t floating', 'node b -v 100 0', (0, 60)),
         ('a row of columns moves', 'ipc subspace -l columns; open a; open b; open c; open d', 'node a -f', (0, 60)),
     ]
-    # Without an animation the window that shrinks has to answer too, and one that opens still waits for nobody.
-    for profile, (what, before, step, (first, last)) in share([*(('glide', row) for row in rows), *(('none', row) for row in rows if row[0] in ('the first change', 'a window opens'))]):
+    for profile, (what, before, step, (first, last)) in share(itertools.product(('glide', 'none'), rows)):
         tries, times = [], WAITS if first > 0 else AT_ONCE
         for _ in range(4):  # a busy machine is late too
             stage.prepare(before, profile)
@@ -310,31 +307,32 @@ def limit(stage):
 def drag(stage):
     """The box is under the pointer in the next frame, also when a client never answers, and the picture is cut."""
     wrong = []
-    for what, before, start, edge in (
-            ('a split', 'open a; open b', 630, lambda windows: sum(windows['a'][:2])),
-            ('a floating window', 'open a; open b; node b -t floating', 950, lambda windows: sum(windows['b'][:2]))):
-        stage.prepare(before, 'glide')
-        stage.freeze('b')
-        x = start
-        stage.do(f'hand modifiers 64; move {x} {ROW}; press {RIGHT}; hand sync')
-        reach = edge(stage.last()) - x
-        for step in -30, -30, 50, -40, 50:
-            old = edge(stage.last())
-            since = stage.now()
-            stage.pointer_by(str(step), '0')
-            x += step
-            stage.still()
-            frames = stage.frames(since)
-            edges = [edge(windows) for _, windows, _, _ in frames]
-            found = [fault for fault in faults(frames, True) if 'stretched' in fault]
-            # A ratio rounds. No frame is on the way there.
-            if not edges or any(edge != old and abs(edge - x - reach) > 3 for edge in edges) or edges[-1] == old or found:
-                wrong.append(f'{what}: {step} px moves the edge from {old} to {edges}, not {x + reach}; {found}')
-        stage.do(f'release {RIGHT}; hand modifiers 0')
+    for profile in 'glide', 'none':
+        for what, before, start, edge in (
+                ('a split', 'open a; open b', 630, lambda windows: sum(windows['a'][:2])),
+                ('a floating window', 'open a; open b; node b -t floating', 950, lambda windows: sum(windows['b'][:2]))):
+            stage.prepare(before, profile)
+            stage.freeze('b')
+            x = start
+            stage.do(f'hand modifiers 64; move {x} {ROW}; press {RIGHT}; hand sync')
+            reach = edge(stage.last()) - x
+            for step in -30, -30, 50, -40, 50:
+                old = edge(stage.last())
+                since = stage.now()
+                stage.pointer_by(str(step), '0')
+                x += step
+                stage.still()
+                frames = stage.frames(since)
+                edges = [edge(windows) for _, windows, _, _ in frames]
+                found = [fault for fault in faults(frames, True) if 'stretched' in fault]
+                # A ratio rounds. No frame is on the way there.
+                if not edges or any(edge != old and abs(edge - x - reach) > 3 for edge in edges) or edges[-1] == old or found:
+                    wrong.append(f'{profile}, {what}: {step} px moves the edge from {old} to {edges}, not {x + reach}; {found}')
+            stage.do(f'release {RIGHT}; hand modifiers 0')
     return wrong
 
 
-def ends(stage):
+def ends(stage, changes=(('', 'node a -r 0.3'), ('', 'node a -r 0.7'))):  # it shrinks, it grows
     """A client whose commit waits goes on in each end of the wait: it gets the frame that it asked for."""
     wrong = []
     rows = [
@@ -358,23 +356,26 @@ def ends(stage):
         ('somebody records it', 'hand capture a'),
         ('it unmaps', 'unmap a; open a'),
     ]
-    # It shrinks, so its commit waits for b. The first rows are the ways to end that: also without an animation, and when it was maximized.
-    changes = [('glide', '', 'node a -r 0.3', row) for row in rows]
-    changes += [('none', '', 'node a -r 0.3', row) for row in rows[:3]] + [('glide', '; node a -t maximized', 'node a -t maximized', row) for row in rows[:3]]
-    for profile, before, step, (what, steps) in share(changes):
-        stage.prepare('open a; open b' + before, profile)
-        stage.freeze('b')
-        stage.do(f'{step}; a: sync; {steps}; a: sync')
-        a = stage.named['a']
-        a.events.clear()
-        a('draw', 'a')
-        try:
-            stage.wait(lambda: a.take('frame a'), f'a frame of a')
-        except AssertionError as error:
-            wrong.append(f'{profile}, {before} {step}, {what}: {error}')
-            return wrong
-        print(f'{profile}, {before} {step}, {what}: goes on', flush=True)
+    for profile, (what, steps) in share(itertools.product(('glide', 'none'), rows)):
+        for before, step in changes:
+            stage.prepare('open a; open b' + before, profile)
+            stage.freeze('b')
+            stage.do(f'{step}; a: sync; {steps}; a: sync')
+            a = stage.named['a']
+            a.events.clear()
+            a('draw', 'a')
+            try:
+                stage.wait(lambda: a.take('frame a'), f'a frame of a')
+            except AssertionError as error:
+                wrong.append(f'{profile}, {before} {step}, {what}: {error}')
+                return wrong
+            print(f'{profile}, {before} {step}, {what}: goes on', flush=True)
     return wrong
+
+
+def fills(stage):
+    """The same when it is maximized, and when that ends."""
+    return ends(stage, (('', 'node a -t maximized'), ('; node a -t maximized', 'node a -t maximized')))
 
 
 def again(stage):

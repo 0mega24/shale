@@ -389,11 +389,10 @@ def inside(stage):
         box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == OTHER)
         close(f'{color} without HDR', bytes.fromhex(stage.shown(OTHER, x - box['x'], y - box['y'], 2, 2)), seen_of(color), 2)
         stage.node('bright', '-m', MONITOR)
-    for color in '808080', 'c0c0c0', 'ffffff', 'a00000', '00a000', '4060a0', '000000':
-        shows(color)
-    stage.ipc('config', 'corner.radius', '12')  # a round window takes another way through the renderer
-    for color in 'ffffff', 'a00000', '4060a0':
-        shows(color)
+    for radius in '0', '12':
+        stage.ipc('config', 'corner.radius', radius)
+        for color in '808080', 'c0c0c0', 'ffffff', 'a00000', '00a000', '4060a0', '000000':
+            shows(color)
 
     # Brighter than white: half of it over black, in a capture of the window alone, and behind glass
     x, y = stage.at('bright', 200, 100)

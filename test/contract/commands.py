@@ -253,7 +253,7 @@ SCRATCHPAD = [
      'ipc scratchpad toggle b; seen -; ipc scratchpad cycle; seen b; ipc scratchpad move; tree c|(a/b)'),
     *[(f'two launches, the last one opens first: {first} and {last}', f'{SCRATCH_AB}; launch one a {first}; launch two b {last}; tell b open b; '
        'seen b; tell a open a; seen a; ipc scratchpad toggle two; seen b; ipc scratchpad toggle one; seen a')
-      for first, last in (('direct', 'direct'), ('daemon', 'session'), ('server', 'server'), ('direct', 'x11'))],
+      for first, last in (('direct', 'direct'), ('daemon', 'session'), ('server', 'server'), ('daemon', 'server'), ('direct', 'x11'))],
     ('a window of nobody before the one that was launched', f'{SCRATCH_AB}; launch one a; scratch b; seen b; tell a open a; seen a; '
      'ipc scratchpad toggle one; seen -; ipc scratchpad toggle one; seen a'),
     ('a second window of one launch leaves the other alone', f'{SCRATCH_AB}; ipc rule -a c state=scratchpad; launch one a; launch two b; '
@@ -286,16 +286,15 @@ SCRATCHPAD = [
     ('a floating window and a tile on the way to a small box', 'ipc config animation.profile past; open a; node a -t floating; still; '
      'node a --place 0,0,100%x100%; still; node a --place 0,0,1x1; still; node a --place 0,0,100%x100%; node a -t tiled; open b; '
      'node b -r 0.95; still; node b -r 0.05; still; node a -t maximized; still; node a -t tiled; still; windows_are a,b'),
-    # The size that it floats with is one that its client takes, and another layout changes nothing. Each pair of a program, a
-    # size and a way is there once.
+    # The size that it floats with is one that its client takes, and another layout changes nothing.
     *[(f'{program}: a window with {what} size floats, out of {where}', f'{before}; ipc config border_width 2; spawn w {program} {how}; {out}; '
        f'box w {box}; ipc config outer_gap 5; settle; box w {box}')
-      for i, (what, how, box) in enumerate((('one', 'fixed', '538 283 204 154'), ('a least', 'size=704,504,0,0', '286 106 708 508'),
-                             ('a largest', 'size=0,0,200,150', '538 283 204 154')))
-      for j, (where, before, out) in enumerate((('the scratchpad', 'ipc rule -a w state=scratchpad', 'node @w -w home -t floating'),
+      for program in ('wayland', 'x11')
+      for what, how, box in (('one', 'fixed', '538 283 204 154'), ('a least', 'size=704,504,0,0', '286 106 708 508'),
+                             ('a largest', 'size=0,0,200,150', '538 283 204 154'))
+      for where, before, out in (('the scratchpad', 'ipc rule -a w state=scratchpad', 'node @w -w home -t floating'),
                                  ('the tiles', 'open a', 'node w -t tiled; node w -t floating'), ('nowhere, by a rule', 'ipc rule -a w state=floating', 'settle'),
-                                 ('nowhere, by a rule with a size', 'ipc rule -a w state=floating size=640x400', 'settle')))
-      for program in (('wayland', 'x11')[(i + j) % 2],)],
+                                 ('nowhere, by a rule with a size', 'ipc rule -a w state=floating size=640x400', 'settle'))],
     # A client may send any number.
     *[(f'{program}: {name}', f'ipc config border_width 2; {steps.format(program=program)}')
       for program, wide in (('wayland', '322 144 636 432'), ('x11', '320 144 640 432')) for name, steps in (
@@ -338,10 +337,9 @@ border.fade_ms 0 150 border.turn_ms 0 6000 sticky_border_color - #E5C07B focused
 opacity.default 1.0 0.85 corner.radius 0 8 blur.enabled false true blur.strength -1 7 floating.width_ratio 0.5 0.4
 floating.height_ratio 0.6 0.5""".split()
 CONFIG = [
-    ('a value, and the default again', '; '.join(
-        f'says {default} config {key}; ipc config {key} {other}; says {other} config {key}; '
-        f'ipc config {key} {default if default != "-" else ""}; says {default} config {key}'
-        for key, default, other in zip(KEYS[::3], KEYS[1::3], KEYS[2::3]))),
+    ] + [(key, f'says {default} config {key}; ipc config {key} {other}; says {other} config {key}; '
+          f'ipc config {key} {default if default != "-" else ""}; says {default} config {key}')
+         for key, default, other in zip(KEYS[::3], KEYS[1::3], KEYS[2::3])] + [
     ('for a monitor or a subspace', 'ipc config border_width 7; says 7 config -m focused border_width; ipc config -m focused border_width 9; '
      'says 9 config -m focused border_width; says 7 config border_width; says 9 config -w focused border_width; '
      'ipc config -w focused border_width 11; says 11 config -w focused border_width; says 9 config -m focused border_width; ' +
@@ -349,7 +347,20 @@ CONFIG = [
          ('xwayland.enabled', 'false'), ('zoom.max', '2'), ('animation.layer.bar', 'none'))) +
      '; refused hdr_is_for_a_monitor_and_not_for_a_workspace config -w focused hdr false; ipc config -m focused hdr false'),
     ('the cursor of a program', 'says 24 config cursor.size; refused invalid_value config cursor.size 7; ipc config cursor.theme Adwaita; '
-     'ipc config cursor.size 48; says 48 config cursor.size; prints Adwaita_48 echo $XCURSOR_THEME $XCURSOR_SIZE')]
+     'ipc config cursor.size 48; says 48 config cursor.size; prints Adwaita_48 echo $XCURSOR_THEME $XCURSOR_SIZE'),
+    ('a mistake', 'ipc config border_width 7; ' + '; '.join(
+        [f"refused unknown_config_key_'{key}' config {scope}{key}{value}" for scope, key, value in (
+            ('', 'overview.section_gap', ' 5'), ('', 'no_such.key', ''), ('', 'foo:border_width', ' 5'), ('-m focused ', 'no_such.key', ' 5'))] +
+        [f"refused invalid_value_'{value}'_for_{key} config {scope}{key} {value}" for scope, key, value in (
+            ('', 'border_width', 'banana'), ('', 'border_width', '5px'), ('', 'split_ratio', 'nan'), ('', 'split_ratio', '0.5x'),
+            ('', 'blur.enabled', 'maybe'), ('', 'focused_border_color', '#12345'), ('-m focused ', 'border_width', 'wide'))] +
+        [f"refused no_animation_'no' {command}" for command in (
+            'config overview.animation no', 'config -m focused animation.profile no', 'rule -a a opacity=0.5 animation=no')] +
+        [f'refused {why} rule -a a opacity=0.5 {word}' for why, word in (
+            ("no_option_'opacty'", 'opacty=0.5'), ("no_option_'floating'", 'floating'), ("invalid_value_'half'_for_opacity", 'opacity=half'),
+            ("invalid_value_'afloat'_for_state,_not_one_of:_tiled", 'state=afloat'), ("option_'sticky'_has_no_value", 'sticky'),
+            ("invalid_value_'#112233,'_for_focused_border_color", 'focused_border_color=#112233, #445566'))]) +
+     '; says - rule -l; says 7 config border_width; says 7 config -m focused border_width')]
 
 WM = [
     ('bindings', 'says *{"keys":"super+Tab","command":"shalec_overview_toggle*}* wm --binds; ipc wm --bind super+q -- echo hi; '

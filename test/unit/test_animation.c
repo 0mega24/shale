@@ -17,6 +17,21 @@ static int failures = 0;
 
 #define CHECK_NEAR(a, b, eps) CHECK(fabs((a) - (b)) < (eps))
 
+static void test_linear(void) {
+	struct shale_curve c = {.kind = SHALE_CURVE_LINEAR};
+	CHECK_NEAR(shale_curve_eval(c, 0.0), 0.0, 1e-9);
+	CHECK_NEAR(shale_curve_eval(c, 0.5), 0.5, 1e-9);
+	CHECK_NEAR(shale_curve_eval(c, 1.0), 1.0, 1e-9);
+}
+
+static void test_ease_out_smoothstep(void) {
+	struct shale_curve c = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
+	CHECK_NEAR(shale_curve_eval(c, 0.0), 0.0, 1e-9);
+	CHECK_NEAR(shale_curve_eval(c, 1.0), 1.0, 1e-9);
+	CHECK_NEAR(shale_curve_eval(c, 0.5), 0.5, 1e-9); /* smoothstep is symmetric about 0.5 */
+	CHECK(shale_curve_eval(c, 0.25) < shale_curve_eval(c, 0.75));
+}
+
 static void test_cubic_bezier_endpoints(void) {
 	struct shale_curve open_curve = {
 	    .kind = SHALE_CURVE_CUBIC_BEZIER,
@@ -46,6 +61,22 @@ static void test_cubic_bezier_endpoints(void) {
 		}
 	}
 	CHECK(overshoots);
+}
+
+static void test_bezier_x_solver_monotonic(void) {
+	struct shale_curve c = {
+	    .kind = SHALE_CURVE_CUBIC_BEZIER,
+	    .x1 = 0.17,
+	    .y1 = 0.67,
+	    .x2 = 0.83,
+	    .y2 = 0.67,
+	};
+	for (int i = 0; i <= 20; i++) {
+		double t = i / 20.0;
+		/* not asserting y is monotonic (bezier can overshoot/bounce),
+		 * just that evaluation stays finite across the range */
+		CHECK(isfinite(shale_curve_eval(c, t)));
+	}
 }
 
 static void test_curve_parse_named(void) {
@@ -81,6 +112,14 @@ static void test_curve_parse_rejects_malformed(void) {
 	CHECK(!shale_curve_parse(NULL, &c));
 }
 
+static void test_profile_store_seeds_builtins(struct shale_server *server) {
+	const struct shale_anim_kind_spec *bogus =
+	    shale_anim_profile_resolve_kind(server, "bogus", SHALE_ANIM_KIND_OPEN);
+	const struct shale_anim_kind_spec *def =
+	    shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
+	CHECK(bogus->duration_ms == def->duration_ms);
+}
+
 static void test_profile_none_disables_every_kind(struct shale_server *server) {
 	enum shale_anim_kind kinds[] = {
 	    SHALE_ANIM_KIND_OPEN,  SHALE_ANIM_KIND_SHOW,     SHALE_ANIM_KIND_HIDE,
@@ -92,6 +131,52 @@ static void test_profile_none_disables_every_kind(struct shale_server *server) {
 		CHECK(spec->tracks == 0);
 		CHECK(spec->duration_ms == 0);
 	}
+}
+
+static void test_profile_default_matches_spec_numbers(struct shale_server *server) {
+	const struct shale_anim_kind_spec *open =
+	    shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
+	CHECK(open->duration_ms == 400);
+	CHECK(open->tracks & SHALE_ANIM_TRACK_OPACITY);
+	CHECK(open->tracks & SHALE_ANIM_TRACK_SCALE);
+	CHECK_NEAR(open->scale_from, 0.6, 1e-9);
+	CHECK(open->curve.kind == SHALE_CURVE_CUBIC_BEZIER);
+
+	const struct shale_anim_kind_spec *hide =
+	    shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_HIDE);
+	CHECK(hide->duration_ms == 200);
+
+	const struct shale_anim_kind_spec *geometry =
+	    shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_GEOMETRY);
+	CHECK(geometry->duration_ms == 200);
+}
+
+static void test_profile_appear_has_no_geometry_track(struct shale_server *server) {
+	const struct shale_anim_kind_spec *geometry =
+	    shale_anim_profile_resolve_kind(server, "appear", SHALE_ANIM_KIND_GEOMETRY);
+	CHECK(geometry->tracks == 0);
+}
+
+static void test_profile_store_set_overrides_and_resets(struct shale_server *server) {
+	struct shale_anim_profile_def custom = {0};
+	custom.open.duration_ms = 999;
+	custom.open.tracks = SHALE_ANIM_TRACK_OPACITY;
+	shale_anim_profile_store_set(server, "my-custom", &custom, true);
+	const struct shale_anim_kind_spec *open =
+	    shale_anim_profile_resolve_kind(server, "my-custom", SHALE_ANIM_KIND_OPEN);
+	CHECK(open->duration_ms == 999);
+
+	struct shale_anim_profile_def def;
+	CHECK(shale_anim_profile_store_get(server, "default", &def));
+	def.open.duration_ms = 111;
+	shale_anim_profile_store_set(server, "default", &def, true);
+	open = shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
+	CHECK(open->duration_ms == 111);
+
+	shale_anim_profile_store_reset(server);
+	CHECK(!shale_anim_profile_store_get(server, "my-custom", &def));
+	open = shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
+	CHECK(open->duration_ms == 400);
 }
 
 static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_server *server) {
@@ -358,8 +443,11 @@ int main(void) {
 	test_ramp_never_passes_its_end();
 	test_ramp_at_its_start();
 	test_spring_is_the_same_at_each_rate();
+	test_linear();
 	test_swipe();
+	test_ease_out_smoothstep();
 	test_cubic_bezier_endpoints();
+	test_bezier_x_solver_monotonic();
 	test_curve_parse_named();
 	test_curve_parse_bezier();
 	test_curve_parse_rejects_malformed();
@@ -368,7 +456,11 @@ int main(void) {
 	struct shale_server server = {0};
 	wl_list_init(&server.config.entries);
 	shale_anim_profile_store_init(&server);
+	test_profile_store_seeds_builtins(&server);
 	test_profile_none_disables_every_kind(&server);
+	test_profile_default_matches_spec_numbers(&server);
+	test_profile_appear_has_no_geometry_track(&server);
+	test_profile_store_set_overrides_and_resets(&server);
 	test_geometry_kind_exempt_from_fullscreen_scale_guard(&server);
 	shale_anim_profile_store_finish(&server);
 

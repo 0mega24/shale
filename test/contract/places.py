@@ -23,6 +23,8 @@ PLACES = [
     ('a tile to an empty subspace', f'{GRAB_TILE}; {DROP}; lies b side 1280,0; focus b; {THERE}; lies a home 0,0; tree b'),
     ('a tile beside one on another monitor', f'ipc monitor -f HEADLESS-2; open c; ipc monitor -f HEADLESS-1; {AB}; hand modifiers 64; to b 100 100; '
      f'press; pointer_by 700 200; {DROP}; lies b side 1280,0; lies c side 1920,0; focus b; tree b|c'),
+    ('a tile to a monitor without a workspace',
+     f'{AB}; hand modifiers 64; to b 100 100; press; pointer_by 2000 0; {DROP}; lies b far 2560,0; focus b; lies a home 0,0'),
     ('its monitor goes while the pointer moves a window', f'{FLOAT}; {GRAB}; pointer_by 900 0; lies f side 1220,144; '
      'ipc monitor HEADLESS-2 --enabled false; lies f side away; focus a; pointer_by 10 0; lies f far 1230,144; ipc monitor HEADLESS-2 --enabled true; '
      f'pointer_by 10 0; {DROP}; lies f far 1240,144; focus a'),
@@ -152,7 +154,8 @@ GUESTS = [
 
 if __name__ == '__main__':
     check([(LINES + SIDE, '3', PLACES), (SPANS, '3', SPAN), (BOTH, '2', FRONT),
-           (BOTH + ' config("layout.span", true)', '2', [(f'{what}, spans', steps) for what, steps in FRONT[:3]]), (LINES + NEW, '1', UNOPENED), ('', '2', GUESTS),
+           (BOTH + ' config("layout.span", true)', '2', [(f'{what}, spans', steps) for what, steps in FRONT]), (LINES + NEW, '1', UNOPENED), ('', '2', GUESTS),
+           ('', '3', [(f'{JOINS}: of three', f'{GUEST.format(3, 2, 2)}; monitors SIGHUP 1; {AWAY.format(2, 1)}')]),
            (MAIL, '2', [(f'{JOINS}: by a line', f'{GUEST.format(2, 1, "mail")}; {AWAY.format("mail", "home")}')]),
            (GUESTS_ONLY, '2', [(f'{JOINS}, and that has only guests', 'ipc monitor -f HEADLESS-2; open m; monitors SIGHUP 1; ipc subspace -f other; '
                                 'monitors SIGHUP 0; open n; lies n other away; monitors SIGUSR2 1; lies n other 0,0; focus n; lies m mail hidden')])])

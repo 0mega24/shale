@@ -14,11 +14,7 @@ from session import share  # noqa: E402
 from stage import Stage  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
-# They round differently: less than a pixel for each unit of the layout, whole pixels, quarters that divide the monitor, and a
-# fraction that does not divide it and that no float has.
-SCALES = '0.75', '1', '1.25', '1.333'
-# The turn, the corner radius, the border and the gap. The turn comes after all of these, so two rows have it.
-SHAPES = [*itertools.product(['normal'], (0, 13), ((0, 1), (1, 1), (2, 0))), ('90', 0, (0, 1)), ('90', 13, (2, 0))]
+SCALES = '0.75', '1', '1.1', '1.25', '1.333', '1.5', '1.75', '2'
 WIDTH, HEIGHT = 1280, 720
 ROUNDS = 3  # a monitor has more than one buffer
 CONFIG = f'''config{{["animation.profile"] = "none", unfocused_border_color = "#a0a0a0", focused_border_color = "#a0a0a0"}}
@@ -109,7 +105,7 @@ def main(scales):
         stage.do(f'ipc workspace -a row; ipc monitor -f {RIGHT}; open z fixed; node z -t pseudo_tiled; ipc monitor -f {LEFT}; open x; open y; '
                  'node y -r 0.7; node x -f; monitors SIGHUP 1')
         shows = None
-        for scale, (turn, corner, (border, gap)) in share(itertools.product(scales, SHAPES)):
+        for scale, turn, corner, (border, gap) in share(itertools.product(scales, ('normal', '90'), (0, 5, 13), ((0, 1), (1, 1), (2, 0)))):
             if shows != (scale, turn):
                 shows = scale, turn
                 stage.ipc('monitor', LEFT, '--scale', scale, '--transform', turn)

@@ -392,19 +392,20 @@ def edge():
                 most = max(most, ends_of(stage, monitor))
             if most:
                 wrong.append(f'{what}: {most} pixels')
-        for scale, turn in ('1.5', 'normal'), ('1.75', '90'):  # 1.25 divides the monitor
-            stage.ipc('monitor', monitor, '--scale', '1', '--transform', turn)
-            stage.settle()
-            box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == monitor)
-            c = stage.windows()['c']['box']
-            stage.node('c', '-v', *(str(box[at] + box[size] - c[at] - c[size]) for at, size in (('x', 'width'), ('y', 'height'))))
-            stage.until(lambda: ends_of(stage, monitor), 'the window at the edge of the open session')
-            locker = lock(stage)
-            watch(f'scale {scale}, {turn}', 'monitor', monitor, '--scale', scale)
-            watch(f'a window opens at scale {scale}, {turn}', 'open', 'new')
-            watch(f'a window closes at scale {scale}, {turn}', 'close', 'new')
-            locker('unlock')
-            locker.kill()
+        for scale in '1.25', '1.5', '1.75':
+            for turn in 'normal', '90':
+                stage.ipc('monitor', monitor, '--scale', '1', '--transform', turn)
+                stage.settle()
+                box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == monitor)
+                c = stage.windows()['c']['box']
+                stage.node('c', '-v', *(str(box[at] + box[size] - c[at] - c[size]) for at, size in (('x', 'width'), ('y', 'height'))))
+                stage.until(lambda: ends_of(stage, monitor), 'the window at the edge of the open session')
+                locker = lock(stage)
+                watch(f'scale {scale}, {turn}', 'monitor', monitor, '--scale', scale)
+                watch(f'a window opens at scale {scale}, {turn}', 'open', 'new')
+                watch(f'a window closes at scale {scale}, {turn}', 'close', 'new')
+                locker('unlock')
+                locker.kill()
     assert not wrong, '\n'.join(['the window shows under the lock', *wrong])
 
 
@@ -453,7 +454,7 @@ def fade():
 
         def beside():
             return stage.look(right, 0, box['height'] - 30, 1, 1)
-        for scale in '1.1', '1.75':
+        for scale in '1.1', '1.75', '2.25':
             stage.ipc('monitor', left, '--scale', scale)
             stage.measure()
             box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == left)

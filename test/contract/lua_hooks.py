@@ -145,13 +145,13 @@ def timers():
             return hooks.lines(), hooks.errors()
 
         wrong = []
-        for number, (name, start, want) in enumerate(TIMERS):
-            by_command = number % 2 == 1
-            got, errors = run(start, by_command=by_command)
-            told = {'an error': 'shale.after(): ', 'a slow one': 'exceeded 100 ms',
-                    'slow ones, never three in a row': 'exceeded 100 ms'}.get(name)
-            if got != want or len(errors) != bool(told) or told and told not in errors[0]:
-                wrong.append(f'{name}, by a command: {by_command}: {got}, {errors}')
+        for name, start, want in TIMERS:
+            for by_command in (False, True):
+                got, errors = run(start, by_command=by_command)
+                told = {'an error': 'shale.after(): ', 'a slow one': 'exceeded 100 ms',
+                        'slow ones, never three in a row': 'exceeded 100 ms'}.get(name)
+                if got != want or len(errors) != bool(told) or told and told not in errors[0]:
+                    wrong.append(f'{name}, by a command: {by_command}: {got}, {errors}')
         assert not wrong, '\n' + '\n'.join(wrong)
 
         # A reload ends all of them.

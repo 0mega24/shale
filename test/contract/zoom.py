@@ -59,7 +59,7 @@ def shapes(stage):
         stage.measure()
         x, y = stage.at('a', 0, 0)
         stage.do(f'node a -v {160 - x} {160 - y}; rest')  # whole pixels at each scale, with room on the glass
-        for level in (1.5, 8):
+        for level in (1, 1.5, 2, 8):
             x, y = stage.at('a', 10, 10)
             stage.move(x, y)
             stage.zoom(level)

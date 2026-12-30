@@ -82,7 +82,7 @@ SWIPE = [
 ]
 OVERVIEW = [
     *[(f'the tiles are at their places, {layout}', f'ipc subspace -l {layout}; {THREE}; ipc overview open; learn; ipc overview close; still; {MAX}; ipc overview open; same b; '
-       f'ipc overview close; still; filled b; node b -t maximized; kept') for layout in ('tree', 'columns', 'canvas')],
+       f'ipc overview close; still; filled b; node b -t maximized; kept') for layout in LAYOUTS],
     ('a click on another one ends it', f'{THREE}; {MAX}; ipc overview open; settle; still; click a; focus a; is_ b maximized False; is_ a visible True'),
 ]
 

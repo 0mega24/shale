@@ -61,27 +61,31 @@ class Hang(Stage):
         assert self.state().session['xwayland_hangs'] == 0 and 'Xwayland did not respond' not in self.log.read_text(errors='replace')
 
 
-def freed(stage):
+def freed(stage, count):
     """shale goes on by itself, and only the X11 programs are gone."""
     took = stage.took()
     assert LIMIT[0] < took < LIMIT[1], f'shale stands for {took:.1f} s'
-    stage.wait(lambda: stage.state().session['xwayland_hangs'] == 1, 'the hang in the stream')
-    assert stage.log.read_text(errors='replace').count('Xwayland did not respond') == 1
+    stage.wait(lambda: stage.state().session['xwayland_hangs'] == count, f'hang {count} in the stream')
+    assert stage.log.read_text(errors='replace').count('Xwayland did not respond') == count
     stage.wait(lambda: stage.windows().keys() == {'W'}, 'the end of the X11 windows')
     stage.wait(lambda: not servers(), 'the end of Xwayland')
     stage.move(*stage.at('W'))
     stage.press()
     stage.release()
     stage.wait(lambda: any(event.startswith('press W') for event in stage.named['W'].events), 'a click in the Wayland window')
+    stage.named['W'].events.clear()
     stage.open('P', program='X11_TEST_CLIENT_BIN')
 
 
 def ends(stage):
-    stage.stands('least', 'P', '50', '50')
-    time.sleep(1)  # the kernel starts the wait again, by another call
-    os.kill(stage.server.pid, signal.SIGSTOP)
-    os.kill(stage.server.pid, signal.SIGCONT)
-    freed(stage)
+    # A property of a window, and then a window that opens, with a new Xwayland.
+    for count, command in enumerate((('least', 'P', '50', '50'), ('open', 'Q')), 1):
+        stage.stands(*command)
+        if count == 2:  # the kernel starts the wait again, by another call
+            time.sleep(1)
+            os.kill(stage.server.pid, signal.SIGSTOP)
+            os.kill(stage.server.pid, signal.SIGCONT)
+        freed(stage, count)
 
 
 def full(stage):
@@ -95,7 +99,7 @@ def full(stage):
         try:
             stage.ipc('node', window, '-v', 1 - move % 2 * 2, 0)
         except TimeoutError:
-            return freed(stage)
+            return freed(stage, 1)
     raise AssertionError('shale never waits for room in the socket')
 
 
@@ -103,7 +107,7 @@ def idle(stage):
     """Nothing waits for X, so it can hang as long as it wants."""
     stage.settle()
     stage.x('stop')
-    time.sleep(13)  # over the 12 s of xwayland_watch.c, and shale has nothing to do in this time
+    time.sleep(LIMIT[1])  # shale has nothing to do in this time
     stage.since = time.monotonic()
     assert stage.took() < 2, 'shale waits for X'
     stage.lives()
@@ -119,5 +123,18 @@ def late(stage):
     stage.lives()
 
 
+def asleep(stage):
+    """shale stops in the wait, as in a debugger: that time does not count. The kernel starts its wait again."""
+    stage.stands('least', 'P', '50', '50')
+    time.sleep(3)
+    os.kill(stage.server.pid, signal.SIGSTOP)
+    time.sleep(LIMIT[1])
+    os.kill(stage.server.pid, signal.SIGCONT)
+    time.sleep(2)
+    stage.x('go')
+    assert stage.took() >= 5 + LIMIT[1], 'shale did not wait for X'
+    stage.lives()
+
+
 with Hang() as hang:
-    {'ends': ends, 'full': full, 'idle': idle, 'late': late}[sys.argv[1]](hang)
+    {'ends': ends, 'full': full, 'idle': idle, 'late': late, 'asleep': asleep}[sys.argv[1]](hang)

@@ -20,8 +20,11 @@ animation("slow", {{geometry = {{tracks = {{"scale"}}, duration_ms = {SLOW}}}}})
 # The monitor of the windows, what is there before, what starts to move, and the setting beside it.
 ROWS = [
     ('a window opens', LEFT, 'open a', 'open b'),
+    ('and closes', LEFT, 'open a; open b', 'close b'),
+    ('a window opens on the right', RIGHT, 'open a', 'open b; node b -v west'),
     ('and closes on the right', RIGHT, 'open a; open b', 'close a'),
     ('the monitor at the left grows', RIGHT, f'ipc monitor {LEFT} --scale 2; open a; open b', f'ipc monitor {LEFT} --scale 1'),
+    ('it turns', RIGHT, 'open a; open b', f'ipc monitor {LEFT} --transform 90'),
     ('a row becomes tiles', RIGHT, 'ipc subspace -l columns; open a; open b; open c', 'ipc subspace -l tree'),
     ('tiles become a row', RIGHT, 'open a; open b; open c', 'ipc subspace -l columns'),
     ('a window comes from the other monitor', RIGHT, f'open a; ipc monitor -f {LEFT}; open b', 'node b -w side'),
@@ -54,7 +57,7 @@ def main():
             stage.do(f'ipc config animation.profile none; ipc monitor -f {monitor}; {before}; still')
             stage.move(1280 + 600 if monitor == RIGHT else 600, 300)
             seen = looks(other, start)
-            stage.do(f'ipc config animation.profile none; ipc monitor {LEFT} --scale 1; ipc subspace -l tree')
+            stage.do(f'ipc config animation.profile none; ipc monitor {LEFT} --scale 1 --transform normal; ipc subspace -l tree')
             for name in list(stage.windows()):
                 stage.close(name)
             print(f'{what}: {len(seen)} looks', flush=True)
