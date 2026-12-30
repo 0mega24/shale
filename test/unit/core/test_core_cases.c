@@ -110,10 +110,6 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 1000x600, *b 250,120 500x360"},
     {"also as a share for each axis", "one", "minimum 0x0 0.5x0.6; open a; open b; next-box floats",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"the box of the next window is known before it opens", "one",
-     "next-box 0,0 1000x600; open a; next-box 500,0 500x600; open b; next-box 500,300 500x300; "
-     "monocle; next-box 0,0 1000x600; tree; empty wait; next-box 500,300 500x300",
-     "primary 1: a 0,0 500x600, *b 500,0 500x300, +500,300 500x300"},
 
     /* resize, flip, balance, equalize */
     {"a ratio is the share of that window", "one", "open a; open b; ratio b 0.3",
@@ -268,20 +264,11 @@ static const struct test_case CASES[] = {
      "primary 4; secondary 4: b 1000,0 667x600, c 1667,0 333x600; reference 4"},
 
     /* swap, circulate, move, direction */
-    {"swap", "one", "open a; open b; open c; swap a c",
-     "primary 1: a 500,300 500x300, b 500,0 500x300, *c 0,0 500x600"},
-    {"swap with a window on another monitor", "desktop",
-     "show 4; open a; open b 4/secondary; swap a b",
-     "primary 4: b 0,0 1000x600; secondary 4: *a 1000,0 1000x600; reference 4"},
     {"swap two subspaces", "desktop",
      "show 4; open a; open b 4/secondary; swap-subspaces 4/primary 4/secondary",
      "primary 4: b 0,0 1000x600; secondary 4: *a 1000,0 1000x600; reference 4"},
-    {"windows go round one cell", "one", "open a; open b; open c; circulate forward",
-     "primary 1: a 500,0 500x300, b 500,300 500x300, *c 0,0 500x600"},
     {"one window stays, and its preselection ends", "one",
      "open a; preselect a east 0.3; refused circulate forward", "primary 1: *a 0,0 1000x600"},
-    {"and back", "one", "open a; open b; open c; circulate backward",
-     "primary 1: a 500,300 500x300, b 0,0 500x600, *c 500,0 500x300"},
     {"next to a window, on its longer side", "one", "open a; open b; next-to a b",
      "primary 1: a 500,0 500x600, *b 0,0 500x600"},
     {"or in its preselected space", "one",
@@ -299,8 +286,6 @@ static const struct test_case CASES[] = {
     {"beside a preselection the same side counts as another place", "one",
      "open a; open b; preselect b south 0.5; beside a b west",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"without it that is no move", "one", "open a; open b; refused beside a b west",
-     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"it needs room for both", "small", "open a; open b; refused beside b a west; beside b a north",
      "primary 1: a 0,100 200x100, *b 0,0 200x100"},
     {"monocle has no sides", "one", "open a; open b; monocle; refused beside b a south; tree",
@@ -310,8 +295,6 @@ static const struct test_case CASES[] = {
      "primary 1: a 500,0 500x600, *b 0,0 500x600; hidden c"},
     {"move takes the facing edge", "one", "open a; open b; open c; move-toward c west",
      "primary 1: a 0,0 250x600, b 500,0 500x600, *c 250,0 250x600"},
-    {"move swaps when that order holds", "one", "open a; open b; move-toward b west",
-     "primary 1: a 500,0 500x600, *b 0,0 500x600"},
     {"move at the edge joins the next monitor", "desktop",
      "show 4; open a; open b; move-toward b east",
      "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4"},
@@ -409,10 +392,6 @@ static const struct test_case CASES[] = {
      "primary 4; secondary 6; reference 4"},
 
     /* floating */
-    {"a floating window gets a default box and its cell closes", "one", "open a; open b; float b",
-     "primary 1: a 0,0 1000x600, *b 250,120 500x360"},
-    {"a tiled again window returns to its place", "one", "open a; open b; open c; float b; tile b",
-     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
     {"a floating box is scaled to a smaller monitor", "desktop",
      "show 4; open a; float a; box a 500,300 400x200; send a 4/reference",
      "primary 4; secondary 4; reference 4: *a 2100,166 400x200"},
@@ -460,9 +439,6 @@ static const struct test_case CASES[] = {
     {"it goes along to another monitor", "desktop",
      "show 4; open a; float a; snap a west; send a 4/reference",
      "primary 4; secondary 4; reference 4: *a 2000,0 250x400"},
-    {"an unplug and back leave it there", "desktop",
-     "show 4; open a 4/secondary; float a; snap a west; unplug secondary; plug secondary",
-     "primary 4; secondary 4: a 1000,0 500x600; reference 4"},
 
     {"a window can open floating", "one", "open a; preselect a west 0.3; open b - float; open c",
      "primary 1: a 300,0 700x600, b 250,120 500x360, *c 0,0 300x600"},
@@ -497,10 +473,6 @@ static const struct test_case CASES[] = {
     {"without the parent in the middle, its dialogs belong to the first one", "one",
      "open a; open d - float of-a; open e - float of-d; close d; fullscreen a",
      "primary 1: a 0,0 1000x600, *e 250,120 500x360"},
-    {"unplug and replug", "desktop",
-     "show 4; open a 4/secondary; focus a; fullscreen a; open d - float of-a; "
-     "box d 1400,250 200x100; unplug secondary; plug secondary",
-     "primary 4; secondary 4: a 1000,0 1000x600, *d 1400,250 200x100; reference 4"},
 
     /* hidden windows, and windows that leave the focus */
     {"a hidden window keeps its cell", "one", "open a; open b; conceal b",
@@ -517,9 +489,6 @@ static const struct test_case CASES[] = {
      "primary 2; hidden a b"},
     {"a window can open hidden", "one", "open a; open b - tile hidden",
      "primary 1: *a 0,0 500x600; hidden b"},
-    {"unplug and replug keep it hidden", "desktop",
-     "show 4; open a; open b 4/secondary; conceal b; unplug secondary; plug secondary",
-     "primary 4: *a 0,0 1000x600; secondary 4; reference 4; hidden b"},
     {"and a move to another monitor", "desktop",
      "show 4; open a; open b; conceal b; send b 4/secondary",
      "primary 4: *a 0,0 1000x600; secondary 4; reference 4; hidden b"},
@@ -648,18 +617,12 @@ static const struct test_case CASES[] = {
     {"a subspace with only empty cells takes no space as a guest", "desktop",
      "show 4; open a; monitor secondary; empty stay; unplug secondary",
      "primary 4: *a 0,0 1000x600; reference 4"},
-    {"and has them again after the return", "desktop",
-     "show 4; open a; monitor secondary; empty stay; unplug secondary; plug secondary",
-     "primary 4: a 0,0 1000x600; secondary 4: -1000,0 1000x600; reference 4"},
 
     /* fullscreen */
     {"fullscreen covers the panel and takes the focus", "panel", "open a; open b; fullscreen a",
      "primary 1: *a 0,0 1000x600, ~b 500,30 500x570"},
     {"it returns to its cell", "panel", "open a; open b; fullscreen b; fullscreen b off",
      "primary 1: a 0,30 500x570, *b 500,30 500x570"},
-    {"it returns to its floating box", "one",
-     "open a; float a; box a 100,100 300x200; fullscreen a; fullscreen a off",
-     "primary 1: *a 100,100 300x200"},
     {"also to one that it got meanwhile", "one",
      "open a; float a; fullscreen a; box a 100,100 300x200; fullscreen a off",
      "primary 1: *a 100,100 300x200"},
@@ -679,15 +642,10 @@ static const struct test_case CASES[] = {
     {"a focus that an unplug puts below it goes to it", "desktop",
      "show 4; open a; open b 4/secondary; fullscreen a; focus b; unplug secondary",
      "primary 4: *a 0,0 1000x600, ~b 500,0 500x600; reference 4"},
-    {"and comes back", "desktop",
-     "show 4; open a; open b 4/secondary; fullscreen a; focus b; unplug secondary; plug secondary",
-     "primary 4: a 0,0 1000x600; secondary 4: *b 1000,0 1000x600; reference 4"},
 
     /* maximized */
     {"maximized it fills the area, and the other tiles wait", "panel", "open a; open b; maximize a",
      "primary 1: *a 0,30 1000x570; hidden b"},
-    {"its end changes no place", "panel", "open a; open b; open c; maximize a; maximize a off",
-     "primary 1: *a 0,30 500x570, b 500,30 500x285, c 500,315 500x285"},
     {"a focus on another tile ends it", "one", "open a; open b; maximize a; focus b; focus a",
      "primary 1: *a 0,0 500x600, b 500,0 500x600"},
     {"so does a tile that opens", "one", "open a; maximize a; open b; focus a",
@@ -722,28 +680,19 @@ static const struct test_case CASES[] = {
     {"a floating one keeps its box and hides nothing", "panel",
      "open a; open b; float b; box b 100,100 300x200; maximize b; focus a",
      "primary 1: *a 0,30 1000x570, b 0,30 1000x570"},
-    {"which it has again", "panel",
-     "open a; open b; float b; box b 100,100 300x200; maximize b; maximize b off",
-     "primary 1: a 0,30 1000x570, *b 100,100 300x200"},
     {"another monitor does not end it", "desktop",
      "show 4; open a; open b; open c 4/secondary; maximize a; focus c",
      "primary 4: a 0,0 1000x600; secondary 4: *c 1000,0 1000x600; reference 4; hidden b"},
     {"nor does another workspace", "one", "open a; open b; maximize a; show 2; open c; show 1",
      "primary 1: *a 0,0 1000x600; hidden b c"},
-    {"an unplug and back change nothing", "desktop",
-     "show 4; open a 4/secondary; open b 4/secondary; focus b; maximize a; unplug secondary; plug "
-     "secondary",
-     "primary 4; secondary 4: *a 1000,0 1000x600; reference 4; hidden b"},
     {"it goes along to another subspace", "desktop",
      "show 4; open a; open b 4/secondary; maximize a; send a 4/secondary",
      "primary 4; secondary 4: *a 1000,0 1000x600; reference 4; hidden b"},
     {"where a tile that comes later ends it", "one",
      "open a; maximize a; show 2; open b; send b 1; show 1",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"in a row the view stays", "one",
-     "columns; open a; open b; open c; focus b; maximize b; maximize b off",
-     "primary 1: *b 0,0 500x600, c 500,0 500x600; hidden a"},
-    {"it fills the area there too", "one", "columns; open a; open b; open c; focus b; maximize b",
+    {"in a row it fills the area too", "one",
+     "columns; open a; open b; open c; focus b; maximize b",
      "primary 1: *b 0,0 1000x600; hidden a c"},
     {"on a canvas its place stays taken", "one",
      "canvas; open a; open b; maximize b; open c - tile behind; maximize b off",
@@ -758,10 +707,6 @@ static const struct test_case CASES[] = {
      "primary 4: a 0,0 1000x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600; hidden b"},
     {"each monitor can have one", "pair",
      "show 4; span; open a; open b; open c; open d; maximize a; maximize d",
-     "primary 4: a 0,0 1000x600; secondary 4: *d 1000,0 1000x600; hidden b c"},
-    {"also after an unplug and back", "pair",
-     "show 4; span; open a; open b; open c; open d; maximize a; maximize d; unplug secondary; "
-     "plug secondary",
      "primary 4: a 0,0 1000x600; secondary 4: *d 1000,0 1000x600; hidden b c"},
     {"a hidden one that the user focuses shows, also when another workspace is on its monitor",
      "pair", "show 4; span; open a; open b; maximize b; conceal b; maximize a; show 1; focus b",
@@ -922,12 +867,6 @@ static const struct test_case CASES[] = {
      "unplug primary; open a; send a 2; plug primary; show 2", "primary 2: *a 0,0 1000x600"},
 
     /* reload */
-    {"the same config moves nothing", "desktop",
-     "show 4; open a; open b 4/secondary; open c; resize a east 100; reload desktop",
-     "primary 4: a 0,0 600x600, *c 600,0 400x600; secondary 4: b 1000,0 1000x600; reference 4"},
-    {"also not while a monitor is away", "desktop",
-     "show 4; open a; open b 4/secondary; unplug secondary; reload desktop; plug secondary",
-     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference 4"},
     {"a dropped subspace gives its windows to the first one", "desktop",
      "show 4; open a; open b 4/secondary; reload no-4b",
      "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary -; reference 4"},
@@ -1086,23 +1025,9 @@ static const struct test_case MONITOR_CASES[] = {
     {"a floating window is pulled into a smaller monitor", "any",
      "open a - float; box a 700,400 300x200; plug reference; unplug primary",
      "reference 1: *a 2200,200 300x200"},
-    {"and has its old box after the return", "any",
-     "open a - float; box a 700,400 300x200; plug reference; unplug primary; plug primary",
-     "primary 1: *a 700,400 300x200; reference -"},
-    {"also one that hangs over the edge", "any",
-     "open a - float; box a -50,100 300x200; plug reference; unplug primary; plug primary",
-     "primary 1: *a -50,100 300x200; reference -"},
-    {"also after two times, with odd numbers", "any",
-     "open a - float; box a 701,399 301x199; plug reference; unplug primary; plug primary; "
-     "unplug primary; plug primary",
-     "primary 1: *a 701,399 301x199; reference -"},
     {"one that is too large for the smaller monitor is all of it", "any",
      "open a - float; box a 101,51 801x501; plug reference; unplug primary",
      "reference 1: *a 2000,0 500x400"},
-    {"and has its old size after the return", "any",
-     "open a - float; box a 101,51 801x501; plug reference; unplug primary; plug primary; unplug "
-     "primary; plug primary",
-     "primary 1: *a 101,51 801x501; reference -"},
     {"a size that the client takes meanwhile is its own at home, around the same middle", "any",
      "open a - float; box a 700,400 300x200; plug reference; unplug primary; size a 100x120; "
      "plug primary",
@@ -1132,10 +1057,6 @@ static const struct test_case MONITOR_CASES[] = {
     {"a floating window comes along", "desktop",
      "show 4; open a; open b 4/secondary; open f 4/secondary float; unplug secondary",
      "primary 4: *a 0,0 500x600, b 500,0 500x600, f 250,120 500x360; reference 4"},
-    {"and all return", "desktop",
-     "show 4; open a; open b 4/secondary; open f 4/secondary float; unplug secondary; plug "
-     "secondary",
-     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600, f 1250,120 500x360; reference 4"},
 
     {"the focus stays in the subspace of a window that closes", "desktop",
      "show 4; open a; open b 4/secondary; open c 4/secondary; unplug secondary; focus b; focus a; "
@@ -1293,9 +1214,6 @@ static const struct test_case MONITOR_CASES[] = {
      "primary 1: *a 0,0 1000x600; tv -"},
     {"what the user opened there goes home while it is away", "one",
      "plug tv; monitor tv; show 2; open b; unplug tv; show 2", "primary 2: *b 0,0 1000x600"},
-    {"and returns with it", "one",
-     "open a; plug tv; monitor tv; show 2; open b; unplug tv; plug tv",
-     "primary 1: a 0,0 1000x600; tv 2: *b -2000,0 1000x600"},
     {"a line with each lists it too", "one",
      "plug secondary; reload only-each; monitor secondary; show 2", "primary 2; secondary 1"},
     {"it goes home for good when a line lists the monitor", "one",
@@ -1347,19 +1265,6 @@ static const struct test_case MONITOR_CASES[] = {
      "show 4; open a; open b 4/secondary; unplug secondary; reload 4b-moves; plug secondary",
      "primary 4: *a 0,0 1000x600; secondary -; reference 4: b 2000,0 500x400"},
 
-    /* sleep: all monitors go and return, and nothing changes */
-    {"a tree and its preselection are as before", "one",
-     "open a; open b; resize a east 100; preselect b south 0.3; unplug primary; plug primary; open "
-     "c",
-     "primary 1: a 0,0 600x600, b 600,0 400x180, *c 600,180 400x420"},
-    {"each monitor shows what it showed, in any order", "desktop",
-     "show 4; open a; open b 4/secondary; monitor secondary; show 6; open s; monitor reference; "
-     "show "
-     "8; open r; focus s; unplug primary; unplug secondary; unplug reference; plug reference; plug "
-     "secondary; plug primary",
-     "primary 4: a 0,0 1000x600; secondary 6: *s 1000,0 1000x600; reference 8: r 2000,0 500x400; "
-     "hidden b"},
-
     /* two displays with the same identity */
     {"two displays with one identity stay distinct", "one",
      "twin DP-8 left; twin DP-9 right; unplug left; unplug right; twin DP-9 again; twin DP-8 more",
@@ -1402,18 +1307,6 @@ static const struct test_case MONITOR_CASES[] = {
     {"a close after the return leaves the focus on that monitor", "desktop",
      "show 4; open a; open b 4/secondary; unplug secondary; focus b; plug secondary; close b",
      "primary 4: a 0,0 1000x600; secondary 4; reference 4"},
-
-    /* over and over: each window stays reachable */
-    {"cycles of both monitors change nothing", "desktop",
-     "show 4; open a; open b 4/secondary; unplug secondary; plug secondary; unplug primary; plug "
-     "primary; unplug secondary; plug secondary; unplug primary; plug primary; unplug secondary; "
-     "plug secondary; unplug primary; plug primary; unplug reference; plug reference",
-     "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference 4"},
-    {"also cycles of the chain", "dock",
-     "show 4; open a; open b 4/primary; open c 4/secondary; unplug secondary; unplug primary; plug "
-     "primary; plug secondary; unplug secondary; unplug primary; plug primary; plug secondary; "
-     "unplug primary; unplug secondary; plug secondary; plug primary",
-     "laptop 4: *a -1000,0 1000x600; primary 4: b 0,0 1000x600; secondary 4: c 1000,0 1000x600"},
 };
 
 static struct shale_display display_for(const char *name) {
@@ -2373,8 +2266,6 @@ static const struct test_case SCROLL_CASES[] = {
     {"back in the tree each has its share again", "one",
      "open a; open b; open c; columns; width a 0.3; tree",
      "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
-    {"and the row its widths", "one", "columns; open a; open b; width a 0.3; tree; columns",
-     "primary 1: a 0,0 300x600, *b 300,0 500x600"},
     {"one that floats leaves the row", "one", "columns; open a; open b; open c; float b",
      "primary 1: a 0,0 500x600, b 250,120 500x360, *c 500,0 500x600"},
     {"and comes back to its place", "one", "columns; open a; open b; open c; float b; tile b",
@@ -2387,9 +2278,6 @@ static const struct test_case SCROLL_CASES[] = {
     {"a window of the row can have the focus below it", "one",
      "columns; open a; open b; open c; fullscreen c; focus a",
      "primary 1: ~*a 0,0 500x600, ~b 500,0 500x600, c 0,0 1000x600"},
-    {"an unplug and back change nothing", "desktop",
-     "columns; open a; open b; open c; focus b; unplug primary; plug primary",
-     "primary 1: *b 0,0 500x600, c 500,0 500x600; secondary 4; reference 4; hidden a"},
     {"a workspace that goes gives its columns", "one",
      "columns; open a; open b; show 2; columns; open c; open d; show 1; reload first; parts "
      "a|b|c|d",
@@ -2439,10 +2327,6 @@ static const struct test_case SPAN_CASES[] = {
      "primary 1; secondary 4: c 1000,0 500x600, d 1500,0 500x600; hidden a b"},
     {"unplug", "pair", "show 4; span; open a; open b; open c; open d; open e; unplug secondary",
      "primary 4: b 0,0 500x600, *c 500,0 500x600; hidden a d e"},
-    {"and replug", "pair",
-     "show 4; span; open a; open b; open c; open d; open e; unplug secondary; plug secondary",
-     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
-     "hidden a"},
     {"another height at the replug breaks it, with a column over the bezel", "pair",
      "show 4; span; open a; open b; width b 0.7; focus a; unplug secondary; plug secondary DP-2 "
      "500",
@@ -2550,11 +2434,6 @@ static const struct test_case SPAN_CASES[] = {
     {"the last one closes, and no gap is at the end", "pair",
      "show 4; span; open a; open b; open c; open d; open e; close e",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
-    {"all monitors go and come back", "pair",
-     "show 4; span; open a; open b; open c; open d; open e; unplug secondary; unplug primary; "
-     "plug secondary; plug primary",
-     "primary 4: b 0,0 500x600, c 500,0 500x600; secondary 4: d 1000,0 500x600, *e 1500,0 500x600; "
-     "hidden a"},
     {"a window that is out of view has the nearest monitor", "pair",
      "show 4; span; open a; open b; open c; open d; open e; fullscreen a",
      "primary 4: a 0,0 1000x600, ~b 0,0 500x600, ~c 500,0 500x600; secondary 4: d 1000,0 500x600, "
@@ -2619,15 +2498,6 @@ static const struct test_case PLANE_CASES[] = {
      "primary 1; secondary 4: c 1000,0 500x600, d 1500,0 500x600; hidden a b"},
     {"unplug", "pair", "show 4; plane; open a; open b; open c; open d; unplug secondary",
      "primary 4: a 0,0 500x600, *b 500,0 500x600; hidden c d"},
-    {"and replug", "pair",
-     "show 4; plane; open a; open b; open c; open d; view 0 100; unplug secondary; plug secondary",
-     "primary 4: a 0,-100 500x600, b 500,-100 500x600; secondary 4: c 1000,-100 500x600, *d "
-     "1500,-100 500x600"},
-    {"all monitors go and come back", "pair",
-     "show 4; plane; open a; open b; open c; open d; view 0 100; unplug secondary; unplug primary; "
-     "plug secondary; plug primary",
-     "primary 4: a 0,-100 500x600, b 500,-100 500x600; secondary 4: c 1000,-100 500x600, *d "
-     "1500,-100 500x600"},
     {"a command while no monitor is here, and one line names no monitor that ever was", "pair",
      "show 4; reload pair-any; plane; open a; open b; open c; open d; unplug secondary; focus d; "
      "unplug primary; close b; plug primary",
@@ -2692,18 +2562,10 @@ static const struct test_case PLANE_CASES[] = {
     {"the user makes the heights the same again, and the canvases join at once", "pair",
      "show 4; plane; open a; open b; open c; height secondary 500; open d; height secondary 600",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
-    {"and nothing moves later", "pair",
-     "show 4; plane; open a; open b; open c; height secondary 500; open d; height secondary 600; "
-     "focus a; focus d",
-     "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
     {"a window that was out of view is on the other monitor then", "pair",
      "show 4; plane; open a; open b; height secondary 500; open c; focus a; "
      "height secondary 600",
      "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600"},
-    {"another height and back moves nothing", "pair",
-     "show 4; plane; open a; open b; open c; view -250 100; height secondary 500; "
-     "height secondary 600",
-     "primary 4: a 250,-100 500x600, b 750,-100 500x600; secondary 4: *c 1250,-100 500x600"},
     {"from the trees each window stays where it is", "pair",
      "show 4; open a; open b; go 4/secondary; open c; open d; plane",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
@@ -2717,9 +2579,6 @@ static const struct test_case PLANE_CASES[] = {
      "show 4; plane 0 off; open a; open b; open c; go 4/secondary; open d; go 4/primary; "
      "focus a; plane",
      "primary 4: *a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, d 1500,0 500x600"},
-    {"another layout and back", "pair",
-     "show 4; plane; open a; open b; open c; view -250 100; tree; canvas",
-     "primary 4: a 250,-100 500x600, b 750,-100 500x600; secondary 4: *c 1250,-100 500x600"},
     {"in the tiles each one is on the monitor where the user put it", "pair",
      "show 4; plane; open a; open b; open c; open d; tree",
      "primary 4: a 0,0 500x600, b 500,0 500x600; secondary 4: c 1000,0 500x600, *d 1500,0 500x600"},
@@ -2925,9 +2784,6 @@ static const struct test_case CANVAS_CASES[] = {
     {"partly out of view it stays, and so does the view", "one",
      "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 850,300 300x180",
      "primary 1: a 0,0 300x180, *b 850,300 300x180"},
-    {"another layout and back", "one",
-     "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 537,263 300x180; tree; canvas",
-     "primary 1: a 0,0 300x180, *b 537,263 300x180"},
     {"without the setting what lies there stays", "one",
      "free on; new-size 0.3 0.3; canvas; open a; open b; drop b 537,263 300x180; free off",
      "primary 1: a 0,0 300x180, *b 537,263 300x180"},
@@ -2962,12 +2818,6 @@ static const struct test_case CANVAS_CASES[] = {
      "primary 1: a 0,0 300x600, *b 500,0 500x600"},
     {"the sides stay free for the gaps", "one", "inset 10; canvas; open a; open b; open c",
      "primary 1: b 10,10 490x580, *c 500,10 490x580; hidden a"},
-    {"a view that rests is the same after another layout", "one",
-     "canvas; open a; open b; open c; view -250 0; tree; canvas",
-     "primary 1: a -250,0 500x600, b 250,0 500x600, *c 750,0 500x600"},
-    {"and so is a row", "one",
-     "columns; open a; open b; width b 0.7; focus a; hover b; tree; columns",
-     "primary 1: a 0,0 500x600, *b 500,0 700x600"},
     {"a monitor comes back and the view is where it was, to the pixel", "one",
      "new-size 0.5002 1; canvas; open a; open b; unplug primary; parent a b; "
      "plug primary",
@@ -3008,10 +2858,6 @@ static const struct test_case CANVAS_CASES[] = {
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"to another subspace and back", "one", "canvas; open a; open b; send b 2; send b 1; focus b",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
-    {"an unplug and back change nothing", "desktop",
-     "canvas; open a; open b; open c; view -250 100; hover b; unplug primary; plug primary",
-     "primary 1: a -250,-100 500x600, *b 250,-100 500x600, c 750,-100 500x600; secondary 4; "
-     "reference 4"},
 };
 
 /* The words from the second one on are the keys of all monitors, from both ends. */

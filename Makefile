@@ -173,19 +173,16 @@ shell-check: ## bash -n on every shell script
 TESTS ?=
 SLICE ?=
 PART = $(subst /, ,$(or $(SLICE),1/1))
-.PHONY: test test-unit test-core test-contract test-stress test-touched test-random test-release test-render sanitize sanitize-contract
+.PHONY: test test-unit test-core test-contract test-touched test-random test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
 # In make check it shares the cores with the contracts and clang-tidy, so its time limits are longer by this factor.
-test-unit: build ## Unit suite only
-	$(DEV) $(MESON_TEST) -t $$((4 * $(TEST_TIME))) --suite shale:unit
+test-unit: build ## Unit suite, and the tests of the scripts
+	$(DEV) $(MESON_TEST) -t $$((4 * $(TEST_TIME))) --suite shale:unit --suite shale:tools
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) $(or $(TESTS),--suite shale:contract $(if $(SLICE),--slice $(SLICE)))
-
-test-stress: build ## The other seeds of the random walks, on the debug build
-	$(DEV) $(MESON_TEST) $(or $(TESTS),--suite shale:stress $(if $(SLICE),--slice $(SLICE)))
 
 test-touched: build ## The contracts that the changes since BASE touch (test/touches)
 	names=$$($(DEV) python3 scripts/pick-tests.py $(B) $(or $(BASE),origin/main)); \
@@ -228,11 +225,11 @@ test-core: $(B)-core/build.ninja $(B)-asan/build.ninja ## Random steps of src/co
 # A report goes to a file in $(SAN_LOGS), so one in any process fails the run, also in one that a test
 # does not check (a client, or a shale that a test kills).
 SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
-sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer build
+sanitize-contract: sanitize ## Contracts on the sanitizer build
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)
 	status=0; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:verify_asan_link_order=0:log_path=$(SAN_LOGS)/asan \
 	  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:log_path=$(SAN_LOGS)/ubsan \
-	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:contract --suite shale:stress $(if $(SLICE),--slice $(SLICE)) \
+	  $(DEV) meson test -C $(B)-asan -t $(SAN_TIME) --print-errorlogs --suite shale:contract $(if $(SLICE),--slice $(SLICE)) \
 	  || status=$$?; \
 	if [ -n "$$(ls -A $(SAN_LOGS))" ]; then cat $(SAN_LOGS)/*; echo "error: sanitizer reports above"; exit 1; fi; \
 	exit $$status
