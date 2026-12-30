@@ -2,6 +2,7 @@
 /* Damaged input must not crash the IPC and selector parsers, and each refusal
  * must say why. The seed is fixed, so a failure comes back in each run. The sanitizer build also
  * reports reads and writes past the end of the input or of a field. */
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,6 +71,7 @@ struct input {
 static uint32_t rng_state = 20;
 
 static size_t rnd(size_t below) {
+	assert(below > 0);
 	rng_state = rng_state * 1664525U + 1013904223U;
 	return (rng_state >> 8) % below;
 }
