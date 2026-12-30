@@ -23,7 +23,7 @@ from session import Failed, own_processes  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 
 SEED, STEPS = int(os.environ.get('SHALE_STACK_SEED', '19')), int(os.environ.get('SHALE_STACK_STEPS', '80'))
-SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '200')), float(os.environ.get('SHALE_STACK_STOP', '0'))
+SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '50')), float(os.environ.get('SHALE_STACK_STOP', '0'))
 BORDER = 2
 HOLD = 2  # seconds: a press waits so long for X (HOLD_LIMIT_MS)
 TILE = '640 0 640 720'

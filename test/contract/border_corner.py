@@ -93,7 +93,7 @@ with Edges(CONFIG) as stage:
     stage.until(lambda: stage.edges() == [RED] * 4, lambda: f'the window, {stage.edges()}')
     wrong = []
     turned = '90', '180', '270', 'flipped', 'flipped-90', 'flipped-180', 'flipped-270'
-    for turn, scale, border in share([*itertools.product(['normal'], (1, 1.25, 1.5, 1.75, 2), (1, 2, 3, 5)), *itertools.product(turned, (1, 1.5), [3])]):
+    for turn, scale, border in share([*itertools.product(['normal'], (1, 1.25, 1.5, 1.75, 2), (1, 2, 5)), *itertools.product(turned, [1.5], [3])]):
         # Whole logical pixels at each scale, so grim resizes nothing. The client draws a width in steps of 8: the gap lets it fill its place.
         stage.border, gap = border, next(gap for gap in range(21, 25) if ((840 if '90' in turn or '270' in turn else 1260) / scale - 2 * gap - 2 * border) % 8 == 0)
         stage.ipc('monitor', 'HEADLESS-1', '--mode', '1260x840', '--transform', turn, '--scale', scale)

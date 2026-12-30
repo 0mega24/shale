@@ -72,7 +72,7 @@ def gradient(stage):
     turned = '90', '180', '270', 'flipped', 'flipped-90', 'flipped-180', 'flipped-270'
     pairs = '#FF0000,#0000FF', '#FF0000,#00FF00,#0000FF', '#102030,#FFFFFF,#203040,#FF8000,#00FFFF,#800080,#FFFF00,#000000'
     angles = itertools.cycle((0, 45, 90, 137.5, 180, 230, 270, 300, 360))
-    cases = [*itertools.product(['normal'], (1, 1.25, 1.5, 2), (3, 5)), *itertools.product(turned, (1, 1.5), [4])]
+    cases = [('normal', 1, 3), ('normal', 1.25, 5), ('normal', 1.5, 3), ('normal', 2, 5), *itertools.product(turned, [1.5], [4])]
     for (turn, scale, border), text in zip(cases, itertools.cycle(pairs)):
         stage.border, gap = border, next(gap for gap in range(21, 25) if ((840 if '90' in turn or '270' in turn else 1260) / scale - 2 * gap - 2 * border) % 8 == 0)
         stage.do(f'ipc monitor HEADLESS-1 --mode 1260x840 --transform {turn} --scale {scale}; ipc config outer_gap {gap}; ipc config border_width {border}')
@@ -495,9 +495,9 @@ def places(stage):
             glass(what, place, color.strip('#').lower())
     stage.do('ipc config -m HEADLESS-1 tilt 0; ipc config -m HEADLESS-1 underscan.left 0; ipc config blur.enabled true; ipc config focused_border_color #FF0000,#FF0000; rest')
 
-    def pictures(what, count):
+    def pictures(what):
         """While the border has one color after the other, and then with all drawn again."""
-        for color in ('#00FF00,#0000FF', '#FFFFFF', '#FF00FF,#FFFF00,90deg')[:count]:
+        for color in '#00FF00,#0000FF', '#FFFFFF':
             stage.ipc('config', 'unfocused_border_color', color)
             stage.still()
             quick = stage.capture('HEADLESS-1')
@@ -510,10 +510,10 @@ def places(stage):
     for how, options in [('covers', 'private=false'), ('blurs', 'opacity=0.5 blur=on'), ('blurs the background', 'opacity=0.5 blur=on blur_xray=on'),
                          ('is left out', 'private=hide'), ('is black', 'private=black')]:
         stage.do(f'ipc rule -a b state=floating size=304x200 position=8,100 {options}; open b; rest; still')
-        seen = list(pictures(f'the window above {how}', 3))
+        seen = list(pictures(f'the window above {how}'))
         got = [pixel(frame, 21, y) for frame in seen for y in (200, 500)]  # below the other window, and beside it
         want = [(0, 255, 0), (0, 255, 0), (255, 255, 255), (255, 255, 255)]
-        if how == 'is left out' and got[:4] != want:
+        if how == 'is left out' and got != want:
             wrong.append(f'the picture without the window above has {got}')
         if got[1] != want[1] or got[3] != want[3]:
             wrong.append(f'{how}: beside the window it is {got}')

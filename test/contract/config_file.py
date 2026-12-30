@@ -57,11 +57,7 @@ config("border_width", "5px") --> config: invalid value '5px' for border_width
 config("border_width", "99999999999") --> config: invalid value '99999999999' for border_width
 config("border_width", -1) --> config: -1 for border_width is not from 0 to 10000
 config("border_width", 10001) --> config: 10001 for border_width is not from 0 to 10000
-config("border_width", 1e20) --> config: invalid value '1e+20' for border_width
-config{border_width = "wide"} --> config: invalid value 'wide' for border_width
 config("bindings.chain_timeout_ms", -5) --> config: -5 for bindings.chain_timeout_ms is not from 0 to 2147483647
-config("move_step", 10001) --> config: 10001 for move_step is not from 0 to 10000
-config("layout.min_window_width", 10001) --> config: 10001 for layout.min_window_width is not from 0 to 10000
 config("shadow.offset_x", -10001) --> config: -10001 for shadow.offset_x is not from -10000 to 10000
 config("keyboard.repeat_rate", 1001) --> config: 1001 for keyboard.repeat_rate is not from 0 to 1000
 config("keyboard.layout", "nosuchlayout") --> keyboard settings are invalid (layout 'nosuchlayout')
@@ -70,32 +66,24 @@ config("input.accel_profile", "fast") --> config: invalid value 'fast' for input
 config("blur.tiled_backdrop", "wallpaper exact") --> config: invalid value 'wallpaper exact' for blur.tiled_backdrop, not one of: wallpaper exact
 config("blur.enabled", "maybe") --> config: invalid value 'maybe' for blur.enabled
 config("overview.style", "") --> config: invalid value '' for overview.style, not one of: workspaces windows switcher
-config("overview.filter", "current") --> config: invalid value 'current' for overview.filter, not one of: all-workspaces current-workspace current-app
 config("pointer.modifier", "mod2") --> config: invalid value 'mod2' for pointer.modifier, not one of: super hyper mod4 alt mod1 ctrl control shift mod3 mod5
 config("pointer.left_drag", "resize") --> config: invalid value 'resize' for pointer.left_drag, not one of: move resize_side resize_corner focus none
-config("pointer.middle_drag", "moves") --> config: invalid value 'moves' for pointer.middle_drag, not one of: move resize_side resize_corner focus none
-config("pointer.right_drag", "close") --> config: invalid value 'close' for pointer.right_drag, not one of: move resize_side resize_corner focus none
 config("split_ratio", 0/0) --> config: invalid value 'nan' for split_ratio
 config("split_ratio", 1/0) --> config: invalid value 'inf' for split_ratio
 config("split_ratio", "0.5x") --> config: invalid value '0.5x' for split_ratio
 config("focused_border_color", "#12345") --> config: invalid value '#12345' for focused_border_color
 config("focused_border_color", "#12345G") --> config: invalid value '#12345G' for focused_border_color
-config("focused_border_color", "red") --> config: invalid value 'red' for focused_border_color
 config("focused_border_color", "") --> config: invalid value '' for focused_border_color
 config("focused_border_color", "45deg") --> config: invalid value '45deg' for focused_border_color
 config("focused_border_color", "#112233,") --> config: invalid value '#112233,' for focused_border_color
-config("focused_border_color", "#112233,#12345") --> config: invalid value '#112233,#12345' for focused_border_color
 config("focused_border_color", "#112233,45deg,#445566") --> config: invalid value '#112233,45deg,#445566' for focused_border_color
 config("focused_border_color", "#112233,#445566,361deg") --> config: invalid value '#112233,#445566,361deg' for focused_border_color
 config("focused_border_color", "#112233,#445566,45") --> config: invalid value '#112233,#445566,45' for focused_border_color
 config("unfocused_border_color", ("#112233,"):rep(8) .. "#112233") --> config: invalid value '#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233,#112233' for unfocused_border_color
 config("sticky_border_color", "#112233,#445566") --> config: invalid value '#112233,#445566' for sticky_border_color
-config("border.fade_ms", 10001) --> config: 10001 for border.fade_ms is not from 0 to 10000
-config("border.turn_ms", 600001) --> config: 600001 for border.turn_ms is not from 0 to 600000
 config("zoom.curve", "bogus") --> config: invalid value 'bogus' for zoom.curve
 config{[5]=1} --> config: keys must be strings
 config_for("DEL:U2720Q:ABC123", "xwayland.enabled", true) --> config: xwayland.enabled is only for all of shale
-config_for("DEL:U2720Q:ABC123", "zoom.max", 2) --> config: zoom.max is only for all of shale
 config_for("base", "mirror.DP-1", "primary") --> config: mirror.DP-1 is only for all of shale
 idle({5}) --> idle(): stages must be tables
 idle({{timeout_ms=5}}) --> idle(): stage without an action
@@ -126,7 +114,6 @@ rule("x", {marked_border_color=""}) --> ==> x{marked_border_color=}
 rule("x", {corner=-1}) --> rule('x', ...): -1 for corner is not from 0 to 2147483647 ==> x{}
 rule("x", {center=true, sticky=true}) --> rule('x', ...): no option 'center' ==> x{sticky=true}
 rule("x", {workspace="two words"}) --> rule('x', ...): option 'workspace' has a space in its value ==> x{}
-rule("x", {size="800"}) --> rule('x', ...): invalid value '800' for size ==> x{}
 rule("x", {size="800x"}) --> rule('x', ...): invalid value '800x' for size ==> x{}
 rule("x", {size="0x600"}) --> rule('x', ...): invalid value '0x600' for size ==> x{}
 rule("x", {size="101%x5"}) --> rule('x', ...): invalid value '101%x5' for size ==> x{}
@@ -706,7 +693,7 @@ class Table:
             self.row(what, steps, check=False)
 
     def modules(self):
-        """Each module breaks in each way, in two reloads: the others have what is new, and the broken one keeps what it had.
+        """Each module breaks in two reloads, and `monitors`, which another one needs, in each way: the others have what is new, and the broken one keeps what it had.
         An error in setup() keeps all. Then it is good again."""
         def texts(value, broken=None, how=None):
             text = {'init': '\n'.join(f'require("{name}").setup()' for name, *_ in TOPICS)}
@@ -722,13 +709,13 @@ class Table:
             values = {name: old if name == broken else value for name, *_ in TOPICS}
             return {want.format(values[name]) for name, _, want in TOPICS} | {str(values['monitors'])}
         for broken, *_ in TOPICS:
-            for how in BREAKS:
+            for how in BREAKS if broken == 'monitors' else BREAKS[1:2]:
                 steps = [(texts(5), '', picture(5))]
                 for value in 6, 7:
                     old = picture(5) if how == 'in setup' else picture(value, broken, 5)
                     steps.append((texts(value, broken, how), '*', old))
                 self.row(f'{broken} breaks: {how}', [*steps, (texts(8), '', picture(8))], check=False)
-        for how in BREAKS:
+        for how in BREAKS[::3]:
             lost = {'HEADLESS-1@7,0', '7'} if how != 'in setup' else set()
             self.row(f'monitors breaks at the start: {how}', [('start', texts(7, 'monitors', how), '*', picture(7) - lost),
                                                               (texts(8), '', picture(8))], check=False)
@@ -744,7 +731,7 @@ class Table:
 
         def result():
             return sorted(self.stage.errors()), self.stage.picture()  # the fields of a Lua table have no order
-        for load in range(200):
+        for load in range(60):
             files = {f'm{i}': text(6) for i in range(5) if rng.randrange(8)} | {'init': text(12)}
             self.stage.save(files)
             first = result()

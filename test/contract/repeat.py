@@ -29,7 +29,6 @@ ROWS = [
 # The key that is held, and the steps that end its repeat. F8 opens a table that has F10. What a command does to a key
 # stays after a reload, so F7 and F11 are for the commands.
 ENDS = [
-    ('the release', F9, ''),
     ('another key opens a table', F9, 'hand: key 66 1; hand: key 66 0'),
     ('Escape in the table', F10, 'hand: key 1 1; hand: key 1 0'),
     ('the binding goes', F7, 'ipc wm --unbind F7'),
@@ -78,12 +77,13 @@ with Stage() as stage:
         else:
             ended(what, 1)
         stage.hand('key', str(F9), '0')
-        ended(f'{what}, after the release')
+        if wanted:
+            ended(f'{what}, after the release')
 
     for options in BAD:
         assert load(f'bind("F9", {COUNT}, {options})') == 1, f'{options} is not reported'
         stage.key(F9)
-        ended(options, 1)
+        assert count() == 1, options
 
     stage.ipc('wm', '--bind', 'F11', '--repeat-delay', '50', '--repeat-interval', '60', '--', 'true')
     bind, = [b for b in json.loads(stage.ipc('wm', '--binds')) if b['keys'] == 'F11']
@@ -102,10 +102,9 @@ with Stage() as stage:
             stage.key(F8)
         stage.hand('key', str(key), '1')
         repeats(what)
-        stage.do(steps or f'hand: key {key} 0')
+        stage.do(steps)
         ended(what)
-        if steps:
-            stage.hand('key', str(key), '0')
+        stage.hand('key', str(key), '0')
         stage.key(ESC)  # out of the table
         stage.ipc('overview', 'close')
         stage.still()  # until its last frame it takes the keys

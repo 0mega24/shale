@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     if os.environ['BUNDLED']:
         libraries = subprocess.check_output(['ldd', str(binary)], text=True)
         assert 'wlroots' not in libraries, libraries
+    binary.unlink()  # a write to a program that still runs is ETXTBSY
     binary.write_text('#!/usr/bin/env python3\nimport os,json,sys\nprint(json.dumps({"env":dict(os.environ),"args":sys.argv[1:],"pid":os.getpid(),"exe":sys.argv[0]}))\n')
     binary.chmod(0o755)
     env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS='unix:path=/isolated-test-bus',

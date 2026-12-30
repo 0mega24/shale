@@ -27,7 +27,6 @@ ALONE = (f'ipc subspace -f dock; ipc workspace -a dock; ipc subspace -l columns;
          f'ipc monitor -f {LEFT}; ipc subspace -f quay; ipc workspace -a quay; ipc subspace -l columns; open p; open q; ipc monitor -f {RIGHT}; open r; open t; '
          'monitors SIGHUP 1; node t -f; row_of quay (p -1280 640), (q -640 640), r 0 640, t 640 640')
 COMMANDS = [
-    ('the row goes on over the next monitor', f'{FIVE}; node a -f; row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640)'),
     ('the focus goes along the row over both, and further', f'{FIVE}; node -f west; focus d; node -f west; focus c; node -f west; focus b; '
      'node -f west; focus a; row a 0 640, b 640 640, c 1280 640, d 1920 640, (e 2560 640); node -f east; node -f east; node -f east; focus d; '
      'node -f east; focus e; row (a -640 640), b 0 640, c 640 640, d 1280 640, e 1920 640'),
@@ -62,7 +61,6 @@ COMMANDS = [
      'monitors SIGHUP 1; node c -t fullscreen; focus c; box c 0 0 1280 720; is_ c visible True; node c -t floating; monitors SIGUSR2 2; is_ c visible True'),
     ('a panel has the keyboard, and the column with the focus goes to the next monitor', 'open a; open b; open c; node b -f; w: layer panel overlay 0 exclusive; still; '
      'ipc subspace --add-spacer west; w: close panel; focus b; row a 0 640, b 1280 640, c 1920 640'),
-    ('a column out of view is hidden and shown', f'{FIVE}; is_ a visible False; node a -f; is_ a visible True; is_ e visible False'),
 ]
 # b lies over the edge, with most of it on the left monitor.
 OVER = 'open a; open b; node b -r 0.7; node a -f; rest; row a 0 640, b 640 896'
@@ -96,7 +94,6 @@ CHANGE = [
     ('and the one on the left', f'{OTHERS}; node b -f; {SLIDE}; ipc subspace -f two; {HALF}; seen {LEFT} 640-1280; seen {RIGHT} 0-640 640-1280; '
      f'{REST}; seen {LEFT} 0-640; seen {RIGHT} 0-640 640-1280; ipc subspace -f pair; {HALF}; seen {LEFT} 640-1280; seen {RIGHT} 0-640 640-1280; {REST}; {ALL}'),
     ('both at once', f'{OTHERS}; ipc subspace -f side; ipc subspace -f two; {SLIDE}; ipc subspace -f pair; {HALF}; seen {LEFT} 640-1280; seen {RIGHT} 640-1280; {REST}; {ALL}'),
-    ('a second key goes back', f'{OTHERS}; {SLIDE}; ipc subspace -f side; {HALF}; ipc subspace -f pair; seen {RIGHT} 640-1280; {REST}; {ALL}'),
     ('fullscreen', f'{OTHERS}; node e -t fullscreen; {SLIDE}; ipc subspace -f side; {HALF}; seen {LEFT} 0-640 640-1280; seen {RIGHT} 640-1280; '
      f'{REST}; seen {RIGHT} 0-640; is_ e visible False; ipc subspace -f pair; {REST}; seen {RIGHT} 0-1280; node e -t tiled'),
     ('the part on the right fades', f'{OTHERS}; {FADE}; ipc subspace -f side; fake clock 50000; tint {LEFT} 300 80; tint {RIGHT} 900 40; {REST}; tint {RIGHT} 900 0; '

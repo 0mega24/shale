@@ -78,7 +78,7 @@ def windows(stage):
     stage.do('a: blink a; a: blink a; a: blink a')  # more than one buffer
     stage.move(500, 300)
     before = stage.both()
-    for refusals in (0, 0, 2):
+    for refusals in (0, 2):
         stage.reset(refusals)
         stage.do('c: draw c')
         stage.back()

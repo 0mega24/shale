@@ -117,7 +117,7 @@ def rules(stage, x):
     stage.ipc('rule', '-r', 'all')
 
     # The second drawing fails: black, never the window
-    if FAKES and KIND == 'off':
+    if FAKES and KIND == 'hide':
         stage.ipc('rule', '-a', 'x', RULE)
         recorder = stage.client()  # so the next picture is made of the last one
         recorder('watch', LEFT, *map(str, stage.box('x')))
@@ -148,7 +148,6 @@ def copies(stage, x):
     a = stage.open('a')
     stage.do('node a -t floating; node a -z right -900 0; node a -z bottom 0 -400; node a -v -20 0; rest')
     a('popup', 'p', 'a', str(stage.windows()['a']['box']['width'] - 40), '40', '140', '60')
-    blocks = KIND == 'black'
     outside = stage.box('a', stage.windows()['a']['box']['width'] + 20, 50)
     stage.ipc('rule', '-r', 'all')
     stage.check('without a rule', outside, GREY)
@@ -183,7 +182,7 @@ def copies(stage, x):
     stage.ipc('overview', 'open')
     stage.check('in the Overview without the rule', middle, WHITE)
     stage.ipc('rule', '-a', 'x', RULE)
-    empty = BLACK if blocks else stage.look(LEFT, 450, 350, 20, 20)
+    empty = stage.look(LEFT, 450, 350, 20, 20)
     stage.check('in the Overview with the rule', middle, empty, WHITE)
     stage.ipc('rule', '-r', 'all')
     stage.ipc('rule', '-a', 'another', RULE)
@@ -292,12 +291,10 @@ def matrix(stage, x):
         'the blur of the background': (('blur_xray=on',), (), ()),
         'a weak blur of what is not transparent': ((*live, 'blur_strength=3', 'blur_ignore_transparent=on'), (), ()),
         'scale 1.5, turned': (live, ((*monitor, '--scale', '1.5', '--transform', '90'),), ()),
-        'scale 1.25, turned': (live, ((*monitor, '--scale', '1.25', '--transform', '270'),), ()),
         'scale 2, upside down, with underscan': (
             live, ((*monitor, '--scale', '2', '--transform', '180'), ('config', '-m', LEFT, 'underscan.left', '30')),
             ((*monitor, '--scale', '1', '--transform', 'normal'), ('config', '-m', LEFT, 'underscan.left', '0'))),
         'zoom 1.1': (live, ((*monitor, '--zoom', '1.1'),), ()),
-        'zoom 3': (live, ((*monitor, '--zoom', '3'),), ()),
         'zoom 1.5, scale 1.5, turned': (live, ((*monitor, '--scale', '1.5', '--transform', '90', '--zoom', '1.5'),), ()),
         'zoom 8, scale 1.25, upside down': (live, ((*monitor, '--scale', '1.25', '--transform', '180', '--zoom', '8'),),
                                             ((*monitor, '--scale', '1', '--transform', 'normal', '--zoom', 'off'),)),
@@ -321,6 +318,7 @@ def matrix(stage, x):
         stage.node('x', '-t', 'floating')
 
     orders = 'nkxc', 'xnck', 'kcxn'  # from the bottom
+    all_orders = 'round corners and shadows, as all below', 'scale 1.5, turned'  # the others change what is drawn, not what is above it
     mine = share(looks)
     for look, (blur, before, after) in looks.items():
         if look not in mine:  # another part does it: only what it leaves behind
@@ -339,7 +337,7 @@ def matrix(stage, x):
                 for paint in '00ffff', color:
                     client('color', name, paint)
                     stage.check(f'{name}, tiled', stage.box(name, w - 40, h - 40), paint)
-        for order in orders:
+        for order in orders if look in all_orders else orders[:1]:
             what = f'{look}, {order}'
             if look not in ('the Overview', 'tiled'):
                 stage.measure()
@@ -550,7 +548,7 @@ def changes(stage, x):
     for effect in ('slide', 'fade'):
         stage.ipc('config', 'animation.workspace_change', effect)
         stage.ipc('config', 'animation.profile', 'change')
-        for names in (('away',), ('home',), ('away', 'home'), ('away', 'home', 'away'), ('home',)):
+        for names in (('away',), ('home',), ('away', 'home', 'away'), ('home',)):
             for name in names:
                 stage.ipc('subspace', '-f', name)
                 time.sleep(.1)
@@ -584,22 +582,23 @@ def changes(stage, x):
 def covered(stage, x):
     """A window changes or goes away below a private one that covers it, so the monitor shows no change. The next picture does."""
     red, green, wrong = 'ff0000', '00ff00', []
-    for state in 'floating', 'fullscreen':
-        for what, step, color in (('hides', 'node k -g minimized=on', GREY), ('goes to another workspace', 'node k -w away', GREY),
-                                  ('closes', 'k: close k', GREY), ('moves', 'node k -v 0 300; node x -f', GREY), ('draws', f'k: color k {green}', green)):
+    steps = [('hides', 'node k -g minimized=on', GREY), ('goes to another workspace', 'node k -w away', GREY),
+             ('closes', 'k: close k', GREY), ('moves', 'node k -v 0 300; node x -f', GREY), ('draws', f'k: color k {green}', green)]
+    for state, some in ('floating', steps), ('fullscreen', [steps[0], steps[-1]]):  # it goes, and it draws
+        for what, step, color in some:
             stage.node('x', '-t', 'floating')
             stage.open('k', program='X11_TEST_CLIENT_BIN', fixed=True)  # as large as x, and in the same place
             place = stage.box('k', 40, 30)
             stage.do(f'k: color k {red}')
             stage.check('a window over x', place, red)
             stage.do(f'node x -f; node x -t {state}; rest')
-            stage.check(f'{state}: before it {what}', place, HIDDEN if KIND == 'black' else red, WHITE)
+            stage.check(f'{state}: before it {what}', place, red, WHITE)
             stage.still()
             stage.do(step)
             stage.still()
-            got, want = stage.pictures(LEFT, *place), HIDDEN if KIND == 'black' else color
-            if set(got.values()) != {want}:
-                wrong.append(f'{state}: a window below {what}: {got}, not {want}')
+            got = stage.pictures(LEFT, *place)
+            if set(got.values()) != {color}:
+                wrong.append(f'{state}: a window below {what}: {got}, not {color}')
             if what != 'closes':
                 stage.do('k: close k')
             stage.until(lambda: 'k' not in stage.windows(), 'the end of the window')

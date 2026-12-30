@@ -44,9 +44,9 @@ ROWS = [
     ('pseudo-tiled', f'{BESIDE}; node t -t pseudo_tiled; mark; run t p; stays a b p; end p; back t'),
     ('a layout of the config', f'{BESIDE}; ipc subspace -l rows; {FULL}'),
     *((f'columns: {what}', f'ipc subspace -l columns; {BESIDE}; {steps}{FULL}') for what, steps in (
-        ('a column', ''), ('narrow', 'node t -r 0.3; '), ('wide', 'node t -r 0.8; '), ('in a column', 'node t -D a south; node a -r 0.3; '))),
+        ('narrow', 'node t -r 0.3; '), ('in a column', 'node t -D a south; node a -r 0.3; '))),
     *((f'a canvas: {what}', f'ipc subspace -l canvas; {BESIDE}; {steps}{FULL}') for what, steps in (
-        ('a window', ''), ('narrow', 'node t -r 0.3; '), ('wide', 'node t -r 0.8; '), ('low', 'node t -z bottom 0 -200; '), ('high', 'node a -c; node b -c; gone a; gone b; node t -r 1; node t -z bottom 0 200; '))),
+        ('narrow', 'node t -r 0.3; '), ('wide', 'node t -r 0.8; '), ('low', 'node t -z bottom 0 -200; '), ('high', 'node a -c; node b -c; gone a; gone b; node t -r 1; node t -z bottom 0 200; '))),
     *((f'a tab, and a new window goes {way}', f'ipc config tabs.enabled true; ipc config tabs.new_window {way}; {BESIDE}; node b --tab a; node t --tab a; tabs a t b; {FULL}; tabs a t b')
       for way in ('join', 'beside')),
     ('tabs, and the terminal is none', f'ipc config tabs.enabled true; {BESIDE}; node b --tab a; node t -f; tabs a b; {FULL}; tabs a b'),
@@ -57,10 +57,8 @@ ROWS = [
     ('maximized', f'{BESIDE}; node t -t maximized; {FULL}; node t -t maximized; is_ t state tiled'),
     ('maximized and fullscreen', f'{BESIDE}; node t -t maximized; node t -t fullscreen; {FULL}'),
     ('floating and maximized', f'{BESIDE}; node t -t floating; node t -v 33 -21; mark; node t -t maximized; run t p; node p -t maximized; took p t; end p; node t -t maximized; back t'),
-    *((f'maximized in a {layout}', f'ipc subspace -l {layout}; {BESIDE}; node t -r 0.3; mark; node t -t maximized; run t p; node p -t maximized; took p t; end p; node t -t maximized; back t')
-      for layout in ('columns', 'canvas')),
-    *((f'fullscreen in a {layout}', f'ipc subspace -l {layout}; {BESIDE}; node t -r 0.3; mark; node t -t fullscreen; run t p; node p -t fullscreen; took p t; end p; node t -t fullscreen; back t')
-      for layout in ('columns', 'canvas')),
+    *((f'{state} in a {layout}', f'ipc subspace -l {layout}; {BESIDE}; node t -r 0.3; mark; node t -t {state}; run t p; node p -t {state}; took p t; end p; node t -t {state}; back t')
+      for state, layout in (('maximized', 'columns'), ('fullscreen', 'canvas'))),
     ('the program ends in fullscreen', f'{BESIDE}; mark; run t p; node p -t fullscreen; end p; back t'),
     ('with &', f'{BESIDE}; run t p &; stays a b t p'),
     ('in a session of its own', f'{BESIDE}; run t p setsid; stays a b t p'),

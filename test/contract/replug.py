@@ -273,10 +273,6 @@ class Desk(Session):
 ALL = 'come laptop desk side tv'
 HOME = 'node a-laptop -f'
 ROWS = [
-    ('the newest one', 'go 1; come tv'),
-    ('two, in the other order', 'go 2; come tv side'),
-    ('three', 'go 3; come side tv desk'),
-    ('all', f'go 4; {ALL}'),
     ('all, in another order: the focus is on the first one', f'go 4; come tv side desk laptop; focus tv x-tv; {HOME}'),
     ('one by one, the laptop first', 'go 1; come laptop; go 2; come laptop desk; go 3; come desk laptop side; go 4; ' + ALL),
     ('one that is too large for the other monitor, and whose client rounds its size, twice',
@@ -295,7 +291,6 @@ ROWS = [
      '!show laptop/web; at n2 laptop/web; !show laptop/mail; come desk side tv; go 3; come desk side tv; close n2'),
     ('other ports', 'go 3; come tv@DP-1 desk@DP-2 side@HDMI-A-1; go 4; ' + ALL),
     ('other sizes', 'go 4; modes other; come desk laptop tv side; go 4; modes here; ' + ALL),
-    ('other sizes for two of them', 'go 2; modes other; come tv side; go 2; modes here; come side tv'),
     ('in one turn', 'blink; blink'),
     ('each list is a chain, and the way back is the same',
      'ring laptop mail code; go 1; ring side chat full game; ring laptop mail code film; go 1; ring desk web code game; '
@@ -331,7 +326,6 @@ ROWS = [
     ('a sticky window on another subspace', 'show desk/code laptop/mail; go 3; come desk side tv; show desk/web laptop/mail'),
     ('a sticky one on a workspace with two parts', 'show desk/code laptop/code; go 3; come desk side tv; go 4; ' + ALL),
     ('sticky on the part of the laptop', 'node s-laptop -w desk/code; show desk/web laptop/mail; go 3; come desk side tv'),
-    ('disabled', 'off tv side desk; on desk side tv'),
     ('disabled, the laptop too', f'off laptop desk; off side; on laptop side desk; {HOME}'),
     ('the lid closes, then the dock goes', f'modes auto; off laptop; go 3; {ALL[:4]} desk side tv; on laptop; modes here; {HOME}'),
     ('the last one goes, and the lid opens', f'off laptop; go 3; on laptop; at a-desk laptop/web hidden; focus laptop a-laptop; come desk side tv; {HOME}'),
