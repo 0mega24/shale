@@ -10,6 +10,11 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 
 ## [Unreleased]
 
+### Changed
+
+- `make promote` starts the new build once, without a screen, before the next login uses it. If it does not start, the installed
+  version stays.
+
 ### Removed
 
 - The flake no longer has the package `docs` and the module `nixosModules.site`: the documentation site is built elsewhere, from the
