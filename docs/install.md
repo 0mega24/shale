@@ -131,8 +131,8 @@ binary, so system updates do not change an installed shale.
 `make promote`, run in a clone, installs the release build into a new folder in `~/.local/opt/shale` (or
 `SHALE_INSTALL_ROOT`) and points the link `current` at it for the next login. It builds with the host's tools, so the
 [development setup](building.md#development-setup) applies. A running session keeps its own folder. If the new build rejects your
-config, nothing changes. `make rollback` returns to the previous version, and a second rollback undoes the first. The newest
-three versions are kept, plus every version still in use.
+config, or does not start in a short test without a screen, nothing changes. `make rollback` returns to the previous version,
+and a second rollback undoes the first. The newest three versions are kept, plus every version still in use.
 
 Create these symbolic links once. They point through `current`, so upgrades and rollbacks need no change to them:
 
