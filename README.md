@@ -85,8 +85,8 @@ Your config is `~/.config/shale/init.lua`. Start from a copy of the default one 
 
 ```sh
 mkdir -p ~/.config/shale
-cp /usr/local/share/shale/init.lua ~/.config/shale/
-shale --check-config       # reports mistakes; Super+Shift+R reloads the file
+cp /usr/share/shale/init.lua ~/.config/shale/    # built from source: /usr/local/share/shale
+shale --check-config                             # reports mistakes; Super+Shift+R reloads the file
 ```
 
 <picture>

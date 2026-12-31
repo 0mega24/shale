@@ -26,7 +26,7 @@ Ctrl+Alt+F3, log in and install one. Ctrl+Alt+F1, or the console you came from, 
 
 ```sh
 mkdir -p ~/.config/shale
-cp /usr/local/share/shale/init.lua ~/.config/shale/    # with another prefix: PREFIX/share/shale
+cp /usr/share/shale/init.lua ~/.config/shale/    # built from source: /usr/local/share/shale
 ```
 
 With Nix, the default config is inside the package, where every file is read-only. This command makes a copy that you can
