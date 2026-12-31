@@ -23,6 +23,17 @@ Each color has a dark and a light value, for a page in dark mode and in light mo
 Teal, coral and gold never fill large areas; the page stays dark slate or pale
 gray.
 
+## The logo
+
+The logo uses teal, coral and gold in the light and dark values above, and three colors of its own. The files are in
+[branding](../branding/README.md).
+
+| Name | Value | Use |
+|---|---|---|
+| `slate` | `#46607e` | The fourth tile, the same on light and dark |
+| `ink` | `#231f20` | The name on light, and the ground on dark |
+| `white` | `#ffffff` | The name on dark, and the ground on light |
+
 ## Contrast
 
 Every color that text uses (`text`, `muted`, `teal`, `coral`, `gold` and `green`) has a contrast of at least 4.5:1 on

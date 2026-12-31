@@ -1,4 +1,7 @@
-# shale
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.svg">
+  <img alt="shale" src="docs/brand/banner-light.svg" width="100%">
+</picture>
 
 **A tiling Wayland compositor for Linux.** It arranges your windows in tiles, columns or on a canvas, draws its own effects, and
 reads its config from a Lua file. For people who move between windows mostly from the keyboard. Built on wlroots 0.20.
