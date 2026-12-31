@@ -321,19 +321,6 @@ int main(int argc, char **argv) {
 		return 2;
 	}
 
-	if (argc > 2 && strcmp(argv[2], "--wait-stopped") == 0) {
-		puts("capture-session-ready");
-		fflush(stdout);
-		while (!frame_failed) {
-			if (wl_display_dispatch(display) < 0) {
-				return 1;
-			}
-		}
-		puts("capture-session-stopped");
-		wl_display_disconnect(display);
-		return 0;
-	}
-
 	uint32_t stride = width * 4;
 	size_t size = (size_t)stride * height;
 	int fd = -1;

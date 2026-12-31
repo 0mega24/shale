@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import HANG, share  # noqa: E402
+from session import HANG  # noqa: E402
 from stage import Stage  # noqa: E402
 
 # A has the focus, beside the cell EMPTY and B. FLOAT floats. FULL is fullscreen and protected, and alone. BIG is maximized
@@ -332,7 +332,7 @@ with Refusals(CONFIG, WLR_HEADLESS_OUTPUTS='3') as stage:
     stage.rest()
     ids = {w['app_id']: str(w['id']) for w in stage.state().windows.values()} | {'EMPTY': 'newest.local.!window', 'LONG': 'x' * 300}
     wrong, before = [], stage.there()
-    for command, want in share(ROWS):
+    for command, want in ROWS:
         words = [ids.get(name, name) + dot + rest for name, dot, rest in (word.partition('.') for word in shlex.split(command))]
         words = [word.replace('LONG', ids['LONG']) for word in words]
         done = subprocess.run([os.environ['SHALEC_BIN'], *words], env=stage.env, capture_output=True, text=True, timeout=HANG)

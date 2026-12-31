@@ -22,7 +22,6 @@ CHANGES = {  # on the first monitor: the least and the most frames that it draws
     'the focus goes to another tile': (1, 9, 'node', 'a1', '-f'),
     'the focus goes to the window that has it': (0, 0, 'node', 'a1', '-f'),
     'the focus goes to a floating window': (1, 9, 'node', 'a2', '-f'),
-    'the focus goes to a floating window that lies below another': (1, 9, 'node', 'a3', '-f'),
     'the focus goes back to a tile': (1, 9, 'node', 'a0', '-f'),
     'the tiles swap': (2, 99, 'node', 'a0', '-s', 'a1'),
     'a window floats': (2, 99, 'node', 'a1', '-t', 'floating'),

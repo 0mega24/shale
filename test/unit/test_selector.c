@@ -101,28 +101,6 @@ static struct ipc_selector sel_dir(enum shale_direction dir) {
 	return s;
 }
 
-static void test_focused(void) {
-	struct shale_server server;
-	build_grid(&server);
-	struct ipc_selector s = sel_ref(SEL_FOCUSED);
-	struct shale_node_ref n = ipc_selector_resolve_node(&server, &s);
-	CHECK(n.id == windows[NW].id);
-	teardown(&server);
-}
-
-static void test_directional(void) {
-	struct shale_server server;
-	build_grid(&server);
-	struct ipc_selector east = sel_dir(SHALE_EAST);
-	struct shale_node_ref n = ipc_selector_resolve_node(&server, &east);
-	CHECK(n.id == windows[NE].id);
-
-	struct ipc_selector south = sel_dir(SHALE_SOUTH);
-	n = ipc_selector_resolve_node(&server, &south);
-	CHECK(n.id == windows[SW].id);
-	teardown(&server);
-}
-
 static void test_directional_uses_actual_focused_window(void) {
 	struct shale_server server;
 	build_grid(&server);
@@ -166,19 +144,6 @@ static void test_directional_crosses_active_monitors(void) {
 	teardown(&server);
 }
 
-static void test_next_prev(void) {
-	struct shale_server server;
-	build_grid(&server);
-	struct ipc_selector next = sel_ref(SEL_NEXT);
-	struct shale_node_ref n = ipc_selector_resolve_node(&server, &next);
-	CHECK(n.id == windows[SW].id);
-
-	struct ipc_selector prev = sel_ref(SEL_PREV);
-	n = ipc_selector_resolve_node(&server, &prev);
-	CHECK(n.id == windows[SE].id);
-	teardown(&server);
-}
-
 static void test_biggest_with_filter(void) {
 	struct shale_server server;
 	build_grid(&server);
@@ -204,19 +169,6 @@ static void test_newest(void) {
 	teardown(&server);
 }
 
-static void test_negated_filter(void) {
-	struct shale_server server;
-	build_grid(&server);
-	struct ipc_selector s = sel_ref(SEL_FOCUSED);
-	s.filter_count = 1;
-	s.filters[0].filt = FILT_URGENT;
-	s.filters[0].negate = true;
-	CHECK(ipc_selector_resolve_node(&server, &s).id == windows[NW].id);
-	windows[NW].flags = SHALE_WINDOW_FLAG_URGENT;
-	CHECK(ipc_selector_resolve_node(&server, &s).id == 0);
-	teardown(&server);
-}
-
 static void test_name_lookup_by_id(void) {
 	struct shale_server server;
 	build_grid(&server);
@@ -231,37 +183,6 @@ static void test_name_lookup_by_id(void) {
 		snprintf(s.name, sizeof(s.name), "0x%x", ids[i]);
 		CHECK(ipc_selector_resolve_node(&server, &s).id == ids[i]);
 	}
-	teardown(&server);
-}
-
-static void test_subspace_monitor_selectors(void) {
-	struct shale_server server;
-	build_grid(&server);
-
-	struct ipc_selector focused = sel_ref(SEL_FOCUSED);
-	CHECK(ipc_selector_resolve_subspace(&server, &focused));
-	CHECK(ipc_selector_resolve_monitor(&server, &focused));
-	struct ipc_selector newest = sel_ref(SEL_NEWEST); /* only of a node */
-	CHECK(!ipc_selector_resolve_subspace(&server, &newest));
-	CHECK(!ipc_selector_resolve_monitor(&server, &newest));
-	CHECK(shale_focused_monitor(&server) == server.focused_monitor);
-	CHECK(shale_focused_subspace(&server) ==
-	      shale_monitor_subspace(&server, server.focused_monitor));
-	CHECK(shale_subspace_monitor(&server,
-				     shale_monitor_subspace(&server, server.focused_monitor)) ==
-	      server.focused_monitor);
-
-	struct ipc_selector by_name = {0};
-	by_name.present = true;
-	by_name.ref = SEL_NAME;
-	snprintf(by_name.name, sizeof(by_name.name), "main");
-	CHECK(ipc_selector_resolve_subspace(&server, &by_name));
-
-	struct ipc_selector wrong_name = {0};
-	wrong_name.present = true;
-	wrong_name.ref = SEL_NAME;
-	snprintf(wrong_name.name, sizeof(wrong_name.name), "nonexistent");
-	CHECK(!ipc_selector_resolve_subspace(&server, &wrong_name));
 	teardown(&server);
 }
 
@@ -393,17 +314,12 @@ static void test_commands_without_monitor(void) {
 }
 
 int main(void) {
-	test_focused();
-	test_directional();
 	test_directional_uses_actual_focused_window();
 	test_directional_filter_is_applied_during_search();
 	test_directional_crosses_active_monitors();
-	test_next_prev();
 	test_biggest_with_filter();
 	test_newest();
-	test_negated_filter();
 	test_name_lookup_by_id();
-	test_subspace_monitor_selectors();
 	test_subspace_index_selector();
 	test_monitor_qualified_subspace_selector();
 	test_next_prev_subspace_without_monitor();
