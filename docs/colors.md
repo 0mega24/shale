@@ -1,12 +1,11 @@
 # Colors
 
-Shale's site, its clips and the icon share one palette: a sunset over a river, with dark slate, teal, coral and
-gold. This page is its only source. The site reads the tables below when it is built (`site/sync.mjs`) and makes its colors
-and its code colors from them, so a new palette is an edit of one table.
+Shale's clips and icon share one palette: a sunset over a river, with dark slate, teal, coral and gold. This page is its
+only source.
 
 ## The palette
 
-Each color has a dark and a light value; the site uses the dark ones in its dark mode and the light ones in its light mode.
+Each color has a dark and a light value, for a page in dark mode and in light mode.
 
 | Name | Dark | Light | Use |
 |---|---|---|---|
@@ -21,14 +20,25 @@ Each color has a dark and a light value; the site uses the dark ones in its dark
 | `gold` | `#fac08c` | `#855510` | Small lights: numbers in code, tips |
 | `green` | `#b4c6a7` | `#3f6530` | Success, and the fourth color of code |
 
-The site has no other colors of its own. Teal, coral and gold never fill large areas; the page stays dark slate or pale
+Teal, coral and gold never fill large areas; the page stays dark slate or pale
 gray.
+
+## The logo
+
+The logo uses teal, coral and gold in the light and dark values above, and three colors of its own. The files are in
+[branding](../branding/README.md).
+
+| Name | Value | Use |
+|---|---|---|
+| `slate` | `#46607e` | The fourth tile, the same on light and dark |
+| `ink` | `#231f20` | The name on light, and the ground on dark |
+| `white` | `#ffffff` | The name on dark, and the ground on light |
 
 ## Contrast
 
 Every color that text uses (`text`, `muted`, `teal`, `coral`, `gold` and `green`) has a contrast of at least 4.5:1 on
 `page` and on `panel`, in both modes, and so has `page` on `coral`, the text of the main button. Borders of controls have at
-least 3:1. The site build checks the text colors and fails below 4.5:1, or when a name of the table is missing.
+least 3:1.
 
 ## Window states in the clips
 
@@ -46,8 +56,8 @@ The clips use these border colors. Each is a setting of shale; [Settings](settin
 
 ## Wallpapers and video
 
-The clips show only NASA's wallpapers and a NASA film. They are not part of shale, and NASA does not endorse shale. The site
-has no wallpaper of anyone else: an image goes in only with its license.
+The clips show only NASA's wallpapers and a NASA film. They are not part of shale, and NASA does not endorse shale. No
+wallpaper of anyone else is in them: an image goes in only with its license.
 
 - Wallpapers: the Cosmic Cliffs (NASA, ESA, CSA, STScI, 2022); Saturn (NASA/JPL/Space Science Institute, 2008); the Blue
   Marble (Suomi NPP, 2012); Jupiter (NASA/JPL-Caltech/SwRI/MSSS/Björn Jónsson); Curiosity (NASA/JPL-Caltech/MSSS); Earthrise

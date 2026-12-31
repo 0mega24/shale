@@ -22,7 +22,7 @@ files() { # VERSION TAG: the repo as it is ready for that version, with the tag 
 	printf "project('shale', 'c',\n  version: '%s',\n)\n" "$1" >meson.build
 	printf '          version = "%s";\n' "$1" >flake.nix
 	printf '# Changelog\n\n## [Unreleased]\n\n## [%s] - 2026-12-25\n\n### Fixed\n\n- One.\n\n## [0.0.9] - 2026-01-01\n\n- Old.\n' "$1" >CHANGELOG.md
-	echo "git clone --branch $2 x" >README.md
+	printf 'git clone --branch %s x\nThe current release is %s, new.\n' "$2" "$1" >README.md
 	touch docs/first-steps.md docs/install.md
 	git add -A
 	git commit -q --allow-empty -m "$1"
@@ -42,6 +42,7 @@ fails "meson.build has the version '0.1.0-rc.1'" 0.1.0
 fails "flake.nix has the version '0.1.0-rc.1'" 0.1.0
 fails "no heading '## [0.1.0] - YYYY-MM-DD'" 0.1.0
 fails 'README.md:1 names v0.1.0-rc.1' 0.1.0
+fails 'README.md:2 names v0.1.0-rc.1' 0.1.0
 for VERDICT in failure in_progress 'not run'; do fails "is: $VERDICT" 0.1.0-rc.1; done
 VERDICT=success
 touch new

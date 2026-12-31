@@ -80,62 +80,13 @@ Tests that replace a wlroots function with `LD_PRELOAD` cannot run on a release 
 - `test/support/lsan.supp` is only for leaks in dependencies. Remove an entry once the dependency is fixed, and never suppress a
   function of shale.
 
-## Host this site
+## The docs site
 
-The flake also has the docs and demos site, the one built from these pages. `nix build .#docs` writes it as static files
-for `https://docs.omega24.dev/shale/`; the arguments `url` and `base` of the package change that, as in
-`docs.override { base = "/"; }`. The module `nixosModules.site` serves the site at `/` with nginx. It is separate from the
-compositor's module, so a server gets no compositor:
+[docs.omega24.dev/shale](https://docs.omega24.dev/shale/) is built from the pages in this folder. [site.json](site.json) names
+the pages and their order; a page that it does not name is only on GitHub. The look and the build of the site are not in this
+repository. `make docs-check` checks the links of the pages here, and that a demo page shows each setting, rule option, command,
+hook, plugin, example, Nix option and default key (`scripts/check-demos.py`). A new one needs a place in the line `Shows:` below a
+clip or an example. `make demo-outputs` records the real outputs in `docs/demos/outputs/` again.
 
-```nix
-{
-  imports = [ inputs.shale.nixosModules.site ];
-  services.shale-site = {
-    enable = true;
-    url = "https://docs.example.org";
-    hostName = "docs.example.org";
-    listenAddress = "0.0.0.0";
-    port = 80;
-    openFirewall = true;
-  };
-}
-```
-
-| Option | Default | What it does |
-|---|---|---|
-| `enable` | `false` | Serve the site |
-| `package` | the site of this flake | The site to serve |
-| `media` | `null` | A folder with the clips, served at `/media/`; with `null` the pages load them from GitHub |
-| `url` | `null` | The public address, such as `https://docs.example.org`, for canonical links and the sitemap; with `null` the pages name none |
-| `hostName` | `localhost` | The name of the nginx virtual host |
-| `listenAddress` | `127.0.0.1` | The address that nginx listens on |
-| `port` | `8080` | The port that nginx listens on |
-| `openFirewall` | `false` | Open `port` in the firewall |
-
-The clips are on the branch `media` of the repository. To serve them from your host, check that branch out and give the
-folder to `media`. A path outside the Nix store stays where it is, so a new clip needs no rebuild:
-
-```sh
-git clone --branch media --depth 1 https://github.com/0mega24/shale /srv/shale-media
-```
-
-```nix
-services.shale-site.media = "/srv/shale-media";
-```
-
-The pages play `NAME-web.av1.mp4` or `NAME-web.mp4` and show `NAME-still.jpg` before a clip plays; the folder needs only
-these. The site's own files keep their names until they change, so nginx lets browsers keep them for a year; the clips for a week.
-For TLS, use the usual nginx options of the same host. They replace the module's `listen` list:
-
-```nix
-services.nginx.virtualHosts."docs.example.org" = {
-  enableACME = true;
-  forceSSL = true;
-  listen = [
-    { addr = "0.0.0.0"; port = 80; }
-    { addr = "0.0.0.0"; port = 443; ssl = true; }
-  ];
-};
-security.acme.acceptTerms = true;
-networking.firewall.allowedTCPPorts = [ 443 ];
-```
+The clips are on the branch `media`, not in the history of `main`: `NAME-web.mp4`, the smaller `NAME-web.av1.mp4`, and the still
+picture `NAME-still.jpg`. A page links to `https://github.com/0mega24/shale/blob/media/NAME-web.mp4`, alone in its paragraph.

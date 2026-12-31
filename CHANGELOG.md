@@ -15,6 +15,11 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 - `make promote` starts the new build once, without a screen, before the next login uses it. If it does not start, the installed
   version stays.
 
+### Removed
+
+- The flake no longer has the package `docs` and the module `nixosModules.site`: the documentation site is built elsewhere, from the
+  pages in `docs/`. A page of it is now at `docs.omega24.dev/shale/NAME/`, without `docs/` before the name; the old addresses lead there.
+
 ## [0.1.0-rc.3] - 2026-12-25
 
 The third release candidate, and the first release since the repository became public on 25 December 2026. It is mostly bug

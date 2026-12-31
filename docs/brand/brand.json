@@ -1,0 +1,11 @@
+{
+  "link": {
+    "light": "#1b6381",
+    "dark": "#74b9d3"
+  },
+  "accent": {
+    "light": "#a8432a",
+    "dark": "#f89f7d"
+  },
+  "headings": "Geist"
+}

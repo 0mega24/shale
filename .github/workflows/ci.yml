@@ -67,6 +67,8 @@ jobs:
         with:
           parts: lint
           ccache: debug
+      # Only the names of the clips, for scripts/check-demos.py.
+      - run: git fetch --depth=1 --filter=blob:none origin media:refs/remotes/origin/media
       - run: scripts/ci-phase.sh quick make quick
       - *build
       - run: scripts/ci-phase.sh lint make lint BASE=HEAD^1

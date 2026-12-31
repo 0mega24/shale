@@ -32,6 +32,10 @@ def main():
     links = {page: LINK.findall(prose(page)) for page in pages}
     for page, targets in links.items():
         for target in targets:
+            # A page of the docs site is the file of that name here.
+            if m := re.fullmatch(r'https://docs\.omega24\.dev/shale/([\w/-]+)/(#[\w-]+)?', target):
+                file = next((f for f in (f'docs/{m[1]}.md', f'docs/{m[1]}/index.md') if (ROOT / f).exists()), f'docs/{m[1]}.md')
+                target = f'{"../" * (len(page.parts) - 1)}{file}{m[2] or ""}'
             if re.match(r'[a-zA-Z][\w+.-]*:', target):
                 continue
             name, _, anchor = target.partition('#')
