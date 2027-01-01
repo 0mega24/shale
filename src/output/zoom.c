@@ -184,22 +184,9 @@ void shale_zoom_keep_picture(struct shale_output *output, struct wlr_buffer *pic
 		if (pixman_region32_not_empty(&news)) {
 			pixman_region32_union(&other->zoom_news, &other->zoom_news, &news);
 			wlr_output_update_needs_frame(other->wlr_output);
-			wlr_output_schedule_frame(other->wlr_output); /* it can wait for this one */
 		}
 		pixman_region32_fini(&news);
 	}
-}
-
-bool shale_zoom_waits(struct shale_output *output) {
-	struct shale_output *other;
-	struct shale_zoom_tile tile;
-	wl_list_for_each(other, &output->server->outputs, link) {
-		if (other->zoom_picture == NULL && other->commit_failures == 0 &&
-		    shale_zoom_find_tile(output, other, &tile)) {
-			return true;
-		}
-	}
-	return false;
 }
 
 bool shale_zoom_is_new(struct shale_output *output) {
@@ -217,6 +204,11 @@ static double keep_inside(double start, double size, double at, double edge) {
 	return fmin(at - size * edge, fmax(at - size * (1 - edge), start));
 }
 
+/* The pointer can be seen on it. */
+static bool is_lit(const struct shale_output *output) {
+	return shale_zoom_shows(output) && output->wlr_output->enabled;
+}
+
 /* The middle of the monitor that is nearest to the middle of the desktop, or of the primary one of
  * several, as a part of the desktop: the middle itself can be between two monitors. */
 static struct shale_dpoint center_of(struct shale_server *server) {
@@ -225,7 +217,7 @@ static struct shale_dpoint center_of(struct shale_server *server) {
 	double nearest = INFINITY;
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (!shale_zoom_shows(output)) {
+		if (!is_lit(output)) {
 			continue;
 		}
 		const struct wlr_fbox box = box_of(output);
@@ -263,7 +255,7 @@ static struct wlr_fbox leave_gap(struct shale_server *server, struct wlr_fbox vi
 	double nearest = 1;
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (!shale_zoom_shows(output)) {
+		if (!is_lit(output)) {
 			continue;
 		}
 		const struct wlr_fbox box = box_of(output);

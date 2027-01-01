@@ -461,8 +461,6 @@ void shale_zoom_keep_picture(struct shale_output *output, struct wlr_buffer *pic
 			     const pixman_region32_t *damage);
 /* No picture may show any more: each monitor draws a new one. */
 void shale_zoom_renew(struct shale_server *server);
-/* A monitor that is to show in the frame has no picture yet, and draws one soon. */
-bool shale_zoom_waits(struct shale_output *output);
 /* The frame has another part than the one before. */
 bool shale_zoom_is_new(struct shale_output *output);
 void shale_zoom_shown(struct shale_output *output);

@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import time
+from itertools import product
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -304,8 +305,8 @@ def follows(stage):
     stage.zoom('off', smoothing=0, follow='edge')
 
 
-# Where the second monitor is, with its scale: beside and lower, apart from the first with a gap, above and to the left
-PLACES = (('1280,200', 1.5), ('1500,0', 1), ('-640,-360', 2))
+# Where the second monitor is, with its scale: beside and lower, apart from the first with a gap, turned at the left
+PLACES = (('1280,200', 1.5, 'normal'), ('1500,0', 1, 'normal'), ('-360,-200', 2, '90'))
 
 
 class Desk(Glass):
@@ -325,7 +326,7 @@ class Desk(Glass):
         """The color there, black in a gap, and None next to another color."""
         name = self.monitor_at(x, y)
         colors = set()
-        for dx, dy in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
+        for dx, dy in product((-2, -1, 0, 1, 2), repeat=2):
             if self.monitor_at(x + dx, y + dy) != name:
                 return None
             if name is None:
@@ -376,8 +377,8 @@ def desktop(stage):
     stage.do('node b -t floating; b: blink b')
     stage.ipc('monitor', MONITOR, '--position', '0,0')
     stage.gaps = 0
-    for place, scale in share(PLACES):
-        stage.ipc('monitor', OTHER, '--scale', str(scale), '--position', place)
+    for place, scale, turned in share(PLACES):
+        stage.ipc('monitor', OTHER, '--scale', str(scale), '--transform', turned, '--position', place)
         stage.measure()
         box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == OTHER)
         # a lies over the edge where the two monitors touch, or ends at the gap
@@ -422,7 +423,7 @@ def desktop(stage):
 
 def fingers(stage, what, view, level):
     """A finger reaches the window that its glass shows there, also one of the other monitor."""
-    for name, (box, scale) in stage.boxes.items():
+    for name, (box, _) in stage.boxes.items():
         for part in (.15, .5, .85):
             glass = box['x'] + round(box['width'] * part), box['y'] + round(box['height'] * part)
             place = tuple(view[i] + (glass[i] - stage.all[i]) / level for i in (0, 1))
@@ -496,6 +497,13 @@ def shared(stage):
             stage.move(x, 300)
             stage.tap(*glass, primary)
             assert near(got := stage.reached('b'), (x - 1400, 100)), f'the middle of {primary} shows {got} of b'
+    # Not on a dark one
+    stage.move(1100, 300)
+    shows(GREY, 'a of the first monitor, left of the pointer on the primary one')
+    stage.ipc('monitor', OTHER, '--awake', 'false')
+    shows(BLACK, 'beside the pointer, which is on the only monitor that is awake')
+    stage.ipc('monitor', OTHER, '--awake', 'true')
+    shows(GREY, 'as before')
     stage.ipc('config', 'zoom.follow', 'edge')
     stage.monitors('SIGHUP', 1)
     stage.look(MONITOR, *spot)

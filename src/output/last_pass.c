@@ -138,8 +138,10 @@ static void draw_tiles(struct shale_output *output, struct wlr_render_pass *pass
 		}
 		struct wlr_texture *texture =
 		    wlr_texture_from_buffer(output->wlr_output->renderer, source->zoom_picture);
-		struct wlr_texture **kept =
-		    texture != NULL ? wl_array_add(textures, sizeof(struct wlr_texture *)) : NULL;
+		struct wlr_texture **kept = texture != NULL
+						? (struct wlr_texture **)wl_array_add(
+						      textures, sizeof(struct wlr_texture *))
+						: NULL;
 		if (kept == NULL) {
 			wlr_texture_destroy(texture);
 			continue;
@@ -282,6 +284,44 @@ static void copy_for_capture(struct shale_output *output) {
 	}
 }
 
+/* Before the next frame of this monitor: another one shows a part of it now. Its damage stays, so
+ * that frame draws the same again. */
+static void draw_picture(struct shale_output *output) {
+	struct wlr_output *wo = output->wlr_output;
+	const struct wlr_drm_format *format = output->hdr ? fx_light_format(wo->renderer) : NULL;
+	/* The table of a night light is for its own frame. */
+	bool *new_table = &output->scene_output->WLR_PRIVATE.gamma_lut_changed;
+	const bool recolors = *new_table;
+	*new_table = false;
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	shale_fx_blur_prepare_output(output);
+	fx_white = output->hdr ? (float)output->sdr_brightness : FX_WHITE;
+	if ((!output->hdr || format != NULL) &&
+	    shale_output_match_swapchain(wo, &output->last_pass_swapchain, wo->width, wo->height,
+					 format) &&
+	    wlr_scene_output_build_state(output->scene_output, &state,
+					 &(struct wlr_scene_output_state_options){
+					     .swapchain = output->last_pass_swapchain}) &&
+	    state.buffer != NULL) {
+		shale_zoom_keep_picture(output, state.buffer, &state.damage);
+	}
+	fx_white = FX_WHITE;
+	*new_table = recolors;
+	wlr_output_state_finish(&state);
+}
+
+static void draw_missing_pictures(struct shale_output *output) {
+	struct shale_output *other;
+	wl_list_for_each(other, &output->server->outputs, link) {
+		struct shale_zoom_tile tile;
+		if (other != output && other->zoom_picture == NULL &&
+		    shale_zoom_find_tile(output, other, &tile)) {
+			draw_picture(other);
+		}
+	}
+}
+
 bool shale_last_pass_commit(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
 	if (!wlr_scene_output_needs_frame(output->scene_output)) {
@@ -295,6 +335,9 @@ bool shale_last_pass_commit(struct shale_output *output) {
 		shale_last_pass_update(output);
 	}
 	bool zooms = shale_zoom_shows(output), finishes = output->tilt != 0 || output->hdr;
+	if (zooms) {
+		draw_missing_pictures(output);
+	}
 	const struct wlr_drm_format *format = output->hdr ? fx_light_format(wo->renderer) : NULL;
 	struct wlr_swapchain **larger = finishes ? &output->straight_swapchain : &wo->swapchain;
 	struct wlr_output_state state;
@@ -323,9 +366,6 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	if (ok && zooms) {
 		shale_zoom_keep_picture(output, state.buffer, &state.damage);
 	}
-	/* Its old frame stays for a moment, instead of a black part. */
-	bool waiting = ok && zooms && shale_zoom_waits(output);
-	ok = ok && !waiting;
 	/* A window with the signal of the monitor can be the frame as it is. */
 	bool drawn = ok && wlr_swapchain_has_buffer(output->last_pass_swapchain, state.buffer);
 	if (zooms) {
@@ -365,9 +405,6 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	wlr_buffer_unlock(output->straight);
 	output->straight = NULL;
 	wlr_output_state_finish(&state);
-	if (waiting) {
-		return true; /* the other monitor asks for the next frame */
-	}
 	/* The kernel can be busy for a moment: that is no refusal. */
 	if (!ok && output->hdr && (!can || (switches && output->commit_failures > 1))) {
 		shale_hdr_refuse(output);
