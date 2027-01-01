@@ -57,6 +57,10 @@ class Stage(Session):
         self.wait(lambda: name in self.windows(), f'the window {name}')
         return client
 
+    def x11(self, name):
+        self.x11_display()
+        self.open(name, program='X11_TEST_CLIENT_BIN')
+
     def windows(self):
         return {w['app_id']: w for w in self.state().listed()}
 

@@ -518,6 +518,8 @@ void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel) {
 	wlr_scene_node_destroy(&toplevel->scene_tree->node);
 	toplevel->scene_tree = NULL;
 	toplevel->content_tree = NULL;
+	/* An X11 window outlives its scene, and a slide of its workspace goes on without it. */
+	memset(&toplevel->slide, 0, sizeof(toplevel->slide));
 	toplevel->blur = NULL;
 	for (int i = 0; i < 4; i++) {
 		toplevel->border[i] = NULL;
