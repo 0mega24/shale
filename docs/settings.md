@@ -165,7 +165,7 @@ their own cursor, and applications started later get `XCURSOR_THEME` and `XCURSO
 | `zoom.max` | number | `1` | - | Highest zoom level, 1 to 8; `1` turns zoom off |
 | `zoom.duration_ms` | integer ms | `0` | - | Duration of a change to a new zoom level, 0 to 10000; `0`: immediate |
 | `zoom.curve` | curve | `ease-out` | - | Easing curve of a zoom level change: `linear`, `ease-out` or `cubic-bezier(X1,Y1,X2,Y2)`, as the `curve` of an `animation()` |
-| `zoom.follow` | `edge`, `center` | `edge` | - | How the zoomed view follows the pointer: `edge` moves it when the pointer nears its edge, `center` keeps the pointer in the middle |
+| `zoom.follow` | `edge`, `center` | `edge` | - | How the zoomed view follows the pointer: `edge` moves it when the pointer nears its edge, `center` keeps the pointer in the middle of the monitor nearest the middle of the layout |
 | `zoom.smoothing` | integer ms | `0` | - | How long the zoomed view takes to catch up with the pointer, 0 to 10000; `0`: it moves with the pointer |
 | `underscan.top` | integer px | `0` | monitor | Free space at the top edge of the monitor, above the bars |
 | `underscan.right` | integer px | `0` | monitor | Free space at the right edge of the monitor |

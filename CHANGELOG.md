@@ -12,6 +12,8 @@ The groups come from the Conventional Commit types: `feat` goes under Added, `fi
 
 ### Changed
 
+- The zoom magnifies the whole desktop instead of one monitor. All monitors zoom together around the pointer and show one
+  image. `shalec monitor --zoom` zooms all monitors, also when a monitor is named. You can no longer zoom one monitor alone (#592).
 - `make promote` starts the new build once, without a screen, before the next login uses it. If it does not start, the installed
   version stays.
 

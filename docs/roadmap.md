@@ -61,6 +61,7 @@ Each request of the owner has a row here, so that none gets lost between plans.
 | Where windows go when a monitor is unplugged | Done | shale-h52t |
 | Underscan, rotation, tilt | Done | shale-ihjz.5 |
 | Smooth zoom that follows the pointer | Done | shale-5gnv |
+| Zoom of the whole desktop, over all monitors | Done. Left: real monitors | shale-ez8 |
 | Gradient and animated borders, indicators for window states | Done | shale-t26a.13, .18 |
 | Applications reopen after a login | Done as a Lua plugin | shale-t26a.12 |
 | Swipes that follow the fingers, VRR, settings per device | Done. Left: a real touchpad | shale-t26a.3, shale-m0e, shale-484 |
@@ -90,6 +91,20 @@ Each request of the owner has a row here, so that none gets lost between plans.
 
 Every decision that still explains the code or the plan, newest first. The [architecture](architecture.md) describes how shale
 works, and [removed features](removed.md) lists what was removed.
+
+### 2027-01-01: the zoom covers the whole desktop (owner, #592)
+
+- The zoom of the whole desktop replaces the zoom of one monitor. There is one behavior and no setting to choose between them.
+- `zoom.follow = "center"` keeps the pointer in the middle of the monitor nearest to the middle of the layout. On a tie it
+  uses the primary monitor if that is one of them. It does not use the middle of the layout itself, because that point can
+  fall on a bezel or a gap.
+- Focus, new windows and key bindings follow the desktop content under the pointer, as without the zoom, because the zoom
+  changes only the picture.
+
+How it works: each monitor still draws its own scene. The last pass then composes each glass from the finished pictures of
+all monitors.
+
+Rejected: moving the scene view of each monitor. Every pan would then redraw the scene with its blurs.
 
 ### 2026-12-25: users install release tags, and main is for developers (owner, shale-nj1.27)
 

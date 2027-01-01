@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: BSD-2-Clause
--- Zoom: magnify the part of the monitor around the pointer.
+-- Zoom: magnify the desktop around the pointer, on all monitors.
 
 config({
     ["zoom.max"] = 8,

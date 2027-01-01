@@ -23,6 +23,15 @@ struct shale_spring {
 	double at, speed; /* in a ms */
 };
 
+/* Of all monitors together. */
+struct shale_zoom {
+	double level, to; /* how much larger a part of the desktop shows, 1 for not; the goal */
+	struct shale_ramp ramp;	  /* of the logarithm of the level: each step looks the same */
+	struct shale_spring x, y; /* top left corner of the part, in the layout */
+	bool moves;
+	uint32_t ms; /* of the last step */
+};
+
 enum shale_vrr {
 	SHALE_VRR_OFF,
 	SHALE_VRR_ON,
@@ -90,14 +99,12 @@ struct shale_output {
 	bool private_shown;		     /* the last frame has private pixels */
 	struct wl_listener private_commit;
 
-	double zoom, zoom_to;	     /* how much larger a part shows now, 1 for not; the goal */
-	struct shale_ramp zoom_ramp; /* of the logarithm of the level: each step looks the same */
-	struct shale_spring zoom_x, zoom_y; /* top left corner of the part, in logical pixels */
-	bool zoom_moves;
-	uint32_t zoom_ms;	       /* of the last step */
-	bool zoom_frame;	       /* the commit that runs has the large picture */
-	struct wlr_fbox zoom_shown;    /* the part in the last frame, or empty */
-	pixman_region32_t zoom_damage; /* of the frame before it was made larger */
+	bool zoom_frame;		 /* the commit that runs has the large picture */
+	struct wlr_fbox zoom_shown;	 /* the part of the desktop in the last frame, or empty */
+	pixman_region32_t zoom_damage;	 /* of the frame before it was made larger */
+	struct wlr_buffer *zoom_picture; /* that one: the other monitors show parts of it */
+	pixman_region32_t zoom_private;	 /* the pixels of private windows in it */
+	pixman_region32_t zoom_news;	 /* what other pictures changed in the next frame */
 
 	double tilt;					/* degrees, clockwise on the glass */
 	bool hdr;					/* the setting, if the monitor can */
@@ -368,6 +375,9 @@ bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 /* private.c */
 void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
+/* Where a picture of the scene that the monitor draws now shows something of private windows. */
+void shale_private_find_pixels(struct shale_output *output, const struct wlr_buffer *picture,
+			       pixman_region32_t *region);
 /* A client takes pictures of the monitor now, or records it. */
 bool shale_output_is_captured(const struct shale_output *output);
 /* After a change of the rules, or of what they match: a title, class, parent or new window. */
@@ -421,21 +431,39 @@ bool shale_toplevel_is_recorded(struct shale_toplevel *toplevel);
 
 /* zoom.c */
 /* Both say what is wrong, or NULL. */
-const char *shale_zoom_set(struct shale_output *output, double level);
-const char *shale_zoom_step(struct shale_output *output, int steps);
-void shale_zoom_off(struct shale_output *output);
+const char *shale_zoom_set(struct shale_server *server, double level);
+const char *shale_zoom_step(struct shale_server *server, int steps);
+void shale_zoom_off(struct shale_server *server);
 void shale_zoom_configure(struct shale_server *server);
 /* The pointer moved: the view goes along. */
 void shale_zoom_follow(struct shale_server *server);
 /* The next step of the level and the view; true while one of them moves. */
 bool shale_zoom_tick(struct shale_server *server, uint32_t now);
-/* From a place on the glass to the one that shows there, both in the logical pixels of the monitor.
- */
-struct shale_dpoint shale_zoom_point(struct shale_output *output, struct shale_dpoint glass);
-/* The part that shows, in the buffer of the monitor. */
-struct wlr_fbox shale_zoom_crop(struct shale_output *output);
-/* From the pixels of the scene to those of the frame that is committed now, before its tilt. */
-void shale_zoom_region(struct shale_output *output, pixman_region32_t *region);
+/* One came, went, moved, slept or woke. */
+void shale_zoom_monitors_changed(struct shale_server *server);
+/* From a place on the glass to the one that shows there, both in the logical pixels of the monitor:
+ * it can be on another one. False: a gap between the monitors is there. */
+bool shale_zoom_point(struct shale_output *output, struct shale_dpoint *at);
+/* The zoom is on, and this monitor is a part of the desktop. */
+bool shale_zoom_shows(const struct shale_output *output);
+/* What a frame has of the picture of a monitor, itself or another one. False: nothing. */
+struct shale_zoom_tile {
+	struct wlr_fbox src; /* in the picture */
+	struct wlr_box dst;  /* in the frame */
+};
+bool shale_zoom_find_tile(struct shale_output *output, struct shale_output *source,
+			  struct shale_zoom_tile *tile);
+/* From the pixels of the picture of `source` to those of the frame, before its tilt. */
+void shale_zoom_region(struct shale_output *output, struct shale_output *source,
+		       pixman_region32_t *region);
+/* The monitor has drawn its scene, with this damage. */
+void shale_zoom_keep_picture(struct shale_output *output, struct wlr_buffer *picture,
+			     const pixman_region32_t *damage);
+/* No picture may show any more: each monitor draws a new one. */
+void shale_zoom_renew(struct shale_server *server);
+/* The frame has another part than the one before. */
+bool shale_zoom_is_new(struct shale_output *output);
+void shale_zoom_shown(struct shale_output *output);
 
 /* last_pass.c */
 void shale_last_pass_init(struct shale_output *output);

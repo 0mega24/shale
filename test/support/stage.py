@@ -73,7 +73,8 @@ class Stage(Session):
         boxes = [m['box'] for m in self.state().monitors.values() if m['awake']]
         self.left = min(box['x'] for box in boxes)
         self.width = max(box['x'] + box['width'] for box in boxes) - self.left
-        self.height = max(box['y'] + box['height'] for box in boxes)
+        self.top = min(box['y'] for box in boxes)
+        self.height = max(box['y'] + box['height'] for box in boxes) - self.top
 
     def at(self, name, x=10, y=10):
         """The place of a point in a window."""
@@ -81,7 +82,7 @@ class Stage(Session):
         return box['x'] + x, box['y'] + y
 
     def move(self, x, y):
-        self.hand('pointer', str(int(x) - self.left), str(y), str(self.width), str(self.height))
+        self.hand('pointer', str(int(x) - self.left), str(int(y) - self.top), str(self.width), str(self.height))
 
     def press(self, button=LEFT):
         self.hand('button', str(button), '1')

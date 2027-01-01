@@ -117,7 +117,7 @@ A box is `{"x","y","width","height"}` in logical pixels of the whole layout.
 | `mode` | What the monitor displays: `width` and `height` in physical pixels, before `scale` and `transform`, and `refresh_rate` in Hz, such as `59.951`, or `null` when unknown. With `vrr` active, the rate can be lower |
 | `scale`, `transform` | Such as `1.25`, and `normal`, `90`, `flipped-90` |
 | `vrr` | Variable refresh rate: whether it is `supported`, the `setting` (`off`, `on`, `fullscreen`), and whether it is `active` now |
-| `zoom` | The magnification, `1.0` for none. While the zoom animates, the level it is moving to. The boxes do not change with it |
+| `zoom` | The magnification, `1.0` for none, the same for each monitor. While the zoom animates, the level it is moving to. The boxes do not change with it |
 
 | Workspace | Description |
 |---|---|

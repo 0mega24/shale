@@ -429,9 +429,9 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	wl_signal_add(&lock->events.unlock, &server->session_lock_unlock);
 	server->session_lock_destroy.notify = session_lock_destroy;
 	wl_signal_add(&lock->events.destroy, &server->session_lock_destroy);
+	shale_zoom_off(server);
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		shale_zoom_off(output);
 		shale_session_lock_output_update(output);
 	}
 	shale_session_lock_restack(server);

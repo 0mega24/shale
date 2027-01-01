@@ -11,13 +11,15 @@
 #include <wlr/render/swapchain.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/render/wlr_texture.h>
+#include <wlr/util/transform.h>
 
 #include "render/fx/scene.h"
 #include "shale.h"
 
 void shale_last_pass_update(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
-	bool holds = output->zoom > 1 || output->tilt != 0 ||
+	bool zooms = shale_zoom_shows(output);
+	bool holds = zooms || output->tilt != 0 ||
 		     (output->hdr && (!output->hdr_bits || shale_hdr_night_light(output) != NULL));
 	/* The frame that leaves HDR is one of the last pass too. */
 	bool on = holds || output->hdr || wo->image_description != NULL;
@@ -33,7 +35,7 @@ void shale_last_pass_update(struct shale_output *output) {
 		wlr_swapchain_destroy(output->last_pass_swapchain);
 		output->last_pass_swapchain = NULL;
 	}
-	if (output->zoom <= 1 || (output->tilt == 0 && !output->hdr)) {
+	if (!zooms || (output->tilt == 0 && !output->hdr)) {
 		wlr_swapchain_destroy(output->straight_swapchain);
 		output->straight_swapchain = NULL;
 	}
@@ -119,6 +121,46 @@ static void turn_region(pixman_region32_t *turned, const pixman_region32_t *regi
 				       (unsigned)frame->height);
 }
 
+/* The parts of all pictures that are on this glass, and black where the layout has a gap. Each
+ * texture stays until the pass is done. */
+static void draw_tiles(struct shale_output *output, struct wlr_render_pass *pass,
+		       const struct wlr_buffer *frame, struct wl_array *textures) {
+	wlr_render_pass_add_rect(pass, &(struct wlr_render_rect_options){
+					   .box = {0, 0, frame->width, frame->height},
+					   .color = {0, 0, 0, 1},
+					   .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+				       });
+	struct shale_output *source;
+	wl_list_for_each(source, &output->server->outputs, link) {
+		struct shale_zoom_tile tile;
+		if (source->zoom_picture == NULL || !shale_zoom_find_tile(output, source, &tile)) {
+			continue;
+		}
+		struct wlr_texture *texture =
+		    wlr_texture_from_buffer(output->wlr_output->renderer, source->zoom_picture);
+		struct wlr_texture **kept = texture != NULL
+						? (struct wlr_texture **)wl_array_add(
+						      textures, sizeof(struct wlr_texture *))
+						: NULL;
+		if (kept == NULL) {
+			wlr_texture_destroy(texture);
+			continue;
+		}
+		*kept = texture;
+		wlr_render_pass_add_texture(
+		    pass, &(struct wlr_render_texture_options){
+			      .texture = texture,
+			      .src_box = tile.src,
+			      .dst_box = tile.dst,
+			      .transform = wlr_output_transform_compose(
+				  wlr_output_transform_invert(source->wlr_output->transform),
+				  output->wlr_output->transform),
+			      .filter_mode = WLR_SCALE_FILTER_BILINEAR,
+			      .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+			  });
+	}
+}
+
 static bool draw(struct shale_output *output, const struct wlr_output_state *state,
 		 struct wlr_buffer *frame, uint64_t point, const pixman_region32_t *finished) {
 	struct wlr_output *wo = output->wlr_output;
@@ -132,22 +174,28 @@ static bool draw(struct shale_output *output, const struct wlr_output_state *sta
 	};
 	struct wlr_render_pass *pass =
 	    wlr_renderer_begin_buffer_pass(wo->renderer, frame, &options);
-	/* Without our shaders the picture stays straight. */
-	if (pass != NULL &&
-	    (finished == NULL ||
-	     !fx_pass_add_finished(pass, texture, finished, buffer_tilt(output), output->hdr,
-				   output->hdr ? shale_hdr_night_light(output) : NULL))) {
-		wlr_render_pass_add_texture(
-		    pass, &(struct wlr_render_texture_options){
-			      .texture = texture,
-			      .src_box =
-				  finished == NULL ? shale_zoom_crop(output) : (struct wlr_fbox){0},
-			      .dst_box = {0, 0, frame->width, frame->height},
-			      .filter_mode = WLR_SCALE_FILTER_BILINEAR,
-			      .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
-			  });
+	struct wl_array textures;
+	wl_array_init(&textures);
+	if (pass != NULL && finished == NULL) {
+		draw_tiles(output, pass, frame, &textures);
+	} else if (pass != NULL &&
+		   /* Without our shaders the picture stays straight. */
+		   !fx_pass_add_finished(pass, texture, finished, buffer_tilt(output), output->hdr,
+					 output->hdr ? shale_hdr_night_light(output) : NULL)) {
+		wlr_render_pass_add_texture(pass,
+					    &(struct wlr_render_texture_options){
+						.texture = texture,
+						.dst_box = {0, 0, frame->width, frame->height},
+						.filter_mode = WLR_SCALE_FILTER_BILINEAR,
+						.blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+					    });
 	}
 	bool ok = pass != NULL && wlr_render_pass_submit(pass);
+	struct wlr_texture **used;
+	wl_array_for_each(used, &textures) {
+		wlr_texture_destroy(*used);
+	}
+	wl_array_release(&textures);
 	wlr_texture_destroy(texture);
 	return ok;
 }
@@ -174,14 +222,14 @@ static bool redraw(struct shale_output *output, struct wlr_output_state *state,
 	} else {
 		/* Another part is all new. The same one has only the changes of the scene: a client
 		 * that waits for a change asks for a frame, and with more it would never end. */
-		struct wlr_fbox crop = shale_zoom_crop(output);
 		pixman_region32_union_rect(&changed, &changed, 0, 0, (unsigned)frame->width,
 					   (unsigned)frame->height);
-		if (wlr_fbox_equal(&crop, &output->zoom_shown)) {
+		if (!shale_zoom_is_new(output)) {
 			pixman_region32_t part;
 			pixman_region32_init(&part);
 			pixman_region32_copy(&part, &state->damage);
-			shale_zoom_region(output, &part);
+			shale_zoom_region(output, output, &part);
+			pixman_region32_union(&part, &part, &output->zoom_news);
 			pixman_region32_intersect(&changed, &changed, &part);
 			pixman_region32_fini(&part);
 		}
@@ -236,6 +284,44 @@ static void copy_for_capture(struct shale_output *output) {
 	}
 }
 
+/* Before the next frame of this monitor: another one shows a part of it now. Its damage stays, so
+ * that frame draws the same again. */
+static void draw_picture(struct shale_output *output) {
+	struct wlr_output *wo = output->wlr_output;
+	const struct wlr_drm_format *format = output->hdr ? fx_light_format(wo->renderer) : NULL;
+	/* The table of a night light is for its own frame. */
+	bool *new_table = &output->scene_output->WLR_PRIVATE.gamma_lut_changed;
+	const bool recolors = *new_table;
+	*new_table = false;
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	shale_fx_blur_prepare_output(output);
+	fx_white = output->hdr ? (float)output->sdr_brightness : FX_WHITE;
+	if ((!output->hdr || format != NULL) &&
+	    shale_output_match_swapchain(wo, &output->last_pass_swapchain, wo->width, wo->height,
+					 format) &&
+	    wlr_scene_output_build_state(output->scene_output, &state,
+					 &(struct wlr_scene_output_state_options){
+					     .swapchain = output->last_pass_swapchain}) &&
+	    state.buffer != NULL) {
+		shale_zoom_keep_picture(output, state.buffer, &state.damage);
+	}
+	fx_white = FX_WHITE;
+	*new_table = recolors;
+	wlr_output_state_finish(&state);
+}
+
+static void draw_missing_pictures(struct shale_output *output) {
+	struct shale_output *other;
+	wl_list_for_each(other, &output->server->outputs, link) {
+		struct shale_zoom_tile tile;
+		if (other != output && other->zoom_picture == NULL &&
+		    shale_zoom_find_tile(output, other, &tile)) {
+			draw_picture(other);
+		}
+	}
+}
+
 bool shale_last_pass_commit(struct shale_output *output) {
 	struct wlr_output *wo = output->wlr_output;
 	if (!wlr_scene_output_needs_frame(output->scene_output)) {
@@ -248,7 +334,10 @@ bool shale_last_pass_commit(struct shale_output *output) {
 		*new_table = false;
 		shale_last_pass_update(output);
 	}
-	bool zooms = output->zoom > 1, finishes = output->tilt != 0 || output->hdr;
+	bool zooms = shale_zoom_shows(output), finishes = output->tilt != 0 || output->hdr;
+	if (zooms) {
+		draw_missing_pictures(output);
+	}
 	const struct wlr_drm_format *format = output->hdr ? fx_light_format(wo->renderer) : NULL;
 	struct wlr_swapchain **larger = finishes ? &output->straight_swapchain : &wo->swapchain;
 	struct wlr_output_state state;
@@ -273,6 +362,9 @@ bool shale_last_pass_commit(struct shale_output *output) {
 	if (ok) {
 		pixman_region32_subtract(waits, waits, &state.damage);
 		pixman_region32_copy(&output->zoom_damage, &state.damage);
+	}
+	if (ok && zooms) {
+		shale_zoom_keep_picture(output, state.buffer, &state.damage);
 	}
 	/* A window with the signal of the monitor can be the frame as it is. */
 	bool drawn = ok && wlr_swapchain_has_buffer(output->last_pass_swapchain, state.buffer);
@@ -307,7 +399,7 @@ bool shale_last_pass_commit(struct shale_output *output) {
 		pixman_region32_union(waits, waits, &before);
 		*new_table |= recolors;
 	} else if (zooms) {
-		output->zoom_shown = shale_zoom_crop(output);
+		shale_zoom_shown(output);
 	}
 	pixman_region32_fini(&before);
 	wlr_buffer_unlock(output->straight);
@@ -326,6 +418,9 @@ bool shale_last_pass_commit(struct shale_output *output) {
 static void handle_commit(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, last_pass_commit);
 	struct wlr_output_event_commit *event = data;
+	if (event->state->committed & WLR_OUTPUT_STATE_ENABLED) {
+		shale_zoom_monitors_changed(output->server);
+	}
 	if (event->state->allow_reconfiguration) {
 		output->hdr_bits =
 		    (event->state->committed & WLR_OUTPUT_STATE_BUFFER) &&
@@ -347,6 +442,8 @@ void shale_last_pass_init(struct shale_output *output) {
 	wlr_damage_ring_init(&output->tilt_ring);
 	pixman_region32_init(&output->straight_damage);
 	pixman_region32_init(&output->zoom_damage);
+	pixman_region32_init(&output->zoom_private);
+	pixman_region32_init(&output->zoom_news);
 	output->last_pass_commit.notify = handle_commit;
 	wl_signal_add(&output->wlr_output->events.commit, &output->last_pass_commit);
 }
@@ -359,4 +456,8 @@ void shale_last_pass_finish(struct shale_output *output) {
 	wlr_damage_ring_finish(&output->tilt_ring);
 	pixman_region32_fini(&output->straight_damage);
 	pixman_region32_fini(&output->zoom_damage);
+	pixman_region32_fini(&output->zoom_private);
+	pixman_region32_fini(&output->zoom_news);
+	wlr_buffer_unlock(output->zoom_picture);
+	output->zoom_picture = NULL;
 }

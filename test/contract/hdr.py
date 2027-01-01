@@ -545,6 +545,11 @@ def fresh(stage):
     stage.ipc('monitor', MONITOR, '--mode', '1920x1080')
     stage.move(2500, 700)  # the other monitor is there now
     grey('a new mode')
+    # Half of this glass shows the other monitor, which has no HDR
+    stage.start('beside')
+    stage.ipc('monitor', OTHER, '--mode', '1280x1080', '-f')
+    stage.named['beside']('layer', 'beside', 'background', '0')
+    stage.move(3190, 700)
     stage.ipc('monitor', MONITOR, '--zoom', '2')
     grey('the zoom')
     for zoom in '2', '1':

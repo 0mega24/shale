@@ -221,7 +221,7 @@ focused one; after `-f`, it applies to the subspace that `-f` shows.
 | `--awake` | `true\|false` | `false` turns the monitor's power off now, until the next key, button, touch or pointer movement. `true` turns it on again. `shalec monitor all --awake false` applies to all monitors; `all` accepts no other flag |
 | `--primary` | | Make this monitor the primary one: its EDID identity moves to the front of the `monitor.primary` list, and the rest of the list stays for when it is gone. The primary monitor shows the lock prompt, and a desktop shell should treat it as the main one |
 | `--mirror` | `SRC_SEL\|off` | Show the image of `SRC_SEL` on this monitor. The mirror leaves the layout: its subspaces move to other monitors as after an unplug, its bars close, and applications see one monitor. It shows the whole image, with black bars when the aspect ratios differ. `off` makes it a normal monitor again. While the session is locked, a mirror stays black until its source shows the lock |
-| `--zoom` | `+\|-\|N\|off` | Magnify part of the monitor `N` times, up to [`zoom.max`](monitors.md#zoom), or by half a level more or less |
+| `--zoom` | `+\|-\|N\|off` | Magnify all monitors `N` times, up to [`zoom.max`](monitors.md#zoom), or by half a level more or less, also when a monitor is named |
 
 - All monitor settings in one command are checked and applied together. The last enabled monitor cannot be turned off, and
   `--enabled false` accepts no other flag.

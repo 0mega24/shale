@@ -376,7 +376,7 @@ config({
     ["zoom.curve"] = "ease-out",
     -- integer ms: Duration of a change to a new zoom level, 0 to 10000; `0`: immediate
     ["zoom.duration_ms"] = 0,
-    -- `edge`, `center`: How the zoomed view follows the pointer: `edge` moves it when the pointer nears its edge, `center` keeps the pointer in the middle
+    -- `edge`, `center`: How the zoomed view follows the pointer: `edge` moves it when the pointer nears its edge, `center` keeps the pointer in the middle of the monitor nearest the middle of the layout
     ["zoom.follow"] = "edge",
     -- number: Highest zoom level, 1 to 8; `1` turns zoom off
     ["zoom.max"] = 1,
