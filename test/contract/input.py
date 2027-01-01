@@ -1764,6 +1764,7 @@ CHANGE = [[
     ('its popup goes along', 'two', 'b: popup menu b 150 100 100 60; heard b mapped menu; shows 760 400 808080; ipc subspace -f three; '
      f'{HALF}; shows 120 400 808080; shows 760 400 000000; {REST}; b: close menu', 'c s'),
     ('the window that leaves closes', 'one', f'ipc subspace -f two; {HALF}; a: close a; heard a closed a; {REST}; a: open a; node a -w one', 'b s'),
+    ('an X11 window that leaves hides itself', 'one', f'x11 x; still; ipc subspace -f two; {HALF}; x: unmap x; gone x; {REST}; edge b 0', 'b s'),
     ('a window opens', 'one', f'ipc subspace -f two; {HALF}; f: open f fixed; shows 500 340 808080; shows 800 340 000000; {REST}; f: close f; heard f closed f', 'b s'),
     ('its monitor goes away', 'one side', f'ipc subspace -f both; {HALF}; monitors SIGHUP 1; edge d 0; monitors SIGUSR2 2; {REST}', 'd e'),
     ('a lock', 'one', f'ipc subspace -f two; {HALF}; hand: lock; heard hand locked; hand: unlock; edge b 0', 'b s'),
@@ -1852,6 +1853,9 @@ class Follow(Stage):
         beyond = ('HEADLESS-1', 760, 0, 520, 720) if second else ('HEADLESS-2', 0, 0, 520, 720)
         got = self.look(*beyond)
         assert got == BLACK, f'{name} at {by} is over the edge of its monitor: {got}'
+
+    def gone(self, name):
+        self.wait(lambda: name not in self.windows(), f'{name} to be gone')
 
     def shows(self, x, y, color):
         self.still()
@@ -2021,10 +2025,6 @@ class Snap(Stage):
 
     def on(self, name, subspace):
         self.until(lambda: self.windows()[name]['subspace']['name'] == subspace, f'{name} on {subspace}')
-
-    def x11(self, name):
-        self.x11_display()
-        self.open(name, program='X11_TEST_CLIENT_BIN')
 
 
 def snap():
