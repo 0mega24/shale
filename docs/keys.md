@@ -211,7 +211,7 @@ Workspaces: next, previous and last used, and keys that minimize or close all wi
 
 ## [zoom.lua](../contrib/examples/zoom.lua)
 
-Zoom: magnify the part of the monitor around the pointer.
+Zoom: magnify the desktop around the pointer, on all monitors.
 
 | Key | What it does |
 |---|---|

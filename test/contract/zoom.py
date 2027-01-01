@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause
-"""The zoom of a monitor: a finger and the pointer reach what the picture shows under them, the view follows the pointer,
-and the lock ends it."""
+"""The zoom of the desktop: a finger and the pointer reach what the picture shows under them, the view follows the pointer
+over all monitors, and the lock ends it."""
 import os
 import subprocess
 import sys
@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from session import Failed  # noqa: E402
+from session import Failed, share  # noqa: E402
 from stage import FAKES, Stage  # noqa: E402
 
 BLACK, GREY, WHITE = '000000', '808080', 'ffffff'
@@ -19,10 +19,16 @@ SHAPES = ((1, 'normal'), (1.5, 'normal'), (1.3333, '90'), (1.25, '180'), (1.5, '
 
 
 class Glass(Stage):
-    def zoom(self, level, monitor=MONITOR, **options):
+    def zoom(self, level, **options):
         for name, value in options.items():
             self.ipc('config', f'zoom.{name}', str(value))
-        self.ipc('monitor', monitor, '--zoom', str(level))
+        self.ipc('monitor', '--zoom', str(level))
+
+    def alone(self, alone=True):
+        """The desktop is the first monitor, or both."""
+        self.ipc('monitor', OTHER, '--enabled', 'false' if alone else 'true')
+        self.ipc('monitor', MONITOR, '-f')
+        self.measure()
 
     def level(self):
         """How much larger the picture is now, by a finger 400 pixels from the pointer at 10, 10 in the window a."""
@@ -97,17 +103,6 @@ def view(stage):
         assert near(got, corner), f'the pointer at {pointer}: the view starts at {got}, not {corner}'
     stage.tap(1280, 720)
     assert near(stage.reached('a'), (1279, 719))
-    # The pointer on the other monitor moves nothing, and nothing is larger there
-    b = stage.start('b', 'touch')
-    stage.ipc('monitor', OTHER, '-f')
-    b('open', 'b')
-    stage.wait(lambda: 'b' in stage.windows(), 'the window b')
-    stage.do('node b -t fullscreen; rest')
-    stage.move(1900, 300)
-    stage.tap(0, 0)
-    assert near(stage.reached('a'), (960, 540))
-    stage.tap(1280 + 500, 300, OTHER)
-    assert near(stage.reached('b'), (500, 300))
     # A step around the middle of the view
     stage.zoom('-')
     stage.tap(640, 360)
@@ -149,19 +144,13 @@ def ends(stage):
     locker('unlock')
     locker.kill()
     level(1, 'after the lock')
-    stage.zoom(3)
-    stage.ipc('monitor', MONITOR, '--enabled', 'false')
-    stage.ipc('monitor', MONITOR, '--enabled', 'true', '--position', '-1280,0')
-    stage.do('rest')
-    stage.tap(-640, 0)
-    assert near(stage.reached('a'), (640, 0)), 'after the monitor was off'
 
 
 def captures(stage):
     """A picture of the monitor and a mirror have the zoom, a picture of the window has not."""
     stage.do('node a -t floating; rest')
     x, y = stage.at('a', 0, 0)
-    stage.do(f'node a -v {200 - x} {200 - y}; rest; a: blink a')  # its edge passes the area below when the view moves
+    stage.do(f'node a -v {600 - x} {200 - y}; rest; a: blink a')  # its edge passes the area below when the view moves
     x, y = stage.at('a', 60, 60)
     stage.move(x, y)
     stage.zoom(4)
@@ -191,7 +180,7 @@ def captures(stage):
         before = stage.look(MONITOR, *mark)
         stage.ipc('config', 'zoom.follow', 'center' if smoothing == 0 else 'edge')
         stage.ipc('config', 'zoom.smoothing', str(smoothing))
-        stage.move(place + (300 if smoothing else 0), y)
+        stage.move(place + (1000 if smoothing else 0), y)  # the second time to the other monitor
         stage.until(lambda: stage.look(MONITOR, *mark) != before, 'another part')
         stage.still()
         waited(stage.look(MONITOR, *mark))
@@ -315,15 +304,226 @@ def follows(stage):
     stage.zoom('off', smoothing=0, follow='edge')
 
 
-with Glass('config{["animation.profile"] = "none", ["zoom.max"] = 8}') as stage:
+# Where the second monitor is, with its scale: beside and lower, apart from the first with a gap, above and to the left
+PLACES = (('1280,200', 1.5), ('1500,0', 1), ('-640,-360', 2))
+
+
+class Desk(Glass):
+    """Both monitors, with what each place of the desktop shows without the zoom."""
+    def remember(self):
+        self.boxes = {m['connector']: (m['box'], m['scale']) for m in self.state().monitors.values()}
+        self.plain = {name: self.capture(name) for name in self.boxes}
+        x, y = (min(box[axis] for box, _ in self.boxes.values()) for axis in 'xy')
+        self.all = (x, y, *(max(box[axis] + box[size] for box, _ in self.boxes.values()) - start
+                            for axis, size, start in (('x', 'width', x), ('y', 'height', y))))
+
+    def monitor_at(self, x, y):
+        return next((name for name, (box, _) in self.boxes.items()
+                     if 0 <= x - box['x'] < box['width'] and 0 <= y - box['y'] < box['height']), None)
+
+    def without_zoom(self, x, y):
+        """The color there, black in a gap, and None next to another color."""
+        name = self.monitor_at(x, y)
+        colors = set()
+        for dx, dy in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
+            if self.monitor_at(x + dx, y + dy) != name:
+                return None
+            if name is None:
+                colors.add(bytes(3))
+                continue
+            (box, scale), (width, _, pixels) = self.boxes[name], self.plain[name]
+            at = 3 * (int((y + dy - box['y']) * scale) * width + int((x + dx - box['x']) * scale))
+            colors.add(pixels[at:at + 3])
+        return colors.pop() if len(colors) == 1 else None
+
+    def larger(self, what, view, level):
+        """Each glass shows its part of the one larger picture, from this corner of the desktop on."""
+        seen = {}
+        for name, (box, scale) in self.boxes.items():
+            width, height, pixels = self.capture(name)
+            for px in range(7, width, 31):
+                for py in range(7, height, 29):
+                    x = view[0] + (box['x'] - self.all[0] + (px + .5) / scale) / level
+                    y = view[1] + (box['y'] - self.all[1] + (py + .5) / scale) / level
+                    want = self.without_zoom(x, y)
+                    got = pixels[3 * (py * width + px):][:3]
+                    assert want in (None, got), f'{what}: {name} at {px},{py} shows {x:.1f},{y:.1f} as {got.hex()}, not {want.hex()}'
+                    seen.setdefault(want, set()).add((name, self.monitor_at(x, y)))
+        return seen
+
+    def corner_for(self, level, pointer, start):
+        """Where a view that began here goes for the pointer: 20 % of it stay around the pointer, and it ends at the edges.
+        A pointer that would be in a gap goes straight towards its place without the zoom, until it is on a monitor."""
+        def axis(at, begin, all_from, all_size):
+            size = all_size / level
+            kept = min(at - .2 * size, max(at - .8 * size, begin))
+            return max(all_from, min(kept, all_from + all_size - size))
+        view = tuple(axis(pointer[i], start[i], self.all[i], self.all[i + 2]) for i in (0, 1))
+        glass = tuple(self.all[i] + (pointer[i] - view[i]) * level for i in (0, 1))
+        for step in range(10001):
+            shown = tuple(glass[i] + (pointer[i] - glass[i]) * step / 10000 for i in (0, 1))
+            if self.monitor_at(*shown) is not None:
+                self.gaps += step > 0
+                return tuple(pointer[i] - (shown[i] - self.all[i]) / level for i in (0, 1))
+        raise AssertionError(f'{pointer} is on no monitor')
+
+
+def desktop(stage):
+    """The monitors show one picture: over the edge between them, at each scale, and black where the layout has a gap."""
+    stage.do('a: blink a')
+    stage.ipc('monitor', OTHER, '-f')
+    stage.open('b', 'touch')
+    stage.do('node b -t floating; b: blink b')
+    stage.ipc('monitor', MONITOR, '--position', '0,0')
+    stage.gaps = 0
+    for place, scale in share(PLACES):
+        stage.ipc('monitor', OTHER, '--scale', str(scale), '--position', place)
+        stage.measure()
+        box = next(m['box'] for m in stage.state().monitors.values() if m['connector'] == OTHER)
+        # a lies over the edge where the two monitors touch, or ends at the gap
+        for name, left, top in (('a', 1000 if box['x'] > 0 else 60, 300 if box['x'] > 0 else 40), ('b', box['x'] + 200, box['y'] + 120)):
+            x, y = stage.at(name, 0, 0)
+            stage.do(f'node {name} -v {left - x} {top - y}')
+        stage.do('rest')
+        middle = 640, 360
+        stage.move(*middle)
+        stage.still()
+        stage.remember()
+        for level in (1.5, 3):
+            stage.zoom(level)
+            levels = {m['zoom'] for m in stage.state().monitors.values()}
+            assert levels == {level}, f'the stream has the levels {levels}'
+            foreign = set()
+            # From the first monitor over the edge, or the gap, into the other one
+            goal = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+            for step in (.3, .6, .8, 1):
+                pointer = tuple(round(middle[i] + (goal[i] - middle[i]) * step) for i in (0, 1))
+                if stage.monitor_at(*pointer) is None:
+                    continue
+                stage.zoom('off')
+                stage.move(*pointer)
+                stage.still()
+                stage.remember()  # the pointer is a part of the picture
+                stage.move(*middle)
+                stage.zoom(level)
+                start = tuple(middle[i] - (middle[i] - stage.all[i]) / level for i in (0, 1))
+                stage.move(*pointer)
+                view = stage.corner_for(level, pointer, start)
+                stage.still()
+                what = f'{OTHER} at {place}, scale {scale}, level {level}, the pointer at {pointer}'
+                seen = stage.larger(what, view, level)
+                foreign |= {pair for pairs in seen.values() for pair in pairs if pair[0] != pair[1]}
+                if FAKES:
+                    fingers(stage, what, view, level)
+            assert any(there is not None for _, there in foreign), f'{OTHER} at {place}, level {level}: no glass shows another monitor'
+            stage.zoom('off')
+        assert stage.gaps or place != '1500,0', 'the pointer never came to the gap'
+
+
+def fingers(stage, what, view, level):
+    """A finger reaches the window that its glass shows there, also one of the other monitor."""
+    for name, (box, scale) in stage.boxes.items():
+        for part in (.15, .5, .85):
+            glass = box['x'] + round(box['width'] * part), box['y'] + round(box['height'] * part)
+            place = tuple(view[i] + (glass[i] - stage.all[i]) / level for i in (0, 1))
+            stage.tap(*glass, name)
+            stage.settle()
+            got = [(window, *map(float, event.split()[-2:])) for window in 'ab' for event in stage.named[window].events
+                   if event.startswith('down')]
+            stage.forget()
+            want, edge = [], len({stage.monitor_at(place[0] + by, place[1] + by) for by in (-1, 0, 1)}) > 1
+            for window in 'ab' if stage.monitor_at(*place) is not None else '':
+                at = stage.windows()[window]['box']
+                x, y = place[0] - at['x'], place[1] - at['y']
+                edge |= -4 < x < at['width'] + 4 and -4 < y < at['height'] + 4 and not (4 < x < at['width'] - 4 and 4 < y < at['height'] - 4)
+                if 4 < x < at['width'] - 4 and 4 < y < at['height'] - 4:
+                    want.append((window, x, y))
+            if edge:
+                continue
+            assert len(got) == bool(want) and all(any(g[0] == w[0] and near(g[1:], w[1:]) for w in want) for g in got), \
+                f'{what}: a finger at {glass} reached {got}, not {want}'
+
+
+def shared(stage):
+    """The first glass shows a window of the other monitor: in pictures and for recorders, and when that monitor sleeps or goes."""
+    stage.ipc('config', 'monitor.primary', MONITOR)
+    stage.ipc('monitor', OTHER, '-f')
+    stage.open('b', 'touch')
+    stage.do('node b -t floating; rest')
+    x, y = stage.at('b', 0, 0)
+    stage.do(f'node b -v {1400 - x} {200 - y}; rest')
+    x, y = stage.at('a', 0, 0)
+    stage.do(f'node a -v {100 - x} {100 - y}; rest')
+    stage.move(2400, 300)
+    stage.zoom(2)  # the first glass shows 1200,150 to 1840,510
+    spot = 596, 296, 8, 8  # at 100, 100 in b
+
+    def shows(color, why):
+        stage.until(lambda: stage.look(MONITOR, *spot) == color, f'{color}: {why}')
+    shows(GREY, 'b of the other monitor')
+    # A recorder that waits for a change gets one of the other monitor, and a monitor draws nothing for it
+    mark = 482, 182, 12, 28  # inside of what blinks
+    recorder = subprocess.Popen([os.environ['SCREENCOPY_CLIENT_BIN'], MONITOR, '--damage', '--area', *map(str, mark),
+                                 '--frames', '100000'], env=stage.env, stdout=subprocess.PIPE, text=True)
+    for color in GREY, WHITE, GREY:
+        if color != GREY or stage.look(MONITOR, *mark) != GREY:
+            stage.do('b: blink b')
+        while (line := recorder.stdout.readline()) != f'color {color}\n':
+            assert line, f'the recorder ended before {color}'
+        stage.still()
+    recorder.kill()
+    recorder.wait()
+    for privacy in 'black', 'hide':
+        stage.ipc('rule', '-a', 'b', f'private={privacy}')
+        for by in 0, 8, 8, -16:  # also while it moves
+            stage.do(f'node b -v {by} 0')
+            for monitor in MONITOR, OTHER:
+                _, _, pixels = stage.capture(monitor)
+                assert bytes.fromhex(GREY) not in {pixels[i:i + 3] for i in range(0, len(pixels), 3)}, f'private={privacy}: {monitor} has b in a picture'
+        stage.ipc('rule', '-r', 'all')
+        shows(GREY, 'b is not private any more')
+    stage.ipc('monitor', OTHER, '--awake', 'false')
+    shows(BLACK, 'the other monitor sleeps')
+    stage.ipc('monitor', OTHER, '--awake', 'true')
+    shows(GREY, 'it is awake')
+    if not FAKES:
+        return
+    # The pointer stays in the middle of a monitor: of two that are as near to the middle of the desktop, the primary one
+    stage.ipc('config', 'zoom.follow', 'center')
+    for primary, glass in (MONITOR, (640, 360)), (OTHER, (1920, 360)):
+        stage.ipc('config', 'monitor.primary', primary)
+        for x in 1500, 1600:
+            stage.move(x, 300)
+            stage.tap(*glass, primary)
+            assert near(got := stage.reached('b'), (x - 1400, 100)), f'the middle of {primary} shows {got} of b'
+    stage.ipc('config', 'zoom.follow', 'edge')
+    stage.monitors('SIGHUP', 1)
+    stage.look(MONITOR, *spot)
+    stage.monitors('SIGUSR2', 2)
+    for monitor in MONITOR, OTHER:
+        stage.look(monitor, *spot)
+    levels = [m['zoom'] for m in stage.state().monitors.values()]
+    assert levels == [2, 2], f'after the other monitor was away: {levels}'
+    stage.still()
+
+
+with (Desk if sys.argv[1] == 'desktop' else Glass)('config{["animation.profile"] = "none", ["zoom.max"] = 8}') as stage:
     stage.open('a', 'touch')
     stage.do('node a -t floating')
     if sys.argv[1] == 'moves':  # the clock decides how long they take
+        stage.alone()
         moves(stage)
+    elif sys.argv[1] == 'desktop':
+        desktop(stage)
+    elif sys.argv[1] == 'shared':
+        shared(stage)
     else:
+        stage.alone()
         shapes(stage)
         if FAKES:
-            captures(stage)
             view(stage)
             follows(stage)
             ends(stage)
+            stage.alone(False)
+            stage.ipc('config', 'zoom.max', '8')
+            captures(stage)

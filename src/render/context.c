@@ -379,6 +379,7 @@ static int recover(void *data) {
 	}
 	drop_lost_pictures(server);
 	shale_overview_abort(server); /* its texts are gone */
+	shale_zoom_renew(server);
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		shale_output_redraw(output);

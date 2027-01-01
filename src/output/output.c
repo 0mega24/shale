@@ -221,7 +221,6 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_output *output = shale_xcalloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
-	output->zoom = output->zoom_to = 1;
 	if (!lit) { /* no renderer after a reset of the GPU, or the kernel refuses */
 		output->wake_failed = true;
 		output->wake_tried_ms = shale_now_msec();
@@ -251,6 +250,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	    wlr_output_layout_add_auto(server->output_layout, wlr_output);
 	output->scene_output = wlr_scene_output_create(server->scene, wlr_output);
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output, output->scene_output);
+	shale_zoom_monitors_changed(server);
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_attach_output(server, output, wlr_output->name, rect);
@@ -294,9 +294,11 @@ static void handle_output_layout_change(struct wl_listener *listener, void *data
 			shale_output_update_monitor_rect(server, output);
 		}
 	}
+	shale_zoom_monitors_changed(server);
 }
 
 void shale_output_init(struct shale_server *server) {
+	server->zoom.level = server->zoom.to = 1;
 	server->output_layout_change.notify = handle_output_layout_change;
 	wl_signal_add(&server->output_layout->events.change, &server->output_layout_change);
 	server->new_output.notify = server_new_output;

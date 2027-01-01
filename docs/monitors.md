@@ -110,7 +110,8 @@ again.
 
 ## Zoom
 
-Zoom magnifies part of a monitor around the pointer. It is off until `zoom.max` is more than 1:
+Zoom magnifies the whole desktop around the pointer. All monitors zoom together and show one magnified image. It is off until
+`zoom.max` is more than 1:
 
 ```lua
 config("zoom.max", 8)
@@ -119,14 +120,19 @@ bind("super+scroll_down", "shalec monitor --zoom -")
 bind("super+z", "shalec monitor --zoom off")
 ```
 
-- What is under the pointer stays under it, and the view moves when the pointer comes near its edge. The command acts on the
-  focused monitor, or on the one you name. Other monitors do not change.
+- What is under the pointer stays under it, and the view moves when the pointer comes near its edge.
+- All monitors zoom together, by the same level, around the pointer, and show one magnified image of the desktop. The view
+  pans over the whole layout and crosses the edges between monitors without a stop or a jump, so a window over two monitors
+  stays continuous. Monitors may differ in scale, size and position. The command zooms all monitors, also when you name one.
+- A gap in the layout is black. When the pointer would be in it, the view moves until the pointer is on a monitor again.
+- Focus, new windows and key bindings follow the desktop content under the pointer, as without the zoom, even if the pointer
+  is drawn on another monitor. Clicks and touches reach what the image shows on each monitor. A touch on a gap does nothing.
 - By default each change of level is immediate. These lines make it smooth:
 
   ```lua
   config("zoom.duration_ms", 200)   -- to a new level
   config("zoom.smoothing", 300)     -- the view glides after the pointer
-  config("zoom.follow", "center")   -- and keeps it in the middle
+  config("zoom.follow", "center")   -- and keeps it in the middle of a monitor
   ```
 
   A held key or a scroll wheel continues without stopping: each new level starts from the current magnification, at its current
@@ -135,10 +141,12 @@ bind("super+z", "shalec monitor --zoom off")
 - The cursor is part of the magnified image. Clicks and touches reach what the image shows. A pen moves the pointer over the whole
   monitor, so on a pen display the tip is not at the pointer while the monitor is zoomed in.
 - Windows are not told about the zoom and keep their size, so text gets larger but not sharper.
-- Screenshots, recordings and mirrors of the monitor show the magnified image. A [private window](windows.md#private-windows) stays
-  hidden or black in a capture, as its rule says.
+- Screenshots, recordings and mirrors of a monitor show the magnified image. A [private window](windows.md#private-windows)
+  on the monitor's own desktop stays hidden or black in a capture, as its rule says. A private window on another monitor's
+  desktop is black, also with `private = "hide"`. What another monitor shows appears in the image about one frame later.
 - A capture of a single window does not include the zoom. To record without the zoom, capture the window.
-- Locking the session turns the zoom off immediately, and so does disabling the monitor or making it a mirror.
+- Locking the session turns the zoom off immediately. When a monitor is connected, disconnected, turned off or made a mirror,
+  the zoom continues on the others. A monitor that is asleep is black in the image of the others.
 
 ## CRT underscan
 

@@ -423,9 +423,10 @@ if wayland_client.found() and wlr_protocols.found()
     foreach file, parts : {'border_corner.py': 2, 'open_fade.py': 1, 'overview_cards.py': 1, 'x11_tool.py': 1}
       contract_tests += {'name': file.replace('.py', ''), 'parts': parts, 'prog': 'contract' / file, 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
     endforeach
-    foreach part : bundled ? ['places'] : ['places', 'moves']
+    foreach part : bundled ? ['places', 'shared'] : ['places', 'shared', 'moves']
       contract_tests += {'name': 'zoom_' + part, 'prog': 'contract/zoom.py', 'args': [part], 'bins': devices + ['SCREENCOPY_CLIENT_BIN']}
     endforeach
+    contract_tests += {'name': 'zoom_desktop', 'parts': 3, 'prog': 'contract/zoom.py', 'args': ['desktop'], 'bins': devices}
     foreach part : bundled ? ['settings'] : ['corners', 'straight', 'pointers', 'edges', 'settings']
       contract_tests += {'name': 'tilt_' + part, 'prog': 'contract/tilt.py', 'args': [part],
                          'bins': devices + (bundled ? [] : ['MONITOR_MEMORY_SO'])}

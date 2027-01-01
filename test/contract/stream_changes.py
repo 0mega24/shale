@@ -84,11 +84,11 @@ ROWS = [
     ('subspace one -l prev', {'one': {'layout': 'monocle'}}),
     ('monitor HEADLESS-2 -n far', {'right': {'name': 'far'}}),
     ('config zoom.max 4', {}),
-    ('monitor far --zoom 2.5', {'right': {'zoom': 2.5}}),
-    ('monitor far --zoom +', {'right': {'zoom': 3.0}}),
+    ('monitor far --zoom 2.5', {'left': {'zoom': 2.5}, 'right': {'zoom': 2.5}}),
+    ('monitor far --zoom +', {'left': {'zoom': 3.0}, 'right': {'zoom': 3.0}}),
     ('config zoom.duration_ms 300', {}),  # one change for the whole move
-    ('monitor far --zoom 4', {'right': {'zoom': 4.0}}),
-    ('config zoom.max 1', {'right': {'zoom': 1.0}}),
+    ('monitor far --zoom 4', {'left': {'zoom': 4.0}, 'right': {'zoom': 4.0}}),
+    ('config zoom.max 1', {'left': {'zoom': 1.0}, 'right': {'zoom': 1.0}}),
     # The left one is the primary when the config names none.
     ('monitor HEADLESS-1 --position 0,0', {}),
     ('monitor far --position -1280,0', {'left': {'primary': False}, 'right': {'primary': True}}),

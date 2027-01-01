@@ -351,12 +351,8 @@ static struct ipc_response act_on_monitor(struct monitor_run *run) {
 			shale_placement_update(run->server); /* a line can name it now */
 			break;
 		case MACT_ZOOM: {
-			struct shale_output *zoomed = shale_monitor_output(run->server, run->m);
-			if (zoomed == NULL) {
-				return resp_err("the monitor is not in use");
-			}
-			const char *wrong = act->d1 > 0 ? shale_zoom_set(zoomed, act->d1)
-							: shale_zoom_step(zoomed, act->ivalue);
+			const char *wrong = act->d1 > 0 ? shale_zoom_set(run->server, act->d1)
+							: shale_zoom_step(run->server, act->ivalue);
 			if (wrong != NULL) {
 				return resp_err("%s", wrong);
 			}

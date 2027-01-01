@@ -153,7 +153,7 @@ A screen recording shows the image without the tilt.
 
 ## Zoom
 
-The monitor zooms in steps and the view follows the pointer. Good for reading small text, or showing a detail to others.
+The desktop zooms in steps and the view follows the pointer. Good for reading small text, or showing a detail to others.
 
 [The monitor zooms in steps and the view follows the pointer](https://github.com/0mega24/shale/blob/media/zoom-web.mp4)
 

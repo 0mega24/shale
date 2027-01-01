@@ -55,6 +55,7 @@ static enum shale_privacy privacy_of(struct shale_toplevel *toplevel) {
 
 /* A recorder gets only what changed, so all has to change. */
 static void redraw_all(struct shale_server *server) {
+	shale_zoom_renew(server); /* and no monitor shows what another one had before */
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		shale_output_redraw(output);
@@ -226,7 +227,7 @@ bool shale_output_is_captured(const struct shale_output *output) {
 	return output->wlr_output->attach_render_locks > others;
 }
 
-/* From the layout to the buffer of the frame. */
+/* From the layout to the picture of the scene. */
 static void to_buffer(struct shale_output *output, const struct wlr_buffer *buffer,
 		      pixman_region32_t *region) {
 	const struct wlr_scene_output *so = output->scene_output;
@@ -240,9 +241,40 @@ static void to_buffer(struct shale_output *output, const struct wlr_buffer *buff
 	wlr_output_transformed_resolution(wo, &width, &height);
 	wlr_region_transform(region, region, wlr_output_transform_invert(wo->transform), width,
 			     height);
-	shale_zoom_region(output, region);
 	pixman_region32_intersect_rect(region, region, 0, 0, (unsigned)buffer->width,
 				       (unsigned)buffer->height);
+}
+
+void shale_private_find_pixels(struct shale_output *output, const struct wlr_buffer *picture,
+			       pixman_region32_t *region) {
+	pixman_region32_clear(region);
+	if (!output->server->private_rules) {
+		return;
+	}
+	struct private_pixels pixels = {.blur = blur_reach(output)};
+	pixman_region32_init(&pixels.region);
+	pixman_region32_init(&pixels.below);
+	collect_pixels(&output->server->scene->tree.node, 0, 0, SHALE_PRIVATE_NO, &pixels);
+	pixman_region32_copy(region, &pixels.region);
+	to_buffer(output, picture, region);
+	pixman_region32_fini(&pixels.region);
+	pixman_region32_fini(&pixels.below);
+}
+
+/* In a frame of the zoom, which shows pictures of several monitors. */
+static void find_zoomed(struct shale_output *output, pixman_region32_t *region) {
+	pixman_region32_t part;
+	pixman_region32_init(&part);
+	pixman_region32_clear(region);
+	struct shale_output *source;
+	wl_list_for_each(source, &output->server->outputs, link) {
+		if (source->zoom_picture != NULL) {
+			pixman_region32_copy(&part, &source->zoom_private);
+			shale_zoom_region(output, source, &part);
+			pixman_region32_union(region, region, &part);
+		}
+	}
+	pixman_region32_fini(&part);
 }
 
 /* --- the picture for the clients */
@@ -295,7 +327,9 @@ static bool draw_behind(struct shale_output *output, const struct private_pixels
 		},
 		state);
 	fx_hide_again();
-	shale_zoom_region(output, &changed);
+	if (output->zoom_frame) {
+		shale_zoom_region(output, output, &changed);
+	}
 	pixman_region32_union(&output->private_damage, &output->private_damage, &changed);
 	pixman_region32_fini(&region);
 	pixman_region32_fini(&changed);
@@ -360,16 +394,20 @@ static bool paint_picture(struct shale_output *output, struct wlr_buffer *frame,
 						   .color = {0, 0, 0, 1},
 						   .clip = &hidden,
 					       });
-		if (other != NULL) {
+		/* shortcut: a window on the desktop of another monitor is black, also with
+		 * private=hide. Upgrade when somebody records in the zoom: each monitor then needs
+		 * its second drawing. */
+		struct shale_zoom_tile tile = {0};
+		if (other != NULL &&
+		    (!output->zoom_frame || shale_zoom_find_tile(output, output, &tile))) {
 			struct wlr_render_texture_options options = {
 			    .texture = other,
 			    .clip = &hidden,
 			    .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
 			};
 			if (output->zoom_frame) {
-				options.src_box = shale_zoom_crop(output);
-				options.dst_box =
-				    (struct wlr_box){0, 0, frame->width, frame->height};
+				options.src_box = tile.src;
+				options.dst_box = tile.dst;
 				options.filter_mode = WLR_SCALE_FILTER_BILINEAR;
 			}
 			wlr_render_pass_add_texture(pass, &options);
@@ -439,8 +477,12 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 		}
 	} else if (output->scene_output != NULL) {
 		collect_pixels(&output->server->scene->tree.node, 0, 0, SHALE_PRIVATE_NO, &pixels);
-		pixman_region32_copy(&region, &pixels.region);
-		to_buffer(output, frame, &region);
+		if (output->zoom_frame) {
+			find_zoomed(output, &region);
+		} else {
+			pixman_region32_copy(&region, &pixels.region);
+			to_buffer(output, frame, &region);
+		}
 	}
 	output->private_shown = pixman_region32_not_empty(&region);
 	if (output->private_shown && shale_output_is_captured(output)) {

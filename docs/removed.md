@@ -13,6 +13,14 @@ line, which is searched only in shale. Before a pin bump, also search the reposi
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2027-01-01 The zoom of one monitor
+
+Last commit with it: 89d14c65.
+Removed: the zoom of one monitor alone. `shalec monitor SEL --zoom` still works, but zooms all monitors, and no setting brings the
+old behavior back.
+Names here: `shale_zoom_crop`
+Use instead: [the zoom of the whole desktop](monitors.md#zoom). A key binding needs no change.
+
 ## 2026-12-24 The old names
 
 Last commit with them: b2632db7.

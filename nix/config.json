@@ -1185,7 +1185,7 @@
    "key": "zoom.follow",
    "type": "choice",
    "default": "edge",
-   "help": "How the zoomed view follows the pointer: `edge` moves it when the pointer nears its edge, `center` keeps the pointer in the middle",
+   "help": "How the zoomed view follows the pointer: `edge` moves it when the pointer nears its edge, `center` keeps the pointer in the middle of the monitor nearest the middle of the layout",
    "choices": [
     "edge",
     "center"

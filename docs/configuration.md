@@ -89,7 +89,7 @@ default in the same way. A line that did not change does nothing.
 | `focus_follows_pointer`, `pointer_*`, `floating.snap`, `navigation.cross_monitor`, `move_step` | On the next pointer motion, button press, drag or focus change |
 | `animation.*`, `animation()` | On the next animation; a running animation finishes with its old values |
 | `idle.dim_color`, `idle.fade_ms`, `idle.power_fade_ms` | On the next dim or sleep (for `idle.power_fade_ms` from reading the code) |
-| `zoom.max` | Immediately: a monitor zoomed in further than the new maximum zooms out to it |
+| `zoom.max` | Immediately: a zoom further in than the new maximum goes out to it |
 | `zoom.duration_ms`, `zoom.curve` | On the next change of the zoom level; a zoom in progress finishes with its old values |
 | `zoom.follow`, `zoom.smoothing`, `tilt` | Immediately |
 | `hdr` | Immediately for the monitor. Applications can send HDR content only when `hdr` was on for a monitor at startup, so turning it on for the first time takes effect for them after a restart of shale |

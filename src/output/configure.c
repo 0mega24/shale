@@ -74,6 +74,7 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	}
 	wlr_scene_output_layout_add_output(server->scene_layout, layout_output,
 					   output->scene_output);
+	shale_zoom_monitors_changed(server);
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
 	/* A profile applied by server_new_output also lands here; it restores after the profile. */
@@ -91,7 +92,6 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 }
 
 void shale_output_leave_layout(struct shale_server *server, struct shale_output *output) {
-	shale_zoom_off(output);
 	if (output->monitor != 0) {
 		shale_id monitor = output->monitor;
 		snprintf(output->name, sizeof(output->name), "%s",

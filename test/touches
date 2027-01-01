@@ -62,7 +62,7 @@ src/input/                   @base input_moves input_stays input_changes input_h
 src/output/zoom              @base zoom_* private_matrix tilt_pointers input_touch
 src/output/hdr.c             @base hdr_* gpu_reset_states
 src/output/last_pass.c       @base tilt_* zoom_* hdr_* private_edge
-src/output/private.c         @base private_* scroll_layout_private scroll_span_private capture capture_hidden
+src/output/private.c         @base private_* zoom_shared scroll_layout_private scroll_span_private capture capture_hidden
 src/output/capture.c         @base capture capture_hidden private_* preview border_colors_unplugged
 src/output/recording.c       @base capture capture_hidden private_recorded_* border_colors_shown border_colors_unplugged
 src/output/mirror.c          @base monitor_mirror private_copies_* private_covered_* private_recorded_* lock hdr_window
